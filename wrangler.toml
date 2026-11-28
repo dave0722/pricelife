@@ -1,0 +1,5 @@
+# Cloudflare Pages (free tier). One command once logged in:  npx wrangler pages deploy dist-web --project-name pricelife
+# (No Cloudflare account was created for you.) _headers and _redirects in dist-web are honoured by Pages.
+name = "pricelife"
+pages_build_output_dir = "dist-web"
+compatibility_date = "2026-11-01"

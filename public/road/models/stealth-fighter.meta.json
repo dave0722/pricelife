@@ -1,0 +1,104 @@
+{
+  "schema": 1,
+  "slug": "stealth-fighter",
+  "name": "Stealth Fighter",
+  "category": "vehicles",
+  "tags": [
+    "vehicle",
+    "aircraft",
+    "fighter",
+    "jet",
+    "military",
+    "stealth",
+    "plane"
+  ],
+  "description": "Original single-seat stealth fighter jet, about 17.7 m long with an 11.7 m wingspan, in dark grey. A faceted chined body with a cranked arrow wing, steeply canted twin fins, arrow-shaped tailplanes, light-lined side intakes, a gold-tinted canopy and light service wear.",
+  "license": "CC0-1.0",
+  "version": 1,
+  "changes": "First release.",
+  "created": "2026-10-27",
+  "updated": "2026-10-27",
+  "units": "meters",
+  "up": "+Y",
+  "forward": "+Z",
+  "dimensions": {
+    "x": 11.695,
+    "y": 3.946,
+    "z": 17.723
+  },
+  "parts": [
+    "canopy",
+    "flap_L",
+    "flap_R",
+    "aileron_L",
+    "aileron_R",
+    "rudder_L",
+    "rudder_R",
+    "stabilator_L",
+    "stabilator_R",
+    "gear_nose",
+    "gear_main_L",
+    "gear_main_R",
+    "gear_door_nose_L",
+    "gear_door_nose_R",
+    "gear_door_main_L",
+    "gear_door_main_R"
+  ],
+  "animations": [],
+  "wind": false,
+  "preview": "/models/stealth-fighter/v1/preview.webp",
+  "files": [
+    {
+      "lod": 0,
+      "path": "/models/stealth-fighter/v1/lod0.glb",
+      "bytes": 1750204,
+      "sha256": "94df90b86313ef38c4713de502bf1c8cd51a43021602b1a0595f28de112b18e3",
+      "triangles": 40467
+    },
+    {
+      "lod": 1,
+      "path": "/models/stealth-fighter/v1/lod1.glb",
+      "bytes": 631756,
+      "sha256": "1ea0d82a1e84b3f96b7f9c667617854416da5c8abfb534435d2196609472463a",
+      "triangles": 13269
+    },
+    {
+      "lod": 2,
+      "path": "/models/stealth-fighter/v1/lod2.glb",
+      "bytes": 229388,
+      "sha256": "b3c1b2c9f8a1a768c1d2fc8e19614101ebc2023641d61ea983c35185ea3c8dee",
+      "triangles": 3976
+    }
+  ],
+  "versions": [
+    {
+      "version": 1,
+      "date": "2026-10-27",
+      "changes": "First release.",
+      "preview": "/models/stealth-fighter/v1/preview.webp",
+      "files": [
+        {
+          "lod": 0,
+          "path": "/models/stealth-fighter/v1/lod0.glb",
+          "bytes": 1750204,
+          "sha256": "94df90b86313ef38c4713de502bf1c8cd51a43021602b1a0595f28de112b18e3",
+          "triangles": 40467
+        },
+        {
+          "lod": 1,
+          "path": "/models/stealth-fighter/v1/lod1.glb",
+          "bytes": 631756,
+          "sha256": "1ea0d82a1e84b3f96b7f9c667617854416da5c8abfb534435d2196609472463a",
+          "triangles": 13269
+        },
+        {
+          "lod": 2,
+          "path": "/models/stealth-fighter/v1/lod2.glb",
+          "bytes": 229388,
+          "sha256": "b3c1b2c9f8a1a768c1d2fc8e19614101ebc2023641d61ea983c35185ea3c8dee",
+          "triangles": 3976
+        }
+      ]
+    }
+  ]
+}

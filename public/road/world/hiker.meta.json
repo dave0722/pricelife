@@ -1,0 +1,10 @@
+{
+ "source": "https://tevy.dev/models/hiker",
+ "file": "https://tevy.dev/models/hiker/v1/lod2.glb",
+ "license": "CC0-1.0",
+ "sha256": "faafc8e6a6bb577cf2f945334ce9b8e863d31eac44841fbf046f5ae7e3f33406",
+ "sha256_ok": true,
+ "triangles": 1800,
+ "lod": 2,
+ "name": "Hiker"
+}

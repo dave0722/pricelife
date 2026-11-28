@@ -1,0 +1,4865 @@
+{
+ "checked_on": "2026-11-20",
+ "items": [
+  {
+   "id": "v3-loaf-of-bread",
+   "name": "Loaf of Bread",
+   "image": "v3_bread",
+   "price": 1.86,
+   "difficulty": "easy",
+   "group": "Groceries",
+   "basis": "bls.gov Oct 2026 avg (1 lb white bread)"
+  },
+  {
+   "id": "v3-dozen-eggs",
+   "name": "Dozen Eggs",
+   "image": "v3_egg",
+   "price": 2.32,
+   "difficulty": "easy",
+   "group": "Groceries",
+   "basis": "bls.gov Oct 2026 avg"
+  },
+  {
+   "id": "v3-gallon-of-milk",
+   "name": "Gallon of Milk",
+   "image": "v3_gen_gallon_of_milk",
+   "price": 4.1,
+   "difficulty": "easy",
+   "group": "Groceries",
+   "basis": "bls.gov Oct 2026 avg"
+  },
+  {
+   "id": "v3-pound-of-bananas",
+   "name": "Pound of Bananas",
+   "image": "v3_banana",
+   "price": 0.66,
+   "difficulty": "easy",
+   "group": "Groceries",
+   "basis": "bls.gov Oct 2026 avg"
+  },
+  {
+   "id": "v3-pound-of-butter",
+   "name": "Pound of Butter",
+   "image": "v3_butter",
+   "price": 3.98,
+   "difficulty": "easy",
+   "group": "Groceries",
+   "basis": "bls.gov Oct 2026 avg"
+  },
+  {
+   "id": "v3-pound-of-ground-beef",
+   "name": "Pound of Ground Beef",
+   "image": "v3_gen_pound_of_ground_beef",
+   "price": 6.76,
+   "difficulty": "easy",
+   "group": "Groceries",
+   "basis": "bls.gov Oct 2026 avg"
+  },
+  {
+   "id": "v3-pound-of-bacon",
+   "name": "Pound of Bacon",
+   "image": "v3_bacon",
+   "price": 6.69,
+   "difficulty": "easy",
+   "group": "Groceries",
+   "basis": "bls.gov Oct 2026 avg"
+  },
+  {
+   "id": "v3-whole-chicken",
+   "name": "Whole Chicken",
+   "image": "v3_gen_whole_chicken",
+   "price": 9.12,
+   "difficulty": "easy",
+   "group": "Groceries",
+   "basis": "bls.gov $2.03/lb x 4.5 lb bird"
+  },
+  {
+   "id": "v3-box-of-cereal",
+   "name": "Box of Cereal",
+   "image": "v3_gen_box_of_cereal",
+   "price": 4.98,
+   "difficulty": "easy",
+   "group": "Groceries",
+   "basis": "grocerybudget.app Walmart 2026 (national brand $4.28-5.68)"
+  },
+  {
+   "id": "v3-bag-of-chips",
+   "name": "Bag of Chips",
+   "image": "v3_gen_bag_of_chips",
+   "price": 4.15,
+   "difficulty": "easy",
+   "group": "Groceries",
+   "basis": "bls.gov $6.64/16 oz, scaled to 10 oz bag"
+  },
+  {
+   "id": "v3-jar-of-peanut-butter",
+   "name": "Jar of Peanut Butter",
+   "image": "v3_gen_jar_of_peanut_butter",
+   "price": 3.88,
+   "difficulty": "easy",
+   "group": "Groceries",
+   "basis": "grocerybudget.app Walmart 2026 (16 oz national brand)"
+  },
+  {
+   "id": "v3-pound-of-cheddar",
+   "name": "Pound of Cheddar",
+   "image": "v3_gen_pound_of_cheddar",
+   "price": 6.13,
+   "difficulty": "easy",
+   "group": "Groceries",
+   "basis": "bls.gov Oct 2026 avg"
+  },
+  {
+   "id": "v3-avocado",
+   "name": "Avocado",
+   "image": "v3_avocado",
+   "price": 1.39,
+   "difficulty": "easy",
+   "group": "Groceries",
+   "basis": "foodpricepal.com (USDA retail report, typical Nov)"
+  },
+  {
+   "id": "v3-tub-of-ice-cream",
+   "name": "Tub of Ice Cream",
+   "image": "v3_ice_cream",
+   "price": 6.03,
+   "difficulty": "easy",
+   "group": "Groceries",
+   "basis": "bls.gov Oct 2026 avg (1/2 gal)"
+  },
+  {
+   "id": "v3-frozen-pizza",
+   "name": "Frozen Pizza",
+   "image": "v3_gen_frozen_pizza",
+   "price": 5.93,
+   "difficulty": "easy",
+   "group": "Groceries",
+   "basis": "numbeo.com Nov 2026 median"
+  },
+  {
+   "id": "v3-watermelon",
+   "name": "Watermelon",
+   "image": "v3_watermelon",
+   "price": 3.98,
+   "difficulty": "easy",
+   "group": "Groceries",
+   "basis": "foodpricepal.com (USDA retail report)"
+  },
+  {
+   "id": "v3-pound-of-ribeye",
+   "name": "Pound of Ribeye",
+   "image": "v3_gen_pound_of_ribeye",
+   "price": 14.19,
+   "difficulty": "easy",
+   "group": "Groceries",
+   "basis": "ams.usda.gov retail report Nov 20 2026"
+  },
+  {
+   "id": "v3-turkey-16-lb",
+   "name": "Turkey (16 lb)",
+   "image": "v3_turkey",
+   "price": 23.68,
+   "difficulty": "easy",
+   "group": "Groceries",
+   "basis": "fb.org AFBF Thanksgiving survey 2026"
+  },
+  {
+   "id": "v3-case-of-bottled-water",
+   "name": "Case of Bottled Water",
+   "image": "v3_gen_case_of_bottled_water",
+   "price": 3.97,
+   "difficulty": "easy",
+   "group": "Groceries",
+   "basis": "walmart.com (24 x 16.9 oz)"
+  },
+  {
+   "id": "v3-12-pack-of-soda",
+   "name": "12-Pack of Soda",
+   "image": "v3_gen_12_pack_of_soda",
+   "price": 8.66,
+   "difficulty": "easy",
+   "group": "Groceries",
+   "basis": "walmart.com (12 x 12 oz cola)"
+  },
+  {
+   "id": "v3-candy-bar",
+   "name": "Candy Bar",
+   "image": "v3_chocolate_bar",
+   "price": 1.5,
+   "difficulty": "easy",
+   "group": "Groceries",
+   "basis": "walmart.com range (standard bar ~$1-1.50, XL $2.97)"
+  },
+  {
+   "id": "v3-box-of-mac-cheese",
+   "name": "Box of Mac & Cheese",
+   "image": "v3_gen_box_of_mac_cheese",
+   "price": 1.24,
+   "difficulty": "easy",
+   "group": "Groceries",
+   "basis": "walmart.com regular price (7.25 oz)"
+  },
+  {
+   "id": "v3-pound-of-coffee",
+   "name": "Pound of Coffee",
+   "image": "v3_gen_pound_of_coffee",
+   "price": 9.25,
+   "difficulty": "easy",
+   "group": "Groceries",
+   "basis": "bls.gov Oct 2026 avg (ground)"
+  },
+  {
+   "id": "v3-coffee-shop-latte",
+   "name": "Coffee-Shop Latte",
+   "image": "v3_gen_latte",
+   "price": 5.5,
+   "difficulty": "easy",
+   "group": "Food & Drink",
+   "basis": "chain menus 2026 (grande $5-6)"
+  },
+  {
+   "id": "v3-large-cheese-pizza",
+   "name": "Large Cheese Pizza",
+   "image": "v3_gen_large_cheese_pizza",
+   "price": 18,
+   "difficulty": "easy",
+   "group": "Food & Drink",
+   "basis": "menuspy.ai Oct 2026 median"
+  },
+  {
+   "id": "v3-glazed-doughnut",
+   "name": "Glazed Doughnut",
+   "image": "v3_doughnut",
+   "price": 1.99,
+   "difficulty": "easy",
+   "group": "Food & Drink",
+   "basis": "pricemymeal.com 2026"
+  },
+  {
+   "id": "v3-fast-food-burger",
+   "name": "Fast-Food Burger",
+   "image": "v3_hamburger",
+   "price": 7.1,
+   "difficulty": "easy",
+   "group": "Food & Drink",
+   "basis": "revenuemanage.com Oct 2026 US avg"
+  },
+  {
+   "id": "v3-burger-combo-meal",
+   "name": "Burger Combo Meal",
+   "image": "v3_gen_burger_combo_meal",
+   "price": 10.8,
+   "difficulty": "easy",
+   "group": "Food & Drink",
+   "basis": "world-prices.com 2026 (combo meal)"
+  },
+  {
+   "id": "v3-large-fries",
+   "name": "Large Fries",
+   "image": "v3_french_fries",
+   "price": 4.5,
+   "difficulty": "easy",
+   "group": "Food & Drink",
+   "basis": "chain menus 2026 (medium $3.99)"
+  },
+  {
+   "id": "v3-bubble-tea",
+   "name": "Bubble Tea",
+   "image": "v3_bubble_tea",
+   "price": 6.75,
+   "difficulty": "easy",
+   "group": "Food & Drink",
+   "basis": "bobalicious-bubbletea.com 2026"
+  },
+  {
+   "id": "v3-burrito",
+   "name": "Burrito",
+   "image": "v3_burrito",
+   "price": 9.8,
+   "difficulty": "easy",
+   "group": "Food & Drink",
+   "basis": "cpmenus.com 2026 (chain chicken burrito)"
+  },
+  {
+   "id": "v3-stadium-hot-dog",
+   "name": "Stadium Hot Dog",
+   "image": "v3_hot_dog",
+   "price": 6.5,
+   "difficulty": "easy",
+   "group": "Food & Drink",
+   "basis": "statista.com MLB $5.49 / sportscasting.com NFL ~$7.50"
+  },
+  {
+   "id": "v3-stadium-beer",
+   "name": "Stadium Beer",
+   "image": "v3_beer_mug",
+   "price": 9,
+   "difficulty": "easy",
+   "group": "Food & Drink",
+   "basis": "statista.com MLB $8.14 / fanroadtrips.com NFL $10"
+  },
+  {
+   "id": "v3-movie-popcorn",
+   "name": "Movie Popcorn",
+   "image": "v3_popcorn",
+   "price": 10.5,
+   "difficulty": "easy",
+   "group": "Food & Drink",
+   "basis": "allinonereads.com Nov 2026 (large $9.50-12)"
+  },
+  {
+   "id": "v3-sushi-roll",
+   "name": "Sushi Roll",
+   "image": "v3_sushi",
+   "price": 12,
+   "difficulty": "easy",
+   "group": "Food & Drink",
+   "basis": "numbeo.com (NYC $16; national lower)"
+  },
+  {
+   "id": "v3-chicken-wings-10",
+   "name": "Chicken Wings (10)",
+   "image": "v3_gen_chicken_wings_10",
+   "price": 15.75,
+   "difficulty": "easy",
+   "group": "Food & Drink",
+   "basis": "menuspy.ai Oct 2026 median"
+  },
+  {
+   "id": "v3-taco",
+   "name": "Taco",
+   "image": "v3_taco",
+   "price": 3.5,
+   "difficulty": "easy",
+   "group": "Food & Drink",
+   "basis": "chain menus ($2-3) / independents ($4-5)"
+  },
+  {
+   "id": "v3-birthday-cake",
+   "name": "Birthday Cake",
+   "image": "v3_birthday_cake",
+   "price": 60,
+   "difficulty": "easy",
+   "group": "Food & Drink",
+   "basis": "thecakeprice.com 2026 (simple custom $30-75)"
+  },
+  {
+   "id": "v3-cupcake",
+   "name": "Cupcake",
+   "image": "v3_cupcake",
+   "price": 3.5,
+   "difficulty": "easy",
+   "group": "Food & Drink",
+   "basis": "bakery menu 2026 ($3); no national average"
+  },
+  {
+   "id": "v3-ice-cream-cone",
+   "name": "Ice Cream Cone",
+   "image": "v3_soft_ice_cream",
+   "price": 1.99,
+   "difficulty": "easy",
+   "group": "Food & Drink",
+   "basis": "hackthemenu.com (chain small cone)"
+  },
+  {
+   "id": "v3-milkshake",
+   "name": "Milkshake",
+   "image": "v3_gen_milkshake",
+   "price": 6.69,
+   "difficulty": "easy",
+   "group": "Food & Drink",
+   "basis": "menupricewise.com (chain shakes $6.39-6.99)"
+  },
+  {
+   "id": "v3-energy-drink",
+   "name": "Energy Drink",
+   "image": "v3_gen_energy_drink",
+   "price": 2.88,
+   "difficulty": "easy",
+   "group": "Food & Drink",
+   "basis": "walmart.com (16 oz can)"
+  },
+  {
+   "id": "v3-smoothie",
+   "name": "Smoothie",
+   "image": "v3_tropical_drink",
+   "price": 6.85,
+   "difficulty": "easy",
+   "group": "Food & Drink",
+   "basis": "thecoffeepriceindex.com (16 oz)"
+  },
+  {
+   "id": "v3-bottle-of-wine",
+   "name": "Bottle of Wine",
+   "image": "v3_gen_bottle_of_wine",
+   "price": 10.53,
+   "difficulty": "easy",
+   "group": "Food & Drink",
+   "basis": "bls.gov $14.05/L, 750 ml"
+  },
+  {
+   "id": "v3-six-pack-of-beer",
+   "name": "Six-Pack of Beer",
+   "image": "v3_gen_six_pack_of_beer",
+   "price": 8.55,
+   "difficulty": "easy",
+   "group": "Food & Drink",
+   "basis": "bls.gov $1.90/16 oz, 72 oz"
+  },
+  {
+   "id": "v3-bottle-of-champagne",
+   "name": "Bottle of Champagne",
+   "image": "v3_bottle_with_popping_cork",
+   "price": 46.97,
+   "difficulty": "easy",
+   "group": "Food & Drink",
+   "basis": "totalwine.com (major-house brut 750 ml)"
+  },
+  {
+   "id": "v3-steakhouse-steak",
+   "name": "Steakhouse Steak",
+   "image": "v3_gen_steakhouse_steak",
+   "price": 55,
+   "difficulty": "easy",
+   "group": "Food & Drink",
+   "basis": "numbeo.com (NYC ribeye $62; national lower)"
+  },
+  {
+   "id": "v3-bowl-of-ramen",
+   "name": "Bowl of Ramen",
+   "image": "v3_steaming_bowl",
+   "price": 16,
+   "difficulty": "easy",
+   "group": "Food & Drink",
+   "basis": "numbeo.com (NYC $21; national lower)"
+  },
+  {
+   "id": "v3-breakfast-sandwich",
+   "name": "Breakfast Sandwich",
+   "image": "v3_sandwich",
+   "price": 3.73,
+   "difficulty": "easy",
+   "group": "Food & Drink",
+   "basis": "foodmenu.guide (chain breakfast sandwich avg)"
+  },
+  {
+   "id": "v3-soft-pretzel",
+   "name": "Soft Pretzel",
+   "image": "v3_pretzel",
+   "price": 5.7,
+   "difficulty": "easy",
+   "group": "Food & Drink",
+   "basis": "drivethruindex.com (chain original pretzel)"
+  },
+  {
+   "id": "v3-slice-of-pizza",
+   "name": "Slice of Pizza",
+   "image": "v3_pizza",
+   "price": 4.5,
+   "difficulty": "easy",
+   "group": "Food & Drink",
+   "basis": "openpizzamap.com 2026 ($4-5)"
+  },
+  {
+   "id": "v3-cotton-candy",
+   "name": "Cotton Candy",
+   "image": "v3_gen_cotton_candy",
+   "price": 4,
+   "difficulty": "easy",
+   "group": "Food & Drink",
+   "basis": "fair/ballpark range $3-5 (search)"
+  },
+  {
+   "id": "v3-lobster-dinner",
+   "name": "Lobster Dinner",
+   "image": "v3_lobster",
+   "price": 25.99,
+   "difficulty": "easy",
+   "group": "Food & Drink",
+   "basis": "menupedia.us (chain lobster tail dinner)"
+  },
+  {
+   "id": "v3-roll-of-paper-towels",
+   "name": "Roll of Paper Towels",
+   "image": "v3_gen_paper_towels",
+   "price": 2.5,
+   "difficulty": "easy",
+   "group": "Household",
+   "basis": "walmart.com range ($0.74 value roll to ~$3)"
+  },
+  {
+   "id": "v3-toilet-paper-12-pack",
+   "name": "Toilet Paper 12-Pack",
+   "image": "v3_gen_toilet_paper_12_pack",
+   "price": 9.98,
+   "difficulty": "easy",
+   "group": "Household",
+   "basis": "walmart.com (12 mega rolls)"
+  },
+  {
+   "id": "v3-dish-soap",
+   "name": "Dish Soap",
+   "image": "v3_gen_dish_soap",
+   "price": 2.5,
+   "difficulty": "easy",
+   "group": "Household",
+   "basis": "walmart.com (20 oz)"
+  },
+  {
+   "id": "v3-laundry-detergent",
+   "name": "Laundry Detergent",
+   "image": "v3_gen_laundry_detergent",
+   "price": 12.12,
+   "difficulty": "easy",
+   "group": "Household",
+   "basis": "walmart.com (73 oz)"
+  },
+  {
+   "id": "v3-trash-bags-40",
+   "name": "Trash Bags (40)",
+   "image": "v3_gen_trash_bags_40",
+   "price": 6.48,
+   "difficulty": "easy",
+   "group": "Household",
+   "basis": "walmart.com (40 ct tall kitchen)"
+  },
+  {
+   "id": "v3-led-light-bulb",
+   "name": "LED Light Bulb",
+   "image": "v3_light_bulb",
+   "price": 3,
+   "difficulty": "easy",
+   "group": "Household",
+   "basis": "walmart.com multipacks from $6.97"
+  },
+  {
+   "id": "v3-aa-batteries-8",
+   "name": "AA Batteries (8)",
+   "image": "v3_gen_aa_batteries_8",
+   "price": 10.79,
+   "difficulty": "easy",
+   "group": "Household",
+   "basis": "walmart.com (name brand 8 pk)"
+  },
+  {
+   "id": "v3-bath-towel",
+   "name": "Bath Towel",
+   "image": "v3_gen_bath_towel",
+   "price": 12,
+   "difficulty": "easy",
+   "group": "Household",
+   "basis": "dgfloors.com ($8-15)"
+  },
+  {
+   "id": "v3-bed-pillow",
+   "name": "Bed Pillow",
+   "image": "v3_gen_bed_pillow",
+   "price": 22,
+   "difficulty": "easy",
+   "group": "Household",
+   "basis": "dgfloors.com ($15-30)"
+  },
+  {
+   "id": "v3-queen-sheet-set",
+   "name": "Queen Sheet Set",
+   "image": "v3_gen_queen_sheet_set",
+   "price": 65,
+   "difficulty": "easy",
+   "group": "Household",
+   "basis": "latestcost.com 2026"
+  },
+  {
+   "id": "v3-scented-candle",
+   "name": "Scented Candle",
+   "image": "v3_candle",
+   "price": 18,
+   "difficulty": "easy",
+   "group": "Household",
+   "basis": "savingsahead.com"
+  },
+  {
+   "id": "v3-smoke-detector",
+   "name": "Smoke Detector",
+   "image": "v3_gen_smoke_detector",
+   "price": 20,
+   "difficulty": "easy",
+   "group": "Household",
+   "basis": "dgfloors.com"
+  },
+  {
+   "id": "v3-shower-curtain",
+   "name": "Shower Curtain",
+   "image": "v3_gen_shower_curtain",
+   "price": 20,
+   "difficulty": "easy",
+   "group": "Household",
+   "basis": "dgfloors.com ($15-30)"
+  },
+  {
+   "id": "v3-doormat",
+   "name": "Doormat",
+   "image": "v3_gen_doormat",
+   "price": 15,
+   "difficulty": "easy",
+   "group": "Household",
+   "basis": "team5e.com ($10-20)"
+  },
+  {
+   "id": "v3-kitchen-trash-can",
+   "name": "Kitchen Trash Can",
+   "image": "v3_wastebasket",
+   "price": 45,
+   "difficulty": "easy",
+   "group": "Household",
+   "basis": "dgfloors.com ($30-60)"
+  },
+  {
+   "id": "v3-broom",
+   "name": "Broom",
+   "image": "v3_broom",
+   "price": 15,
+   "difficulty": "easy",
+   "group": "Household",
+   "basis": "dgfloors.com ($10-20)"
+  },
+  {
+   "id": "v3-mop",
+   "name": "Mop",
+   "image": "v3_gen_mop",
+   "price": 30,
+   "difficulty": "easy",
+   "group": "Household",
+   "basis": "dgfloors.com ($25-35)"
+  },
+  {
+   "id": "v3-toaster",
+   "name": "Toaster",
+   "image": "v3_gen_toaster",
+   "price": 30,
+   "difficulty": "easy",
+   "group": "Household",
+   "basis": "latestcost.com (basic toaster $30)"
+  },
+  {
+   "id": "v3-coffee-maker",
+   "name": "Coffee Maker",
+   "image": "v3_gen_coffee_maker",
+   "price": 55,
+   "difficulty": "easy",
+   "group": "Household",
+   "basis": "latestcost.com (drip $55)"
+  },
+  {
+   "id": "v3-blender",
+   "name": "Blender",
+   "image": "v3_gen_blender",
+   "price": 110,
+   "difficulty": "medium",
+   "group": "Household",
+   "basis": "latestcost.com avg"
+  },
+  {
+   "id": "v3-microwave",
+   "name": "Microwave",
+   "image": "v3_gen_microwave",
+   "price": 160,
+   "difficulty": "medium",
+   "group": "Household",
+   "basis": "latestcost.com countertop avg"
+  },
+  {
+   "id": "v3-air-fryer",
+   "name": "Air Fryer",
+   "image": "v3_gen_air_fryer",
+   "price": 115,
+   "difficulty": "medium",
+   "group": "Household",
+   "basis": "factsyourself.com median"
+  },
+  {
+   "id": "v3-slow-cooker",
+   "name": "Slow Cooker",
+   "image": "v3_gen_slow_cooker",
+   "price": 60,
+   "difficulty": "easy",
+   "group": "Household",
+   "basis": "savingsahead.com"
+  },
+  {
+   "id": "v3-stand-mixer",
+   "name": "Stand Mixer",
+   "image": "v3_gen_stand_mixer",
+   "price": 380,
+   "difficulty": "medium",
+   "group": "Household",
+   "basis": "savingsahead.com (stand mixer guide)"
+  },
+  {
+   "id": "v3-vacuum-cleaner",
+   "name": "Vacuum Cleaner",
+   "image": "v3_gen_vacuum_cleaner",
+   "price": 250,
+   "difficulty": "medium",
+   "group": "Household",
+   "basis": "latestcost.com avg / factsyourself.com $265"
+  },
+  {
+   "id": "v3-robot-vacuum",
+   "name": "Robot Vacuum",
+   "image": "v3_gen_robot_vacuum",
+   "price": 450,
+   "difficulty": "medium",
+   "group": "Household",
+   "basis": "factsyourself.com median"
+  },
+  {
+   "id": "v3-space-heater",
+   "name": "Space Heater",
+   "image": "v3_gen_space_heater",
+   "price": 82,
+   "difficulty": "easy",
+   "group": "Household",
+   "basis": "factsyourself.com median"
+  },
+  {
+   "id": "v3-box-fan",
+   "name": "Box Fan",
+   "image": "v3_gen_box_fan",
+   "price": 23.86,
+   "difficulty": "easy",
+   "group": "Household",
+   "basis": "walmart.com (20 in.)"
+  },
+  {
+   "id": "v3-window-ac-unit",
+   "name": "Window AC Unit",
+   "image": "v3_gen_window_ac_unit",
+   "price": 375,
+   "difficulty": "medium",
+   "group": "Household",
+   "basis": "factsyourself.com median"
+  },
+  {
+   "id": "v3-dehumidifier",
+   "name": "Dehumidifier",
+   "image": "v3_gen_dehumidifier",
+   "price": 215,
+   "difficulty": "medium",
+   "group": "Household",
+   "basis": "factsyourself.com median"
+  },
+  {
+   "id": "v3-refrigerator",
+   "name": "Refrigerator",
+   "image": "v3_gen_refrigerator",
+   "price": 1299,
+   "difficulty": "medium",
+   "group": "Household",
+   "basis": "factsyourself.com median"
+  },
+  {
+   "id": "v3-washing-machine",
+   "name": "Washing Machine",
+   "image": "v3_gen_washing_machine",
+   "price": 824,
+   "difficulty": "medium",
+   "group": "Household",
+   "basis": "factsyourself.com median"
+  },
+  {
+   "id": "v3-clothes-dryer",
+   "name": "Clothes Dryer",
+   "image": "v3_gen_clothes_dryer",
+   "price": 850,
+   "difficulty": "medium",
+   "group": "Household",
+   "basis": "factsyourself.com median"
+  },
+  {
+   "id": "v3-dishwasher",
+   "name": "Dishwasher",
+   "image": "v3_gen_dishwasher",
+   "price": 850,
+   "difficulty": "medium",
+   "group": "Household",
+   "basis": "factsyourself.com median"
+  },
+  {
+   "id": "v3-gas-stove",
+   "name": "Gas Stove",
+   "image": "v3_gen_gas_stove",
+   "price": 854,
+   "difficulty": "medium",
+   "group": "Household",
+   "basis": "factsyourself.com median (ranges)"
+  },
+  {
+   "id": "v3-chest-freezer",
+   "name": "Chest Freezer",
+   "image": "v3_gen_chest_freezer",
+   "price": 300,
+   "difficulty": "medium",
+   "group": "Household",
+   "basis": "factsyourself.com freezers $505-806 incl. uprights"
+  },
+  {
+   "id": "v3-water-heater",
+   "name": "Water Heater",
+   "image": "v3_gen_water_heater",
+   "price": 1349,
+   "difficulty": "medium",
+   "group": "Household",
+   "basis": "angi.com 2026 (installed)"
+  },
+  {
+   "id": "v3-queen-mattress",
+   "name": "Queen Mattress",
+   "image": "v3_gen_queen_mattress",
+   "price": 1537,
+   "difficulty": "medium",
+   "group": "Household",
+   "basis": "naplab.com"
+  },
+  {
+   "id": "v3-sofa",
+   "name": "Sofa",
+   "image": "v3_gen_sofa",
+   "price": 1599,
+   "difficulty": "medium",
+   "group": "Household",
+   "basis": "factsyourself.com median"
+  },
+  {
+   "id": "v3-recliner",
+   "name": "Recliner",
+   "image": "v3_gen_recliner",
+   "price": 800,
+   "difficulty": "medium",
+   "group": "Household",
+   "basis": "latestcost.com 2026 ($800-1,200)"
+  },
+  {
+   "id": "v3-dining-table",
+   "name": "Dining Table",
+   "image": "v3_gen_dining_table",
+   "price": 700,
+   "difficulty": "medium",
+   "group": "Household",
+   "basis": "meltflexai.com 2026 ($500-2,000)"
+  },
+  {
+   "id": "v3-office-chair",
+   "name": "Office Chair",
+   "image": "v3_chair",
+   "price": 460,
+   "difficulty": "medium",
+   "group": "Household",
+   "basis": "factsyourself.com median"
+  },
+  {
+   "id": "v3-bookshelf",
+   "name": "Bookshelf",
+   "image": "v3_gen_bookshelf",
+   "price": 37.67,
+   "difficulty": "easy",
+   "group": "Household",
+   "basis": "walmart.com (5-shelf)"
+  },
+  {
+   "id": "v3-lamp",
+   "name": "Lamp",
+   "image": "v3_gen_lamp",
+   "price": 17,
+   "difficulty": "easy",
+   "group": "Household",
+   "basis": "walmart.com (table lamp 2-pack $33.99)"
+  },
+  {
+   "id": "v3-area-rug-8x10",
+   "name": "Area Rug (8x10)",
+   "image": "v3_gen_area_rug_8x10",
+   "price": 400,
+   "difficulty": "medium",
+   "group": "Household",
+   "basis": "meltflexai.com 2026 ($400-1,500)"
+  },
+  {
+   "id": "v3-wall-clock",
+   "name": "Wall Clock",
+   "image": "v3_mantelpiece_clock",
+   "price": 20,
+   "difficulty": "easy",
+   "group": "Household",
+   "basis": "retail range, no listing found"
+  },
+  {
+   "id": "v3-mirror",
+   "name": "Mirror",
+   "image": "v3_mirror",
+   "price": 8.37,
+   "difficulty": "easy",
+   "group": "Household",
+   "basis": "walmart.com (full-length)"
+  },
+  {
+   "id": "v3-frying-pan",
+   "name": "Frying Pan",
+   "image": "v3_gen_frying_pan",
+   "price": 35,
+   "difficulty": "easy",
+   "group": "Household",
+   "basis": "seriouseats.com 2026 ($30-50)"
+  },
+  {
+   "id": "v3-cast-iron-skillet",
+   "name": "Cast Iron Skillet",
+   "image": "v3_gen_cast_iron_skillet",
+   "price": 32,
+   "difficulty": "easy",
+   "group": "Household",
+   "basis": "homedepot.com (12 in.)"
+  },
+  {
+   "id": "v3-knife-set",
+   "name": "Knife Set",
+   "image": "v3_kitchen_knife",
+   "price": 100,
+   "difficulty": "medium",
+   "group": "Household",
+   "basis": "foodandwine.com 2026 (midrange $80-120)"
+  },
+  {
+   "id": "v3-dinnerware-set",
+   "name": "Dinnerware Set",
+   "image": "v3_gen_dinnerware_set",
+   "price": 48,
+   "difficulty": "easy",
+   "group": "Household",
+   "basis": "starterpacks.fyi 2026 (16 pc)"
+  },
+  {
+   "id": "v3-coffee-mug",
+   "name": "Coffee Mug",
+   "image": "v3_hot_beverage",
+   "price": 12,
+   "difficulty": "easy",
+   "group": "Household",
+   "basis": "retail range $10-20"
+  },
+  {
+   "id": "v3-water-bottle",
+   "name": "Water Bottle",
+   "image": "v3_gen_water_bottle",
+   "price": 30,
+   "difficulty": "easy",
+   "group": "Household",
+   "basis": "retail range $23-35 (insulated)"
+  },
+  {
+   "id": "v3-lunch-box",
+   "name": "Lunch Box",
+   "image": "v3_bento_box",
+   "price": 25,
+   "difficulty": "easy",
+   "group": "Household",
+   "basis": "retail range $20-60"
+  },
+  {
+   "id": "v3-christmas-tree",
+   "name": "Christmas Tree",
+   "image": "v3_christmas_tree",
+   "price": 90,
+   "difficulty": "easy",
+   "group": "Household",
+   "basis": "homepayback.com 2026 ($80-100)"
+  },
+  {
+   "id": "v3-hot-tub",
+   "name": "Hot Tub",
+   "image": "v3_gen_hot_tub",
+   "price": 6000,
+   "difficulty": "medium",
+   "group": "Household",
+   "basis": "angi.com 2026 (installed)"
+  },
+  {
+   "id": "v3-grill",
+   "name": "Grill",
+   "image": "v3_gen_grill",
+   "price": 649,
+   "difficulty": "medium",
+   "group": "Household",
+   "basis": "factsyourself.com median (gas)"
+  },
+  {
+   "id": "v3-patio-set",
+   "name": "Patio Set",
+   "image": "v3_gen_patio_set",
+   "price": 300,
+   "difficulty": "medium",
+   "group": "Household",
+   "basis": "thisoldhouse.com 2026 ($250-400)"
+  },
+  {
+   "id": "v3-flagship-smartphone",
+   "name": "Flagship Smartphone",
+   "image": "v3_gen_flagship_smartphone",
+   "price": 1000,
+   "difficulty": "medium",
+   "group": "Tech",
+   "basis": "factsyourself.com $1,100 / apple.com from $899"
+  },
+  {
+   "id": "v3-budget-smartphone",
+   "name": "Budget Smartphone",
+   "image": "v3_mobile_phone",
+   "price": 200,
+   "difficulty": "medium",
+   "group": "Tech",
+   "basis": "qed-uk.com 2026 ($200-250 value)"
+  },
+  {
+   "id": "v3-tablet",
+   "name": "Tablet",
+   "image": "v3_gen_tablet",
+   "price": 450,
+   "difficulty": "medium",
+   "group": "Tech",
+   "basis": "factsyourself.com (Android $289, iPad $774)"
+  },
+  {
+   "id": "v3-laptop",
+   "name": "Laptop",
+   "image": "v3_laptop",
+   "price": 800,
+   "difficulty": "medium",
+   "group": "Tech",
+   "basis": "radarofproducts.com Nov 2026 median $776"
+  },
+  {
+   "id": "v3-gaming-pc",
+   "name": "Gaming PC",
+   "image": "v3_gen_gaming_pc",
+   "price": 1800,
+   "difficulty": "medium",
+   "group": "Tech",
+   "basis": "factsyourself.com median $1,850"
+  },
+  {
+   "id": "v3-gaming-console",
+   "name": "Gaming Console",
+   "image": "v3_gen_gaming_console",
+   "price": 550,
+   "difficulty": "medium",
+   "group": "Tech",
+   "basis": "factsyourself.com $500; console list $499-649"
+  },
+  {
+   "id": "v3-handheld-console",
+   "name": "Handheld Console",
+   "image": "v3_gen_handheld_console",
+   "price": 450,
+   "difficulty": "medium",
+   "group": "Tech",
+   "basis": "factsyourself.com; Switch 2 $499"
+  },
+  {
+   "id": "v3-video-game",
+   "name": "Video Game",
+   "image": "v3_gen_video_game",
+   "price": 70,
+   "difficulty": "easy",
+   "group": "Tech",
+   "basis": "retail 2026 ($70-80)"
+  },
+  {
+   "id": "v3-smartwatch",
+   "name": "Smartwatch",
+   "image": "v3_gen_smartwatch",
+   "price": 400,
+   "difficulty": "medium",
+   "group": "Tech",
+   "basis": "factsyourself.com $370; apple.com $399"
+  },
+  {
+   "id": "v3-fitness-tracker",
+   "name": "Fitness Tracker",
+   "image": "v3_gen_fitness_tracker",
+   "price": 150,
+   "difficulty": "medium",
+   "group": "Tech",
+   "basis": "factsyourself.com (middle half $150-349)"
+  },
+  {
+   "id": "v3-wireless-earbuds",
+   "name": "Wireless Earbuds",
+   "image": "v3_gen_wireless_earbuds",
+   "price": 100,
+   "difficulty": "medium",
+   "group": "Tech",
+   "basis": "factsyourself.com median $95"
+  },
+  {
+   "id": "v3-noise-cancel-headset",
+   "name": "Noise-Cancel Headset",
+   "image": "v3_headphone",
+   "price": 350,
+   "difficulty": "medium",
+   "group": "Tech",
+   "basis": "theverge.com (XM6 $458 list, $348 sale)"
+  },
+  {
+   "id": "v3-65-inch-tv",
+   "name": "65-inch TV",
+   "image": "v3_television",
+   "price": 800,
+   "difficulty": "medium",
+   "group": "Tech",
+   "basis": "savingsahead.com"
+  },
+  {
+   "id": "v3-soundbar",
+   "name": "Soundbar",
+   "image": "v3_gen_soundbar",
+   "price": 250,
+   "difficulty": "medium",
+   "group": "Tech",
+   "basis": "factsyourself.com middle half $404-949 (premium-skewed)"
+  },
+  {
+   "id": "v3-bluetooth-speaker",
+   "name": "Bluetooth Speaker",
+   "image": "v3_speaker_high_volume",
+   "price": 130,
+   "difficulty": "medium",
+   "group": "Tech",
+   "basis": "factsyourself.com (middle half $87-300)"
+  },
+  {
+   "id": "v3-smart-speaker",
+   "name": "Smart Speaker",
+   "image": "v3_gen_smart_speaker",
+   "price": 50,
+   "difficulty": "easy",
+   "group": "Tech",
+   "basis": "amazon.com list (small smart speaker)"
+  },
+  {
+   "id": "v3-streaming-stick",
+   "name": "Streaming Stick",
+   "image": "v3_gen_streaming_stick",
+   "price": 30,
+   "difficulty": "easy",
+   "group": "Tech",
+   "basis": "amazon.com bestsellers"
+  },
+  {
+   "id": "v3-computer-monitor",
+   "name": "Computer Monitor",
+   "image": "v3_desktop_computer",
+   "price": 200,
+   "difficulty": "medium",
+   "group": "Tech",
+   "basis": "factsyourself.com median (office)"
+  },
+  {
+   "id": "v3-webcam",
+   "name": "Webcam",
+   "image": "v3_gen_webcam",
+   "price": 70,
+   "difficulty": "easy",
+   "group": "Tech",
+   "basis": "plugpcs.com index skews high ($200)"
+  },
+  {
+   "id": "v3-computer-mouse",
+   "name": "Computer Mouse",
+   "image": "v3_computer_mouse",
+   "price": 20,
+   "difficulty": "easy",
+   "group": "Tech",
+   "basis": "savingsahead.com"
+  },
+  {
+   "id": "v3-keyboard",
+   "name": "Keyboard",
+   "image": "v3_keyboard",
+   "price": 30,
+   "difficulty": "easy",
+   "group": "Tech",
+   "basis": "savingsahead.com"
+  },
+  {
+   "id": "v3-gaming-headset",
+   "name": "Gaming Headset",
+   "image": "v3_gen_gaming_headset",
+   "price": 150,
+   "difficulty": "medium",
+   "group": "Tech",
+   "basis": "factsyourself.com (median $179)"
+  },
+  {
+   "id": "v3-gaming-chair",
+   "name": "Gaming Chair",
+   "image": "v3_gen_gaming_chair",
+   "price": 200,
+   "difficulty": "medium",
+   "group": "Tech",
+   "basis": "basketprice.com deals ~$130; list higher"
+  },
+  {
+   "id": "v3-phone-charger",
+   "name": "Phone Charger",
+   "image": "v3_gen_phone_charger",
+   "price": 20,
+   "difficulty": "easy",
+   "group": "Tech",
+   "basis": "savingsahead.com"
+  },
+  {
+   "id": "v3-phone-case",
+   "name": "Phone Case",
+   "image": "v3_gen_phone_case",
+   "price": 35,
+   "difficulty": "easy",
+   "group": "Tech",
+   "basis": "savingsahead.com ($45)"
+  },
+  {
+   "id": "v3-power-bank",
+   "name": "Power Bank",
+   "image": "v3_gen_power_bank",
+   "price": 50,
+   "difficulty": "easy",
+   "group": "Tech",
+   "basis": "savingsahead.com"
+  },
+  {
+   "id": "v3-usb-flash-drive",
+   "name": "USB Flash Drive",
+   "image": "v3_gen_usb_flash_drive",
+   "price": 15,
+   "difficulty": "easy",
+   "group": "Tech",
+   "basis": "blablaprice.com (avg skews to big capacity)"
+  },
+  {
+   "id": "v3-external-hard-drive",
+   "name": "External Hard Drive",
+   "image": "v3_gen_external_hard_drive",
+   "price": 80,
+   "difficulty": "easy",
+   "group": "Tech",
+   "basis": "blablaprice.com 2TB avg $148 (incl. SSDs)"
+  },
+  {
+   "id": "v3-printer",
+   "name": "Printer",
+   "image": "v3_printer",
+   "price": 100,
+   "difficulty": "medium",
+   "group": "Tech",
+   "basis": "castleink.com 2026 ($60-150)"
+  },
+  {
+   "id": "v3-router",
+   "name": "Router",
+   "image": "v3_gen_router",
+   "price": 150,
+   "difficulty": "medium",
+   "group": "Tech",
+   "basis": "factsyourself.com mesh-skewed $300"
+  },
+  {
+   "id": "v3-video-doorbell",
+   "name": "Video Doorbell",
+   "image": "v3_gen_video_doorbell",
+   "price": 125,
+   "difficulty": "medium",
+   "group": "Tech",
+   "basis": "factsyourself.com median"
+  },
+  {
+   "id": "v3-security-camera",
+   "name": "Security Camera",
+   "image": "v3_gen_security_camera",
+   "price": 100,
+   "difficulty": "medium",
+   "group": "Tech",
+   "basis": "factsyourself.com median"
+  },
+  {
+   "id": "v3-drone",
+   "name": "Drone",
+   "image": "v3_gen_drone",
+   "price": 350,
+   "difficulty": "medium",
+   "group": "Tech",
+   "basis": "factsyourself.com median"
+  },
+  {
+   "id": "v3-action-camera",
+   "name": "Action Camera",
+   "image": "v3_gen_action_camera",
+   "price": 350,
+   "difficulty": "medium",
+   "group": "Tech",
+   "basis": "factsyourself.com median $335"
+  },
+  {
+   "id": "v3-dslr-camera",
+   "name": "DSLR Camera",
+   "image": "v3_camera",
+   "price": 1200,
+   "difficulty": "medium",
+   "group": "Tech",
+   "basis": "factsyourself.com mirrorless $1,599 (no DSLR figure)"
+  },
+  {
+   "id": "v3-instant-camera",
+   "name": "Instant Camera",
+   "image": "v3_camera_with_flash",
+   "price": 100,
+   "difficulty": "medium",
+   "group": "Tech",
+   "basis": "factsyourself.com (middle half $109-219)"
+  },
+  {
+   "id": "v3-e-reader",
+   "name": "E-Reader",
+   "image": "v3_gen_e_reader",
+   "price": 200,
+   "difficulty": "medium",
+   "group": "Tech",
+   "basis": "aboutamazon.com (Paperwhite $199.99)"
+  },
+  {
+   "id": "v3-vr-headset",
+   "name": "VR Headset",
+   "image": "v3_gen_vr_headset",
+   "price": 500,
+   "difficulty": "medium",
+   "group": "Tech",
+   "basis": "meta.com (Quest 3 $599.99; 3S lower)"
+  },
+  {
+   "id": "v3-graphing-calculator",
+   "name": "Graphing Calculator",
+   "image": "v3_gen_graphing_calculator",
+   "price": 92,
+   "difficulty": "easy",
+   "group": "Tech",
+   "basis": "walmart.com"
+  },
+  {
+   "id": "v3-electric-toothbrush",
+   "name": "Electric Toothbrush",
+   "image": "v3_gen_electric_toothbrush",
+   "price": 75,
+   "difficulty": "easy",
+   "group": "Tech",
+   "basis": "factsyourself.com median"
+  },
+  {
+   "id": "v3-hair-dryer",
+   "name": "Hair Dryer",
+   "image": "v3_gen_hair_dryer",
+   "price": 60,
+   "difficulty": "easy",
+   "group": "Tech",
+   "basis": "factsyourself.com middle half $52-227"
+  },
+  {
+   "id": "v3-projector",
+   "name": "Projector",
+   "image": "v3_film_projector",
+   "price": 550,
+   "difficulty": "medium",
+   "group": "Tech",
+   "basis": "factsyourself.com median (portable)"
+  },
+  {
+   "id": "v3-smart-thermostat",
+   "name": "Smart Thermostat",
+   "image": "v3_gen_smart_thermostat",
+   "price": 170,
+   "difficulty": "medium",
+   "group": "Tech",
+   "basis": "factsyourself.com median"
+  },
+  {
+   "id": "v3-walkie-talkies",
+   "name": "Walkie-Talkies",
+   "image": "v3_gen_walkie_talkies",
+   "price": 89.99,
+   "difficulty": "easy",
+   "group": "Tech",
+   "basis": "walmart.com (2-pack)"
+  },
+  {
+   "id": "v3-3d-printer",
+   "name": "3D Printer",
+   "image": "v3_gen_3d_printer",
+   "price": 550,
+   "difficulty": "medium",
+   "group": "Tech",
+   "basis": "desktop 3D printer median $549 (search)"
+  },
+  {
+   "id": "v3-plain-t-shirt",
+   "name": "Plain T-Shirt",
+   "image": "v3_t_shirt",
+   "price": 8,
+   "difficulty": "easy",
+   "group": "Clothing",
+   "basis": "walmart.com ($7.49-8.16)"
+  },
+  {
+   "id": "v3-pair-of-jeans",
+   "name": "Pair of Jeans",
+   "image": "v3_jeans",
+   "price": 60,
+   "difficulty": "easy",
+   "group": "Clothing",
+   "basis": "factsyourself.com median"
+  },
+  {
+   "id": "v3-hoodie",
+   "name": "Hoodie",
+   "image": "v3_gen_hoodie",
+   "price": 40,
+   "difficulty": "easy",
+   "group": "Clothing",
+   "basis": "factsyourself.com median (tops & hoodies)"
+  },
+  {
+   "id": "v3-running-shoes",
+   "name": "Running Shoes",
+   "image": "v3_running_shoe",
+   "price": 150,
+   "difficulty": "medium",
+   "group": "Clothing",
+   "basis": "factsyourself.com median"
+  },
+  {
+   "id": "v3-basketball-shoes",
+   "name": "Basketball Shoes",
+   "image": "v3_gen_basketball_shoes",
+   "price": 160,
+   "difficulty": "medium",
+   "group": "Clothing",
+   "basis": "factsyourself.com shoes ($150-158)"
+  },
+  {
+   "id": "v3-flip-flops",
+   "name": "Flip-Flops",
+   "image": "v3_thong_sandal",
+   "price": 20,
+   "difficulty": "easy",
+   "group": "Clothing",
+   "basis": "retail range $15-25"
+  },
+  {
+   "id": "v3-work-boots",
+   "name": "Work Boots",
+   "image": "v3_hiking_boot",
+   "price": 160,
+   "difficulty": "medium",
+   "group": "Clothing",
+   "basis": "retail range $150-350"
+  },
+  {
+   "id": "v3-winter-coat",
+   "name": "Winter Coat",
+   "image": "v3_coat",
+   "price": 200,
+   "difficulty": "medium",
+   "group": "Clothing",
+   "basis": "retail range $100-425"
+  },
+  {
+   "id": "v3-rain-jacket",
+   "name": "Rain Jacket",
+   "image": "v3_gen_rain_jacket",
+   "price": 100,
+   "difficulty": "medium",
+   "group": "Clothing",
+   "basis": "retail range from ~$100"
+  },
+  {
+   "id": "v3-baseball-cap",
+   "name": "Baseball Cap",
+   "image": "v3_billed_cap",
+   "price": 25,
+   "difficulty": "easy",
+   "group": "Clothing",
+   "basis": "globalprice.info ($20-30)"
+  },
+  {
+   "id": "v3-beanie",
+   "name": "Beanie",
+   "image": "v3_gen_beanie",
+   "price": 20,
+   "difficulty": "easy",
+   "group": "Clothing",
+   "basis": "carhartt.com"
+  },
+  {
+   "id": "v3-pack-of-socks",
+   "name": "Pack of Socks",
+   "image": "v3_socks",
+   "price": 15,
+   "difficulty": "easy",
+   "group": "Clothing",
+   "basis": "retail range $15-30"
+  },
+  {
+   "id": "v3-leather-belt",
+   "name": "Leather Belt",
+   "image": "v3_gen_leather_belt",
+   "price": 30,
+   "difficulty": "easy",
+   "group": "Clothing",
+   "basis": "retail range $20-40"
+  },
+  {
+   "id": "v3-leather-wallet",
+   "name": "Leather Wallet",
+   "image": "v3_gen_leather_wallet",
+   "price": 40,
+   "difficulty": "easy",
+   "group": "Clothing",
+   "basis": "carhartt.com ($30-45)"
+  },
+  {
+   "id": "v3-sunglasses",
+   "name": "Sunglasses",
+   "image": "v3_sunglasses",
+   "price": 50,
+   "difficulty": "easy",
+   "group": "Clothing",
+   "basis": "retail range $30-50 (polarized)"
+  },
+  {
+   "id": "v3-men-s-suit",
+   "name": "Men's Suit",
+   "image": "v3_gen_men_s_suit",
+   "price": 500,
+   "difficulty": "medium",
+   "group": "Clothing",
+   "basis": "generationtux.com ($500-600)"
+  },
+  {
+   "id": "v3-prom-dress",
+   "name": "Prom Dress",
+   "image": "v3_dress",
+   "price": 450,
+   "difficulty": "medium",
+   "group": "Clothing",
+   "basis": "nathantailors.com 2026 ($450-550)"
+  },
+  {
+   "id": "v3-wedding-dress",
+   "name": "Wedding Dress",
+   "image": "v3_gen_wedding_dress",
+   "price": 2100,
+   "difficulty": "medium",
+   "group": "Clothing",
+   "basis": "theknot.com"
+  },
+  {
+   "id": "v3-tuxedo-rental",
+   "name": "Tuxedo Rental",
+   "image": "v3_gen_tuxedo_rental",
+   "price": 200,
+   "difficulty": "medium",
+   "group": "Clothing",
+   "basis": "hopsa.studio ($150-300)"
+  },
+  {
+   "id": "v3-swimsuit",
+   "name": "Swimsuit",
+   "image": "v3_one_piece_swimsuit",
+   "price": 35,
+   "difficulty": "easy",
+   "group": "Clothing",
+   "basis": "retail range $25-40"
+  },
+  {
+   "id": "v3-backpack",
+   "name": "Backpack",
+   "image": "v3_backpack",
+   "price": 50,
+   "difficulty": "easy",
+   "group": "Clothing",
+   "basis": "factsyourself.com median $194 skews premium"
+  },
+  {
+   "id": "v3-pajama-set",
+   "name": "Pajama Set",
+   "image": "v3_gen_pajama_set",
+   "price": 30,
+   "difficulty": "easy",
+   "group": "Clothing",
+   "basis": "globalprice.info ($20-40)"
+  },
+  {
+   "id": "v3-winter-gloves",
+   "name": "Winter Gloves",
+   "image": "v3_gloves",
+   "price": 10,
+   "difficulty": "easy",
+   "group": "Clothing",
+   "basis": "homedepot.com (from $9.88)"
+  },
+  {
+   "id": "v3-cowboy-boots",
+   "name": "Cowboy Boots",
+   "image": "v3_gen_cowboy_boots",
+   "price": 250,
+   "difficulty": "medium",
+   "group": "Clothing",
+   "basis": "jimsww.com ($150-350)"
+  },
+  {
+   "id": "v3-rain-boots",
+   "name": "Rain Boots",
+   "image": "v3_gen_rain_boots",
+   "price": 55,
+   "difficulty": "easy",
+   "group": "Clothing",
+   "basis": "retail range $40-70"
+  },
+  {
+   "id": "v3-pro-sports-jersey",
+   "name": "Pro Sports Jersey",
+   "image": "v3_gen_pro_sports_jersey",
+   "price": 149.99,
+   "difficulty": "medium",
+   "group": "Clothing",
+   "basis": "nflshop.com (Game jersey)"
+  },
+  {
+   "id": "v3-bathrobe",
+   "name": "Bathrobe",
+   "image": "v3_kimono",
+   "price": 40,
+   "difficulty": "easy",
+   "group": "Clothing",
+   "basis": "retail range $30-50"
+  },
+  {
+   "id": "v3-necktie",
+   "name": "Necktie",
+   "image": "v3_necktie",
+   "price": 35,
+   "difficulty": "easy",
+   "group": "Clothing",
+   "basis": "retail range $20-45"
+  },
+  {
+   "id": "v3-scarf",
+   "name": "Scarf",
+   "image": "v3_scarf",
+   "price": 40,
+   "difficulty": "easy",
+   "group": "Clothing",
+   "basis": "retail range $25-55"
+  },
+  {
+   "id": "v3-halloween-costume",
+   "name": "Halloween Costume",
+   "image": "v3_gen_halloween_costume",
+   "price": 30,
+   "difficulty": "easy",
+   "group": "Clothing",
+   "basis": "retail range $20-40"
+  },
+  {
+   "id": "v3-claw-hammer",
+   "name": "Claw Hammer",
+   "image": "v3_hammer",
+   "price": 15,
+   "difficulty": "easy",
+   "group": "Tools",
+   "basis": "homedepot.com (16 oz, $9.97 sale)"
+  },
+  {
+   "id": "v3-screwdriver-set",
+   "name": "Screwdriver Set",
+   "image": "v3_screwdriver",
+   "price": 25,
+   "difficulty": "easy",
+   "group": "Tools",
+   "basis": "homedepot.com (set + tape $34.97)"
+  },
+  {
+   "id": "v3-cordless-drill",
+   "name": "Cordless Drill",
+   "image": "v3_gen_cordless_drill",
+   "price": 129,
+   "difficulty": "medium",
+   "group": "Tools",
+   "basis": "factsyourself.com median"
+  },
+  {
+   "id": "v3-tape-measure",
+   "name": "Tape Measure",
+   "image": "v3_gen_tape_measure",
+   "price": 15,
+   "difficulty": "easy",
+   "group": "Tools",
+   "basis": "homedepot.com"
+  },
+  {
+   "id": "v3-wrench-set",
+   "name": "Wrench Set",
+   "image": "v3_wrench",
+   "price": 60,
+   "difficulty": "easy",
+   "group": "Tools",
+   "basis": "homedepot.com (11 pc $60)"
+  },
+  {
+   "id": "v3-toolbox",
+   "name": "Toolbox",
+   "image": "v3_toolbox",
+   "price": 40,
+   "difficulty": "easy",
+   "group": "Tools",
+   "basis": "homedepot.com ($35-40)"
+  },
+  {
+   "id": "v3-circular-saw",
+   "name": "Circular Saw",
+   "image": "v3_gen_circular_saw",
+   "price": 150,
+   "difficulty": "medium",
+   "group": "Tools",
+   "basis": "factsyourself.com saws $209 / homedepot.com compact $50"
+  },
+  {
+   "id": "v3-chainsaw",
+   "name": "Chainsaw",
+   "image": "v3_gen_chainsaw",
+   "price": 250,
+   "difficulty": "medium",
+   "group": "Tools",
+   "basis": "homedepot.com gas $149; range to $400"
+  },
+  {
+   "id": "v3-ladder",
+   "name": "Ladder",
+   "image": "v3_ladder",
+   "price": 199,
+   "difficulty": "medium",
+   "group": "Tools",
+   "basis": "homedepot.com (22 ft multi-position)"
+  },
+  {
+   "id": "v3-leaf-blower",
+   "name": "Leaf Blower",
+   "image": "v3_gen_leaf_blower",
+   "price": 150,
+   "difficulty": "medium",
+   "group": "Tools",
+   "basis": "homedepot.com compact $65; range higher"
+  },
+  {
+   "id": "v3-lawn-mower",
+   "name": "Lawn Mower",
+   "image": "v3_gen_lawn_mower",
+   "price": 405,
+   "difficulty": "medium",
+   "group": "Tools",
+   "basis": "lawnlove.com 2026"
+  },
+  {
+   "id": "v3-riding-mower",
+   "name": "Riding Mower",
+   "image": "v3_gen_riding_mower",
+   "price": 3940,
+   "difficulty": "medium",
+   "group": "Tools",
+   "basis": "lawnlove.com 2026"
+  },
+  {
+   "id": "v3-snow-blower",
+   "name": "Snow Blower",
+   "image": "v3_gen_snow_blower",
+   "price": 1400,
+   "difficulty": "medium",
+   "group": "Tools",
+   "basis": "lawnlove.com 2026 (two-stage)"
+  },
+  {
+   "id": "v3-pressure-washer",
+   "name": "Pressure Washer",
+   "image": "v3_gen_pressure_washer",
+   "price": 210,
+   "difficulty": "medium",
+   "group": "Tools",
+   "basis": "adnanpaintingandremodeling.com 2026"
+  },
+  {
+   "id": "v3-generator",
+   "name": "Generator",
+   "image": "v3_gen_generator",
+   "price": 600,
+   "difficulty": "medium",
+   "group": "Tools",
+   "basis": "adnanpaintingandremodeling.com 2026 (portable)"
+  },
+  {
+   "id": "v3-shop-vac",
+   "name": "Shop Vac",
+   "image": "v3_gen_shop_vac",
+   "price": 105,
+   "difficulty": "medium",
+   "group": "Tools",
+   "basis": "gardenandhomereviews.com 2026"
+  },
+  {
+   "id": "v3-garden-hose",
+   "name": "Garden Hose",
+   "image": "v3_gen_garden_hose",
+   "price": 46.98,
+   "difficulty": "easy",
+   "group": "Tools",
+   "basis": "homedepot.com (50 ft)"
+  },
+  {
+   "id": "v3-wheelbarrow",
+   "name": "Wheelbarrow",
+   "image": "v3_gen_wheelbarrow",
+   "price": 90,
+   "difficulty": "easy",
+   "group": "Tools",
+   "basis": "diyvspros.com"
+  },
+  {
+   "id": "v3-shovel",
+   "name": "Shovel",
+   "image": "v3_gen_shovel",
+   "price": 25,
+   "difficulty": "easy",
+   "group": "Tools",
+   "basis": "homedepot.com ($21.91-32.22)"
+  },
+  {
+   "id": "v3-flashlight",
+   "name": "Flashlight",
+   "image": "v3_flashlight",
+   "price": 20,
+   "difficulty": "easy",
+   "group": "Tools",
+   "basis": "retail range $3-20"
+  },
+  {
+   "id": "v3-duct-tape",
+   "name": "Duct Tape",
+   "image": "v3_gen_duct_tape",
+   "price": 8,
+   "difficulty": "easy",
+   "group": "Tools",
+   "basis": "retail range $5-10"
+  },
+  {
+   "id": "v3-gallon-of-paint",
+   "name": "Gallon of Paint",
+   "image": "v3_gen_gallon_of_paint",
+   "price": 35,
+   "difficulty": "easy",
+   "group": "Tools",
+   "basis": "diyvspros.com $25 basic; premium higher"
+  },
+  {
+   "id": "v3-work-gloves",
+   "name": "Work Gloves",
+   "image": "v3_gen_work_gloves",
+   "price": 10,
+   "difficulty": "easy",
+   "group": "Tools",
+   "basis": "retail range $3-15"
+  },
+  {
+   "id": "v3-padlock",
+   "name": "Padlock",
+   "image": "v3_locked",
+   "price": 10,
+   "difficulty": "easy",
+   "group": "Tools",
+   "basis": "retail range $3-10"
+  },
+  {
+   "id": "v3-extension-cord",
+   "name": "Extension Cord",
+   "image": "v3_gen_extension_cord",
+   "price": 20,
+   "difficulty": "easy",
+   "group": "Tools",
+   "basis": "retail range under $50"
+  },
+  {
+   "id": "v3-car-jump-starter",
+   "name": "Car Jump Starter",
+   "image": "v3_gen_car_jump_starter",
+   "price": 129,
+   "difficulty": "medium",
+   "group": "Tools",
+   "basis": "homedepot.com"
+  },
+  {
+   "id": "v3-air-compressor",
+   "name": "Air Compressor",
+   "image": "v3_gen_air_compressor",
+   "price": 130,
+   "difficulty": "medium",
+   "group": "Tools",
+   "basis": "homedepot.com (6 gal, $99-169)"
+  },
+  {
+   "id": "v3-welder",
+   "name": "Welder",
+   "image": "v3_gen_welder",
+   "price": 400,
+   "difficulty": "medium",
+   "group": "Tools",
+   "basis": "metaljointpro.com (beginner MIG $220-600)"
+  },
+  {
+   "id": "v3-workbench",
+   "name": "Workbench",
+   "image": "v3_gen_workbench",
+   "price": 250,
+   "difficulty": "medium",
+   "group": "Tools",
+   "basis": "retail range $100-500"
+  },
+  {
+   "id": "v3-bag-of-charcoal",
+   "name": "Bag of Charcoal",
+   "image": "v3_gen_bag_of_charcoal",
+   "price": 20,
+   "difficulty": "easy",
+   "group": "Tools",
+   "basis": "homedepot.com (16 lb $10-24)"
+  },
+  {
+   "id": "v3-teddy-bear",
+   "name": "Teddy Bear",
+   "image": "v3_teddy_bear",
+   "price": 25,
+   "difficulty": "easy",
+   "group": "Toys & Games",
+   "basis": "buildabear.com ($16-48)"
+  },
+  {
+   "id": "v3-deck-of-cards",
+   "name": "Deck of Cards",
+   "image": "v3_joker",
+   "price": 3.39,
+   "difficulty": "easy",
+   "group": "Toys & Games",
+   "basis": "walmart.com"
+  },
+  {
+   "id": "v3-puzzle-cube",
+   "name": "Puzzle Cube",
+   "image": "v3_gen_puzzle_cube",
+   "price": 9.49,
+   "difficulty": "easy",
+   "group": "Toys & Games",
+   "basis": "amazon.com (original 3x3)"
+  },
+  {
+   "id": "v3-board-game",
+   "name": "Board Game",
+   "image": "v3_game_die",
+   "price": 40,
+   "difficulty": "easy",
+   "group": "Toys & Games",
+   "basis": "zikanalytics.com eBay avg ~$45"
+  },
+  {
+   "id": "v3-jigsaw-puzzle",
+   "name": "Jigsaw Puzzle",
+   "image": "v3_puzzle_piece",
+   "price": 20,
+   "difficulty": "easy",
+   "group": "Toys & Games",
+   "basis": "lego.com puzzles $17.95-22.99"
+  },
+  {
+   "id": "v3-brick-building-set",
+   "name": "Brick Building Set",
+   "image": "v3_gen_brick_building_set",
+   "price": 54,
+   "difficulty": "easy",
+   "group": "Toys & Games",
+   "basis": "basketprice.com avg set Nov 2026"
+  },
+  {
+   "id": "v3-yo-yo",
+   "name": "Yo-Yo",
+   "image": "v3_yo_yo",
+   "price": 4.99,
+   "difficulty": "easy",
+   "group": "Toys & Games",
+   "basis": "target.com"
+  },
+  {
+   "id": "v3-water-gun",
+   "name": "Water Gun",
+   "image": "v3_water_pistol",
+   "price": 9,
+   "difficulty": "easy",
+   "group": "Toys & Games",
+   "basis": "walmart.com"
+  },
+  {
+   "id": "v3-foam-dart-blaster",
+   "name": "Foam Dart Blaster",
+   "image": "v3_gen_foam_dart_blaster",
+   "price": 30,
+   "difficulty": "easy",
+   "group": "Toys & Games",
+   "basis": "hasbro holiday list ($10-45)"
+  },
+  {
+   "id": "v3-remote-control-car",
+   "name": "Remote Control Car",
+   "image": "v3_gen_remote_control_car",
+   "price": 40,
+   "difficulty": "easy",
+   "group": "Toys & Games",
+   "basis": "zikanalytics.com"
+  },
+  {
+   "id": "v3-fashion-doll",
+   "name": "Fashion Doll",
+   "image": "v3_gen_fashion_doll",
+   "price": 15,
+   "difficulty": "easy",
+   "group": "Toys & Games",
+   "basis": "mattel.com basic dolls ($10+)"
+  },
+  {
+   "id": "v3-action-figure",
+   "name": "Action Figure",
+   "image": "v3_gen_action_figure",
+   "price": 20,
+   "difficulty": "easy",
+   "group": "Toys & Games",
+   "basis": "zikanalytics.com avg $38 (collector-skewed)"
+  },
+  {
+   "id": "v3-kite",
+   "name": "Kite",
+   "image": "v3_kite",
+   "price": 15,
+   "difficulty": "easy",
+   "group": "Toys & Games",
+   "basis": "retail range, no listing found"
+  },
+  {
+   "id": "v3-slime-kit",
+   "name": "Slime Kit",
+   "image": "v3_gen_slime_kit",
+   "price": 20,
+   "difficulty": "easy",
+   "group": "Toys & Games",
+   "basis": "nymag.com (from $10)"
+  },
+  {
+   "id": "v3-modeling-dough-set",
+   "name": "Modeling Dough Set",
+   "image": "v3_gen_modeling_dough_set",
+   "price": 15,
+   "difficulty": "easy",
+   "group": "Toys & Games",
+   "basis": "hasbro holiday list ($14.99+)"
+  },
+  {
+   "id": "v3-toy-train-set",
+   "name": "Toy Train Set",
+   "image": "v3_gen_toy_train_set",
+   "price": 112.99,
+   "difficulty": "medium",
+   "group": "Toys & Games",
+   "basis": "target.com"
+  },
+  {
+   "id": "v3-dollhouse",
+   "name": "Dollhouse",
+   "image": "v3_gen_dollhouse",
+   "price": 150,
+   "difficulty": "medium",
+   "group": "Toys & Games",
+   "basis": "mattel.com ($100-200 typical)"
+  },
+  {
+   "id": "v3-kids-bike",
+   "name": "Kids' Bike",
+   "image": "v3_gen_kids_bike",
+   "price": 105,
+   "difficulty": "medium",
+   "group": "Toys & Games",
+   "basis": "metricscart.com Walmart avg"
+  },
+  {
+   "id": "v3-ride-on-toy-car",
+   "name": "Ride-On Toy Car",
+   "image": "v3_gen_ride_on_toy_car",
+   "price": 278,
+   "difficulty": "medium",
+   "group": "Toys & Games",
+   "basis": "walmart.com (12V, reg. price)"
+  },
+  {
+   "id": "v3-trampoline",
+   "name": "Trampoline",
+   "image": "v3_gen_trampoline",
+   "price": 300,
+   "difficulty": "medium",
+   "group": "Toys & Games",
+   "basis": "search avg ~$249; 12-ft models higher"
+  },
+  {
+   "id": "v3-swing-set",
+   "name": "Swing Set",
+   "image": "v3_gen_swing_set",
+   "price": 1000,
+   "difficulty": "medium",
+   "group": "Toys & Games",
+   "basis": "search avg ~$1,000"
+  },
+  {
+   "id": "v3-bounce-house",
+   "name": "Bounce House",
+   "image": "v3_gen_bounce_house",
+   "price": 250,
+   "difficulty": "medium",
+   "group": "Toys & Games",
+   "basis": "search avg ~$250"
+  },
+  {
+   "id": "v3-pack-of-trading-cards",
+   "name": "Pack of Trading Cards",
+   "image": "v3_gen_pack_of_trading_cards",
+   "price": 5,
+   "difficulty": "easy",
+   "group": "Toys & Games",
+   "basis": "pokemoncardlist.net (MSRP $4.99)"
+  },
+  {
+   "id": "v3-chess-set",
+   "name": "Chess Set",
+   "image": "v3_gen_chess_set",
+   "price": 38.95,
+   "difficulty": "easy",
+   "group": "Toys & Games",
+   "basis": "walmart.com (wood)"
+  },
+  {
+   "id": "v3-pinball-machine",
+   "name": "Pinball Machine",
+   "image": "v3_gen_pinball_machine",
+   "price": 7000,
+   "difficulty": "medium",
+   "group": "Toys & Games",
+   "basis": "pinballvauls.com (new Pro $7,000-7,500)"
+  },
+  {
+   "id": "v3-arcade-cabinet",
+   "name": "Arcade Cabinet",
+   "image": "v3_gen_arcade_cabinet",
+   "price": 800,
+   "difficulty": "medium",
+   "group": "Toys & Games",
+   "basis": "fun-space.com (home retro $500-1,000)"
+  },
+  {
+   "id": "v3-ping-pong-table",
+   "name": "Ping Pong Table",
+   "image": "v3_gen_ping_pong_table",
+   "price": 450,
+   "difficulty": "medium",
+   "group": "Toys & Games",
+   "basis": "pickswetrust.com ($430-500)"
+  },
+  {
+   "id": "v3-pool-table",
+   "name": "Pool Table",
+   "image": "v3_pool_8_ball",
+   "price": 3500,
+   "difficulty": "medium",
+   "group": "Toys & Games",
+   "basis": "gameroomwise.com 2026 ($2,400-6,000)"
+  },
+  {
+   "id": "v3-foosball-table",
+   "name": "Foosball Table",
+   "image": "v3_gen_foosball_table",
+   "price": 120,
+   "difficulty": "medium",
+   "group": "Toys & Games",
+   "basis": "walmart.com (48 in.)"
+  },
+  {
+   "id": "v3-air-hockey-table",
+   "name": "Air Hockey Table",
+   "image": "v3_gen_air_hockey_table",
+   "price": 650,
+   "difficulty": "medium",
+   "group": "Toys & Games",
+   "basis": "pickswetrust.com ($650-1,000)"
+  },
+  {
+   "id": "v3-basketball",
+   "name": "Basketball",
+   "image": "v3_basketball",
+   "price": 30,
+   "difficulty": "easy",
+   "group": "Sports & Outdoors",
+   "basis": "reedleys.com ($20-40)"
+  },
+  {
+   "id": "v3-football",
+   "name": "Football",
+   "image": "v3_american_football",
+   "price": 40,
+   "difficulty": "easy",
+   "group": "Sports & Outdoors",
+   "basis": "retail $39.99"
+  },
+  {
+   "id": "v3-soccer-ball",
+   "name": "Soccer Ball",
+   "image": "v3_soccer_ball",
+   "price": 25,
+   "difficulty": "easy",
+   "group": "Sports & Outdoors",
+   "basis": "retail range $15-30"
+  },
+  {
+   "id": "v3-baseball-glove",
+   "name": "Baseball Glove",
+   "image": "v3_gen_baseball_glove",
+   "price": 60,
+   "difficulty": "easy",
+   "group": "Sports & Outdoors",
+   "basis": "latestcost.com"
+  },
+  {
+   "id": "v3-baseball-bat",
+   "name": "Baseball Bat",
+   "image": "v3_gen_baseball_bat",
+   "price": 160,
+   "difficulty": "medium",
+   "group": "Sports & Outdoors",
+   "basis": "latestcost.com"
+  },
+  {
+   "id": "v3-golf-balls-dozen",
+   "name": "Golf Balls (Dozen)",
+   "image": "v3_gen_golf_balls_dozen",
+   "price": 50,
+   "difficulty": "easy",
+   "group": "Sports & Outdoors",
+   "basis": "ballcaddie.com (premium $58)"
+  },
+  {
+   "id": "v3-golf-driver",
+   "name": "Golf Driver",
+   "image": "v3_gen_golf_driver",
+   "price": 475,
+   "difficulty": "medium",
+   "group": "Sports & Outdoors",
+   "basis": "forgiving.golf Nov 2026 avg"
+  },
+  {
+   "id": "v3-set-of-golf-clubs",
+   "name": "Set of Golf Clubs",
+   "image": "v3_gen_set_of_golf_clubs",
+   "price": 615,
+   "difficulty": "medium",
+   "group": "Sports & Outdoors",
+   "basis": "forgiving.golf Nov 2026 avg complete set"
+  },
+  {
+   "id": "v3-tennis-racket",
+   "name": "Tennis Racket",
+   "image": "v3_tennis",
+   "price": 150,
+   "difficulty": "medium",
+   "group": "Sports & Outdoors",
+   "basis": "reedleys.com ($25-120) / performance higher"
+  },
+  {
+   "id": "v3-skateboard",
+   "name": "Skateboard",
+   "image": "v3_skateboard",
+   "price": 140,
+   "difficulty": "medium",
+   "group": "Sports & Outdoors",
+   "basis": "ska8.com 2026 ($100-180)"
+  },
+  {
+   "id": "v3-scooter",
+   "name": "Scooter",
+   "image": "v3_kick_scooter",
+   "price": 31.97,
+   "difficulty": "easy",
+   "group": "Sports & Outdoors",
+   "basis": "walmart.com (kick scooter)"
+  },
+  {
+   "id": "v3-electric-scooter",
+   "name": "Electric Scooter",
+   "image": "v3_gen_electric_scooter",
+   "price": 500,
+   "difficulty": "medium",
+   "group": "Sports & Outdoors",
+   "basis": "factsyourself.com ($399 commuter, $650 all)"
+  },
+  {
+   "id": "v3-mountain-bike",
+   "name": "Mountain Bike",
+   "image": "v3_gen_mountain_bike",
+   "price": 1500,
+   "difficulty": "medium",
+   "group": "Sports & Outdoors",
+   "basis": "factsyourself.com median"
+  },
+  {
+   "id": "v3-road-bike",
+   "name": "Road Bike",
+   "image": "v3_bicycle",
+   "price": 1700,
+   "difficulty": "medium",
+   "group": "Sports & Outdoors",
+   "basis": "factsyourself.com median $1,727"
+  },
+  {
+   "id": "v3-electric-bike",
+   "name": "Electric Bike",
+   "image": "v3_gen_electric_bike",
+   "price": 2000,
+   "difficulty": "medium",
+   "group": "Sports & Outdoors",
+   "basis": "factsyourself.com median $2,700 (middle half from $1,163)"
+  },
+  {
+   "id": "v3-bike-helmet",
+   "name": "Bike Helmet",
+   "image": "v3_gen_bike_helmet",
+   "price": 60,
+   "difficulty": "easy",
+   "group": "Sports & Outdoors",
+   "basis": "ska8.com ($40-100)"
+  },
+  {
+   "id": "v3-yoga-mat",
+   "name": "Yoga Mat",
+   "image": "v3_gen_yoga_mat",
+   "price": 40,
+   "difficulty": "easy",
+   "group": "Sports & Outdoors",
+   "basis": "outdoorgearlab.com"
+  },
+  {
+   "id": "v3-dumbbells-pair",
+   "name": "Dumbbells (Pair)",
+   "image": "v3_gen_dumbbells_pair",
+   "price": 40,
+   "difficulty": "easy",
+   "group": "Sports & Outdoors",
+   "basis": "outdoorgearlab.com"
+  },
+  {
+   "id": "v3-treadmill",
+   "name": "Treadmill",
+   "image": "v3_gen_treadmill",
+   "price": 800,
+   "difficulty": "medium",
+   "group": "Sports & Outdoors",
+   "basis": "factsyourself.com median $799"
+  },
+  {
+   "id": "v3-exercise-bike",
+   "name": "Exercise Bike",
+   "image": "v3_gen_exercise_bike",
+   "price": 550,
+   "difficulty": "medium",
+   "group": "Sports & Outdoors",
+   "basis": "factsyourself.com median"
+  },
+  {
+   "id": "v3-snowboard",
+   "name": "Snowboard",
+   "image": "v3_snowboarder",
+   "price": 500,
+   "difficulty": "medium",
+   "group": "Sports & Outdoors",
+   "basis": "skiboulder.com ($500-1,000)"
+  },
+  {
+   "id": "v3-skis",
+   "name": "Skis",
+   "image": "v3_skis",
+   "price": 700,
+   "difficulty": "medium",
+   "group": "Sports & Outdoors",
+   "basis": "skiboulder.com (setup $1,100-1,600)"
+  },
+  {
+   "id": "v3-ski-lift-ticket",
+   "name": "Ski Lift Ticket",
+   "image": "v3_gen_ski_lift_ticket",
+   "price": 214,
+   "difficulty": "medium",
+   "group": "Sports & Outdoors",
+   "basis": "skiboulder.com 2026 (major resorts)"
+  },
+  {
+   "id": "v3-surfboard",
+   "name": "Surfboard",
+   "image": "v3_gen_surfboard",
+   "price": 500,
+   "difficulty": "medium",
+   "group": "Sports & Outdoors",
+   "basis": "retail range $300-800"
+  },
+  {
+   "id": "v3-kayak",
+   "name": "Kayak",
+   "image": "v3_gen_kayak",
+   "price": 500,
+   "difficulty": "medium",
+   "group": "Sports & Outdoors",
+   "basis": "paddlerpicks.com ($300-1,000)"
+  },
+  {
+   "id": "v3-canoe",
+   "name": "Canoe",
+   "image": "v3_canoe",
+   "price": 1000,
+   "difficulty": "medium",
+   "group": "Sports & Outdoors",
+   "basis": "retail range $500-1,500"
+  },
+  {
+   "id": "v3-paddleboard",
+   "name": "Paddleboard",
+   "image": "v3_gen_paddleboard",
+   "price": 300,
+   "difficulty": "medium",
+   "group": "Sports & Outdoors",
+   "basis": "funwaterboard.com ($220-340)"
+  },
+  {
+   "id": "v3-tent",
+   "name": "Tent",
+   "image": "v3_camping",
+   "price": 150,
+   "difficulty": "medium",
+   "group": "Sports & Outdoors",
+   "basis": "travelandleisure.com REI ($100-200)"
+  },
+  {
+   "id": "v3-sleeping-bag",
+   "name": "Sleeping Bag",
+   "image": "v3_gen_sleeping_bag",
+   "price": 80,
+   "difficulty": "easy",
+   "group": "Sports & Outdoors",
+   "basis": "REI deals ($45-110)"
+  },
+  {
+   "id": "v3-camping-stove",
+   "name": "Camping Stove",
+   "image": "v3_gen_camping_stove",
+   "price": 60,
+   "difficulty": "easy",
+   "group": "Sports & Outdoors",
+   "basis": "trailandtarp.com ($33-133)"
+  },
+  {
+   "id": "v3-cooler",
+   "name": "Cooler",
+   "image": "v3_gen_cooler",
+   "price": 130,
+   "difficulty": "medium",
+   "group": "Sports & Outdoors",
+   "basis": "factsyourself.com hard coolers $134"
+  },
+  {
+   "id": "v3-hiking-boots",
+   "name": "Hiking Boots",
+   "image": "v3_gen_hiking_boots",
+   "price": 180,
+   "difficulty": "medium",
+   "group": "Sports & Outdoors",
+   "basis": "velo.bargains 2026 ($215 avg)"
+  },
+  {
+   "id": "v3-fishing-rod",
+   "name": "Fishing Rod",
+   "image": "v3_fishing_pole",
+   "price": 80,
+   "difficulty": "easy",
+   "group": "Sports & Outdoors",
+   "basis": "blablaprice.com combo ($65-120)"
+  },
+  {
+   "id": "v3-hunting-rifle",
+   "name": "Hunting Rifle",
+   "image": "v3_gen_hunting_rifle",
+   "price": 500,
+   "difficulty": "medium",
+   "group": "Sports & Outdoors",
+   "basis": "deerhuntertips.com ($400-600)"
+  },
+  {
+   "id": "v3-crossbow",
+   "name": "Crossbow",
+   "image": "v3_gen_crossbow",
+   "price": 550,
+   "difficulty": "medium",
+   "group": "Sports & Outdoors",
+   "basis": "archerytrade.org median $556"
+  },
+  {
+   "id": "v3-compound-bow",
+   "name": "Compound Bow",
+   "image": "v3_gen_compound_bow",
+   "price": 500,
+   "difficulty": "medium",
+   "group": "Sports & Outdoors",
+   "basis": "deerhuntertips.com ($350-600)"
+  },
+  {
+   "id": "v3-hockey-stick",
+   "name": "Hockey Stick",
+   "image": "v3_gen_hockey_stick",
+   "price": 200,
+   "difficulty": "medium",
+   "group": "Sports & Outdoors",
+   "basis": "retail range $65-400"
+  },
+  {
+   "id": "v3-boxing-gloves",
+   "name": "Boxing Gloves",
+   "image": "v3_boxing_glove",
+   "price": 80,
+   "difficulty": "easy",
+   "group": "Sports & Outdoors",
+   "basis": "sportloom.com ($60-120)"
+  },
+  {
+   "id": "v3-monthly-gym-pass",
+   "name": "Monthly Gym Pass",
+   "image": "v3_gen_monthly_gym_pass",
+   "price": 54,
+   "difficulty": "easy",
+   "group": "Sports & Outdoors",
+   "basis": "search 2026 avg $54/month"
+  },
+  {
+   "id": "v3-basketball-hoop",
+   "name": "Basketball Hoop",
+   "image": "v3_gen_basketball_hoop",
+   "price": 500,
+   "difficulty": "medium",
+   "group": "Sports & Outdoors",
+   "basis": "portable ~$300 to in-ground $870-1,100"
+  },
+  {
+   "id": "v3-pickleball-paddle",
+   "name": "Pickleball Paddle",
+   "image": "v3_gen_pickleball_paddle",
+   "price": 100,
+   "difficulty": "medium",
+   "group": "Sports & Outdoors",
+   "basis": "search ($90-150)"
+  },
+  {
+   "id": "v3-bowling-ball",
+   "name": "Bowling Ball",
+   "image": "v3_bowling",
+   "price": 80,
+   "difficulty": "easy",
+   "group": "Sports & Outdoors",
+   "basis": "search ($60-99)"
+  },
+  {
+   "id": "v3-super-bowl-ticket",
+   "name": "Super Bowl Ticket",
+   "image": "v3_gen_super_bowl_ticket",
+   "price": 8300,
+   "difficulty": "medium",
+   "group": "Sports & Outdoors",
+   "basis": "seatpick.com LXI typical resale $8,282"
+  },
+  {
+   "id": "v3-nba-game-ticket",
+   "name": "NBA Game Ticket",
+   "image": "v3_ticket",
+   "price": 63,
+   "difficulty": "easy",
+   "group": "Sports & Outdoors",
+   "basis": "rotowire.com 2026-27 avg cheapest ticket"
+  },
+  {
+   "id": "v3-golf-cart",
+   "name": "Golf Cart",
+   "image": "v3_gen_golf_cart",
+   "price": 10350,
+   "difficulty": "hard",
+   "group": "Sports & Outdoors",
+   "basis": "eacarts.com 2026 (new 4-seat from $10,349)"
+  },
+  {
+   "id": "v3-bag-of-dog-food",
+   "name": "Bag of Dog Food",
+   "image": "v3_gen_bag_of_dog_food",
+   "price": 60,
+   "difficulty": "easy",
+   "group": "Pets",
+   "basis": "petco.com 30 lb $77; store brands lower"
+  },
+  {
+   "id": "v3-cat-litter",
+   "name": "Cat Litter",
+   "image": "v3_gen_cat_litter",
+   "price": 15,
+   "difficulty": "easy",
+   "group": "Pets",
+   "basis": "petco.com ($10-20)"
+  },
+  {
+   "id": "v3-dog-leash",
+   "name": "Dog Leash",
+   "image": "v3_gen_dog_leash",
+   "price": 15,
+   "difficulty": "easy",
+   "group": "Pets",
+   "basis": "petco.com $14.99"
+  },
+  {
+   "id": "v3-dog-bed",
+   "name": "Dog Bed",
+   "image": "v3_gen_dog_bed",
+   "price": 40,
+   "difficulty": "easy",
+   "group": "Pets",
+   "basis": "petsmart.com from $21; range higher"
+  },
+  {
+   "id": "v3-cat-tree",
+   "name": "Cat Tree",
+   "image": "v3_gen_cat_tree",
+   "price": 90,
+   "difficulty": "easy",
+   "group": "Pets",
+   "basis": "petsmart.com ($49-210)"
+  },
+  {
+   "id": "v3-dog-toy",
+   "name": "Dog Toy",
+   "image": "v3_gen_dog_toy",
+   "price": 12,
+   "difficulty": "easy",
+   "group": "Pets",
+   "basis": "chewy.com ($10-15)"
+  },
+  {
+   "id": "v3-fish-tank",
+   "name": "Fish Tank",
+   "image": "v3_gen_fish_tank",
+   "price": 100,
+   "difficulty": "medium",
+   "group": "Pets",
+   "basis": "petco.com 20 gal tank $35 (kit higher)"
+  },
+  {
+   "id": "v3-goldfish",
+   "name": "Goldfish",
+   "image": "v3_gen_goldfish",
+   "price": 5,
+   "difficulty": "easy",
+   "group": "Pets",
+   "basis": "petco.com ($4.79+)"
+  },
+  {
+   "id": "v3-hamster",
+   "name": "Hamster",
+   "image": "v3_hamster",
+   "price": 24,
+   "difficulty": "easy",
+   "group": "Pets",
+   "basis": "thevetdesk.com (PetSmart $23-25)"
+  },
+  {
+   "id": "v3-parakeet",
+   "name": "Parakeet",
+   "image": "v3_parrot",
+   "price": 36,
+   "difficulty": "easy",
+   "group": "Pets",
+   "basis": "petsmart.com $35.99"
+  },
+  {
+   "id": "v3-bearded-dragon",
+   "name": "Bearded Dragon",
+   "image": "v3_gen_bearded_dragon",
+   "price": 60,
+   "difficulty": "easy",
+   "group": "Pets",
+   "basis": "petsmart.com $59.99"
+  },
+  {
+   "id": "v3-purebred-puppy",
+   "name": "Purebred Puppy",
+   "image": "v3_gen_purebred_puppy",
+   "price": 2000,
+   "difficulty": "medium",
+   "group": "Pets",
+   "basis": "costflock.com 2026"
+  },
+  {
+   "id": "v3-rescue-dog-adoption",
+   "name": "Rescue Dog Adoption",
+   "image": "v3_dog_face",
+   "price": 225,
+   "difficulty": "medium",
+   "group": "Pets",
+   "basis": "costflock.com 2026"
+  },
+  {
+   "id": "v3-pet-microchip",
+   "name": "Pet Microchip",
+   "image": "v3_gen_pet_microchip",
+   "price": 45,
+   "difficulty": "easy",
+   "group": "Pets",
+   "basis": "costflock.com 2026"
+  },
+  {
+   "id": "v3-vet-checkup",
+   "name": "Vet Checkup",
+   "image": "v3_gen_vet_checkup",
+   "price": 100,
+   "difficulty": "medium",
+   "group": "Pets",
+   "basis": "petplace.com"
+  },
+  {
+   "id": "v3-dog-grooming",
+   "name": "Dog Grooming",
+   "image": "v3_poodle",
+   "price": 70,
+   "difficulty": "easy",
+   "group": "Pets",
+   "basis": "petplace.com"
+  },
+  {
+   "id": "v3-horse",
+   "name": "Horse",
+   "image": "v3_horse",
+   "price": 3000,
+   "difficulty": "medium",
+   "group": "Pets",
+   "basis": "bridleway.co 2026 ($2,500-4,000)"
+  },
+  {
+   "id": "v3-saddle",
+   "name": "Saddle",
+   "image": "v3_gen_saddle",
+   "price": 1500,
+   "difficulty": "medium",
+   "group": "Pets",
+   "basis": "sportsmonkie.com (new $1,000-2,000)"
+  },
+  {
+   "id": "v3-chicken-coop",
+   "name": "Chicken Coop",
+   "image": "v3_gen_chicken_coop",
+   "price": 300,
+   "difficulty": "medium",
+   "group": "Pets",
+   "basis": "small prefab coops; larger $1,200+"
+  },
+  {
+   "id": "v3-baby-chick",
+   "name": "Baby Chick",
+   "image": "v3_baby_chick",
+   "price": 4.5,
+   "difficulty": "easy",
+   "group": "Pets",
+   "basis": "tractorsupply.com ($3-6 each)"
+  },
+  {
+   "id": "v3-toothpaste",
+   "name": "Toothpaste",
+   "image": "v3_gen_toothpaste",
+   "price": 4.17,
+   "difficulty": "easy",
+   "group": "Health & Beauty",
+   "basis": "walmart.com"
+  },
+  {
+   "id": "v3-toothbrush",
+   "name": "Toothbrush",
+   "image": "v3_toothbrush",
+   "price": 4,
+   "difficulty": "easy",
+   "group": "Health & Beauty",
+   "basis": "Oral-B manual $1.99-10.99 (search)"
+  },
+  {
+   "id": "v3-shampoo",
+   "name": "Shampoo",
+   "image": "v3_gen_shampoo",
+   "price": 10,
+   "difficulty": "easy",
+   "group": "Health & Beauty",
+   "basis": "walmart.com $10.74"
+  },
+  {
+   "id": "v3-deodorant",
+   "name": "Deodorant",
+   "image": "v3_gen_deodorant",
+   "price": 6.96,
+   "difficulty": "easy",
+   "group": "Health & Beauty",
+   "basis": "walmart.com"
+  },
+  {
+   "id": "v3-bar-of-soap",
+   "name": "Bar of Soap",
+   "image": "v3_soap",
+   "price": 1.5,
+   "difficulty": "easy",
+   "group": "Health & Beauty",
+   "basis": "walmart.com multipacks ($7.98)"
+  },
+  {
+   "id": "v3-sunscreen",
+   "name": "Sunscreen",
+   "image": "v3_gen_sunscreen",
+   "price": 8.88,
+   "difficulty": "easy",
+   "group": "Health & Beauty",
+   "basis": "walmart.com"
+  },
+  {
+   "id": "v3-razor-pack",
+   "name": "Razor Pack",
+   "image": "v3_razor",
+   "price": 14,
+   "difficulty": "easy",
+   "group": "Health & Beauty",
+   "basis": "walmart.com ($13.97)"
+  },
+  {
+   "id": "v3-lipstick",
+   "name": "Lipstick",
+   "image": "v3_lipstick",
+   "price": 12,
+   "difficulty": "easy",
+   "group": "Health & Beauty",
+   "basis": "factsyourself.com makeup $13; walmart from $5.34"
+  },
+  {
+   "id": "v3-mascara",
+   "name": "Mascara",
+   "image": "v3_gen_mascara",
+   "price": 12,
+   "difficulty": "easy",
+   "group": "Health & Beauty",
+   "basis": "factsyourself.com makeup $13"
+  },
+  {
+   "id": "v3-perfume",
+   "name": "Perfume",
+   "image": "v3_gen_perfume",
+   "price": 135,
+   "difficulty": "medium",
+   "group": "Health & Beauty",
+   "basis": "factsyourself.com median (women $137)"
+  },
+  {
+   "id": "v3-cologne",
+   "name": "Cologne",
+   "image": "v3_gen_cologne",
+   "price": 135,
+   "difficulty": "medium",
+   "group": "Health & Beauty",
+   "basis": "factsyourself.com median (men $135)"
+  },
+  {
+   "id": "v3-nail-polish",
+   "name": "Nail Polish",
+   "image": "v3_nail_polish",
+   "price": 8.99,
+   "difficulty": "easy",
+   "group": "Health & Beauty",
+   "basis": "walmart.com"
+  },
+  {
+   "id": "v3-bandages-box",
+   "name": "Bandages Box",
+   "image": "v3_adhesive_bandage",
+   "price": 3.29,
+   "difficulty": "easy",
+   "group": "Health & Beauty",
+   "basis": "target.com (30 ct)"
+  },
+  {
+   "id": "v3-pain-relievers",
+   "name": "Pain Relievers",
+   "image": "v3_gen_pain_relievers",
+   "price": 10,
+   "difficulty": "easy",
+   "group": "Health & Beauty",
+   "basis": "walmart.com from $2.08 (small bottle)"
+  },
+  {
+   "id": "v3-vitamins",
+   "name": "Vitamins",
+   "image": "v3_gen_vitamins",
+   "price": 12,
+   "difficulty": "easy",
+   "group": "Health & Beauty",
+   "basis": "walmart.com ($10.99-12.88)"
+  },
+  {
+   "id": "v3-haircut",
+   "name": "Haircut",
+   "image": "v3_barber_pole",
+   "price": 53,
+   "difficulty": "easy",
+   "group": "Health & Beauty",
+   "basis": "yelp.com Nov 2026 avg"
+  },
+  {
+   "id": "v3-manicure",
+   "name": "Manicure",
+   "image": "v3_gen_manicure",
+   "price": 28,
+   "difficulty": "easy",
+   "group": "Health & Beauty",
+   "basis": "salonsrated.com 2026 ($20-35)"
+  },
+  {
+   "id": "v3-massage",
+   "name": "Massage",
+   "image": "v3_person_getting_massage",
+   "price": 100,
+   "difficulty": "medium",
+   "group": "Health & Beauty",
+   "basis": "groupon.com (60 min)"
+  },
+  {
+   "id": "v3-teeth-whitening",
+   "name": "Teeth Whitening",
+   "image": "v3_gen_teeth_whitening",
+   "price": 825,
+   "difficulty": "medium",
+   "group": "Health & Beauty",
+   "basis": "self.inc 2026 (professional)"
+  },
+  {
+   "id": "v3-hearing-aids-pair",
+   "name": "Hearing Aids (Pair)",
+   "image": "v3_ear_with_hearing_aid",
+   "price": 8000,
+   "difficulty": "medium",
+   "group": "Health & Beauty",
+   "basis": "carecostindex.com ($4,000 per ear)"
+  },
+  {
+   "id": "v3-braces",
+   "name": "Braces",
+   "image": "v3_gen_braces",
+   "price": 5500,
+   "difficulty": "medium",
+   "group": "Health & Beauty",
+   "basis": "carecostindex.com"
+  },
+  {
+   "id": "v3-prescription-glasses",
+   "name": "Prescription Glasses",
+   "image": "v3_glasses",
+   "price": 350,
+   "difficulty": "medium",
+   "group": "Health & Beauty",
+   "basis": "glasses.com (avg without insurance)"
+  },
+  {
+   "id": "v3-contact-lenses-year",
+   "name": "Contact Lenses (Year)",
+   "image": "v3_gen_contact_lenses_year",
+   "price": 380,
+   "difficulty": "medium",
+   "group": "Health & Beauty",
+   "basis": "lenspricer.com 2026 (bi-weekly)"
+  },
+  {
+   "id": "v3-wheelchair",
+   "name": "Wheelchair",
+   "image": "v3_manual_wheelchair",
+   "price": 300,
+   "difficulty": "medium",
+   "group": "Health & Beauty",
+   "basis": "walmart.com electric $440; manual lower"
+  },
+  {
+   "id": "v3-ambulance-ride",
+   "name": "Ambulance Ride",
+   "image": "v3_gen_ambulance_ride",
+   "price": 1200,
+   "difficulty": "medium",
+   "group": "Health & Beauty",
+   "basis": "carecostindex.com (uninsured)"
+  },
+  {
+   "id": "v3-tattoo-small",
+   "name": "Tattoo (Small)",
+   "image": "v3_gen_tattoo_small",
+   "price": 180,
+   "difficulty": "medium",
+   "group": "Health & Beauty",
+   "basis": "search 2026"
+  },
+  {
+   "id": "v3-ear-piercing",
+   "name": "Ear Piercing",
+   "image": "v3_gen_ear_piercing",
+   "price": 60,
+   "difficulty": "easy",
+   "group": "Health & Beauty",
+   "basis": "search 2026"
+  },
+  {
+   "id": "v3-hair-straightener",
+   "name": "Hair Straightener",
+   "image": "v3_gen_hair_straightener",
+   "price": 60,
+   "difficulty": "easy",
+   "group": "Health & Beauty",
+   "basis": "factsyourself.com stylers range $52-227"
+  },
+  {
+   "id": "v3-electric-shaver",
+   "name": "Electric Shaver",
+   "image": "v3_gen_electric_shaver",
+   "price": 95,
+   "difficulty": "easy",
+   "group": "Health & Beauty",
+   "basis": "factsyourself.com median"
+  },
+  {
+   "id": "v3-face-moisturizer",
+   "name": "Face Moisturizer",
+   "image": "v3_gen_face_moisturizer",
+   "price": 15,
+   "difficulty": "easy",
+   "group": "Health & Beauty",
+   "basis": "walmart.com $14.97"
+  },
+  {
+   "id": "v3-compact-car",
+   "name": "Compact Car",
+   "image": "v3_automobile",
+   "price": 28030,
+   "difficulty": "hard",
+   "group": "Vehicles",
+   "basis": "kbb.com Oct 2026 ATP"
+  },
+  {
+   "id": "v3-midsize-sedan",
+   "name": "Midsize Sedan",
+   "image": "v3_gen_midsize_sedan",
+   "price": 34150,
+   "difficulty": "hard",
+   "group": "Vehicles",
+   "basis": "kbb.com Oct 2026 ATP"
+  },
+  {
+   "id": "v3-pickup-truck",
+   "name": "Pickup Truck",
+   "image": "v3_pickup_truck",
+   "price": 67912,
+   "difficulty": "hard",
+   "group": "Vehicles",
+   "basis": "kbb.com Oct 2026 ATP (full-size)"
+  },
+  {
+   "id": "v3-minivan",
+   "name": "Minivan",
+   "image": "v3_gen_minivan",
+   "price": 49358,
+   "difficulty": "hard",
+   "group": "Vehicles",
+   "basis": "kbb.com Oct 2026 ATP"
+  },
+  {
+   "id": "v3-suv",
+   "name": "SUV",
+   "image": "v3_sport_utility_vehicle",
+   "price": 46495,
+   "difficulty": "hard",
+   "group": "Vehicles",
+   "basis": "factsyourself.com median"
+  },
+  {
+   "id": "v3-electric-car",
+   "name": "Electric Car",
+   "image": "v3_gen_electric_car",
+   "price": 56220,
+   "difficulty": "hard",
+   "group": "Vehicles",
+   "basis": "kbb.com Oct 2026 EV ATP"
+  },
+  {
+   "id": "v3-sports-car",
+   "name": "Sports Car",
+   "image": "v3_gen_sports_car",
+   "price": 70000,
+   "difficulty": "hard",
+   "group": "Vehicles",
+   "basis": "porsche.com 911 $135,500; Mustang ~$30k"
+  },
+  {
+   "id": "v3-supercar",
+   "name": "Supercar",
+   "image": "v3_gen_supercar",
+   "price": 300000,
+   "difficulty": "hard",
+   "group": "Vehicles",
+   "basis": "caranddriver.com (flagships to $608k)"
+  },
+  {
+   "id": "v3-hypercar",
+   "name": "Hypercar",
+   "image": "v3_gen_hypercar",
+   "price": 4100000,
+   "difficulty": "hard",
+   "group": "Vehicles",
+   "basis": "caranddriver.com (Tourbillon $4.1-4.6M)"
+  },
+  {
+   "id": "v3-muscle-car",
+   "name": "Muscle Car",
+   "image": "v3_gen_muscle_car",
+   "price": 49995,
+   "difficulty": "hard",
+   "group": "Vehicles",
+   "basis": "dodge.com (2026 Charger R/T)"
+  },
+  {
+   "id": "v3-motorcycle",
+   "name": "Motorcycle",
+   "image": "v3_motorcycle",
+   "price": 12000,
+   "difficulty": "hard",
+   "group": "Vehicles",
+   "basis": "ratemysalespro.com ($12-25k)"
+  },
+  {
+   "id": "v3-dirt-bike",
+   "name": "Dirt Bike",
+   "image": "v3_gen_dirt_bike",
+   "price": 10299,
+   "difficulty": "hard",
+   "group": "Vehicles",
+   "basis": "powersports.honda.com (2026 CRF450R incl. destination)"
+  },
+  {
+   "id": "v3-moped",
+   "name": "Moped",
+   "image": "v3_motor_scooter",
+   "price": 3500,
+   "difficulty": "medium",
+   "group": "Vehicles",
+   "basis": "listedsince.com ($3-4k)"
+  },
+  {
+   "id": "v3-atv",
+   "name": "ATV",
+   "image": "v3_gen_atv",
+   "price": 8000,
+   "difficulty": "medium",
+   "group": "Vehicles",
+   "basis": "atv.com 2026 (common models $4,599-10,999)"
+  },
+  {
+   "id": "v3-snowmobile",
+   "name": "Snowmobile",
+   "image": "v3_gen_snowmobile",
+   "price": 15000,
+   "difficulty": "hard",
+   "group": "Vehicles",
+   "basis": "ski-doo.brp.com / polaris.com 2026 MSRPs"
+  },
+  {
+   "id": "v3-jet-ski",
+   "name": "Jet Ski",
+   "image": "v3_gen_jet_ski",
+   "price": 15000,
+   "difficulty": "hard",
+   "group": "Vehicles",
+   "basis": "usmarineconnection.org Q4 2026"
+  },
+  {
+   "id": "v3-speedboat",
+   "name": "Speedboat",
+   "image": "v3_speedboat",
+   "price": 65000,
+   "difficulty": "hard",
+   "group": "Vehicles",
+   "basis": "usmarineconnection.org Q4 2026"
+  },
+  {
+   "id": "v3-pontoon-boat",
+   "name": "Pontoon Boat",
+   "image": "v3_gen_pontoon_boat",
+   "price": 59000,
+   "difficulty": "hard",
+   "group": "Vehicles",
+   "basis": "usmarineconnection.org Q4 2026"
+  },
+  {
+   "id": "v3-sailboat",
+   "name": "Sailboat",
+   "image": "v3_sailboat",
+   "price": 99900,
+   "difficulty": "hard",
+   "group": "Vehicles",
+   "basis": "usmarineconnection.org Q4 2026"
+  },
+  {
+   "id": "v3-fishing-boat",
+   "name": "Fishing Boat",
+   "image": "v3_motor_boat",
+   "price": 48945,
+   "difficulty": "hard",
+   "group": "Vehicles",
+   "basis": "usmarineconnection.org Q4 2026"
+  },
+  {
+   "id": "v3-yacht",
+   "name": "Yacht",
+   "image": "v3_gen_yacht",
+   "price": 5000000,
+   "difficulty": "hard",
+   "group": "Vehicles",
+   "basis": "80-ft yacht $5-10M (search)"
+  },
+  {
+   "id": "v3-luxury-car",
+   "name": "Luxury Car",
+   "image": "v3_gen_luxury_car",
+   "price": 62453,
+   "difficulty": "hard",
+   "group": "Vehicles",
+   "basis": "kbb.com Oct 2026 ATP (luxury car)"
+  },
+  {
+   "id": "v3-rv-motorhome",
+   "name": "RV (Motorhome)",
+   "image": "v3_gen_rv_motorhome",
+   "price": 207756,
+   "difficulty": "hard",
+   "group": "Vehicles",
+   "basis": "jdpowervalues.com Class A avg"
+  },
+  {
+   "id": "v3-camper-trailer",
+   "name": "Camper Trailer",
+   "image": "v3_gen_camper_trailer",
+   "price": 25565,
+   "difficulty": "hard",
+   "group": "Vehicles",
+   "basis": "jdpowervalues.com travel trailer avg"
+  },
+  {
+   "id": "v3-school-bus",
+   "name": "School Bus",
+   "image": "v3_bus",
+   "price": 150000,
+   "difficulty": "hard",
+   "group": "Vehicles",
+   "basis": "modernpublicfleet.com ($148.5-262.5k)"
+  },
+  {
+   "id": "v3-city-bus",
+   "name": "City Bus",
+   "image": "v3_oncoming_bus",
+   "price": 600000,
+   "difficulty": "hard",
+   "group": "Vehicles",
+   "basis": "michigan.gov diesel $356-399k; hybrid $1.07M"
+  },
+  {
+   "id": "v3-semi-truck",
+   "name": "Semi Truck",
+   "image": "v3_articulated_lorry",
+   "price": 170000,
+   "difficulty": "hard",
+   "group": "Vehicles",
+   "basis": "commercialvehicleguide.com ($120-200k)"
+  },
+  {
+   "id": "v3-fire-truck",
+   "name": "Fire Truck",
+   "image": "v3_fire_engine",
+   "price": 1100000,
+   "difficulty": "hard",
+   "group": "Vehicles",
+   "basis": "modernpublicfleet.com"
+  },
+  {
+   "id": "v3-ambulance",
+   "name": "Ambulance",
+   "image": "v3_ambulance",
+   "price": 300000,
+   "difficulty": "hard",
+   "group": "Vehicles",
+   "basis": "frazerbilt.com ($200-450k)"
+  },
+  {
+   "id": "v3-police-car",
+   "name": "Police Car",
+   "image": "v3_police_car",
+   "price": 55000,
+   "difficulty": "hard",
+   "group": "Vehicles",
+   "basis": "modernpublicfleet.com ($45.9-59.3k)"
+  },
+  {
+   "id": "v3-garbage-truck",
+   "name": "Garbage Truck",
+   "image": "v3_gen_garbage_truck",
+   "price": 400000,
+   "difficulty": "hard",
+   "group": "Vehicles",
+   "basis": "cabtoaxle.com 2026 ($280-500k)"
+  },
+  {
+   "id": "v3-tow-truck",
+   "name": "Tow Truck",
+   "image": "v3_gen_tow_truck",
+   "price": 110000,
+   "difficulty": "hard",
+   "group": "Vehicles",
+   "basis": "search ($100-125k light-duty)"
+  },
+  {
+   "id": "v3-limousine",
+   "name": "Limousine",
+   "image": "v3_gen_limousine",
+   "price": 150000,
+   "difficulty": "hard",
+   "group": "Vehicles",
+   "basis": "search ($150-300k), no listing found"
+  },
+  {
+   "id": "v3-forklift",
+   "name": "Forklift",
+   "image": "v3_gen_forklift",
+   "price": 35000,
+   "difficulty": "hard",
+   "group": "Vehicles",
+   "basis": "practicetestgeeks.com ($25-45k)"
+  },
+  {
+   "id": "v3-tractor",
+   "name": "Tractor",
+   "image": "v3_tractor",
+   "price": 60000,
+   "difficulty": "hard",
+   "group": "Vehicles",
+   "basis": "paramountfinancial.com ($12.8k-117k)"
+  },
+  {
+   "id": "v3-bulldozer",
+   "name": "Bulldozer",
+   "image": "v3_gen_bulldozer",
+   "price": 450000,
+   "difficulty": "hard",
+   "group": "Vehicles",
+   "basis": "equipmentpricing.com (D6-class $380-480k)"
+  },
+  {
+   "id": "v3-excavator",
+   "name": "Excavator",
+   "image": "v3_gen_excavator",
+   "price": 260000,
+   "difficulty": "hard",
+   "group": "Vehicles",
+   "basis": "equipmentpricing.com ($220-300k)"
+  },
+  {
+   "id": "v3-small-plane",
+   "name": "Small Plane",
+   "image": "v3_small_airplane",
+   "price": 580000,
+   "difficulty": "hard",
+   "group": "Vehicles",
+   "basis": "pilot-next.com (new Cessna 172S)"
+  },
+  {
+   "id": "v3-private-jet",
+   "name": "Private Jet",
+   "image": "v3_gen_private_jet",
+   "price": 25000000,
+   "difficulty": "hard",
+   "group": "Vehicles",
+   "basis": "thejetfinder.com (light $12-14M, large $78M)"
+  },
+  {
+   "id": "v3-helicopter",
+   "name": "Helicopter",
+   "image": "v3_helicopter",
+   "price": 1500000,
+   "difficulty": "hard",
+   "group": "Vehicles",
+   "basis": "flyrobinson.com (R66 $1.46M)"
+  },
+  {
+   "id": "v3-hot-air-balloon",
+   "name": "Hot Air Balloon",
+   "image": "v3_gen_hot_air_balloon",
+   "price": 65000,
+   "difficulty": "hard",
+   "group": "Vehicles",
+   "basis": "thepricer.org ($49-86k)"
+  },
+  {
+   "id": "v3-airliner",
+   "name": "Airliner",
+   "image": "v3_airplane_departure",
+   "price": 121600000,
+   "difficulty": "hard",
+   "group": "Vehicles",
+   "basis": "Boeing list (737 MAX 8)"
+  },
+  {
+   "id": "v3-subway-car",
+   "name": "Subway Car",
+   "image": "v3_metro",
+   "price": 2700000,
+   "difficulty": "hard",
+   "group": "Vehicles",
+   "basis": "cbcny.org (R211 per car)"
+  },
+  {
+   "id": "v3-train-locomotive",
+   "name": "Train Locomotive",
+   "image": "v3_locomotive",
+   "price": 3500000,
+   "difficulty": "hard",
+   "group": "Vehicles",
+   "basis": "several million per search, no exact figure"
+  },
+  {
+   "id": "v3-used-car",
+   "name": "Used Car",
+   "image": "v3_gen_used_car",
+   "price": 27133,
+   "difficulty": "hard",
+   "group": "Vehicles",
+   "basis": "kbb.com 2026 avg listing"
+  },
+  {
+   "id": "v3-luxury-watch",
+   "name": "Luxury Watch",
+   "image": "v3_gen_luxury_watch",
+   "price": 10050,
+   "difficulty": "hard",
+   "group": "Luxury & Rare",
+   "basis": "rolex.com (Submariner)"
+  },
+  {
+   "id": "v3-diamond-ring-1-ct",
+   "name": "Diamond Ring (1 ct)",
+   "image": "v3_ring",
+   "price": 6000,
+   "difficulty": "medium",
+   "group": "Luxury & Rare",
+   "basis": "rockher.com ($5,200-7,300)"
+  },
+  {
+   "id": "v3-gold-bar-1-kg",
+   "name": "Gold Bar (1 kg)",
+   "image": "v3_gen_gold_bar_1_kg",
+   "price": 113800,
+   "difficulty": "hard",
+   "group": "Luxury & Rare",
+   "basis": "spot $3,539/oz Nov 20 2026 (thegoldrates.com)"
+  },
+  {
+   "id": "v3-cartier-love-bracelet",
+   "name": "Cartier Love Bracelet",
+   "image": "v3_gen_cartier_love_bracelet",
+   "price": 7950,
+   "difficulty": "medium",
+   "group": "Luxury & Rare",
+   "basis": "cartier.com US list price, classic 18K yellow gold LOVE bracelet (read Nov 16 2026, thecaratcut.com)"
+  },
+  {
+   "id": "v3-box-of-chocolates",
+   "name": "Box of Chocolates",
+   "image": "v3_gen_box_of_chocolates",
+   "price": 40,
+   "difficulty": "easy",
+   "group": "Luxury & Rare",
+   "basis": "godiva.com: Assorted Chocolate Gold Gift Box, 19 pc, $40 (Nov 2026)"
+  },
+  {
+   "id": "v3-designer-handbag",
+   "name": "Designer Handbag",
+   "image": "v3_handbag",
+   "price": 3000,
+   "difficulty": "medium",
+   "group": "Luxury & Rare",
+   "basis": "luxecharts.com (EUR 1,950-6,650)"
+  },
+  {
+   "id": "v3-record-handbag",
+   "name": "Record Handbag",
+   "image": "v3_gen_record_handbag",
+   "price": 10100000,
+   "difficulty": "hard",
+   "group": "Luxury & Rare",
+   "basis": "sothebys.com (Paris 2025)"
+  },
+  {
+   "id": "v3-fur-coat",
+   "name": "Fur Coat",
+   "image": "v3_gen_fur_coat",
+   "price": 5760,
+   "difficulty": "medium",
+   "group": "Luxury & Rare",
+   "basis": "casiani.com 2026 (mink median)"
+  },
+  {
+   "id": "v3-record-watch",
+   "name": "Record Watch",
+   "image": "v3_gen_record_watch",
+   "price": 31000000,
+   "difficulty": "hard",
+   "group": "Luxury & Rare",
+   "basis": "limitededitionseurope.com / businessinsider.com (Christie's 2019, CHF 31M)"
+  },
+  {
+   "id": "v3-manhattan-apartment",
+   "name": "Manhattan Apartment",
+   "image": "v3_gen_manhattan_apartment",
+   "price": 2009000,
+   "difficulty": "hard",
+   "group": "Luxury & Rare",
+   "basis": "corcoran.com 3Q 2026 avg sale"
+  },
+  {
+   "id": "v3-private-island",
+   "name": "Private Island",
+   "image": "v3_desert_island",
+   "price": 12700000,
+   "difficulty": "hard",
+   "group": "Luxury & Rare",
+   "basis": "elitetraveler.com (Caribbean avg)"
+  },
+  {
+   "id": "v3-record-wine-bottle",
+   "name": "Record Wine Bottle",
+   "image": "v3_gen_record_wine_bottle",
+   "price": 558000,
+   "difficulty": "hard",
+   "group": "Luxury & Rare",
+   "basis": "guinnessworldrecords.com (Sotheby's 2018)"
+  },
+  {
+   "id": "v3-first-class-flight",
+   "name": "First-Class Flight",
+   "image": "v3_gen_first_class_flight",
+   "price": 8000,
+   "difficulty": "medium",
+   "group": "Luxury & Rare",
+   "basis": "elysiumjet.com ($8-14k one way)"
+  },
+  {
+   "id": "v3-space-flight-seat",
+   "name": "Space Flight Seat",
+   "image": "v3_gen_space_flight_seat",
+   "price": 450000,
+   "difficulty": "hard",
+   "group": "Luxury & Rare",
+   "basis": "mostexpensives.com ($200-300k Blue Origin; others higher)"
+  },
+  {
+   "id": "v3-racehorse",
+   "name": "Racehorse",
+   "image": "v3_horse_racing",
+   "price": 188000,
+   "difficulty": "hard",
+   "group": "Luxury & Rare",
+   "basis": "keeneland.com Sept 2026 yearling avg"
+  },
+  {
+   "id": "v3-record-whisky",
+   "name": "Record Whisky",
+   "image": "v3_gen_record_whisky",
+   "price": 2734254,
+   "difficulty": "hard",
+   "group": "Luxury & Rare",
+   "basis": "guinnessworldrecords.com (Sotheby's 2023)"
+  },
+  {
+   "id": "v3-caviar-1-oz",
+   "name": "Caviar (1 oz)",
+   "image": "v3_gen_caviar_1_oz",
+   "price": 150,
+   "difficulty": "medium",
+   "group": "Luxury & Rare",
+   "basis": "thepricer.org ($160-420/oz premium)"
+  },
+  {
+   "id": "v3-truffle-1-lb",
+   "name": "Truffle (1 lb)",
+   "image": "v3_gen_truffle_1_lb",
+   "price": 4000,
+   "difficulty": "medium",
+   "group": "Luxury & Rare",
+   "basis": "bashtiancaviar.com (white truffle from $3,995)"
+  },
+  {
+   "id": "v3-wagyu-steak-1-lb",
+   "name": "Wagyu Steak (1 lb)",
+   "image": "v3_gen_wagyu_steak_1_lb",
+   "price": 200,
+   "difficulty": "medium",
+   "group": "Luxury & Rare",
+   "basis": "thepricer.org (A5 $180-300/lb)"
+  },
+  {
+   "id": "v3-pearl-necklace",
+   "name": "Pearl Necklace",
+   "image": "v3_gen_pearl_necklace",
+   "price": 1250,
+   "difficulty": "medium",
+   "group": "Luxury & Rare",
+   "basis": "thesouthseapearl.com 2026"
+  },
+  {
+   "id": "v3-gold-chain",
+   "name": "Gold Chain",
+   "image": "v3_chains",
+   "price": 2000,
+   "difficulty": "medium",
+   "group": "Luxury & Rare",
+   "basis": "peterstone.com ($150-2,500)"
+  },
+  {
+   "id": "v3-jet-charter-1-hr",
+   "name": "Jet Charter (1 hr)",
+   "image": "v3_gen_jet_charter_1_hr",
+   "price": 4150,
+   "difficulty": "medium",
+   "group": "Luxury & Rare",
+   "basis": "aircharteradvisors.com (light jet $3,500-4,800/hr)"
+  },
+  {
+   "id": "v3-swimming-pool",
+   "name": "Swimming Pool",
+   "image": "v3_gen_swimming_pool",
+   "price": 65909,
+   "difficulty": "hard",
+   "group": "Luxury & Rare",
+   "basis": "angi.com 2026 (in-ground)"
+  },
+  {
+   "id": "v3-tiny-house",
+   "name": "Tiny House",
+   "image": "v3_house",
+   "price": 45000,
+   "difficulty": "hard",
+   "group": "Luxury & Rare",
+   "basis": "homeadvisor.com"
+  },
+  {
+   "id": "v3-average-us-home",
+   "name": "Average US Home",
+   "image": "v3_house_with_garden",
+   "price": 416700,
+   "difficulty": "hard",
+   "group": "Luxury & Rare",
+   "basis": "nar.realtor Oct 2026 median"
+  },
+  {
+   "id": "v3-ounce-of-platinum",
+   "name": "Ounce of Platinum",
+   "image": "v3_gen_ounce_of_platinum",
+   "price": 1295,
+   "difficulty": "medium",
+   "group": "Luxury & Rare",
+   "basis": "kitco.com spot Nov 20 2026"
+  },
+  {
+   "id": "v3-lab-diamond-1-ct",
+   "name": "Lab Diamond (1 ct)",
+   "image": "v3_gen_lab_diamond",
+   "price": 554,
+   "difficulty": "medium",
+   "group": "Luxury & Rare",
+   "basis": "stonealgo.com Nov 18 2026 avg"
+  },
+  {
+   "id": "v3-ivy-league-tuition",
+   "name": "Ivy League Tuition",
+   "image": "v3_graduation_cap",
+   "price": 62226,
+   "difficulty": "hard",
+   "group": "Luxury & Rare",
+   "basis": "registrar.fas.harvard.edu 2026-27"
+  },
+  {
+   "id": "v3-luxury-cruise",
+   "name": "Luxury Cruise",
+   "image": "v3_gen_luxury_cruise",
+   "price": 28598,
+   "difficulty": "hard",
+   "group": "Luxury & Rare",
+   "basis": "rssc.com (Mediterranean suite fare)"
+  },
+  {
+   "id": "v3-record-coin",
+   "name": "Record Coin",
+   "image": "v3_gen_record_coin",
+   "price": 18900000,
+   "difficulty": "hard",
+   "group": "Collectibles",
+   "basis": "gobankingrates.com (1933 gold coin, 2021)"
+  },
+  {
+   "id": "v3-record-comic-book",
+   "name": "Record Comic Book",
+   "image": "v3_gen_record_comic_book",
+   "price": 9120000,
+   "difficulty": "hard",
+   "group": "Collectibles",
+   "basis": "gobankingrates.com (Superman #1, Nov 2025)"
+  },
+  {
+   "id": "v3-signed-baseball",
+   "name": "Signed Baseball",
+   "image": "v3_baseball",
+   "price": 200,
+   "difficulty": "medium",
+   "group": "Collectibles",
+   "basis": "search ($75-316)"
+  },
+  {
+   "id": "v3-record-jersey",
+   "name": "Record Jersey",
+   "image": "v3_gen_record_jersey",
+   "price": 24120000,
+   "difficulty": "hard",
+   "group": "Collectibles",
+   "basis": "qz.com (Heritage 2024)"
+  },
+  {
+   "id": "v3-vinyl-record",
+   "name": "Vinyl Record",
+   "image": "v3_gen_vinyl_record",
+   "price": 30,
+   "difficulty": "easy",
+   "group": "Collectibles",
+   "basis": "range $5-500; new LP ~$30"
+  },
+  {
+   "id": "v3-gold-coin-1-oz",
+   "name": "Gold Coin (1 oz)",
+   "image": "v3_coin",
+   "price": 3700,
+   "difficulty": "medium",
+   "group": "Collectibles",
+   "basis": "spot $3,539 + dealer premium"
+  },
+  {
+   "id": "v3-silver-dollar-coin",
+   "name": "Silver Dollar Coin",
+   "image": "v3_gen_silver_coin",
+   "price": 55,
+   "difficulty": "easy",
+   "group": "Collectibles",
+   "basis": "spot $41 + premium"
+  },
+  {
+   "id": "v3-record-stamp",
+   "name": "Record Stamp",
+   "image": "v3_gen_record_stamp",
+   "price": 8310000,
+   "difficulty": "hard",
+   "group": "Collectibles",
+   "basis": "gobankingrates.com / mentalfloss.com (Sotheby's 2021)"
+  },
+  {
+   "id": "v3-record-guitar",
+   "name": "Record Guitar",
+   "image": "v3_gen_record_guitar",
+   "price": 6010000,
+   "difficulty": "hard",
+   "group": "Collectibles",
+   "basis": "guinnessworldrecords.com (Julien's 2020)"
+  },
+  {
+   "id": "v3-electric-guitar",
+   "name": "Electric Guitar",
+   "image": "v3_guitar",
+   "price": 400,
+   "difficulty": "medium",
+   "group": "Collectibles",
+   "basis": "latestcost.com ($250 beginner)"
+  },
+  {
+   "id": "v3-acoustic-guitar",
+   "name": "Acoustic Guitar",
+   "image": "v3_gen_acoustic_guitar",
+   "price": 200,
+   "difficulty": "medium",
+   "group": "Collectibles",
+   "basis": "firstinstrumentguide.com ($150-250)"
+  },
+  {
+   "id": "v3-drum-set",
+   "name": "Drum Set",
+   "image": "v3_drum",
+   "price": 800,
+   "difficulty": "medium",
+   "group": "Collectibles",
+   "basis": "latestcost.com"
+  },
+  {
+   "id": "v3-violin",
+   "name": "Violin",
+   "image": "v3_violin",
+   "price": 200,
+   "difficulty": "medium",
+   "group": "Collectibles",
+   "basis": "firstinstrumentguide.com (student outfit)"
+  },
+  {
+   "id": "v3-trumpet",
+   "name": "Trumpet",
+   "image": "v3_trumpet",
+   "price": 600,
+   "difficulty": "medium",
+   "group": "Collectibles",
+   "basis": "thepricer.org ($500-700)"
+  },
+  {
+   "id": "v3-saxophone",
+   "name": "Saxophone",
+   "image": "v3_saxophone",
+   "price": 1200,
+   "difficulty": "medium",
+   "group": "Collectibles",
+   "basis": "search ($700-1,600)"
+  },
+  {
+   "id": "v3-digital-piano",
+   "name": "Digital Piano",
+   "image": "v3_musical_keyboard",
+   "price": 600,
+   "difficulty": "medium",
+   "group": "Collectibles",
+   "basis": "pianopower.org ($400-800)"
+  },
+  {
+   "id": "v3-upright-piano",
+   "name": "Upright Piano",
+   "image": "v3_gen_upright_piano",
+   "price": 7000,
+   "difficulty": "medium",
+   "group": "Collectibles",
+   "basis": "search ($4,400-11,500)"
+  },
+  {
+   "id": "v3-meteorite-small",
+   "name": "Meteorite (Small)",
+   "image": "v3_gen_meteorite_small",
+   "price": 100,
+   "difficulty": "medium",
+   "group": "Collectibles",
+   "basis": "saphia.io ($1-10/g)"
+  },
+  {
+   "id": "v3-record-sword",
+   "name": "Record Sword",
+   "image": "v3_gen_record_sword",
+   "price": 17400000,
+   "difficulty": "hard",
+   "group": "Collectibles",
+   "basis": "bonhams.com / CNN: Tipu Sultan's bedchamber sword sold for GBP 14,080,900 (about $17.4M), Bonhams London, May 23 2023"
+  },
+  {
+   "id": "v3-apple-1-computer",
+   "name": "Apple-1 Computer",
+   "image": "v3_gen_apple_1_computer",
+   "price": 905000,
+   "difficulty": "hard",
+   "group": "Collectibles",
+   "basis": "bonhams.com / Reuters: 1976 Apple-1 sold for $905,000, Bonhams New York, Oct 22 2014"
+  },
+  {
+   "id": "v3-record-video-game",
+   "name": "Record Video Game",
+   "image": "v3_gen_record_video_game",
+   "price": 1560000,
+   "difficulty": "hard",
+   "group": "Collectibles",
+   "basis": "ha.com (Heritage 2021, sealed N64 game)"
+  },
+  {
+   "id": "v3-rare-trading-card",
+   "name": "Rare Trading Card",
+   "image": "v3_gen_rare_trading_card",
+   "price": 32940,
+   "difficulty": "hard",
+   "group": "Collectibles",
+   "basis": "gradevalue.com (PSA 10 1999 holo)"
+  },
+  {
+   "id": "v3-10-carat-diamond",
+   "name": "10-Carat Diamond",
+   "image": "v3_gen_10_carat_diamond",
+   "price": 408110,
+   "difficulty": "hard",
+   "group": "Collectibles",
+   "basis": "stonealgo.com Nov 2026 avg"
+  },
+  {
+   "id": "v3-t-rex-skeleton",
+   "name": "T. rex Skeleton",
+   "image": "v3_gen_t_rex_skeleton",
+   "price": 50100000,
+   "difficulty": "hard",
+   "group": "Collectibles",
+   "basis": "apnews.com: T. rex 'Gus' sold for $50.1M, Sotheby's New York, Jul 14 2026"
+  },
+  {
+   "id": "v3-banksy-print",
+   "name": "Banksy Print",
+   "image": "v3_gen_banksy_print",
+   "price": 50000,
+   "difficulty": "hard",
+   "group": "Collectibles",
+   "basis": "morerare.com (GBP 1k-190k)"
+  },
+  {
+   "id": "v3-record-picasso",
+   "name": "Record Picasso",
+   "image": "v3_gen_record_picasso",
+   "price": 179365000,
+   "difficulty": "hard",
+   "group": "Collectibles",
+   "basis": "guinnessworldrecords.com / reuters.com (Christie's 2015)"
+  },
+  {
+   "id": "v3-record-sneakers",
+   "name": "Record Sneakers",
+   "image": "v3_gen_record_sneakers",
+   "price": 2200000,
+   "difficulty": "hard",
+   "group": "Collectibles",
+   "basis": "Sotheby's 2023 sale of game-worn sneakers (news reports)"
+  },
+  {
+   "id": "v3-classic-car",
+   "name": "Classic Car",
+   "image": "v3_gen_classic_car",
+   "price": 25421,
+   "difficulty": "hard",
+   "group": "Collectibles",
+   "basis": "hagerty.com May 2026 avg sale"
+  },
+  {
+   "id": "v3-megalodon-tooth",
+   "name": "Megalodon Tooth",
+   "image": "v3_gen_megalodon_tooth",
+   "price": 300,
+   "difficulty": "medium",
+   "group": "Collectibles",
+   "basis": "fossilera.com buyers guide: 5 to 5.5 inch commercial-grade megalodon tooth $200-400"
+  },
+  {
+   "id": "v3-vinyl-toy-figure",
+   "name": "Vinyl Toy Figure",
+   "image": "v3_gen_vinyl_toy_figure",
+   "price": 15,
+   "difficulty": "easy",
+   "group": "Collectibles",
+   "basis": "range $6-20"
+  },
+  {
+   "id": "v3-humvee",
+   "name": "Humvee",
+   "image": "v3_gen_humvee",
+   "price": 186000,
+   "difficulty": "hard",
+   "group": "Military",
+   "basis": "militarymachine.com (up-armored)"
+  },
+  {
+   "id": "v3-m4-rifle",
+   "name": "M4 Rifle",
+   "image": "v3_gen_m4_rifle",
+   "price": 1000,
+   "difficulty": "medium",
+   "group": "Military",
+   "basis": "legalclarity.org ($642 in 2013 dollars)"
+  },
+  {
+   "id": "v3-kevlar-helmet",
+   "name": "Kevlar Helmet",
+   "image": "v3_military_helmet",
+   "price": 350,
+   "difficulty": "medium",
+   "group": "Military",
+   "basis": "legalclarity.org ($300-350)"
+  },
+  {
+   "id": "v3-body-armor-vest",
+   "name": "Body Armor Vest",
+   "image": "v3_gen_body_armor_vest",
+   "price": 800,
+   "difficulty": "medium",
+   "group": "Military",
+   "basis": "legalclarity.org (IOTV $791)"
+  },
+  {
+   "id": "v3-night-vision-goggles",
+   "name": "Night Vision Goggles",
+   "image": "v3_gen_night_vision_goggles",
+   "price": 15000,
+   "difficulty": "hard",
+   "group": "Military",
+   "basis": "legalclarity.org ($10-20k)"
+  },
+  {
+   "id": "v3-javelin-missile",
+   "name": "Javelin Missile",
+   "image": "v3_gen_javelin_missile",
+   "price": 507000,
+   "difficulty": "hard",
+   "group": "Military",
+   "basis": "comptroller.defense.gov FY2026 P-1"
+  },
+  {
+   "id": "v3-stinger-missile",
+   "name": "Stinger Missile",
+   "image": "v3_gen_stinger_missile",
+   "price": 737000,
+   "difficulty": "hard",
+   "group": "Military",
+   "basis": "forbes.com 2026"
+  },
+  {
+   "id": "v3-tomahawk-missile",
+   "name": "Tomahawk Missile",
+   "image": "v3_gen_tomahawk_missile",
+   "price": 2300000,
+   "difficulty": "hard",
+   "group": "Military",
+   "basis": "forbes.com 2026"
+  },
+  {
+   "id": "v3-patriot-missile",
+   "name": "Patriot Missile",
+   "image": "v3_gen_patriot_missile",
+   "price": 4988000,
+   "difficulty": "hard",
+   "group": "Military",
+   "basis": "forbes.com 2026 (PAC-3 MSE)"
+  },
+  {
+   "id": "v3-hellfire-missile",
+   "name": "Hellfire Missile",
+   "image": "v3_gen_hellfire_missile",
+   "price": 173000,
+   "difficulty": "hard",
+   "group": "Military",
+   "basis": "comptroller.defense.gov FY2026 P-1"
+  },
+  {
+   "id": "v3-abrams-tank",
+   "name": "Abrams Tank",
+   "image": "v3_gen_abrams_tank",
+   "price": 10000000,
+   "difficulty": "hard",
+   "group": "Military",
+   "basis": "militarymachine.com ($10-15M)"
+  },
+  {
+   "id": "v3-bradley-vehicle",
+   "name": "Bradley Vehicle",
+   "image": "v3_gen_bradley_vehicle",
+   "price": 3500000,
+   "difficulty": "hard",
+   "group": "Military",
+   "basis": "search (M2A4 ~$3.5M)"
+  },
+  {
+   "id": "v3-stryker-vehicle",
+   "name": "Stryker Vehicle",
+   "image": "v3_gen_stryker_vehicle",
+   "price": 4507000,
+   "difficulty": "hard",
+   "group": "Military",
+   "basis": "asafm.army.mil FY2026"
+  },
+  {
+   "id": "v3-mrap-truck",
+   "name": "MRAP Truck",
+   "image": "v3_gen_mrap_truck",
+   "price": 600000,
+   "difficulty": "hard",
+   "group": "Military",
+   "basis": "range up to $1.2M"
+  },
+  {
+   "id": "v3-f-35-fighter-jet",
+   "name": "F-35 Fighter Jet",
+   "image": "v3_gen_f_35_fighter_jet",
+   "price": 92000000,
+   "difficulty": "hard",
+   "group": "Military",
+   "basis": "airandspaceforces.com 2026 (F-35A)"
+  },
+  {
+   "id": "v3-f-16-fighter-jet",
+   "name": "F-16 Fighter Jet",
+   "image": "v3_gen_f_16_fighter_jet",
+   "price": 65000000,
+   "difficulty": "hard",
+   "group": "Military",
+   "basis": "militarymachine.com ($60-80M)"
+  },
+  {
+   "id": "v3-f-22-raptor",
+   "name": "F-22 Raptor",
+   "image": "v3_gen_f_22_raptor",
+   "price": 143000000,
+   "difficulty": "hard",
+   "group": "Military",
+   "basis": "militarymachine.com"
+  },
+  {
+   "id": "v3-b-2-bomber",
+   "name": "B-2 Bomber",
+   "image": "v3_gen_b_2_bomber",
+   "price": 2100000000,
+   "difficulty": "hard",
+   "group": "Military",
+   "basis": "militarymachine.com"
+  },
+  {
+   "id": "v3-b-21-bomber",
+   "name": "B-21 Bomber",
+   "image": "v3_gen_b_21_bomber",
+   "price": 692000000,
+   "difficulty": "hard",
+   "group": "Military",
+   "basis": "af.mil fact sheet (2022 dollars)"
+  },
+  {
+   "id": "v3-black-hawk-helicopter",
+   "name": "Black Hawk Helicopter",
+   "image": "v3_gen_black_hawk_helicopter",
+   "price": 19000000,
+   "difficulty": "hard",
+   "group": "Military",
+   "basis": "militarymachine.com"
+  },
+  {
+   "id": "v3-apache-helicopter",
+   "name": "Apache Helicopter",
+   "image": "v3_gen_attack_helicopter",
+   "price": 35000000,
+   "difficulty": "hard",
+   "group": "Military",
+   "basis": "militarymachine.com ($35-52M)"
+  },
+  {
+   "id": "v3-chinook-helicopter",
+   "name": "Chinook Helicopter",
+   "image": "v3_gen_chinook_helicopter",
+   "price": 29700000,
+   "difficulty": "hard",
+   "group": "Military",
+   "basis": "search (Block II, FY2017 dollars)"
+  },
+  {
+   "id": "v3-osprey-aircraft",
+   "name": "Osprey Aircraft",
+   "image": "v3_gen_osprey_aircraft",
+   "price": 93400000,
+   "difficulty": "hard",
+   "group": "Military",
+   "basis": "militarymachine.com"
+  },
+  {
+   "id": "v3-c-130-cargo-plane",
+   "name": "C-130 Cargo Plane",
+   "image": "v3_gen_c_130_cargo_plane",
+   "price": 111000000,
+   "difficulty": "hard",
+   "group": "Military",
+   "basis": "militarymachine.com"
+  },
+  {
+   "id": "v3-air-force-one-jet",
+   "name": "Air Force One Jet",
+   "image": "v3_gen_air_force_one_jet",
+   "price": 2974000000,
+   "difficulty": "hard",
+   "group": "Military",
+   "basis": "avbrief.com VC-25B MSAR"
+  },
+  {
+   "id": "v3-reaper-drone",
+   "name": "Reaper Drone",
+   "image": "v3_gen_reaper_drone",
+   "price": 30000000,
+   "difficulty": "hard",
+   "group": "Military",
+   "basis": "everycrsreport.com 2026"
+  },
+  {
+   "id": "v3-switchblade-drone",
+   "name": "Switchblade Drone",
+   "image": "v3_gen_switchblade_drone",
+   "price": 175000,
+   "difficulty": "hard",
+   "group": "Military",
+   "basis": "propelrc.com ($150-200k, 600 model)"
+  },
+  {
+   "id": "v3-aircraft-carrier",
+   "name": "Aircraft Carrier",
+   "image": "v3_gen_aircraft_carrier",
+   "price": 13300000000,
+   "difficulty": "hard",
+   "group": "Military",
+   "basis": "congress.gov CRS"
+  },
+  {
+   "id": "v3-navy-destroyer",
+   "name": "Navy Destroyer",
+   "image": "v3_gen_navy_destroyer",
+   "price": 2700000000,
+   "difficulty": "hard",
+   "group": "Military",
+   "basis": "congress.gov CRS"
+  },
+  {
+   "id": "v3-attack-submarine",
+   "name": "Attack Submarine",
+   "image": "v3_gen_attack_submarine",
+   "price": 5000000000,
+   "difficulty": "hard",
+   "group": "Military",
+   "basis": "everycrsreport.com 2026"
+  },
+  {
+   "id": "v3-army-mre",
+   "name": "Army MRE",
+   "image": "v3_canned_food",
+   "price": 15.85,
+   "difficulty": "easy",
+   "group": "Military",
+   "basis": "dla.mil ($190.19 per 12-meal case)"
+  },
+  {
+   "id": "v3-combat-boots",
+   "name": "Combat Boots",
+   "image": "v3_gen_combat_boots",
+   "price": 150,
+   "difficulty": "medium",
+   "group": "Military",
+   "basis": "legalclarity.org ($80-150)"
+  },
+  {
+   "id": "v3-military-parachute",
+   "name": "Military Parachute",
+   "image": "v3_parachute",
+   "price": 10000,
+   "difficulty": "hard",
+   "group": "Military",
+   "basis": "247wallst.com 2026 (T-11)"
+  },
+  {
+   "id": "v3-himars-launcher",
+   "name": "HIMARS Launcher",
+   "image": "v3_gen_himars_launcher",
+   "price": 5900000,
+   "difficulty": "hard",
+   "group": "Military",
+   "basis": "search (flyaway)"
+  },
+  {
+   "id": "v3-howitzer",
+   "name": "Howitzer",
+   "image": "v3_gen_howitzer",
+   "price": 3738000,
+   "difficulty": "hard",
+   "group": "Military",
+   "basis": "armyencyclopedia.com (M777)"
+  },
+  {
+   "id": "v3-hand-grenade",
+   "name": "Hand Grenade",
+   "image": "v3_bomb",
+   "price": 58,
+   "difficulty": "easy",
+   "group": "Military",
+   "basis": "battlepolicy.com (FY2026)"
+  },
+  {
+   "id": "v3-sniper-rifle",
+   "name": "Sniper Rifle",
+   "image": "v3_gen_sniper_rifle",
+   "price": 12000,
+   "difficulty": "hard",
+   "group": "Military",
+   "basis": "snipershide.com (M110 system)"
+  },
+  {
+   "id": "v3-machine-gun",
+   "name": "Machine Gun",
+   "image": "v3_gen_machine_gun",
+   "price": 9000,
+   "difficulty": "medium",
+   "group": "Military",
+   "basis": "defensefeeds.com ($6-12k)"
+  },
+  {
+   "id": "v3-pro-football-stadium",
+   "name": "Pro Football Stadium",
+   "image": "v3_stadium",
+   "price": 2000000000,
+   "difficulty": "hard",
+   "group": "Big & Wild",
+   "basis": "search ($1.5-2.5B)"
+  },
+  {
+   "id": "v3-mega-cruise-ship",
+   "name": "Mega Cruise Ship",
+   "image": "v3_passenger_ship",
+   "price": 2000000000,
+   "difficulty": "hard",
+   "group": "Big & Wild",
+   "basis": "buildmatinsight.com ($1.8-2.2B)"
+  },
+  {
+   "id": "v3-space-telescope",
+   "name": "Space Telescope",
+   "image": "v3_telescope",
+   "price": 9700000000,
+   "difficulty": "hard",
+   "group": "Big & Wild",
+   "basis": "planetary.org (JWST)"
+  },
+  {
+   "id": "v3-space-shuttle-launch",
+   "name": "Space Shuttle Launch",
+   "image": "v3_gen_space_shuttle_launch",
+   "price": 1500000000,
+   "difficulty": "hard",
+   "group": "Big & Wild",
+   "basis": "abc7news.com (avg incl. program)"
+  },
+  {
+   "id": "v3-mars-rover",
+   "name": "Mars Rover",
+   "image": "v3_gen_mars_rover",
+   "price": 2725000000,
+   "difficulty": "hard",
+   "group": "Big & Wild",
+   "basis": "planetary.org (Perseverance)"
+  },
+  {
+   "id": "v3-satellite",
+   "name": "Satellite",
+   "image": "v3_satellite",
+   "price": 300000000,
+   "difficulty": "hard",
+   "group": "Big & Wild",
+   "basis": "keeptrack.space ($9M small to $700M+ GEO)"
+  },
+  {
+   "id": "v3-skyscraper",
+   "name": "Skyscraper",
+   "image": "v3_office_building",
+   "price": 1000000000,
+   "difficulty": "hard",
+   "group": "Big & Wild",
+   "basis": "skyscraperday.com ($300-1,000/sq ft)"
+  },
+  {
+   "id": "v3-wind-turbine",
+   "name": "Wind Turbine",
+   "image": "v3_gen_wind_turbine",
+   "price": 4000000,
+   "difficulty": "hard",
+   "group": "Big & Wild",
+   "basis": "onshore EUR 1.2-1.3M/MW x 3 MW"
+  },
+  {
+   "id": "v3-oil-rig",
+   "name": "Oil Rig",
+   "image": "v3_gen_oil_rig",
+   "price": 650000000,
+   "difficulty": "hard",
+   "group": "Big & Wild",
+   "basis": "legalclarity.org ($500-800M drillship)"
+  },
+  {
+   "id": "v3-rollercoaster",
+   "name": "Rollercoaster",
+   "image": "v3_roller_coaster",
+   "price": 20000000,
+   "difficulty": "hard",
+   "group": "Big & Wild",
+   "basis": "efinancialmodels.com ($10-60M steel)"
+  },
+  {
+   "id": "v3-ferris-wheel",
+   "name": "Ferris Wheel",
+   "image": "v3_ferris_wheel",
+   "price": 1000000,
+   "difficulty": "hard",
+   "group": "Big & Wild",
+   "basis": "range $30k-3.5M+"
+  },
+  {
+   "id": "v3-pro-football-team",
+   "name": "Pro Football Team",
+   "image": "v3_gen_pro_football_team",
+   "price": 9500000000,
+   "difficulty": "hard",
+   "group": "Big & Wild",
+   "basis": "forbes.com 2026 avg NFL team"
+  },
+  {
+   "id": "v3-super-bowl-ad-30s",
+   "name": "Super Bowl Ad (30s)",
+   "image": "v3_gen_super_bowl_ad_30s",
+   "price": 9000000,
+   "difficulty": "hard",
+   "group": "Big & Wild",
+   "basis": "2027 rate card $8.5-10M"
+  },
+  {
+   "id": "v3-blockbuster-movie",
+   "name": "Blockbuster Movie",
+   "image": "v3_gen_blockbuster_movie",
+   "price": 250000000,
+   "difficulty": "hard",
+   "group": "Big & Wild",
+   "basis": "futureblind.com 2026"
+  },
+  {
+   "id": "v3-olympic-gold-medal",
+   "name": "Olympic Gold Medal",
+   "image": "v3_1st_place_medal",
+   "price": 1300,
+   "difficulty": "medium",
+   "group": "Big & Wild",
+   "basis": "metal value at Nov 20 2026 spot (6 g gold, ~500 g silver)"
+  },
+  {
+   "id": "v3-record-license-plate",
+   "name": "Record License Plate",
+   "image": "v3_gen_record_license_plate",
+   "price": 14970000,
+   "difficulty": "hard",
+   "group": "Big & Wild",
+   "basis": "guinnessworldrecords.com (Dubai 2023)"
+  },
+  {
+   "id": "v3-movie-theater",
+   "name": "Movie Theater",
+   "image": "v3_cinema",
+   "price": 45000000,
+   "difficulty": "hard",
+   "group": "Big & Wild",
+   "basis": "filmgrail.com (multiplex $40-50M)"
+  },
+  {
+   "id": "v3-water-tower",
+   "name": "Water Tower",
+   "image": "v3_gen_water_tower",
+   "price": 4800000,
+   "difficulty": "hard",
+   "group": "Big & Wild",
+   "basis": "beltontexas.gov / pilotpointtx.gov ($3.15-6.54M)"
+  },
+  {
+   "id": "v3-record-ruby-slippers",
+   "name": "Record Ruby Slippers",
+   "image": "v3_gen_record_ruby_slippers",
+   "price": 32500000,
+   "difficulty": "hard",
+   "group": "Big & Wild",
+   "basis": "ha.com (Heritage Dec 2024)"
+  },
+  {
+   "id": "v3-elephant",
+   "name": "Elephant",
+   "image": "v3_elephant",
+   "price": 150000,
+   "difficulty": "hard",
+   "group": "Big & Wild",
+   "basis": "thepricer.org ($100-500k)"
+  },
+  {
+   "id": "v3-panda-loan-year",
+   "name": "Panda Loan (Year)",
+   "image": "v3_panda",
+   "price": 1000000,
+   "difficulty": "hard",
+   "group": "Big & Wild",
+   "basis": "welovepandas.org / apnews.com"
+  },
+  {
+   "id": "v3-personal-submarine",
+   "name": "Personal Submarine",
+   "image": "v3_gen_personal_submarine",
+   "price": 6350000,
+   "difficulty": "hard",
+   "group": "Big & Wild",
+   "basis": "fastcompany.com (Triton)"
+  },
+  {
+   "id": "v3-space-station",
+   "name": "Space Station",
+   "image": "v3_gen_space_station",
+   "price": 150000000000,
+   "difficulty": "hard",
+   "group": "Big & Wild",
+   "basis": "esa.int (~EUR 100B; commonly cited $150B)"
+  },
+  {
+   "id": "v3-moon-rocket-launch",
+   "name": "Moon Rocket Launch",
+   "image": "v3_rocket",
+   "price": 4100000000,
+   "difficulty": "hard",
+   "group": "Big & Wild",
+   "basis": "space.com (Artemis I)"
+  },
+  {
+   "id": "v3-trip-to-space-station",
+   "name": "Trip to Space Station",
+   "image": "v3_astronaut",
+   "price": 70000000,
+   "difficulty": "hard",
+   "group": "Big & Wild",
+   "basis": "businessinsider.com (Jun 2025): Axiom Space ISS seat about $70M"
+  },
+  {
+   "id": "v3-nuclear-reactor",
+   "name": "Nuclear Reactor",
+   "image": "v3_gen_nuclear_reactor",
+   "price": 15000000000,
+   "difficulty": "hard",
+   "group": "Big & Wild",
+   "basis": "Vogtle 3&4 ~$30B total"
+  },
+  {
+   "id": "v3-world-s-tallest-tower",
+   "name": "World's Tallest Tower",
+   "image": "v3_tokyo_tower",
+   "price": 1500000000,
+   "difficulty": "hard",
+   "group": "Big & Wild",
+   "basis": "Burj Khalifa reported cost"
+  },
+  {
+   "id": "v3-pro-hockey-team",
+   "name": "Pro Hockey Team",
+   "image": "v3_gen_pro_hockey_arena",
+   "price": 2430000000,
+   "difficulty": "hard",
+   "group": "Big & Wild",
+   "basis": "sportico.com 2026 avg NHL team ($2.43B, Sep 29 2026)"
+  },
+  {
+   "id": "v3-hosting-the-olympics",
+   "name": "Hosting the Olympics",
+   "image": "v3_gen_hosting_the_olympics",
+   "price": 5200000000,
+   "difficulty": "hard",
+   "group": "Big & Wild",
+   "basis": "wikipedia Cost of the Olympic Games (avg sports cost)"
+  },
+  {
+   "id": "v3-super-bowl-ring",
+   "name": "Super Bowl Ring",
+   "image": "v3_gen_super_bowl_ring",
+   "price": 40000,
+   "difficulty": "hard",
+   "group": "Big & Wild",
+   "basis": "si.com ($30-50k)"
+  },
+  {
+   "id": "v3-particle-collider",
+   "name": "Particle Collider",
+   "image": "v3_gen_particle_collider",
+   "price": 4000000000,
+   "difficulty": "hard",
+   "group": "Big & Wild",
+   "basis": "repository.cern (LHC)"
+  },
+  {
+   "id": "v3-supercomputer",
+   "name": "Supercomputer",
+   "image": "v3_gen_supercomputer",
+   "price": 600000000,
+   "difficulty": "hard",
+   "group": "Big & Wild",
+   "basis": "Frontier reported cost"
+  },
+  {
+   "id": "v3-ai-data-center",
+   "name": "AI Data Center",
+   "image": "v3_gen_ai_data_center",
+   "price": 35000000000,
+   "difficulty": "hard",
+   "group": "Big & Wild",
+   "basis": "investing.com (1 GW $35-38B)"
+  },
+  {
+   "id": "v3-chip-factory",
+   "name": "Chip Factory",
+   "image": "v3_factory",
+   "price": 20000000000,
+   "difficulty": "hard",
+   "group": "Big & Wild",
+   "basis": "construction-physics.com"
+  },
+  {
+   "id": "v3-theme-park",
+   "name": "Theme Park",
+   "image": "v3_carousel_horse",
+   "price": 3000000000,
+   "difficulty": "hard",
+   "group": "Big & Wild",
+   "basis": "search (mega park $2-4B)"
+  },
+  {
+   "id": "v3-real-castle",
+   "name": "Real Castle",
+   "image": "v3_castle",
+   "price": 1850000,
+   "difficulty": "hard",
+   "group": "Big & Wild",
+   "basis": "search (European castle median EUR 1.7M)"
+  },
+  {
+   "id": "v3-record-meteorite",
+   "name": "Record Meteorite",
+   "image": "v3_gen_record_meteorite",
+   "price": 5300000,
+   "difficulty": "hard",
+   "group": "Big & Wild",
+   "basis": "reuters.com (Sotheby's July 2025)"
+  },
+  {
+   "id": "v3-record-domain-name",
+   "name": "Record Domain Name",
+   "image": "v3_gen_record_domain_name",
+   "price": 30000000,
+   "difficulty": "hard",
+   "group": "Big & Wild",
+   "basis": "sec.gov filing (Voice.com, 2019)"
+  },
+  {
+   "id": "v3-golf-course",
+   "name": "Golf Course",
+   "image": "v3_flag_in_hole",
+   "price": 10000000,
+   "difficulty": "hard",
+   "group": "Big & Wild",
+   "basis": "blazeestimating.com ($5-15M)"
+  },
+  {
+   "id": "v3-tunnel-boring-machine",
+   "name": "Tunnel Boring Machine",
+   "image": "v3_gen_tunnel_boring_machine",
+   "price": 76000000,
+   "difficulty": "hard",
+   "group": "Big & Wild",
+   "basis": "heavyequipmentappraisal.com (16.5 m TBM)"
+  },
+  {
+   "id": "v3-mining-dump-truck",
+   "name": "Mining Dump Truck",
+   "image": "v3_gen_mining_dump_truck",
+   "price": 5000000,
+   "difficulty": "hard",
+   "group": "Big & Wild",
+   "basis": "caterpillarsupply.com (797F)"
+  },
+  {
+   "id": "v3-icebreaker-ship",
+   "name": "Icebreaker Ship",
+   "image": "v3_gen_icebreaker_ship",
+   "price": 1900000000,
+   "difficulty": "hard",
+   "group": "Big & Wild",
+   "basis": "cbo.gov (Polar Security Cutter)"
+  },
+  {
+   "id": "v3-container-ship",
+   "name": "Container Ship",
+   "image": "v3_gen_container_ship",
+   "price": 261500000,
+   "difficulty": "hard",
+   "group": "Big & Wild",
+   "basis": "heisenbergshipping.com June 2026"
+  },
+  {
+   "id": "v3-oil-tanker",
+   "name": "Oil Tanker",
+   "image": "v3_gen_oil_tanker",
+   "price": 130500000,
+   "difficulty": "hard",
+   "group": "Big & Wild",
+   "basis": "heisenbergshipping.com June 2026 (VLCC)"
+  },
+  {
+   "id": "v3-record-team-sale",
+   "name": "Record Team Sale",
+   "image": "v3_gen_record_team_sale",
+   "price": 10000000000,
+   "difficulty": "hard",
+   "group": "Big & Wild",
+   "basis": "reuters.com (pro basketball team, 2025)"
+  },
+  {
+   "id": "v3-big-fireworks-show",
+   "name": "Big Fireworks Show",
+   "image": "v3_fireworks",
+   "price": 187000,
+   "difficulty": "hard",
+   "group": "Big & Wild",
+   "basis": "search (major-city July 4 show)"
+  },
+  {
+   "id": "v3-record-painting",
+   "name": "Da Vinci Painting",
+   "image": "v3_gen_record_painting",
+   "price": 450312500,
+   "difficulty": "hard",
+   "group": "Big & Wild",
+   "basis": "christies.com: Salvator Mundi sold for $450,312,500, Christie's New York, Nov 15 2017"
+  },
+  {
+   "id": "v3-record-car-sale",
+   "name": "1955 Mercedes Coupe",
+   "image": "v3_gen_mercedes_uhlenhaut_coupe",
+   "price": 143000000,
+   "difficulty": "hard",
+   "group": "Big & Wild",
+   "basis": "rmsothebys.com: 300 SLR Uhlenhaut Coupe sold for EUR 135M (about $143M, CNBC), May 5 2022"
+  },
+  {
+   "id": "v3-record-pink-diamond",
+   "name": "59-Carat Pink Diamond",
+   "image": "v3_gen_pink_diamond",
+   "price": 71200000,
+   "difficulty": "hard",
+   "group": "Big & Wild",
+   "basis": "guinnessworldrecords.com / AP: CTF Pink Star sold for $71.2M, Sotheby's Hong Kong, Apr 4 2017"
+  },
+  {
+   "id": "v3-record-baseball-card",
+   "name": "Record Baseball Card",
+   "image": "v3_gen_record_baseball_card",
+   "price": 12600000,
+   "difficulty": "hard",
+   "group": "Big & Wild",
+   "basis": "ha.com (2022)"
+  },
+  {
+   "id": "v3-stegosaurus-skeleton",
+   "name": "Stegosaurus Skeleton",
+   "image": "v3_gen_stegosaurus_skeleton",
+   "price": 44600000,
+   "difficulty": "hard",
+   "group": "Big & Wild",
+   "basis": "sothebys.com / BBC: Stegosaurus 'Apex' sold for $44.6M, Sotheby's New York, Jul 17 2024"
+  },
+  {
+   "id": "v3-record-home-sale",
+   "name": "Record Home Sale",
+   "image": "v3_gen_record_home_sale",
+   "price": 238000000,
+   "difficulty": "hard",
+   "group": "Big & Wild",
+   "basis": "nytimes.com (2019)"
+  },
+  {
+   "id": "v3-stradivarius-violin",
+   "name": "Stradivarius Violin",
+   "image": "v3_gen_stradivarius_violin",
+   "price": 11250000,
+   "difficulty": "hard",
+   "group": "Big & Wild",
+   "basis": "alux.com (record 2025)"
+  },
+  {
+   "id": "v3-casino-resort",
+   "name": "Vegas Casino Resort",
+   "image": "v3_gen_casino_resort",
+   "price": 4300000000,
+   "difficulty": "hard",
+   "group": "Big & Wild",
+   "basis": "rwlasvegas.com fact sheet / Bloomberg: Resorts World Las Vegas cost $4.3B, opened Jun 24 2021"
+  },
+  {
+   "id": "v3-record-tuna",
+   "name": "Record Tuna",
+   "image": "v3_gen_record_tuna",
+   "price": 3250000,
+   "difficulty": "hard",
+   "group": "Big & Wild",
+   "basis": "Toyosu auction Jan 2026 (510.3M yen)"
+  },
+  {
+   "id": "v3-solid-gold-toilet",
+   "name": "Solid Gold Toilet",
+   "image": "v3_gen_solid_gold_toilet",
+   "price": 12100000,
+   "difficulty": "hard",
+   "group": "Big & Wild",
+   "basis": "sothebys.com (Nov 2025)"
+  },
+  {
+   "id": "v3-record-race-car",
+   "name": "1962 Ferrari Race Car",
+   "image": "v3_gen_ferrari_race_car",
+   "price": 51705000,
+   "difficulty": "hard",
+   "group": "Big & Wild",
+   "basis": "sothebys.com / hagerty.com: 1962 Ferrari 330 LM / 250 GTO sold for $51.7M, RM Sotheby's New York, Nov 13 2023"
+  }
+ ]
+}

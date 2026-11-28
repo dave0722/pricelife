@@ -1,0 +1,10 @@
+{
+ "source": "https://tevy.dev/models/windmill",
+ "file": "https://tevy.dev/models/windmill/v2/lod2.glb",
+ "license": "CC0-1.0",
+ "sha256": "15c3b5eec21973ecdaf203622eca4148fb9454a739b621aab233e83cec8fc123",
+ "sha256_ok": true,
+ "triangles": 2458,
+ "lod": 2,
+ "name": "Tower Windmill"
+}

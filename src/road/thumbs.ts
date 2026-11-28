@@ -1,0 +1,23 @@
+/** Garage lineup thumbnails: renders of the CC0 tevy.dev ride models (public/road/LICENSES.md) made in this project. */
+export const RIDE_THUMB: Record<string, any> = {
+  walk: require('../../assets/road/rides/walk.webp'),
+  kick: require('../../assets/road/rides/kick.webp'),
+  skate: require('../../assets/road/rides/skate.webp'),
+  longboard: require('../../assets/road/rides/longboard.webp'),
+  bike: require('../../assets/road/rides/bike.webp'),
+  roadbike: require('../../assets/road/rides/roadbike.webp'),
+  moped: require('../../assets/road/rides/moped.webp'),
+  sportbike: require('../../assets/road/rides/sportbike.webp'),
+  suv: require('../../assets/road/rides/suv.webp'),
+  muscle: require('../../assets/road/rides/muscle.webp'),
+  sports: require('../../assets/road/rides/sports.webp'),
+  egt: require('../../assets/road/rides/egt.webp'),
+  limo: require('../../assets/road/rides/limo.webp'),
+  gwagon: require('../../assets/road/rides/gwagon.webp'),
+  heli: require('../../assets/road/rides/heli.webp'),
+  propplane: require('../../assets/road/rides/propplane.webp'),
+  jet: require('../../assets/road/rides/jet.webp'),
+  fighter: require('../../assets/road/rides/fighter.webp'),
+  rocket: require('../../assets/road/rides/rocket.webp'),
+  spaceplane: require('../../assets/road/rides/spaceplane.webp'),
+};

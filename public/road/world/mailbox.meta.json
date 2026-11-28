@@ -1,0 +1,10 @@
+{
+ "source": "https://tevy.dev/models/mailbox",
+ "file": "https://tevy.dev/models/mailbox/v1/lod2.glb",
+ "license": "CC0-1.0",
+ "sha256": "a4670c78dac766be2aa408d937dcc4253e5df017b32f295740ece3df2b7788df",
+ "sha256_ok": true,
+ "triangles": 48,
+ "lod": 2,
+ "name": "Rural Mailbox"
+}

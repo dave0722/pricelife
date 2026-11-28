@@ -1,0 +1,10 @@
+{
+ "source": "https://tevy.dev/models/grain-silos",
+ "file": "https://tevy.dev/models/grain-silos/v2/lod2.glb",
+ "license": "CC0-1.0",
+ "sha256": "8cecb10cfc40dc4c8e00c2abe8b37f82f1e09df44c7366727aa678c0ccb716cc",
+ "sha256_ok": true,
+ "triangles": 3616,
+ "lod": 2,
+ "name": "Grain Silo Set"
+}

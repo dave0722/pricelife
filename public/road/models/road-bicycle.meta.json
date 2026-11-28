@@ -1,0 +1,96 @@
+{
+  "schema": 1,
+  "slug": "road-bicycle",
+  "name": "Road Bicycle",
+  "category": "vehicles",
+  "tags": [
+    "bicycle",
+    "bike",
+    "road bike",
+    "racing bike",
+    "drop bar",
+    "city",
+    "personal mobility",
+    "vehicle",
+    "cycling"
+  ],
+  "description": "Aluminium road bicycle with a drop handlebar, 1.7 m long. Deep blue frame, black carbon fork, tan wall tyres on black rims, a double crankset with a real chain and rear derailleur, rim brakes and a bottle in its cage.",
+  "license": "CC0-1.0",
+  "version": 1,
+  "changes": "First release.",
+  "created": "2026-11-07",
+  "updated": "2026-11-07",
+  "units": "meters",
+  "up": "+Y",
+  "forward": "+Z",
+  "dimensions": {
+    "x": 0.457,
+    "y": 0.976,
+    "z": 1.672
+  },
+  "parts": [
+    "handlebar",
+    "wheel_F",
+    "wheel_R",
+    "cranks",
+    "pedal_L",
+    "pedal_R"
+  ],
+  "animations": [],
+  "wind": false,
+  "preview": "/models/road-bicycle/v1/preview.webp",
+  "files": [
+    {
+      "lod": 0,
+      "path": "/models/road-bicycle/v1/lod0.glb",
+      "bytes": 3002740,
+      "sha256": "8f8ce5470f74eb84fad9efacbdf1a9c78d17038d748333be5ba75f917ffddcd0",
+      "triangles": 57900
+    },
+    {
+      "lod": 1,
+      "path": "/models/road-bicycle/v1/lod1.glb",
+      "bytes": 1159684,
+      "sha256": "2732c43e30a99ee0f25d17cc1f6d6f456340ff4fed16e2108ddb17d94519ca84",
+      "triangles": 16058
+    },
+    {
+      "lod": 2,
+      "path": "/models/road-bicycle/v1/lod2.glb",
+      "bytes": 221668,
+      "sha256": "224c9cce9a67e5bfaab1cba1d5f5d395fd8f95f1d687cae39c397069f06fbace",
+      "triangles": 9372
+    }
+  ],
+  "versions": [
+    {
+      "version": 1,
+      "date": "2026-11-07",
+      "changes": "First release.",
+      "preview": "/models/road-bicycle/v1/preview.webp",
+      "files": [
+        {
+          "lod": 0,
+          "path": "/models/road-bicycle/v1/lod0.glb",
+          "bytes": 3002740,
+          "sha256": "8f8ce5470f74eb84fad9efacbdf1a9c78d17038d748333be5ba75f917ffddcd0",
+          "triangles": 57900
+        },
+        {
+          "lod": 1,
+          "path": "/models/road-bicycle/v1/lod1.glb",
+          "bytes": 1159684,
+          "sha256": "2732c43e30a99ee0f25d17cc1f6d6f456340ff4fed16e2108ddb17d94519ca84",
+          "triangles": 16058
+        },
+        {
+          "lod": 2,
+          "path": "/models/road-bicycle/v1/lod2.glb",
+          "bytes": 221668,
+          "sha256": "224c9cce9a67e5bfaab1cba1d5f5d395fd8f95f1d687cae39c397069f06fbace",
+          "triangles": 9372
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,99 @@
+{
+  "schema": 1,
+  "slug": "offroad-4x4",
+  "name": "Off-Road 4x4",
+  "category": "vehicles",
+  "tags": [
+    "vehicle",
+    "off-road",
+    "4x4",
+    "suv",
+    "overland",
+    "expedition",
+    "rural",
+    "traffic"
+  ],
+  "description": "Generic two-door off-roader, 4.2 m long, with a boxy steel body on solid axles and chunky mud-terrain tyres. Sand-beige paint with mud thrown up the sides, steel bumpers with a winch, a snorkel and a roof rack with jerry cans.",
+  "license": "CC0-1.0",
+  "version": 1,
+  "changes": "First release.",
+  "created": "2026-10-28",
+  "updated": "2026-10-28",
+  "units": "meters",
+  "up": "+Y",
+  "forward": "+Z",
+  "dimensions": {
+    "x": 2.16,
+    "y": 2.516,
+    "z": 4.574
+  },
+  "parts": [
+    "wheel_FL",
+    "wheel_FR",
+    "wheel_RL",
+    "wheel_RR",
+    "steer_FL",
+    "steer_FR",
+    "door_L",
+    "door_R",
+    "tailgate",
+    "steering_wheel"
+  ],
+  "animations": [],
+  "wind": false,
+  "preview": "/models/offroad-4x4/v1/preview.webp",
+  "files": [
+    {
+      "lod": 0,
+      "path": "/models/offroad-4x4/v1/lod0.glb",
+      "bytes": 2516592,
+      "sha256": "5792e0de5f06f21dc38a44eac0989363e3158eff53d68e3f4cb948f77caba8ee",
+      "triangles": 46580
+    },
+    {
+      "lod": 1,
+      "path": "/models/offroad-4x4/v1/lod1.glb",
+      "bytes": 1096380,
+      "sha256": "205b459011e73cb8c44097701d9eebfbb7850243ce4977d61a1198163737b333",
+      "triangles": 23416
+    },
+    {
+      "lod": 2,
+      "path": "/models/offroad-4x4/v1/lod2.glb",
+      "bytes": 230384,
+      "sha256": "71bcb775f9a50b204302abe9c9e90d1d49a56c9563d8b27ad8af533896784652",
+      "triangles": 5260
+    }
+  ],
+  "versions": [
+    {
+      "version": 1,
+      "date": "2026-10-28",
+      "changes": "First release.",
+      "preview": "/models/offroad-4x4/v1/preview.webp",
+      "files": [
+        {
+          "lod": 0,
+          "path": "/models/offroad-4x4/v1/lod0.glb",
+          "bytes": 2516592,
+          "sha256": "5792e0de5f06f21dc38a44eac0989363e3158eff53d68e3f4cb948f77caba8ee",
+          "triangles": 46580
+        },
+        {
+          "lod": 1,
+          "path": "/models/offroad-4x4/v1/lod1.glb",
+          "bytes": 1096380,
+          "sha256": "205b459011e73cb8c44097701d9eebfbb7850243ce4977d61a1198163737b333",
+          "triangles": 23416
+        },
+        {
+          "lod": 2,
+          "path": "/models/offroad-4x4/v1/lod2.glb",
+          "bytes": 230384,
+          "sha256": "71bcb775f9a50b204302abe9c9e90d1d49a56c9563d8b27ad8af533896784652",
+          "triangles": 5260
+        }
+      ]
+    }
+  ]
+}

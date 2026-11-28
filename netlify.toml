@@ -1,0 +1,8 @@
+# Netlify (free tier). One command once logged in:  npx netlify-cli deploy --prod --dir dist-web
+# Or connect the repo in the Netlify UI; it will use this build config. (No account was created for you.)
+[build]
+  command = "npm run build:web"
+  publish = "dist-web"
+[build.environment]
+  NODE_VERSION = "22"
+# dist-web/_redirects and dist-web/_headers (written by scripts/pwa-postexport.cjs) handle SPA fallback + caching.

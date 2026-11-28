@@ -1,0 +1,12 @@
+{
+ "source": "https://tevy.dev/models/olive-tree",
+ "file": "https://tevy.dev/models/olive-tree/v1/lod2.glb",
+ "license": "CC0-1.0",
+ "sha256": "c7b9be21aac05b0e49fce02b1456e758be62cf37a1af078e7a75db8907541ff9",
+ "triangles": 1062,
+ "dimensions": {
+  "x": 7.943,
+  "y": 6.262,
+  "z": 7.429
+ }
+}

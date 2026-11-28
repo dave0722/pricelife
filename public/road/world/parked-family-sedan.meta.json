@@ -1,0 +1,10 @@
+{
+ "source": "https://tevy.dev/models/family-sedan",
+ "file": "https://tevy.dev/models/family-sedan/v1/lod2.glb",
+ "license": "CC0-1.0",
+ "sha256": "5bc150a22f9363ab1551c773282bd5da286cad2534304e2b24f12fbbca1e9d38",
+ "sha256_ok": true,
+ "triangles": 5632,
+ "lod": 2,
+ "name": "Family Sedan"
+}

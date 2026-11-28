@@ -1,0 +1,98 @@
+{
+  "schema": 1,
+  "slug": "pintail-longboard",
+  "name": "Pintail Longboard",
+  "category": "vehicles",
+  "tags": [
+    "skate",
+    "street",
+    "skatepark",
+    "city",
+    "personal mobility",
+    "longboard",
+    "cruiser",
+    "deck",
+    "trucks",
+    "wheels",
+    "vehicle"
+  ],
+  "description": "A pintail longboard 1 m long and 24 cm wide, standing on its wheels. Flat maple deck with black grip, wide black trucks with red bushings and soft orange wheels.",
+  "license": "CC0-1.0",
+  "version": 1,
+  "changes": "First release.",
+  "created": "2026-11-07",
+  "updated": "2026-11-07",
+  "units": "meters",
+  "up": "+Y",
+  "forward": "+Z",
+  "dimensions": {
+    "x": 0.276,
+    "y": 0.112,
+    "z": 0.999
+  },
+  "parts": [
+    "longboard_truck_F",
+    "longboard_truck_R",
+    "longboard_wheel_FL",
+    "longboard_wheel_FR",
+    "longboard_wheel_RL",
+    "longboard_wheel_RR"
+  ],
+  "animations": [],
+  "wind": false,
+  "preview": "/models/pintail-longboard/v1/preview.webp",
+  "files": [
+    {
+      "lod": 0,
+      "path": "/models/pintail-longboard/v1/lod0.glb",
+      "bytes": 2591660,
+      "sha256": "08fe9ce41031c81f5c9c0bfd6ffb063e72c0d9569935093680a21721543e6417",
+      "triangles": 17512
+    },
+    {
+      "lod": 1,
+      "path": "/models/pintail-longboard/v1/lod1.glb",
+      "bytes": 972848,
+      "sha256": "8c579bfc5bc6335a225af3e27c14e108b9eb43b4f1aa4ad24b06b397f7f6674c",
+      "triangles": 7424
+    },
+    {
+      "lod": 2,
+      "path": "/models/pintail-longboard/v1/lod2.glb",
+      "bytes": 138988,
+      "sha256": "19f92da267f5bc66bd24f7209ddc1e0e9b1dfc1d6109564964cacb51f53655a7",
+      "triangles": 4296
+    }
+  ],
+  "versions": [
+    {
+      "version": 1,
+      "date": "2026-11-07",
+      "changes": "First release.",
+      "preview": "/models/pintail-longboard/v1/preview.webp",
+      "files": [
+        {
+          "lod": 0,
+          "path": "/models/pintail-longboard/v1/lod0.glb",
+          "bytes": 2591660,
+          "sha256": "08fe9ce41031c81f5c9c0bfd6ffb063e72c0d9569935093680a21721543e6417",
+          "triangles": 17512
+        },
+        {
+          "lod": 1,
+          "path": "/models/pintail-longboard/v1/lod1.glb",
+          "bytes": 972848,
+          "sha256": "8c579bfc5bc6335a225af3e27c14e108b9eb43b4f1aa4ad24b06b397f7f6674c",
+          "triangles": 7424
+        },
+        {
+          "lod": 2,
+          "path": "/models/pintail-longboard/v1/lod2.glb",
+          "bytes": 138988,
+          "sha256": "19f92da267f5bc66bd24f7209ddc1e0e9b1dfc1d6109564964cacb51f53655a7",
+          "triangles": 4296
+        }
+      ]
+    }
+  ]
+}

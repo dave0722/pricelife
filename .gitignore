@@ -1,0 +1,37 @@
+node_modules/
+.expo/
+dist/
+web-build/
+android/
+ios/
+*.apk
+*.aab
+*.keystore
+!debug.keystore
+npm-debug.*
+.DS_Store
+qa/tmp/
+build-out/
+*.log
+dist-web
+dist-e2e
+test-results
+qa/results/*.png
+playwright-report
+qa/results/trace-road.json
+qa/results/run.webm
+assets-src/items-4x/  # 66 MB Real-ESRGAN intermediates; regenerate with realesrgan-ncnn-vulkan (see scripts/make-item-hd.py)
+marketing/raw/frames/
+assets-src/items-v3/
+
+# VAPID private key — never commit. Public key lives in src/push/config.ts.
+.vapid-private.json
+*.vapid-private.json
+
+# push cron secret (never commit)
+.push-cron-secret
+prototype/road-harness/bundle.js
+dist-preview/
+
+# a node_modules symlink (worktree sharing) must never be committed
+/node_modules

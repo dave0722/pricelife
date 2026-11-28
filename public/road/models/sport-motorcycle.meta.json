@@ -1,0 +1,93 @@
+{
+  "schema": 1,
+  "slug": "sport-motorcycle",
+  "name": "Sport Motorcycle",
+  "category": "vehicles",
+  "tags": [
+    "vehicle",
+    "motorcycle",
+    "sport bike",
+    "superbike",
+    "motorbike",
+    "two-wheeler",
+    "road",
+    "fairing"
+  ],
+  "description": "Generic full-fairing 1000 cc-class sport motorcycle, 2.05 m long. Pearl white with graphite and copper accents, a twin-lamp nose, clip-on bars, an alloy beam frame, braced swingarm, twin drilled front discs and an underseat exhaust, lightly road-dusted.",
+  "license": "CC0-1.0",
+  "version": 1,
+  "changes": "First release.",
+  "created": "2026-10-28",
+  "updated": "2026-10-28",
+  "units": "meters",
+  "up": "+Y",
+  "forward": "+Z",
+  "dimensions": {
+    "x": 0.703,
+    "y": 1.091,
+    "z": 2.047
+  },
+  "parts": [
+    "fork",
+    "wheel_F",
+    "wheel_R",
+    "kickstand"
+  ],
+  "animations": [],
+  "wind": false,
+  "preview": "/models/sport-motorcycle/v1/preview.webp",
+  "files": [
+    {
+      "lod": 0,
+      "path": "/models/sport-motorcycle/v1/lod0.glb",
+      "bytes": 2755884,
+      "sha256": "4dad743176abd8a32cec49b4753944d0e2dd0edb09a64ea33b89605017422957",
+      "triangles": 53948
+    },
+    {
+      "lod": 1,
+      "path": "/models/sport-motorcycle/v1/lod1.glb",
+      "bytes": 1232956,
+      "sha256": "7274c101c9e7c105d15d2c718c8493a4d125a0093a0a640f7083fc93167d347b",
+      "triangles": 20412
+    },
+    {
+      "lod": 2,
+      "path": "/models/sport-motorcycle/v1/lod2.glb",
+      "bytes": 259092,
+      "sha256": "ed1736e6d4db273d8cdc7f53ebb9405a63c3bdf4ffafc500c094067259bf02d5",
+      "triangles": 5704
+    }
+  ],
+  "versions": [
+    {
+      "version": 1,
+      "date": "2026-10-28",
+      "changes": "First release.",
+      "preview": "/models/sport-motorcycle/v1/preview.webp",
+      "files": [
+        {
+          "lod": 0,
+          "path": "/models/sport-motorcycle/v1/lod0.glb",
+          "bytes": 2755884,
+          "sha256": "4dad743176abd8a32cec49b4753944d0e2dd0edb09a64ea33b89605017422957",
+          "triangles": 53948
+        },
+        {
+          "lod": 1,
+          "path": "/models/sport-motorcycle/v1/lod1.glb",
+          "bytes": 1232956,
+          "sha256": "7274c101c9e7c105d15d2c718c8493a4d125a0093a0a640f7083fc93167d347b",
+          "triangles": 20412
+        },
+        {
+          "lod": 2,
+          "path": "/models/sport-motorcycle/v1/lod2.glb",
+          "bytes": 259092,
+          "sha256": "ed1736e6d4db273d8cdc7f53ebb9405a63c3bdf4ffafc500c094067259bf02d5",
+          "triangles": 5704
+        }
+      ]
+    }
+  ]
+}

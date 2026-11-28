@@ -1,0 +1,10 @@
+{
+ "source": "https://tevy.dev/models/beach-umbrella",
+ "file": "https://tevy.dev/models/beach-umbrella/v1/lod2.glb",
+ "license": "CC0-1.0",
+ "sha256": "4389ba93f100df6c757aef787781082f3c18ed49ec5a31598d07b2e8b8f34760",
+ "sha256_ok": true,
+ "triangles": 261,
+ "lod": 2,
+ "name": "Beach Umbrella"
+}

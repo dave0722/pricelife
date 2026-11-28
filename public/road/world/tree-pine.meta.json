@@ -1,0 +1,12 @@
+{
+ "source": "https://tevy.dev/models/scots-pine",
+ "file": "https://tevy.dev/models/scots-pine/v1/lod2.glb",
+ "license": "CC0-1.0",
+ "sha256": "56a64a57948d13d22ed859bcee0ce5e284159a069942d2ea0e3f0d2169a41a8b",
+ "triangles": 1942,
+ "dimensions": {
+  "x": 10.857,
+  "y": 20.901,
+  "z": 10.966
+ }
+}

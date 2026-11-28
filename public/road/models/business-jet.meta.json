@@ -1,0 +1,111 @@
+{
+  "schema": 1,
+  "slug": "business-jet",
+  "name": "Business Jet",
+  "category": "vehicles",
+  "tags": [
+    "vehicle",
+    "aircraft",
+    "business jet",
+    "private jet",
+    "bizjet",
+    "jet",
+    "airplane",
+    "plane",
+    "airport",
+    "travel",
+    "aviation"
+  ],
+  "description": "Sleek mid-size business jet, about 20 m long with a 18.5 m wingspan. White with a charcoal belly and a thin bronze pinstripe, swept wings with winglets, two rear-mounted engines, a T-tail and a forward airstair door. Shipped with the gear down.",
+  "license": "CC0-1.0",
+  "version": 1,
+  "changes": "First release.",
+  "created": "2026-10-27",
+  "updated": "2026-10-27",
+  "units": "meters",
+  "up": "+Y",
+  "forward": "+Z",
+  "dimensions": {
+    "x": 18.425,
+    "y": 5.591,
+    "z": 20.67
+  },
+  "parts": [
+    "aileron_L",
+    "aileron_R",
+    "door_airstair",
+    "elevator_L",
+    "elevator_R",
+    "fan_L",
+    "fan_R",
+    "flap_inner_L",
+    "flap_inner_R",
+    "flap_outer_L",
+    "flap_outer_R",
+    "gear_door_main_L",
+    "gear_door_main_R",
+    "gear_door_nose_L",
+    "gear_door_nose_R",
+    "gear_main_L",
+    "gear_main_R",
+    "gear_nose",
+    "rudder"
+  ],
+  "animations": [],
+  "wind": false,
+  "preview": "/models/business-jet/v1/preview.webp",
+  "files": [
+    {
+      "lod": 0,
+      "path": "/models/business-jet/v1/lod0.glb",
+      "bytes": 1317976,
+      "sha256": "ef1e559b1c729e8ee0e0e3e94731ce83b6c57f377390da393ca2587fac7802f9",
+      "triangles": 60706
+    },
+    {
+      "lod": 1,
+      "path": "/models/business-jet/v1/lod1.glb",
+      "bytes": 597216,
+      "sha256": "96230e4608e73f7eeea9229bfee1e3700ad4afbcb5d458a7fba90cf846c14e5d",
+      "triangles": 22444
+    },
+    {
+      "lod": 2,
+      "path": "/models/business-jet/v1/lod2.glb",
+      "bytes": 253240,
+      "sha256": "db34e72a64ac447b9854c20f73a3728698aef812805953c7a4c35b30aa912a24",
+      "triangles": 5378
+    }
+  ],
+  "versions": [
+    {
+      "version": 1,
+      "date": "2026-10-27",
+      "changes": "First release.",
+      "preview": "/models/business-jet/v1/preview.webp",
+      "files": [
+        {
+          "lod": 0,
+          "path": "/models/business-jet/v1/lod0.glb",
+          "bytes": 1317976,
+          "sha256": "ef1e559b1c729e8ee0e0e3e94731ce83b6c57f377390da393ca2587fac7802f9",
+          "triangles": 60706
+        },
+        {
+          "lod": 1,
+          "path": "/models/business-jet/v1/lod1.glb",
+          "bytes": 597216,
+          "sha256": "96230e4608e73f7eeea9229bfee1e3700ad4afbcb5d458a7fba90cf846c14e5d",
+          "triangles": 22444
+        },
+        {
+          "lod": 2,
+          "path": "/models/business-jet/v1/lod2.glb",
+          "bytes": 253240,
+          "sha256": "db34e72a64ac447b9854c20f73a3728698aef812805953c7a4c35b30aa912a24",
+          "triangles": 5378
+        }
+      ]
+    }
+  ]
+}

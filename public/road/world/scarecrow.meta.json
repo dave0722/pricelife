@@ -1,0 +1,10 @@
+{
+ "source": "https://tevy.dev/models/scarecrow",
+ "file": "https://tevy.dev/models/scarecrow/v1/lod2.glb",
+ "license": "CC0-1.0",
+ "sha256": "051683ddb80259aa2613c103ec8f111820754873162f5d570a756424c992b761",
+ "sha256_ok": true,
+ "triangles": 328,
+ "lod": 2,
+ "name": "Scarecrow"
+}

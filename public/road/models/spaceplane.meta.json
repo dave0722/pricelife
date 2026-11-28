@@ -1,0 +1,97 @@
+{
+  "schema": 1,
+  "slug": "spaceplane",
+  "name": "Winged Spaceplane",
+  "category": "vehicles",
+  "tags": [
+    "vehicle",
+    "spacecraft",
+    "space",
+    "spaceplane",
+    "reusable",
+    "aircraft"
+  ],
+  "description": "Original small reusable winged spaceplane, about 9 m long with a cranked delta wing and a single fin. White quilted blankets on top, black heat-shield tiles underneath, a dark nose cap and leading edges, three engine bells and its landing gear down.",
+  "license": "CC0-1.0",
+  "version": 1,
+  "changes": "First release.",
+  "created": "2026-10-27",
+  "updated": "2026-10-27",
+  "units": "meters",
+  "up": "+Y",
+  "forward": "+Z",
+  "dimensions": {
+    "x": 6.881,
+    "y": 3.436,
+    "z": 9.759
+  },
+  "parts": [
+    "elevon_L",
+    "elevon_R",
+    "rudder",
+    "gear_nose",
+    "gear_main_L",
+    "gear_main_R",
+    "gear_door_nose_L",
+    "gear_door_nose_R",
+    "gear_door_main_L",
+    "gear_door_main_R"
+  ],
+  "animations": [],
+  "wind": false,
+  "preview": "/models/spaceplane/v1/preview.webp",
+  "files": [
+    {
+      "lod": 0,
+      "path": "/models/spaceplane/v1/lod0.glb",
+      "bytes": 1920024,
+      "sha256": "df227ec93ac6e0b6c0a16c9a50f5e13dfac76f7166571d73b5055be1781ac319",
+      "triangles": 24372
+    },
+    {
+      "lod": 1,
+      "path": "/models/spaceplane/v1/lod1.glb",
+      "bytes": 789248,
+      "sha256": "14fb55b7b41c7a74a74e4a025c1939dcc4c34b1f143bfdde97bf7429b43fb708",
+      "triangles": 6966
+    },
+    {
+      "lod": 2,
+      "path": "/models/spaceplane/v1/lod2.glb",
+      "bytes": 311612,
+      "sha256": "1bfba81684c5b1ed7ae4271c53cc36b75ca96655ebdb26fa790496091d01ec88",
+      "triangles": 3428
+    }
+  ],
+  "versions": [
+    {
+      "version": 1,
+      "date": "2026-10-27",
+      "changes": "First release.",
+      "preview": "/models/spaceplane/v1/preview.webp",
+      "files": [
+        {
+          "lod": 0,
+          "path": "/models/spaceplane/v1/lod0.glb",
+          "bytes": 1920024,
+          "sha256": "df227ec93ac6e0b6c0a16c9a50f5e13dfac76f7166571d73b5055be1781ac319",
+          "triangles": 24372
+        },
+        {
+          "lod": 1,
+          "path": "/models/spaceplane/v1/lod1.glb",
+          "bytes": 789248,
+          "sha256": "14fb55b7b41c7a74a74e4a025c1939dcc4c34b1f143bfdde97bf7429b43fb708",
+          "triangles": 6966
+        },
+        {
+          "lod": 2,
+          "path": "/models/spaceplane/v1/lod2.glb",
+          "bytes": 311612,
+          "sha256": "1bfba81684c5b1ed7ae4271c53cc36b75ca96655ebdb26fa790496091d01ec88",
+          "triangles": 3428
+        }
+      ]
+    }
+  ]
+}

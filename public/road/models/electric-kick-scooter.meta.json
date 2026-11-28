@@ -1,0 +1,95 @@
+{
+  "schema": 1,
+  "slug": "electric-kick-scooter",
+  "name": "Electric Kick Scooter",
+  "category": "vehicles",
+  "tags": [
+    "scooter",
+    "electric scooter",
+    "e-scooter",
+    "kick scooter",
+    "micromobility",
+    "folding",
+    "city",
+    "personal mobility",
+    "vehicle"
+  ],
+  "description": "Folding electric kick scooter, 1.1 m long and 1.15 m tall. Graphite deck with ribbed grip and amber side lights, a front hub motor, rear disc brake, a display between the grips, orange fold lever and hook, and a side stand.",
+  "license": "CC0-1.0",
+  "version": 1,
+  "changes": "First release.",
+  "created": "2026-11-07",
+  "updated": "2026-11-07",
+  "units": "meters",
+  "up": "+Y",
+  "forward": "+Z",
+  "dimensions": {
+    "x": 0.453,
+    "y": 1.166,
+    "z": 1.111
+  },
+  "parts": [
+    "steering",
+    "stem",
+    "wheel_F",
+    "wheel_R",
+    "kickstand"
+  ],
+  "animations": [],
+  "wind": false,
+  "preview": "/models/electric-kick-scooter/v1/preview.webp",
+  "files": [
+    {
+      "lod": 0,
+      "path": "/models/electric-kick-scooter/v1/lod0.glb",
+      "bytes": 2683252,
+      "sha256": "48dc378f0ece1fe88662282831b9f4c437ee5da2ec8682f61e6ac5f80abd7102",
+      "triangles": 21224
+    },
+    {
+      "lod": 1,
+      "path": "/models/electric-kick-scooter/v1/lod1.glb",
+      "bytes": 1312424,
+      "sha256": "f4532233e647fd81e7af8e2bc3b286c35af8266bbc4b4a435fbe0dd18a9b8359",
+      "triangles": 5338
+    },
+    {
+      "lod": 2,
+      "path": "/models/electric-kick-scooter/v1/lod2.glb",
+      "bytes": 160992,
+      "sha256": "e92e75a8a7585eec9cf1d217021a7eb81fcf80facb8d2230e974ccb253c19f2a",
+      "triangles": 3320
+    }
+  ],
+  "versions": [
+    {
+      "version": 1,
+      "date": "2026-11-07",
+      "changes": "First release.",
+      "preview": "/models/electric-kick-scooter/v1/preview.webp",
+      "files": [
+        {
+          "lod": 0,
+          "path": "/models/electric-kick-scooter/v1/lod0.glb",
+          "bytes": 2683252,
+          "sha256": "48dc378f0ece1fe88662282831b9f4c437ee5da2ec8682f61e6ac5f80abd7102",
+          "triangles": 21224
+        },
+        {
+          "lod": 1,
+          "path": "/models/electric-kick-scooter/v1/lod1.glb",
+          "bytes": 1312424,
+          "sha256": "f4532233e647fd81e7af8e2bc3b286c35af8266bbc4b4a435fbe0dd18a9b8359",
+          "triangles": 5338
+        },
+        {
+          "lod": 2,
+          "path": "/models/electric-kick-scooter/v1/lod2.glb",
+          "bytes": 160992,
+          "sha256": "e92e75a8a7585eec9cf1d217021a7eb81fcf80facb8d2230e974ccb253c19f2a",
+          "triangles": 3320
+        }
+      ]
+    }
+  ]
+}

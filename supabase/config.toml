@@ -1,0 +1,4 @@
+# Local / CLI config for Edge Functions. verify_jwt is off for push-dispatch because
+# pg_cron authenticates with PUSH_CRON_SECRET (checked inside the function), not a user JWT.
+[functions.push-dispatch]
+verify_jwt = false

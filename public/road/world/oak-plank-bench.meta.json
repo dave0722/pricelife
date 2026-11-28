@@ -1,0 +1,10 @@
+{
+ "source": "https://tevy.dev/models/oak-plank-bench",
+ "file": "https://tevy.dev/models/oak-plank-bench/v1/lod2.glb",
+ "license": "CC0-1.0",
+ "sha256": "92729e0b2d4801c8182e795ec7401b09891930f82dc81adcd70cc46105549cd4",
+ "sha256_ok": true,
+ "triangles": 84,
+ "lod": 2,
+ "name": "Oak Plank Bench"
+}

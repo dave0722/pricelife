@@ -1,0 +1,10 @@
+{
+ "source": "https://tevy.dev/models/storefront-module",
+ "file": "https://tevy.dev/models/storefront-module/v2/lod2.glb",
+ "license": "CC0-1.0",
+ "sha256": "23d131a6fca52cffda9f9a8023970a6ff43d54e8314f7225bd485cf0cffd4034",
+ "sha256_ok": true,
+ "triangles": 350,
+ "lod": 2,
+ "name": "Storefront Base Module"
+}

@@ -1,0 +1,541 @@
+# item name | Fluent Emoji folder name (Microsoft Fluent Emoji 3D, MIT)
+Loaf of Bread|Bread
+Dozen Eggs|Egg
+Gallon of Milk|Glass of milk
+Pound of Bananas|Banana
+Pound of Butter|Butter
+Pound of Ground Beef|Cut of meat
+Pound of Bacon|Bacon
+Whole Chicken|Poultry leg
+Box of Cereal|Bowl with spoon
+Bag of Chips|Potato
+Jar of Peanut Butter|Peanuts
+Pound of Cheddar|Cheese wedge
+Avocado|Avocado
+Tub of Ice Cream|Ice cream
+Frozen Pizza|Pizza
+Watermelon|Watermelon
+Pound of Ribeye|Cut of meat
+Turkey (16 lb)|Turkey
+Case of Bottled Water|Droplet
+12-Pack of Soda|Cup with straw
+Candy Bar|Chocolate bar
+Box of Mac & Cheese|Cheese wedge
+Pound of Coffee|Hot beverage
+Coffee-Shop Latte|Hot beverage
+Large Cheese Pizza|Pizza
+Glazed Doughnut|Doughnut
+Fast-Food Burger|Hamburger
+Burger Combo Meal|Hamburger
+Large Fries|French fries
+Bubble Tea|Bubble tea
+Burrito|Burrito
+Stadium Hot Dog|Hot dog
+Stadium Beer|Beer mug
+Movie Popcorn|Popcorn
+Sushi Roll|Sushi
+Chicken Wings (10)|Poultry leg
+Taco|Taco
+Birthday Cake|Birthday cake
+Cupcake|Cupcake
+Ice Cream Cone|Soft ice cream
+Milkshake|Cup with straw
+Energy Drink|High voltage
+Smoothie|Tropical drink
+Bottle of Wine|Wine glass
+Six-Pack of Beer|Clinking beer mugs
+Bottle of Champagne|Bottle with popping cork
+Steakhouse Steak|Cut of meat
+Bowl of Ramen|Steaming bowl
+Breakfast Sandwich|Sandwich
+Soft Pretzel|Pretzel
+Slice of Pizza|Pizza
+Cotton Candy|Candy
+Lobster Dinner|Lobster
+Roll of Paper Towels|Roll of paper
+Toilet Paper 12-Pack|Roll of paper
+Dish Soap|Soap
+Laundry Detergent|Lotion bottle
+Trash Bags (40)|Wastebasket
+LED Light Bulb|Light bulb
+AA Batteries (8)|Battery
+Bath Towel|Bathtub
+Bed Pillow|Bed
+Queen Sheet Set|Bed
+Scented Candle|Candle
+Smoke Detector|Fire
+Shower Curtain|Shower
+Doormat|Door
+Kitchen Trash Can|Wastebasket
+Broom|Broom
+Mop|Bucket
+Toaster|Bread
+Coffee Maker|Hot beverage
+Blender|Cup with straw
+Microwave|Fork and knife with plate
+Air Fryer|French fries
+Slow Cooker|Pot of food
+Stand Mixer|Cooking
+Vacuum Cleaner|Broom
+Robot Vacuum|Robot
+Space Heater|Fire
+Box Fan|Wind face
+Window AC Unit|Snowflake
+Dehumidifier|Droplet
+Refrigerator|Ice
+Washing Machine|Soap
+Clothes Dryer|T-shirt
+Dishwasher|Fork and knife with plate
+Gas Stove|Cooking
+Chest Freezer|Ice
+Water Heater|Shower
+Queen Mattress|Bed
+Sofa|Couch and lamp
+Recliner|Couch and lamp
+Dining Table|Fork and knife with plate
+Office Chair|Chair
+Bookshelf|Books
+Lamp|Light bulb
+Area Rug (8x10)|Yarn
+Wall Clock|Mantelpiece clock
+Mirror|Mirror
+Frying Pan|Cooking
+Cast Iron Skillet|Cooking
+Knife Set|Kitchen knife
+Dinnerware Set|Fork and knife with plate
+Coffee Mug|Hot beverage
+Water Bottle|Droplet
+Lunch Box|Bento box
+Christmas Tree|Christmas tree
+Hot Tub|Hot springs
+Grill|Fire
+Patio Set|Umbrella on ground
+Flagship Smartphone|Mobile phone
+Budget Smartphone|Mobile phone
+Tablet|Mobile phone
+Laptop|Laptop
+Gaming PC|Desktop computer
+Gaming Console|Video game
+Handheld Console|Video game
+Video Game|Joystick
+Smartwatch|Watch
+Fitness Tracker|Watch
+Wireless Earbuds|Headphone
+Noise-Cancel Headset|Headphone
+65-inch TV|Television
+Soundbar|Speaker high volume
+Bluetooth Speaker|Speaker high volume
+Smart Speaker|Speaker high volume
+Streaming Stick|Television
+Computer Monitor|Desktop computer
+Webcam|Video camera
+Computer Mouse|Computer mouse
+Keyboard|Keyboard
+Gaming Headset|Headphone
+Gaming Chair|Chair
+Phone Charger|Electric plug
+Phone Case|Mobile phone
+Power Bank|Battery
+USB Flash Drive|Computer disk
+External Hard Drive|Computer disk
+Printer|Printer
+Router|Satellite antenna
+Video Doorbell|Bell
+Security Camera|Video camera
+Drone|Helicopter
+Action Camera|Video camera
+DSLR Camera|Camera
+Instant Camera|Camera with flash
+E-Reader|Books
+VR Headset|Goggles
+Graphing Calculator|Abacus
+Electric Toothbrush|Toothbrush
+Hair Dryer|Wind face
+Projector|Film projector
+Smart Thermostat|Thermometer
+Walkie-Talkies|Telephone receiver
+3D Printer|Printer
+Plain T-Shirt|T-shirt
+Pair of Jeans|Jeans
+Hoodie|Coat
+Running Shoes|Running shoe
+Basketball Shoes|Running shoe
+Flip-Flops|Thong sandal
+Work Boots|Hiking boot
+Winter Coat|Coat
+Rain Jacket|Umbrella with rain drops
+Baseball Cap|Billed cap
+Beanie|Billed cap
+Pack of Socks|Socks
+Leather Belt|Jeans
+Leather Wallet|Purse
+Sunglasses|Sunglasses
+Men's Suit|Necktie
+Prom Dress|Dress
+Wedding Dress|Wedding
+Tuxedo Rental|Top hat
+Swimsuit|One-piece swimsuit
+Backpack|Backpack
+Pajama Set|Womans clothes
+Winter Gloves|Gloves
+Cowboy Boots|Womans boot
+Rain Boots|Womans boot
+Pro Sports Jersey|T-shirt
+Bathrobe|Kimono
+Necktie|Necktie
+Scarf|Scarf
+Halloween Costume|Jack-o-lantern
+Claw Hammer|Hammer
+Screwdriver Set|Screwdriver
+Cordless Drill|Screwdriver
+Tape Measure|Straight ruler
+Wrench Set|Wrench
+Toolbox|Toolbox
+Circular Saw|Carpentry saw
+Chainsaw|Carpentry saw
+Ladder|Ladder
+Leaf Blower|Leaf fluttering in wind
+Lawn Mower|Seedling
+Riding Mower|Tractor
+Snow Blower|Snowflake
+Pressure Washer|Droplet
+Generator|High voltage
+Shop Vac|Broom
+Garden Hose|Potted plant
+Wheelbarrow|Rock
+Shovel|Rock
+Flashlight|Flashlight
+Duct Tape|Hammer and wrench
+Gallon of Paint|Artist palette
+Work Gloves|Gloves
+Padlock|Locked
+Extension Cord|Electric plug
+Car Jump Starter|Battery
+Air Compressor|Wind face
+Welder|Fire
+Workbench|Hammer and wrench
+Bag of Charcoal|Fire
+Teddy Bear|Teddy bear
+Deck of Cards|Joker
+Puzzle Cube|Puzzle piece
+Board Game|Game die
+Jigsaw Puzzle|Puzzle piece
+Brick Building Set|Brick
+Yo-Yo|Yo-yo
+Water Gun|Water pistol
+Foam Dart Blaster|Bullseye
+Remote Control Car|Racing car
+Fashion Doll|Nesting dolls
+Action Figure|Robot
+Kite|Kite
+Slime Kit|Test tube
+Modeling Dough Set|Artist palette
+Toy Train Set|Locomotive
+Dollhouse|House
+Kids' Bike|Bicycle
+Ride-On Toy Car|Automobile
+Trampoline|Person bouncing ball
+Swing Set|Playground slide
+Bounce House|Balloon
+Pack of Trading Cards|Flower playing cards
+Chess Set|Chess pawn
+Pinball Machine|Joystick
+Arcade Cabinet|Joystick
+Ping Pong Table|Ping pong
+Pool Table|Pool 8 ball
+Foosball Table|Soccer ball
+Air Hockey Table|Ice hockey
+Basketball|Basketball
+Football|American football
+Soccer Ball|Soccer ball
+Baseball Glove|Baseball
+Baseball Bat|Baseball
+Golf Balls (Dozen)|Flag in hole
+Golf Driver|Flag in hole
+Set of Golf Clubs|Flag in hole
+Tennis Racket|Tennis
+Skateboard|Skateboard
+Scooter|Kick scooter
+Electric Scooter|Kick scooter
+Mountain Bike|Bicycle
+Road Bike|Bicycle
+Electric Bike|Bicycle
+Bike Helmet|Rescue workers helmet
+Yoga Mat|Person in lotus position
+Dumbbells (Pair)|Flexed biceps
+Treadmill|Person running
+Exercise Bike|Bicycle
+Snowboard|Snowboarder
+Skis|Skis
+Ski Lift Ticket|Admission tickets
+Surfboard|Water wave
+Kayak|Canoe
+Canoe|Canoe
+Paddleboard|Water wave
+Tent|Camping
+Sleeping Bag|Camping
+Camping Stove|Fire
+Cooler|Ice
+Hiking Boots|Hiking boot
+Fishing Rod|Fishing pole
+Hunting Rifle|Deer
+Crossbow|Bow and arrow
+Compound Bow|Bow and arrow
+Hockey Stick|Ice hockey
+Boxing Gloves|Boxing glove
+Monthly Gym Pass|Flexed biceps
+Basketball Hoop|Basketball
+Pickleball Paddle|Ping pong
+Bowling Ball|Bowling
+Super Bowl Ticket|Admission tickets
+NBA Game Ticket|Ticket
+Golf Cart|Flag in hole
+Bag of Dog Food|Dog
+Cat Litter|Cat
+Dog Leash|Guide dog
+Dog Bed|Dog
+Cat Tree|Cat
+Dog Toy|Bone
+Fish Tank|Tropical fish
+Goldfish|Fish
+Hamster|Hamster
+Parakeet|Parrot
+Bearded Dragon|Lizard
+Purebred Puppy|Dog face
+Rescue Dog Adoption|Dog face
+Pet Microchip|Syringe
+Vet Checkup|Stethoscope
+Dog Grooming|Poodle
+Horse|Horse
+Saddle|Horse face
+Chicken Coop|Chicken
+Baby Chick|Baby chick
+Toothpaste|Toothbrush
+Toothbrush|Toothbrush
+Shampoo|Lotion bottle
+Deodorant|Lotion bottle
+Bar of Soap|Soap
+Sunscreen|Sun
+Razor Pack|Razor
+Lipstick|Lipstick
+Mascara|Eye
+Perfume|Lotion bottle
+Cologne|Lotion bottle
+Nail Polish|Nail polish
+Bandages Box|Adhesive bandage
+Pain Relievers|Pill
+Vitamins|Pill
+Haircut|Barber pole
+Manicure|Nail polish
+Massage|Person getting massage
+Teeth Whitening|Tooth
+Hearing Aids (Pair)|Ear with hearing aid
+Braces|Tooth
+Prescription Glasses|Glasses
+Contact Lenses (Year)|Eye
+Wheelchair|Manual wheelchair
+Ambulance Ride|Ambulance
+Tattoo (Small)|Artist palette
+Ear Piercing|Ear
+Hair Straightener|Barber pole
+Electric Shaver|Razor
+Face Moisturizer|Lotion bottle
+Compact Car|Automobile
+Midsize Sedan|Automobile
+Pickup Truck|Pickup truck
+Minivan|Minibus
+SUV|Sport utility vehicle
+Electric Car|Electric plug
+Sports Car|Racing car
+Supercar|Racing car
+Hypercar|Racing car
+Muscle Car|Automobile
+Motorcycle|Motorcycle
+Dirt Bike|Motorcycle
+Moped|Motor scooter
+ATV|Motorcycle
+Snowmobile|Snowflake
+Jet Ski|Speedboat
+Speedboat|Speedboat
+Pontoon Boat|Motor boat
+Sailboat|Sailboat
+Fishing Boat|Motor boat
+Yacht|Passenger ship
+Luxury Car|Oncoming automobile
+RV (Motorhome)|Minibus
+Camper Trailer|Camping
+School Bus|Bus
+City Bus|Oncoming bus
+Semi Truck|Articulated lorry
+Fire Truck|Fire engine
+Ambulance|Ambulance
+Police Car|Police car
+Garbage Truck|Delivery truck
+Tow Truck|Delivery truck
+Limousine|Oncoming automobile
+Forklift|Delivery truck
+Tractor|Tractor
+Bulldozer|Building construction
+Excavator|Building construction
+Small Plane|Small airplane
+Private Jet|Airplane
+Helicopter|Helicopter
+Hot Air Balloon|Balloon
+Airliner|Airplane departure
+Subway Car|Metro
+Train Locomotive|Locomotive
+Used Car|Automobile
+Luxury Watch|Watch
+Diamond Ring (1 ct)|Ring
+Gold Bar (1 kg)|Coin
+Cartier Love Bracelet|Ring
+Box of Chocolates|Chocolate bar
+Designer Handbag|Handbag
+Record Handbag|Handbag
+Fur Coat|Coat
+Record Watch|Watch
+Manhattan Apartment|Cityscape
+Private Island|Desert island
+Record Wine Bottle|Wine glass
+First-Class Flight|Airplane
+Space Flight Seat|Rocket
+Racehorse|Horse racing
+Record Whisky|Tumbler glass
+Caviar (1 oz)|Fish
+Truffle (1 lb)|Brown mushroom
+Wagyu Steak (1 lb)|Cut of meat
+Pearl Necklace|Prayer beads
+Gold Chain|Chains
+Jet Charter (1 hr)|Airplane
+Swimming Pool|Person swimming
+Tiny House|House
+Average US Home|House with garden
+Ounce of Platinum|Coin
+Lab Diamond (1 ct)|Gem stone
+Ivy League Tuition|Graduation cap
+Luxury Cruise|Passenger ship
+Record Coin|Coin
+Record Comic Book|Closed book
+Signed Baseball|Baseball
+Record Jersey|T-shirt
+Vinyl Record|Optical disk
+Gold Coin (1 oz)|Coin
+Silver Dollar Coin|Coin
+Record Stamp|Envelope
+Record Guitar|Guitar
+Electric Guitar|Guitar
+Acoustic Guitar|Guitar
+Drum Set|Drum
+Violin|Violin
+Trumpet|Trumpet
+Saxophone|Saxophone
+Digital Piano|Musical keyboard
+Upright Piano|Musical keyboard
+Meteorite (Small)|Rock
+Record Sword|Dagger
+Apple-1 Computer|Desktop computer
+Record Video Game|Video game
+Rare Trading Card|Flower playing cards
+10-Carat Diamond|Gem stone
+T. rex Skeleton|T-rex
+Banksy Print|Framed picture
+Record Picasso|Framed picture
+Record Sneakers|Running shoe
+Classic Car|Automobile
+Megalodon Tooth|Shark
+Vinyl Toy Figure|Teddy bear
+Humvee|Sport utility vehicle
+M4 Rifle|Military helmet
+Kevlar Helmet|Military helmet
+Body Armor Vest|Shield
+Night Vision Goggles|Goggles
+Javelin Missile|Rocket
+Stinger Missile|Rocket
+Tomahawk Missile|Rocket
+Patriot Missile|Rocket
+Hellfire Missile|Rocket
+Abrams Tank|Military medal
+Bradley Vehicle|Military medal
+Stryker Vehicle|Military medal
+MRAP Truck|Articulated lorry
+F-35 Fighter Jet|Airplane
+F-16 Fighter Jet|Airplane
+F-22 Raptor|Airplane
+B-2 Bomber|Airplane
+B-21 Bomber|Airplane
+Black Hawk Helicopter|Helicopter
+Apache Helicopter|Helicopter
+Chinook Helicopter|Helicopter
+Osprey Aircraft|Helicopter
+C-130 Cargo Plane|Airplane departure
+Air Force One Jet|Airplane
+Reaper Drone|Airplane
+Switchblade Drone|Airplane
+Aircraft Carrier|Ship
+Navy Destroyer|Ship
+Attack Submarine|Ship
+Army MRE|Canned food
+Combat Boots|Hiking boot
+Military Parachute|Parachute
+HIMARS Launcher|Rocket
+Howitzer|Collision
+Hand Grenade|Bomb
+Sniper Rifle|Bullseye
+Machine Gun|Military helmet
+Pro Football Stadium|Stadium
+Mega Cruise Ship|Passenger ship
+Space Telescope|Telescope
+Space Shuttle Launch|Rocket
+Mars Rover|Ringed planet
+Satellite|Satellite
+Skyscraper|Office building
+Wind Turbine|Wind face
+Oil Rig|Oil drum
+Rollercoaster|Roller coaster
+Ferris Wheel|Ferris wheel
+Pro Football Team|American football
+Super Bowl Ad (30s)|Television
+Blockbuster Movie|Clapper board
+Olympic Gold Medal|1st place medal
+Record Ruby Slippers|Womans sandal
+Movie Theater|Cinema
+Water Tower|Droplet
+Record Meteorite|Comet
+Elephant|Elephant
+Panda Loan (Year)|Panda
+Personal Submarine|Water wave
+Space Station|Satellite
+Moon Rocket Launch|Rocket
+Trip to Space Station|Astronaut
+Nuclear Reactor|Radioactive
+World's Tallest Tower|Tokyo tower
+Pro Hockey Team|Ice Hockey
+Hosting the Olympics|Trophy
+Super Bowl Ring|Ring
+Particle Collider|Atom symbol
+Supercomputer|Desktop computer
+AI Data Center|Robot
+Chip Factory|Factory
+Theme Park|Carousel horse
+Real Castle|Castle
+Record Domain Name|Globe with meridians
+Record License Plate|Automobile
+Golf Course|Flag in hole
+Tunnel Boring Machine|Construction
+Mining Dump Truck|Articulated lorry
+Icebreaker Ship|Ship
+Container Ship|Ship
+Oil Tanker|Ship
+Record Team Sale|Basketball
+Big Fireworks Show|Fireworks
+Da Vinci Painting|Framed picture
+1955 Mercedes Coupe|Racing car
+59-Carat Pink Diamond|Gem stone
+Record Baseball Card|Baseball
+Stegosaurus Skeleton|Sauropod
+Record Home Sale|Cityscape at dusk
+Stradivarius Violin|Violin
+Vegas Casino Resort|Hotel
+1962 Ferrari Race Car|Racing car
+Solid Gold Toilet|Toilet
+Record Tuna|Fish

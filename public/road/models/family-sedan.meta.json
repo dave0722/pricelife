@@ -1,0 +1,102 @@
+{
+  "schema": 1,
+  "slug": "family-sedan",
+  "name": "Family Sedan",
+  "category": "vehicles",
+  "tags": [
+    "vehicle",
+    "car",
+    "sedan",
+    "saloon",
+    "family",
+    "traffic",
+    "city",
+    "modern"
+  ],
+  "description": "Generic mid-size four-door family sedan, 4.85 m long and 1.84 m wide, in dark blue-grey metallic paint. A smooth modern body with a sloping roofline, slim lights, 18 inch alloy wheels and a full cabin seen through tinted glass. The doors, bonnet and boot open.",
+  "license": "CC0-1.0",
+  "version": 1,
+  "changes": "First release.",
+  "created": "2026-11-08",
+  "updated": "2026-11-08",
+  "units": "meters",
+  "up": "+Y",
+  "forward": "+Z",
+  "dimensions": {
+    "x": 2.1,
+    "y": 1.445,
+    "z": 4.906
+  },
+  "parts": [
+    "wheel_FL",
+    "wheel_FR",
+    "wheel_RL",
+    "wheel_RR",
+    "steer_FL",
+    "steer_FR",
+    "steering_wheel",
+    "door_FL",
+    "door_FR",
+    "door_RL",
+    "door_RR",
+    "bonnet",
+    "boot"
+  ],
+  "animations": [],
+  "wind": false,
+  "preview": "/models/family-sedan/v1/preview.webp",
+  "files": [
+    {
+      "lod": 0,
+      "path": "/models/family-sedan/v1/lod0.glb",
+      "bytes": 2505080,
+      "sha256": "0f5f333d67d76db1d4d39d3e19a21313206a32b81573691d378fb5698cfb7671",
+      "triangles": 149996
+    },
+    {
+      "lod": 1,
+      "path": "/models/family-sedan/v1/lod1.glb",
+      "bytes": 1006584,
+      "sha256": "888340c9d14c2076639f40a339c4fe10913bd6afa5897538cdb6f6d58c314681",
+      "triangles": 60300
+    },
+    {
+      "lod": 2,
+      "path": "/models/family-sedan/v1/lod2.glb",
+      "bytes": 122748,
+      "sha256": "5bc150a22f9363ab1551c773282bd5da286cad2534304e2b24f12fbbca1e9d38",
+      "triangles": 5632
+    }
+  ],
+  "versions": [
+    {
+      "version": 1,
+      "date": "2026-11-08",
+      "changes": "First release.",
+      "preview": "/models/family-sedan/v1/preview.webp",
+      "files": [
+        {
+          "lod": 0,
+          "path": "/models/family-sedan/v1/lod0.glb",
+          "bytes": 2505080,
+          "sha256": "0f5f333d67d76db1d4d39d3e19a21313206a32b81573691d378fb5698cfb7671",
+          "triangles": 149996
+        },
+        {
+          "lod": 1,
+          "path": "/models/family-sedan/v1/lod1.glb",
+          "bytes": 1006584,
+          "sha256": "888340c9d14c2076639f40a339c4fe10913bd6afa5897538cdb6f6d58c314681",
+          "triangles": 60300
+        },
+        {
+          "lod": 2,
+          "path": "/models/family-sedan/v1/lod2.glb",
+          "bytes": 122748,
+          "sha256": "5bc150a22f9363ab1551c773282bd5da286cad2534304e2b24f12fbbca1e9d38",
+          "triangles": 5632
+        }
+      ]
+    }
+  ]
+}

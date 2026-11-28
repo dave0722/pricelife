@@ -1,0 +1,10 @@
+{
+ "source": "https://tevy.dev/models/sun-lounger",
+ "file": "https://tevy.dev/models/sun-lounger/v1/lod2.glb",
+ "license": "CC0-1.0",
+ "sha256": "46b6834c2e50b548a772b51e35823ef19bb3d61b918e9b7c3899e929afa017a8",
+ "sha256_ok": true,
+ "triangles": 1396,
+ "lod": 2,
+ "name": "Sun Lounger"
+}

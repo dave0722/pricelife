@@ -1,0 +1,12 @@
+{
+ "source": "https://tevy.dev/models/speedboat",
+ "file": "https://tevy.dev/models/speedboat/v1/lod2.glb",
+ "license": "CC0-1.0",
+ "sha256": "a5e262ba6073db5bafac75a91fcbe5ff29e848678d6191f154180af19e1da161",
+ "triangles": 3261,
+ "dimensions": {
+  "x": 2.61,
+  "y": 2.535,
+  "z": 9.001
+ }
+}

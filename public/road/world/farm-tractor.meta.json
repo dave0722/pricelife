@@ -1,0 +1,10 @@
+{
+ "source": "https://tevy.dev/models/farm-tractor",
+ "file": "https://tevy.dev/models/farm-tractor/v1/lod2.glb",
+ "license": "CC0-1.0",
+ "sha256": "0e7ec8e858c78a85ef678c31da20a6d3d72077695ae128baadb58df3dbe7918e",
+ "sha256_ok": true,
+ "triangles": 7368,
+ "lod": 2,
+ "name": "Farm Tractor"
+}

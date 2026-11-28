@@ -1,0 +1,10 @@
+{
+ "source": "https://tevy.dev/models/suv",
+ "file": "https://tevy.dev/models/suv/v1/lod2.glb",
+ "license": "CC0-1.0",
+ "sha256": "58e1dd78021bd9d10c21980ae447b686d8a79cf9b01a0735bac79a8354b395e4",
+ "sha256_ok": true,
+ "triangles": 3581,
+ "lod": 2,
+ "name": "Mid-Size SUV"
+}

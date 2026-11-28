@@ -1,0 +1,10 @@
+{
+ "source": "https://tevy.dev/models/step-through-shopping-bicycle",
+ "file": "https://tevy.dev/models/step-through-shopping-bicycle/v1/lod2.glb",
+ "license": "CC0-1.0",
+ "sha256": "f38e7d2b293107cc84cf2835655924e6b05b8717c3915bc963fb7d4a4396b6ac",
+ "sha256_ok": true,
+ "triangles": 526,
+ "lod": 2,
+ "name": "Step-Through Shopping Bicycle"
+}

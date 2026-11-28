@@ -1,0 +1,27 @@
+{
+ "files": {
+  "anims.glb": "a3814b0691e8413b36fef95623885aeb536704b6a002f734d8e3145a676f4821",
+  "body-color.webp": "6c7840b50ac51e30ac97002914c6f0c0f849d20185fe8e096db3f43d8b243914",
+  "body-normal.webp": "2dc8f1d6736ef3f91e023371da36c2fafd9a5189ca5481529ea58f0b5e227624",
+  "body-orm.webp": "9919b99b86e8a029cb34d37c40e75de4184a26bfbd6e94b5822b439c698dc42b",
+  "body.bin": "459003f9745853ae562a85506a2b94dd56515c1f37728f9fa3d2ce1a3e4cd92f",
+  "body.gltf": "00a1902da1fa191f5eac7badeafa49393d91495708dbd77387d2f3c7accf5a70",
+  "eye-color.webp": "6e33ca19a1f1495afc1d9d92256cfa7e33327a66f97efba79602366c0a9f730e",
+  "eye-normal.webp": "a30389099a7dfa4e3b8c6723e7f201ecb0de3065b91889264b90d2288f992800",
+  "hair-color.webp": "80fe301dfe7a88097e64011c1d9f989a3ce2c68e45afe866c9fd40591a5a4aea",
+  "hair-normal.webp": "805808b513d3ee1268e971566d7c774542bf30c5ca9b6ab26e8b1061369dec3f",
+  "hair.bin": "ecd7c81959f3985d6254458a440daaaa18a8bfbb1dbe111c68a04a72374d54db",
+  "hair.gltf": "90572d612104e6213bc4051a0a063dd5858f10b473762ce52ff34b712ad5e2b0"
+ },
+ "author": "Quaternius",
+ "license": "CC0-1.0",
+ "sources": [
+  "Universal Base Characters [Standard] (Superhero_Male_FullBody, Hair_SimpleParted)",
+  "Universal Animation Library [Standard] (UAL1_Standard.glb: Idle_Loop, Jog_Fwd_Loop, Sprint_Loop, Driving_Loop, Sitting_Idle_Loop)"
+ ],
+ "urls": [
+  "https://quaternius.itch.io/universal-base-characters",
+  "https://quaternius.itch.io/universal-animation-library"
+ ],
+ "modified": "textures resized to WebP; animation GLB stripped to the kept clips (scripts/glbstrip.py, NOMESH=1)"
+}

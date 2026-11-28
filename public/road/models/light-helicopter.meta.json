@@ -1,0 +1,99 @@
+{
+  "schema": 1,
+  "slug": "light-helicopter",
+  "name": "Light Helicopter",
+  "category": "vehicles",
+  "tags": [
+    "vehicle",
+    "aircraft",
+    "helicopter",
+    "light helicopter",
+    "rotorcraft",
+    "flight",
+    "city",
+    "rescue"
+  ],
+  "description": "Five-seat single-engine light helicopter, 9.8 m long with a 10.4 m three-blade main rotor. White over navy with a large glazed cabin, skid gear and a furnished cockpit. Rotors spin and all four cabin doors open.",
+  "license": "CC0-1.0",
+  "version": 1,
+  "changes": "First release.",
+  "created": "2026-10-27",
+  "updated": "2026-10-27",
+  "units": "meters",
+  "up": "+Y",
+  "forward": "+Z",
+  "dimensions": {
+    "x": 9.073,
+    "y": 3.165,
+    "z": 9.886
+  },
+  "parts": [
+    "main_rotor",
+    "main_rotor_hub",
+    "main_rotor_blades",
+    "tail_rotor",
+    "tail_rotor_hub",
+    "tail_rotor_blades",
+    "door_FL",
+    "door_FR",
+    "door_RL",
+    "door_RR"
+  ],
+  "animations": [],
+  "wind": false,
+  "preview": "/models/light-helicopter/v1/preview.webp",
+  "files": [
+    {
+      "lod": 0,
+      "path": "/models/light-helicopter/v1/lod0.glb",
+      "bytes": 3503220,
+      "sha256": "6b8e4615895e827112c53a34f028d83e4b702ad857587b18454eac97b65912a0",
+      "triangles": 71420
+    },
+    {
+      "lod": 1,
+      "path": "/models/light-helicopter/v1/lod1.glb",
+      "bytes": 1285268,
+      "sha256": "95020b551141f45da070d03e0932bc8d0602494a657c048a920f42e526dae2d8",
+      "triangles": 21926
+    },
+    {
+      "lod": 2,
+      "path": "/models/light-helicopter/v1/lod2.glb",
+      "bytes": 438596,
+      "sha256": "54fbab28e99c91bb080a0fcb56d16cc1392231ea8296ae863b7984c2f5b4c2f2",
+      "triangles": 3912
+    }
+  ],
+  "versions": [
+    {
+      "version": 1,
+      "date": "2026-10-27",
+      "changes": "First release.",
+      "preview": "/models/light-helicopter/v1/preview.webp",
+      "files": [
+        {
+          "lod": 0,
+          "path": "/models/light-helicopter/v1/lod0.glb",
+          "bytes": 3503220,
+          "sha256": "6b8e4615895e827112c53a34f028d83e4b702ad857587b18454eac97b65912a0",
+          "triangles": 71420
+        },
+        {
+          "lod": 1,
+          "path": "/models/light-helicopter/v1/lod1.glb",
+          "bytes": 1285268,
+          "sha256": "95020b551141f45da070d03e0932bc8d0602494a657c048a920f42e526dae2d8",
+          "triangles": 21926
+        },
+        {
+          "lod": 2,
+          "path": "/models/light-helicopter/v1/lod2.glb",
+          "bytes": 438596,
+          "sha256": "54fbab28e99c91bb080a0fcb56d16cc1392231ea8296ae863b7984c2f5b4c2f2",
+          "triangles": 3912
+        }
+      ]
+    }
+  ]
+}

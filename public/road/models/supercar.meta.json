@@ -1,0 +1,130 @@
+{
+  "schema": 1,
+  "slug": "supercar",
+  "name": "Mid-Engine Supercar",
+  "category": "vehicles",
+  "tags": [
+    "vehicle",
+    "car",
+    "supercar",
+    "sports car",
+    "mid-engine",
+    "exotic",
+    "coupe",
+    "performance"
+  ],
+  "description": "Modern mid-engine supercar, 4.6 m long and 2.06 m wide, in pearl orange. A faceted wedge body with scissor doors, deep side intakes, Y-graphic head and tail lamps, a glass engine cover over the V12 and hexagonal grilles and exhaust, on staggered Y-spoke wheels with red calipers.",
+  "license": "CC0-1.0",
+  "version": 2,
+  "changes": "Rebuilt faceted body with opening panels, Y-graphic head and tail lamps, a glass engine cover, honeycomb grilles and new Y-spoke wheels with red calipers.",
+  "created": "2026-10-27",
+  "updated": "2026-11-10",
+  "units": "meters",
+  "up": "+Y",
+  "forward": "+Z",
+  "dimensions": {
+    "x": 2.321,
+    "y": 1.159,
+    "z": 4.601
+  },
+  "parts": [
+    "wheel_FL",
+    "wheel_FR",
+    "wheel_RL",
+    "wheel_RR",
+    "steer_FL",
+    "steer_FR",
+    "steering_wheel",
+    "door_L",
+    "door_R",
+    "bonnet",
+    "boot",
+    "wing"
+  ],
+  "animations": [],
+  "wind": false,
+  "preview": "/models/supercar/v2/preview.webp",
+  "files": [
+    {
+      "lod": 0,
+      "path": "/models/supercar/v2/lod0.glb",
+      "bytes": 6942580,
+      "sha256": "60b2270427220e045af1fa8368b9107021c473178045eb8fa2395698b4e183ab",
+      "triangles": 159952
+    },
+    {
+      "lod": 1,
+      "path": "/models/supercar/v2/lod1.glb",
+      "bytes": 2015316,
+      "sha256": "7c43eb11cbd921c9c23b6767c0b0d94f7084dff76680479bec94c7cb0bde5dd9",
+      "triangles": 44632
+    },
+    {
+      "lod": 2,
+      "path": "/models/supercar/v2/lod2.glb",
+      "bytes": 332728,
+      "sha256": "9278523285d0eca3f14025ed2ca4108474803313ff90dfbf7ce63a3c2c8cf5e1",
+      "triangles": 5432
+    }
+  ],
+  "versions": [
+    {
+      "version": 2,
+      "date": "2026-11-10",
+      "changes": "Rebuilt faceted body with opening panels, Y-graphic head and tail lamps, a glass engine cover, honeycomb grilles and new Y-spoke wheels with red calipers.",
+      "preview": "/models/supercar/v2/preview.webp",
+      "files": [
+        {
+          "lod": 0,
+          "path": "/models/supercar/v2/lod0.glb",
+          "bytes": 6942580,
+          "sha256": "60b2270427220e045af1fa8368b9107021c473178045eb8fa2395698b4e183ab",
+          "triangles": 159952
+        },
+        {
+          "lod": 1,
+          "path": "/models/supercar/v2/lod1.glb",
+          "bytes": 2015316,
+          "sha256": "7c43eb11cbd921c9c23b6767c0b0d94f7084dff76680479bec94c7cb0bde5dd9",
+          "triangles": 44632
+        },
+        {
+          "lod": 2,
+          "path": "/models/supercar/v2/lod2.glb",
+          "bytes": 332728,
+          "sha256": "9278523285d0eca3f14025ed2ca4108474803313ff90dfbf7ce63a3c2c8cf5e1",
+          "triangles": 5432
+        }
+      ]
+    },
+    {
+      "version": 1,
+      "date": "2026-10-27",
+      "changes": "First release.",
+      "preview": "/models/supercar/v1/preview.webp",
+      "files": [
+        {
+          "lod": 0,
+          "path": "/models/supercar/v1/lod0.glb",
+          "bytes": 1921580,
+          "sha256": "a1f4cb2cec3a9d6079d99a0123106ab2bcc2be688fa90f98a6f23c8b1ead6d3c",
+          "triangles": 54770
+        },
+        {
+          "lod": 1,
+          "path": "/models/supercar/v1/lod1.glb",
+          "bytes": 315776,
+          "sha256": "2276b1a8cb47c2fb33309a49f9ebccf233cc08067a6fc17bcd38bb2fe6c070e5",
+          "triangles": 13714
+        },
+        {
+          "lod": 2,
+          "path": "/models/supercar/v1/lod2.glb",
+          "bytes": 108280,
+          "sha256": "033a1084198bd6b958f7d25ebbc378bd565cc01da39303db258d4af7c59b52b8",
+          "triangles": 5428
+        }
+      ]
+    }
+  ]
+}

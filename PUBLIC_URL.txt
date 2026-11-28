@@ -1,0 +1,14 @@
+PUBLIC URL: none live (Cloudflare quick tunnel could not connect from this box).
+
+Re-tried 2026-11-19 7:14 PM EST (after the PriceLife rename): same result, "failed to dial to edge with quic: timeout"; the printed URL never registered.
+Attempts on 2026-11-19 (4:31–4:53 PM EST, 4 tries, quic + http2) with cloudflared (free, no account):
+  quic  -> "failed to dial to edge with quic: timeout"
+  http2 -> "TLS handshake with edge error: EOF" ("Allow outbound TCP on port 7844")
+The box's outbound network only passes normal HTTPS; Cloudflare's tunnel edge needs port 7844 (TCP/UDP).
+A URL was printed each time (e.g. https://somewhere-commodity-provisions-charging.trycloudflare.com) but it
+returns HTTP 530 because the tunnel never registered.
+
+Local production server (works): http://localhost:8090  (setsid nohup node qa/serve.mjs dist-web 8090)
+To get a public URL from any machine with normal internet:  npm run build:web && npm run tunnel
+Permanent free hosting (needs an account, NOT created): GitHub Pages (.github/workflows/pages.yml),
+Netlify (netlify.toml, npm run deploy:netlify), Cloudflare Pages (wrangler.toml, npm run deploy:cloudflare).

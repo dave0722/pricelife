@@ -1,0 +1,10 @@
+{
+ "source": "https://tevy.dev/models/casual-walker",
+ "file": "https://tevy.dev/models/casual-walker/v1/lod2.glb",
+ "license": "CC0-1.0",
+ "sha256": "9ae23cac191eb57ca75750b9af94afb0c909ab257b6868843a4de6cf16004734",
+ "sha256_ok": true,
+ "triangles": 1799,
+ "lod": 2,
+ "name": "Casual Walker"
+}

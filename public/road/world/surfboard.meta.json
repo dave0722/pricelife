@@ -1,0 +1,10 @@
+{
+ "source": "https://tevy.dev/models/surfboard",
+ "file": "https://tevy.dev/models/surfboard/v1/lod2.glb",
+ "license": "CC0-1.0",
+ "sha256": "4229e18d5a2cf6ce20e70806f38c3cc0044deb0248dc8f60a931ffc995485999",
+ "sha256_ok": true,
+ "triangles": 560,
+ "lod": 2,
+ "name": "Surfboard"
+}

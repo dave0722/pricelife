@@ -1,0 +1,12 @@
+{
+ "source": "https://tevy.dev/models/sailing-yacht",
+ "file": "https://tevy.dev/models/sailing-yacht/v1/lod2.glb",
+ "license": "CC0-1.0",
+ "sha256": "de90c60e63375b8c89082895ff9255d54636f9f981785d4c705945dcca21a57f",
+ "triangles": 5455,
+ "dimensions": {
+  "x": 4.2,
+  "y": 22.13,
+  "z": 14.665
+ }
+}

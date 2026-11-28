@@ -1,0 +1,721 @@
+{
+ "g00.jpg": {
+  "grid": 3,
+  "cells": {
+   "0": "gen_gallon_of_milk",
+   "1": "gen_pound_of_ground_beef",
+   "2": "gen_whole_chicken",
+   "3": "gen_box_of_cereal",
+   "5": "gen_jar_of_peanut_butter",
+   "6": "gen_pound_of_cheddar",
+   "7": "gen_pound_of_ribeye",
+   "8": "gen_case_of_bottled_water"
+  }
+ },
+ "g01.jpg": {
+  "grid": 3,
+  "cells": {
+   "0": "gen_12_pack_of_soda",
+   "1": "gen_box_of_mac_cheese",
+   "2": "gen_pound_of_coffee",
+   "3": "gen_burger_combo_meal",
+   "4": "gen_chicken_wings_10",
+   "5": "gen_milkshake",
+   "6": "gen_energy_drink",
+   "7": "gen_bottle_of_wine",
+   "8": "gen_six_pack_of_beer"
+  }
+ },
+ "g02.jpg": {
+  "grid": 3,
+  "cells": {
+   "0": "gen_steakhouse_steak",
+   "1": "gen_cotton_candy",
+   "2": "gen_dish_soap",
+   "3": "gen_laundry_detergent",
+   "6": "gen_bath_towel",
+   "7": "gen_bed_pillow",
+   "8": "gen_queen_sheet_set"
+  }
+ },
+ "g03.jpg": {
+  "grid": 3,
+  "cells": {
+   "0": "gen_smoke_detector",
+   "1": "gen_shower_curtain",
+   "2": "gen_doormat",
+   "3": "gen_mop",
+   "4": "gen_toaster",
+   "5": "gen_coffee_maker",
+   "6": "gen_blender",
+   "7": "gen_microwave",
+   "8": "gen_air_fryer"
+  }
+ },
+ "g04.jpg": {
+  "grid": 3,
+  "cells": {
+   "0": "gen_slow_cooker",
+   "1": "gen_stand_mixer",
+   "2": "gen_vacuum_cleaner",
+   "3": "gen_robot_vacuum",
+   "4": "gen_space_heater",
+   "5": "gen_box_fan",
+   "6": "gen_window_ac_unit",
+   "7": "gen_dehumidifier",
+   "8": "gen_refrigerator"
+  }
+ },
+ "g05.jpg": {
+  "grid": 3,
+  "cells": {
+   "0": "gen_washing_machine",
+   "1": "gen_clothes_dryer",
+   "2": "gen_dishwasher",
+   "3": "gen_gas_stove",
+   "4": "gen_chest_freezer",
+   "5": "gen_water_heater",
+   "6": "gen_queen_mattress",
+   "7": "gen_sofa",
+   "8": "gen_recliner"
+  }
+ },
+ "g06.jpg": {
+  "grid": 3,
+  "cells": {
+   "0": "gen_dining_table",
+   "1": "gen_lamp",
+   "2": "gen_area_rug_8x10",
+   "3": "gen_frying_pan",
+   "4": "gen_cast_iron_skillet",
+   "5": "gen_dinnerware_set",
+   "6": "gen_water_bottle",
+   "7": "gen_hot_tub",
+   "8": "gen_grill"
+  }
+ },
+ "g07.jpg": {
+  "grid": 3,
+  "cells": {
+   "0": "gen_patio_set",
+   "1": "gen_tablet",
+   "3": "gen_fitness_tracker",
+   "4": "gen_soundbar",
+   "5": "gen_smart_speaker",
+   "6": "gen_streaming_stick",
+   "7": "gen_webcam",
+   "8": "gen_gaming_chair"
+  }
+ },
+ "g08.jpg": {
+  "grid": 3,
+  "cells": {
+   "0": "gen_phone_charger",
+   "1": "gen_phone_case",
+   "2": "gen_power_bank",
+   "3": "gen_usb_flash_drive",
+   "4": "gen_external_hard_drive",
+   "5": "gen_router",
+   "6": "gen_video_doorbell",
+   "7": "gen_security_camera",
+   "8": "gen_drone"
+  }
+ },
+ "g09.jpg": {
+  "grid": 3,
+  "cells": {
+   "0": "gen_action_camera",
+   "1": "gen_e_reader",
+   "2": "gen_vr_headset",
+   "3": "gen_graphing_calculator",
+   "4": "gen_electric_toothbrush",
+   "5": "gen_hair_dryer",
+   "6": "gen_smart_thermostat",
+   "7": "gen_walkie_talkies",
+   "8": "gen_3d_printer"
+  }
+ },
+ "g10.jpg": {
+  "grid": 3,
+  "cells": {
+   "0": "gen_hoodie",
+   "1": "gen_rain_jacket",
+   "2": "gen_beanie",
+   "3": "gen_leather_belt",
+   "4": "gen_leather_wallet",
+   "5": "gen_men_s_suit",
+   "6": "gen_wedding_dress",
+   "7": "gen_tuxedo_rental",
+   "8": "gen_pajama_set"
+  }
+ },
+ "g11.jpg": {
+  "grid": 3,
+  "cells": {
+   "0": "gen_cowboy_boots",
+   "1": "gen_rain_boots",
+   "2": "gen_pro_sports_jersey",
+   "3": "gen_halloween_costume",
+   "4": "gen_cordless_drill",
+   "5": "gen_tape_measure",
+   "6": "gen_circular_saw",
+   "7": "gen_chainsaw",
+   "8": "gen_leaf_blower"
+  }
+ },
+ "g12.jpg": {
+  "grid": 3,
+  "cells": {
+   "0": "gen_lawn_mower",
+   "1": "gen_riding_mower",
+   "2": "gen_snow_blower",
+   "3": "gen_pressure_washer",
+   "4": "gen_generator",
+   "5": "gen_shop_vac",
+   "6": "gen_garden_hose",
+   "7": "gen_wheelbarrow",
+   "8": "gen_shovel"
+  }
+ },
+ "g13.jpg": {
+  "grid": 3,
+  "cells": {
+   "0": "gen_duct_tape",
+   "1": "gen_gallon_of_paint",
+   "2": "gen_extension_cord",
+   "3": "gen_car_jump_starter",
+   "4": "gen_air_compressor",
+   "5": "gen_welder",
+   "6": "gen_workbench",
+   "7": "gen_bag_of_charcoal",
+   "8": "gen_puzzle_cube"
+  }
+ },
+ "g14.jpg": {
+  "grid": 3,
+  "cells": {
+   "0": "gen_brick_building_set",
+   "1": "gen_foam_dart_blaster",
+   "2": "gen_remote_control_car",
+   "3": "gen_fashion_doll",
+   "5": "gen_slime_kit",
+   "6": "gen_modeling_dough_set",
+   "7": "gen_toy_train_set",
+   "8": "gen_dollhouse"
+  }
+ },
+ "g15.jpg": {
+  "grid": 3,
+  "cells": {
+   "0": "gen_ride_on_toy_car",
+   "1": "gen_trampoline",
+   "2": "gen_swing_set",
+   "3": "gen_bounce_house",
+   "4": "gen_pack_of_trading_cards",
+   "5": "gen_chess_set",
+   "6": "gen_foosball_table",
+   "7": "gen_air_hockey_table",
+   "8": "gen_baseball_glove"
+  }
+ },
+ "g16.jpg": {
+  "grid": 3,
+  "cells": {
+   "0": "gen_baseball_bat",
+   "1": "gen_golf_balls_dozen",
+   "2": "gen_golf_driver",
+   "3": "gen_set_of_golf_clubs",
+   "4": "gen_electric_scooter",
+   "5": "gen_electric_bike",
+   "6": "gen_bike_helmet",
+   "7": "gen_yoga_mat",
+   "8": "gen_dumbbells_pair"
+  }
+ },
+ "g17.jpg": {
+  "grid": 3,
+  "cells": {
+   "0": "gen_treadmill",
+   "1": "gen_exercise_bike",
+   "2": "gen_surfboard",
+   "3": "gen_paddleboard",
+   "4": "gen_sleeping_bag",
+   "5": "gen_camping_stove",
+   "6": "gen_cooler",
+   "7": "gen_hunting_rifle",
+   "8": "gen_hockey_stick"
+  }
+ },
+ "g18.jpg": {
+  "grid": 3,
+  "cells": {
+   "0": "gen_monthly_gym_pass",
+   "1": "gen_basketball_hoop",
+   "2": "gen_golf_cart",
+   "3": "gen_bag_of_dog_food",
+   "4": "gen_cat_litter",
+   "5": "gen_dog_leash",
+   "6": "gen_dog_bed",
+   "7": "gen_cat_tree",
+   "8": "gen_dog_toy"
+  }
+ },
+ "g19.jpg": {
+  "grid": 3,
+  "cells": {
+   "0": "gen_fish_tank",
+   "1": "gen_bearded_dragon",
+   "2": "gen_pet_microchip",
+   "3": "gen_vet_checkup",
+   "4": "gen_saddle",
+   "5": "gen_chicken_coop",
+   "6": "gen_toothpaste",
+   "7": "gen_shampoo",
+   "8": "gen_deodorant"
+  }
+ },
+ "g20.jpg": {
+  "grid": 3,
+  "cells": {
+   "0": "gen_sunscreen",
+   "1": "gen_mascara",
+   "2": "gen_perfume",
+   "3": "gen_cologne",
+   "4": "gen_manicure",
+   "5": "gen_teeth_whitening",
+   "6": "gen_braces",
+   "7": "gen_contact_lenses_year",
+   "8": "gen_tattoo_small"
+  }
+ },
+ "g21.jpg": {
+  "grid": 3,
+  "cells": {
+   "0": "gen_ear_piercing",
+   "1": "gen_hair_straightener",
+   "2": "gen_electric_shaver",
+   "3": "gen_face_moisturizer",
+   "4": "gen_minivan",
+   "5": "gen_electric_car",
+   "6": "gen_atv",
+   "7": "gen_snowmobile",
+   "8": "gen_jet_ski"
+  }
+ },
+ "g22.jpg": {
+  "grid": 3,
+  "cells": {
+   "0": "gen_pontoon_boat",
+   "1": "gen_yacht",
+   "2": "gen_rv_motorhome",
+   "3": "gen_camper_trailer",
+   "4": "gen_garbage_truck",
+   "5": "gen_tow_truck",
+   "6": "gen_forklift",
+   "7": "gen_bulldozer",
+   "8": "gen_excavator"
+  }
+ },
+ "g23.jpg": {
+  "grid": 3,
+  "cells": {
+   "0": "gen_gold_bar_1_kg",
+   "1": "gen_fur_coat",
+   "2": "gen_manhattan_apartment",
+   "3": "gen_record_wine_bottle",
+   "4": "gen_space_flight_seat",
+   "5": "gen_record_whisky",
+   "6": "gen_caviar_1_oz",
+   "7": "gen_truffle_1_lb",
+   "8": "gen_wagyu_steak_1_lb"
+  }
+ },
+ "g24.jpg": {
+  "grid": 3,
+  "cells": {
+   "0": "gen_pearl_necklace",
+   "1": "gen_jet_charter_1_hr",
+   "2": "gen_swimming_pool",
+   "3": "gen_ounce_of_platinum",
+   "5": "gen_record_jersey",
+   "6": "gen_vinyl_record",
+   "7": "gen_record_stamp",
+   "8": "gen_upright_piano"
+  }
+ },
+ "g25.jpg": {
+  "grid": 3,
+  "cells": {
+   "0": "gen_record_nba_jersey",
+   "1": "gen_rare_trading_card",
+   "2": "gen_vinyl_toy_figure",
+   "3": "gen_humvee",
+   "4": "gen_m4_rifle",
+   "5": "gen_body_armor_vest",
+   "6": "gen_night_vision_goggles",
+   "7": "gen_javelin_missile",
+   "8": "gen_stinger_missile"
+  }
+ },
+ "g26.jpg": {
+  "grid": 3,
+  "cells": {
+   "0": "gen_tomahawk_missile",
+   "1": "gen_patriot_missile",
+   "2": "gen_hellfire_missile",
+   "3": "gen_abrams_tank",
+   "4": "gen_bradley_vehicle",
+   "5": "gen_stryker_vehicle",
+   "6": "gen_mrap_truck",
+   "7": "gen_f_35_fighter_jet",
+   "8": "gen_f_16_fighter_jet"
+  }
+ },
+ "g27.jpg": {
+  "grid": 3,
+  "cells": {
+   "0": "gen_f_22_raptor",
+   "1": "gen_b_2_bomber",
+   "2": "gen_b_21_bomber",
+   "3": "gen_chinook_helicopter",
+   "4": "gen_osprey_aircraft",
+   "5": "gen_c_130_cargo_plane",
+   "6": "gen_air_force_one_jet",
+   "7": "gen_reaper_drone",
+   "8": "gen_switchblade_drone"
+  }
+ },
+ "g28.jpg": {
+  "grid": 3,
+  "cells": {
+   "0": "gen_navy_destroyer",
+   "1": "gen_attack_submarine",
+   "2": "gen_himars_launcher",
+   "3": "gen_howitzer",
+   "4": "gen_sniper_rifle",
+   "5": "gen_machine_gun",
+   "6": "gen_mars_rover",
+   "7": "gen_wind_turbine",
+   "8": "gen_oil_rig"
+  }
+ },
+ "g29.jpg": {
+  "grid": 3,
+  "cells": {
+   "0": "gen_super_bowl_ad_30s",
+   "1": "gen_blockbuster_movie",
+   "2": "gen_record_license_plate",
+   "3": "gen_water_tower",
+   "4": "gen_record_ruby_slippers",
+   "5": "gen_personal_submarine",
+   "6": "gen_nuclear_reactor",
+   "7": "gen_pro_basketball_team",
+   "8": "gen_hosting_the_olympics"
+  }
+ },
+ "g30.jpg": {
+  "grid": 3,
+  "cells": {
+   "0": "gen_particle_collider",
+   "1": "gen_supercomputer",
+   "2": "gen_ai_data_center",
+   "3": "gen_record_meteorite",
+   "4": "gen_record_domain_name",
+   "5": "gen_record_team_sale",
+   "6": "gen_record_baseball_card",
+   "7": "gen_record_home_sale",
+   "8": "gen_record_nfl_team_sale"
+  }
+ },
+ "g31.jpg": {
+  "grid": 3,
+  "cells": {
+   "0": "gen_solid_gold_toilet",
+   "1": "gen_tunnel_boring_machine",
+   "2": "gen_mining_dump_truck",
+   "3": "gen_icebreaker_ship",
+   "4": "gen_container_ship",
+   "5": "gen_oil_tanker",
+   "6": "gen_bag_of_chips",
+   "7": "gen_trash_bags_40"
+  }
+ },
+ "g32.jpg": {
+  "grid": 2,
+  "cells": {
+   "0": "gen_record_comic_book",
+   "1": "gen_action_figure",
+   "2": "gen_handheld_console",
+   "3": "gen_aa_batteries_8"
+  }
+ },
+ "g-fix1121.jpg": {
+  "grid": 3,
+  "cells": {
+   "2": "gen_supercar",
+   "4": "gen_aircraft_carrier",
+   "6": "gen_attack_helicopter",
+   "8": "gen_silver_coin"
+  }
+ },
+ "g-fix1121b.jpg": {
+  "grid": 2,
+  "cells": {
+   "0": "gen_sports_car",
+   "1": "gen_hot_air_balloon",
+   "2": "gen_pink_diamond",
+   "3": "gen_pinball_machine"
+  }
+ },
+ "g-fix1121-nhl.jpg": {
+  "grid": 1,
+  "cells": {
+   "0": "gen_pro_hockey_arena"
+  }
+ },
+ "g-dedupe-01.jpg": {
+  "grid": 2,
+  "cells": {
+   "0": "gen_record_painting",
+   "1": "gen_record_picasso",
+   "2": "gen_warhol_marilyn",
+   "3": "gen_banksy_print"
+  }
+ },
+ "g-dedupe-02.jpg": {
+  "grid": 2,
+  "cells": {
+   "0": "gen_shredded_banksy",
+   "1": "gen_midsize_sedan",
+   "2": "gen_muscle_car",
+   "3": "gen_used_car"
+  }
+ },
+ "g-dedupe-03.jpg": {
+  "grid": 2,
+  "cells": {
+   "0": "gen_classic_car",
+   "1": "gen_frozen_pizza",
+   "2": "gen_large_cheese_pizza",
+   "3": "gen_record_nes_game"
+  }
+ },
+ "g-dedupe-04.jpg": {
+  "grid": 2,
+  "cells": {
+   "1": "gen_video_game",
+   "2": "gen_arcade_cabinet"
+  }
+ },
+ "g-dedupe-05.jpg": {
+  "grid": 2,
+  "cells": {
+   "0": "gen_smartwatch",
+   "1": "gen_luxury_watch",
+   "2": "gen_record_watch",
+   "3": "gen_wireless_earbuds"
+  }
+ },
+ "g-dedupe-06.jpg": {
+  "grid": 2,
+  "cells": {
+   "2": "gen_record_sneakers",
+   "3": "gen_hiking_boots"
+  }
+ },
+ "g-dedupe-07.jpg": {
+  "grid": 2,
+  "cells": {
+   "0": "gen_combat_boots",
+   "1": "gen_kids_bike",
+   "2": "gen_mountain_bike",
+   "3": "gen_ounce_of_gold"
+  }
+ },
+ "g-dedupe-08.jpg": {
+  "grid": 2,
+  "cells": {
+   "0": "gen_record_coin",
+   "1": "gen_acoustic_guitar",
+   "2": "gen_record_guitar",
+   "3": "gen_space_shuttle_launch"
+  }
+ },
+ "g-dedupe-09.jpg": {
+  "grid": 2,
+  "cells": {
+   "1": "gen_taped_banana",
+   "2": "gen_latte",
+   "3": "gen_paper_towels"
+  }
+ },
+ "g-dedupe-10.jpg": {
+  "grid": 2,
+  "cells": {
+   "0": "gen_toilet_paper_12_pack",
+   "1": "gen_bookshelf",
+   "3": "gen_flagship_smartphone"
+  }
+ },
+ "g-dedupe-11.jpg": {
+  "grid": 2,
+  "cells": {
+   "0": "gen_gaming_pc",
+   "1": "gen_work_gloves",
+   "2": "gen_ping_pong_table",
+   "3": "gen_pickleball_paddle"
+  }
+ },
+ "g-dedupe-12.jpg": {
+  "grid": 2,
+  "cells": {
+   "0": "gen_pro_football_team",
+   "1": "gen_ski_lift_ticket",
+   "2": "gen_super_bowl_ticket",
+   "3": "gen_kayak"
+  }
+ },
+ "g-dedupe-13.jpg": {
+  "grid": 2,
+  "cells": {
+   "0": "gen_crossbow",
+   "1": "gen_compound_bow",
+   "2": "gen_goldfish",
+   "3": "gen_record_tuna"
+  }
+ },
+ "g-dedupe-14.jpg": {
+  "grid": 2,
+  "cells": {
+   "0": "gen_purebred_puppy",
+   "1": "gen_record_racehorse",
+   "3": "gen_ambulance_ride"
+  }
+ },
+ "g-dedupe-15.jpg": {
+  "grid": 2,
+  "cells": {
+   "0": "gen_dirt_bike",
+   "2": "gen_limousine",
+   "3": "gen_private_jet"
+  }
+ },
+ "g-dedupe-16.jpg": {
+  "grid": 2,
+  "cells": {
+   "1": "gen_super_bowl_ring",
+   "2": "gen_record_handbag",
+   "3": "gen_hawaiian_island"
+  }
+ },
+ "g-dedupe-17.jpg": {
+  "grid": 2,
+  "cells": {
+   "0": "gen_lab_diamond",
+   "1": "gen_10_carat_diamond",
+   "2": "gen_luxury_cruise",
+   "3": "gen_stradivarius_violin"
+  }
+ },
+ "g-dedupe-18.jpg": {
+  "grid": 2,
+  "cells": {
+   "0": "gen_meteorite_small",
+   "1": "gen_moon_dust_bag",
+   "2": "gen_t_rex_skeleton",
+   "3": "gen_sue_trex_skull"
+  }
+ },
+ "g-dedupe-19.jpg": {
+  "grid": 2,
+  "cells": {
+   "0": "gen_space_station",
+   "1": "gen_stegosaurus_skeleton",
+   "2": "gen_honus_wagner_card"
+  }
+ },
+ "g-dedupe-20.jpg": {
+  "grid": 2,
+  "cells": {
+   "1": "gen_hypercar",
+   "2": "gen_pain_relievers",
+   "3": "gen_gaming_console"
+  }
+ },
+ "g-dedupe-fix1.jpg": {
+  "grid": 2,
+  "cells": {
+   "0": "gen_record_video_game",
+   "1": "gen_vintage_arcade_game",
+   "2": "gen_first_folio",
+   "3": "gen_first_space_seat"
+  }
+ },
+ "g-dedupe-fix2.jpg": {
+  "grid": 2,
+  "cells": {
+   "2": "gen_gaming_headset",
+   "3": "gen_first_class_flight"
+  }
+ },
+ "g-dedupe-fix3.jpg": {
+  "grid": 2,
+  "cells": {
+   "0": "gen_vitamins",
+   "1": "gen_luxury_car",
+   "2": "gen_ounce_of_silver",
+   "3": "gen_black_hawk_helicopter"
+  }
+ },
+ "g-dedupe-veneno.jpg": {
+  "grid": 1,
+  "cells": {
+   "0": "gen_veneno_roadster"
+  }
+ },
+ "g-dedupe-uhlenhaut.jpg": {
+  "grid": 1,
+  "cells": {
+   "0": "gen_mercedes_uhlenhaut_coupe"
+  }
+ },
+ "g-dedupe-gto.jpg": {
+  "grid": 1,
+  "cells": {
+   "0": "gen_ferrari_race_car"
+  }
+ },
+ "g-dedupe-bball.jpg": {
+  "grid": 1,
+  "cells": {
+   "0": "gen_basketball_shoes"
+  }
+ },
+ "g-dedupe-gown.jpg": {
+  "grid": 1,
+  "cells": {
+   "0": "gen_marilyn_dress"
+  }
+ },
+ "g-dedupe-21.jpg": {
+  "grid": 2,
+  "cells": {
+   "0": "gen_megalodon_tooth",
+   "1": "gen_apple_1_computer"
+  }
+ },
+ "g-dedupe-22.jpg": {
+  "grid": 2,
+  "cells": {
+   "0": "gen_cartier_love_bracelet",
+   "1": "gen_box_of_chocolates"
+  }
+ },
+ "g-dedupe-23.jpg": {
+  "grid": 2,
+  "cells": {
+   "0": "gen_record_sword",
+   "1": "gen_casino_resort"
+  }
+ }
+}

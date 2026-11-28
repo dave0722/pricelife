@@ -1,0 +1,96 @@
+{
+  "schema": 1,
+  "slug": "launch-rocket",
+  "name": "Two-Stage Launch Rocket",
+  "category": "vehicles",
+  "tags": [
+    "vehicle",
+    "rocket",
+    "space",
+    "launch vehicle",
+    "booster",
+    "spacecraft"
+  ],
+  "description": "Original two-stage medium-lift launch rocket, about 60 m tall with two strap-on side boosters. White with dark insulation bands, a riveted interstage, an ogive payload fairing that splits in two halves and a cluster of sooty engine bells.",
+  "license": "CC0-1.0",
+  "version": 1,
+  "changes": "First release.",
+  "created": "2026-10-27",
+  "updated": "2026-10-27",
+  "units": "meters",
+  "up": "+Y",
+  "forward": "+Z",
+  "dimensions": {
+    "x": 8.96,
+    "y": 59.899,
+    "z": 4.6
+  },
+  "parts": [
+    "booster_L",
+    "booster_R",
+    "fairing_L",
+    "fairing_R",
+    "engine_center",
+    "engine_1",
+    "engine_2",
+    "engine_3",
+    "engine_4"
+  ],
+  "animations": [],
+  "wind": false,
+  "preview": "/models/launch-rocket/v1/preview.webp",
+  "files": [
+    {
+      "lod": 0,
+      "path": "/models/launch-rocket/v1/lod0.glb",
+      "bytes": 2754640,
+      "sha256": "d038d4376e9ec137e2fdf3959be79096f028117111446766bf937b90001afef0",
+      "triangles": 30338
+    },
+    {
+      "lod": 1,
+      "path": "/models/launch-rocket/v1/lod1.glb",
+      "bytes": 943104,
+      "sha256": "cf237367281eff604d0896ff39bad0e498040d96a45af8d66dd98be0ea05fdb5",
+      "triangles": 15170
+    },
+    {
+      "lod": 2,
+      "path": "/models/launch-rocket/v1/lod2.glb",
+      "bytes": 332312,
+      "sha256": "cb3e6c28044d6c0c4bebcba5a97caaad0c6d7bdc2c5f52d9bf5f37bd92838dba",
+      "triangles": 7924
+    }
+  ],
+  "versions": [
+    {
+      "version": 1,
+      "date": "2026-10-27",
+      "changes": "First release.",
+      "preview": "/models/launch-rocket/v1/preview.webp",
+      "files": [
+        {
+          "lod": 0,
+          "path": "/models/launch-rocket/v1/lod0.glb",
+          "bytes": 2754640,
+          "sha256": "d038d4376e9ec137e2fdf3959be79096f028117111446766bf937b90001afef0",
+          "triangles": 30338
+        },
+        {
+          "lod": 1,
+          "path": "/models/launch-rocket/v1/lod1.glb",
+          "bytes": 943104,
+          "sha256": "cf237367281eff604d0896ff39bad0e498040d96a45af8d66dd98be0ea05fdb5",
+          "triangles": 15170
+        },
+        {
+          "lod": 2,
+          "path": "/models/launch-rocket/v1/lod2.glb",
+          "bytes": 332312,
+          "sha256": "cb3e6c28044d6c0c4bebcba5a97caaad0c6d7bdc2c5f52d9bf5f37bd92838dba",
+          "triangles": 7924
+        }
+      ]
+    }
+  ]
+}

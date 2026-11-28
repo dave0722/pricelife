@@ -1,0 +1,10 @@
+{
+ "source": "https://tevy.dev/models/dog-walker",
+ "file": "https://tevy.dev/models/dog-walker/v1/lod2.glb",
+ "license": "CC0-1.0",
+ "sha256": "c150adc9c8d1add29795c8f27d5df67e188cf36e90f7c2631e40d850bf0fd82b",
+ "sha256_ok": true,
+ "triangles": 1800,
+ "lod": 2,
+ "name": "Dog Walker"
+}

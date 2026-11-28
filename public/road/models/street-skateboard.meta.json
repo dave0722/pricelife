@@ -1,0 +1,97 @@
+{
+  "schema": 1,
+  "slug": "street-skateboard",
+  "name": "Street Skateboard",
+  "category": "vehicles",
+  "tags": [
+    "skate",
+    "street",
+    "skatepark",
+    "city",
+    "personal mobility",
+    "skateboard",
+    "deck",
+    "trucks",
+    "wheels",
+    "vehicle"
+  ],
+  "description": "A street skateboard 81 cm long and 20 cm wide, standing on its wheels. Seven ply maple deck with kicked nose and tail, black grip, alloy trucks with yellow bushings and hard white wheels.",
+  "license": "CC0-1.0",
+  "version": 1,
+  "changes": "First release.",
+  "created": "2026-11-07",
+  "updated": "2026-11-07",
+  "units": "meters",
+  "up": "+Y",
+  "forward": "+Z",
+  "dimensions": {
+    "x": 0.221,
+    "y": 0.148,
+    "z": 0.811
+  },
+  "parts": [
+    "skateboard_truck_F",
+    "skateboard_truck_R",
+    "skateboard_wheel_FL",
+    "skateboard_wheel_FR",
+    "skateboard_wheel_RL",
+    "skateboard_wheel_RR"
+  ],
+  "animations": [],
+  "wind": false,
+  "preview": "/models/street-skateboard/v1/preview.webp",
+  "files": [
+    {
+      "lod": 0,
+      "path": "/models/street-skateboard/v1/lod0.glb",
+      "bytes": 2076172,
+      "sha256": "d0fbf01ec9a5de7bbe4af434e5e0670055b82aba29dfea5804e9b0c631bad00e",
+      "triangles": 15864
+    },
+    {
+      "lod": 1,
+      "path": "/models/street-skateboard/v1/lod1.glb",
+      "bytes": 721724,
+      "sha256": "974c2ee486aca3c68a4522f57905e044d8e28cd8297c9401a2c169d534700f3e",
+      "triangles": 6776
+    },
+    {
+      "lod": 2,
+      "path": "/models/street-skateboard/v1/lod2.glb",
+      "bytes": 135812,
+      "sha256": "930bba1580eb3a54e560064a2346e2d916699466991004c84210656ec9b4d4e6",
+      "triangles": 4000
+    }
+  ],
+  "versions": [
+    {
+      "version": 1,
+      "date": "2026-11-07",
+      "changes": "First release.",
+      "preview": "/models/street-skateboard/v1/preview.webp",
+      "files": [
+        {
+          "lod": 0,
+          "path": "/models/street-skateboard/v1/lod0.glb",
+          "bytes": 2076172,
+          "sha256": "d0fbf01ec9a5de7bbe4af434e5e0670055b82aba29dfea5804e9b0c631bad00e",
+          "triangles": 15864
+        },
+        {
+          "lod": 1,
+          "path": "/models/street-skateboard/v1/lod1.glb",
+          "bytes": 721724,
+          "sha256": "974c2ee486aca3c68a4522f57905e044d8e28cd8297c9401a2c169d534700f3e",
+          "triangles": 6776
+        },
+        {
+          "lod": 2,
+          "path": "/models/street-skateboard/v1/lod2.glb",
+          "bytes": 135812,
+          "sha256": "930bba1580eb3a54e560064a2346e2d916699466991004c84210656ec9b4d4e6",
+          "triangles": 4000
+        }
+      ]
+    }
+  ]
+}

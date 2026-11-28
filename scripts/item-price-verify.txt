@@ -1,0 +1,541 @@
+# name (or Old=>New) | price | source | status V=verified, P=partial (source range/adjacent figure), U=unverified
+Loaf of Bread|1.86|bls.gov Oct 2026 avg (1 lb white bread)|V
+Dozen Eggs|2.32|bls.gov Oct 2026 avg|V
+Gallon of Milk|4.10|bls.gov Oct 2026 avg|V
+Pound of Bananas|0.66|bls.gov Oct 2026 avg|V
+Pound of Butter|3.98|bls.gov Oct 2026 avg|V
+Pound of Ground Beef|6.76|bls.gov Oct 2026 avg|V
+Pound of Bacon|6.69|bls.gov Oct 2026 avg|V
+Whole Chicken|9.12|bls.gov $2.03/lb x 4.5 lb bird|V
+Box of Cereal|4.98|grocerybudget.app Walmart 2026 (national brand $4.28-5.68)|V
+Bag of Chips|4.15|bls.gov $6.64/16 oz, scaled to 10 oz bag|V
+Jar of Peanut Butter|3.88|grocerybudget.app Walmart 2026 (16 oz national brand)|V
+Block of Cheese=>Pound of Cheddar|6.13|bls.gov Oct 2026 avg|V
+Avocado|1.39|foodpricepal.com (USDA retail report, typical Nov)|V
+Pint of Ice Cream=>Tub of Ice Cream|6.03|bls.gov Oct 2026 avg (1/2 gal)|V
+Frozen Pizza|5.93|numbeo.com Nov 2026 median|V
+Watermelon|3.98|foodpricepal.com (USDA retail report)|V
+Ribeye Steak=>Pound of Ribeye|14.19|ams.usda.gov retail report Nov 20 2026|V
+Turkey (14 lb)=>Turkey (16 lb)|23.68|fb.org AFBF Thanksgiving survey 2026|V
+Case of Bottled Water|3.97|walmart.com (24 x 16.9 oz)|V
+12-Pack of Soda|8.66|walmart.com (12 x 12 oz cola)|V
+Candy Bar|1.50|walmart.com range (standard bar ~$1-1.50, XL $2.97)|P
+Box of Mac & Cheese|1.24|walmart.com regular price (7.25 oz)|V
+Pound of Coffee|9.25|bls.gov Oct 2026 avg (ground)|V
+Coffee-Shop Latte|5.50|chain menus 2026 (grande $5-6)|V
+Large Cheese Pizza|18|menuspy.ai Oct 2026 median|V
+Glazed Doughnut|1.99|pricemymeal.com 2026|V
+Fast-Food Burger|7.10|revenuemanage.com Oct 2026 US avg|V
+Burger Combo Meal|10.80|world-prices.com 2026 (combo meal)|V
+Large Fries|4.50|chain menus 2026 (medium $3.99)|P
+Bubble Tea|6.75|bobalicious-bubbletea.com 2026|V
+Burrito|9.80|cpmenus.com 2026 (chain chicken burrito)|V
+Stadium Hot Dog|6.50|statista.com MLB $5.49 / sportscasting.com NFL ~$7.50|V
+Stadium Beer|9.00|statista.com MLB $8.14 / fanroadtrips.com NFL $10|V
+Movie Popcorn|10.50|allinonereads.com Nov 2026 (large $9.50-12)|V
+Sushi Roll|12|numbeo.com (NYC $16; national lower)|P
+Chicken Wings (10)|15.75|menuspy.ai Oct 2026 median|V
+Taco|3.50|chain menus ($2-3) / independents ($4-5)|P
+Birthday Cake|60|thecakeprice.com 2026 (simple custom $30-75)|V
+Cupcake|3.50|bakery menu 2026 ($3); no national average|P
+Ice Cream Cone|1.99|hackthemenu.com (chain small cone)|V
+Milkshake|6.69|menupricewise.com (chain shakes $6.39-6.99)|V
+Energy Drink|2.88|walmart.com (16 oz can)|V
+Smoothie|6.85|thecoffeepriceindex.com (16 oz)|V
+Bottle of Wine|10.53|bls.gov $14.05/L, 750 ml|V
+Six-Pack of Beer|8.55|bls.gov $1.90/16 oz, 72 oz|V
+Bottle of Champagne|46.97|totalwine.com (major-house brut 750 ml)|V
+Steakhouse Steak|55|numbeo.com (NYC ribeye $62; national lower)|P
+Bowl of Ramen|16|numbeo.com (NYC $21; national lower)|P
+Breakfast Sandwich|3.73|foodmenu.guide (chain breakfast sandwich avg)|V
+Soft Pretzel|5.70|drivethruindex.com (chain original pretzel)|V
+Slice of Pizza|4.50|openpizzamap.com 2026 ($4-5)|V
+Cotton Candy|4|fair/ballpark range $3-5 (search)|P
+Lobster Dinner|25.99|menupedia.us (chain lobster tail dinner)|V
+Roll of Paper Towels|2.50|walmart.com range ($0.74 value roll to ~$3)|P
+Toilet Paper 12-Pack|9.98|walmart.com (12 mega rolls)|V
+Dish Soap|2.50|walmart.com (20 oz)|V
+Laundry Detergent|12.12|walmart.com (73 oz)|V
+Trash Bags (40)|6.48|walmart.com (40 ct tall kitchen)|V
+LED Light Bulb|3|walmart.com multipacks from $6.97|P
+AA Batteries (8)|10.79|walmart.com (name brand 8 pk)|V
+Bath Towel|12|dgfloors.com ($8-15)|V
+Bed Pillow|22|dgfloors.com ($15-30)|V
+Queen Sheet Set|65|latestcost.com 2026|V
+Scented Candle|18|savingsahead.com|V
+Smoke Detector|20|dgfloors.com|V
+Shower Curtain|20|dgfloors.com ($15-30)|V
+Doormat|15|team5e.com ($10-20)|V
+Kitchen Trash Can|45|dgfloors.com ($30-60)|V
+Broom|15|dgfloors.com ($10-20)|V
+Mop|30|dgfloors.com ($25-35)|V
+Toaster|30|latestcost.com (basic toaster $30)|V
+Coffee Maker|55|latestcost.com (drip $55)|V
+Blender|110|latestcost.com avg|V
+Microwave|160|latestcost.com countertop avg|V
+Air Fryer|115|factsyourself.com median|V
+Slow Cooker|60|savingsahead.com|V
+Stand Mixer|380|savingsahead.com (stand mixer guide)|V
+Vacuum Cleaner|250|latestcost.com avg / factsyourself.com $265|V
+Robot Vacuum|450|factsyourself.com median|V
+Space Heater|82|factsyourself.com median|V
+Box Fan|23.86|walmart.com (20 in.)|V
+Window AC Unit|375|factsyourself.com median|V
+Dehumidifier|215|factsyourself.com median|V
+Refrigerator|1299|factsyourself.com median|V
+Washing Machine|824|factsyourself.com median|V
+Clothes Dryer|850|factsyourself.com median|V
+Dishwasher|850|factsyourself.com median|V
+Gas Stove|854|factsyourself.com median (ranges)|V
+Chest Freezer|300|factsyourself.com freezers $505-806 incl. uprights|P
+Water Heater|1349|angi.com 2026 (installed)|V
+Queen Mattress|1537|naplab.com|V
+Sofa|1599|factsyourself.com median|V
+Recliner|800|latestcost.com 2026 ($800-1,200)|V
+Dining Table|700|meltflexai.com 2026 ($500-2,000)|P
+Office Chair|460|factsyourself.com median|V
+Bookshelf|37.67|walmart.com (5-shelf)|V
+Lamp|17|walmart.com (table lamp 2-pack $33.99)|V
+Area Rug=>Area Rug (8x10)|400|meltflexai.com 2026 ($400-1,500)|P
+Wall Clock|20|retail range, no listing found|P
+Mirror|8.37|walmart.com (full-length)|V
+Frying Pan|35|seriouseats.com 2026 ($30-50)|V
+Cast Iron Skillet|32|homedepot.com (12 in.)|V
+Knife Set|100|foodandwine.com 2026 (midrange $80-120)|V
+Set of Dinner Plates=>Dinnerware Set|48|starterpacks.fyi 2026 (16 pc)|V
+Coffee Mug|12|retail range $10-20|P
+Water Bottle|30|retail range $23-35 (insulated)|V
+Lunch Box|25|retail range $20-60|P
+Christmas Tree|90|homepayback.com 2026 ($80-100)|V
+Hot Tub|6000|angi.com 2026 (installed)|V
+Grill|649|factsyourself.com median (gas)|V
+Patio Set|300|thisoldhouse.com 2026 ($250-400)|V
+Flagship Smartphone|1000|factsyourself.com $1,100 / apple.com from $899|V
+Budget Smartphone|200|qed-uk.com 2026 ($200-250 value)|V
+Tablet|450|factsyourself.com (Android $289, iPad $774)|V
+Laptop|800|radarofproducts.com Nov 2026 median $776|V
+Gaming PC|1800|factsyourself.com median $1,850|V
+Gaming Console|550|factsyourself.com $500; console list $499-649|V
+Handheld Console|450|factsyourself.com; Switch 2 $499|V
+Video Game|70|retail 2026 ($70-80)|V
+Smartwatch|400|factsyourself.com $370; apple.com $399|V
+Fitness Tracker|150|factsyourself.com (middle half $150-349)|P
+Wireless Earbuds|100|factsyourself.com median $95|V
+Noise-Cancel Headset|350|theverge.com (XM6 $458 list, $348 sale)|V
+65-inch TV|800|savingsahead.com|V
+Soundbar|250|factsyourself.com middle half $404-949 (premium-skewed)|P
+Bluetooth Speaker|130|factsyourself.com (middle half $87-300)|V
+Smart Speaker|50|amazon.com list (small smart speaker)|P
+Streaming Stick|30|amazon.com bestsellers|V
+Computer Monitor|200|factsyourself.com median (office)|V
+Webcam|70|plugpcs.com index skews high ($200)|P
+Computer Mouse|20|savingsahead.com|V
+Keyboard|30|savingsahead.com|V
+Gaming Headset|150|factsyourself.com (median $179)|V
+Gaming Chair|200|basketprice.com deals ~$130; list higher|P
+Phone Charger|20|savingsahead.com|V
+Phone Case|35|savingsahead.com ($45)|P
+Power Bank|50|savingsahead.com|V
+USB Flash Drive|15|blablaprice.com (avg skews to big capacity)|P
+External Hard Drive|80|blablaprice.com 2TB avg $148 (incl. SSDs)|P
+Printer|100|castleink.com 2026 ($60-150)|V
+Router|150|factsyourself.com mesh-skewed $300|P
+Video Doorbell|125|factsyourself.com median|V
+Security Camera|100|factsyourself.com median|V
+Drone|350|factsyourself.com median|V
+Action Camera|350|factsyourself.com median $335|V
+DSLR Camera|1200|factsyourself.com mirrorless $1,599 (no DSLR figure)|P
+Instant Camera|100|factsyourself.com (middle half $109-219)|P
+E-Reader|200|aboutamazon.com (Paperwhite $199.99)|V
+VR Headset|500|meta.com (Quest 3 $599.99; 3S lower)|V
+Graphing Calculator|92|walmart.com|V
+Electric Toothbrush|75|factsyourself.com median|V
+Hair Dryer|60|factsyourself.com middle half $52-227|P
+Projector|550|factsyourself.com median (portable)|V
+Smart Thermostat|170|factsyourself.com median|V
+Walkie-Talkies|89.99|walmart.com (2-pack)|V
+3D Printer|550|desktop 3D printer median $549 (search)|V
+Plain T-Shirt|8|walmart.com ($7.49-8.16)|V
+Pair of Jeans|60|factsyourself.com median|V
+Hoodie|40|factsyourself.com median (tops & hoodies)|V
+Running Shoes|150|factsyourself.com median|V
+Basketball Shoes|160|factsyourself.com shoes ($150-158)|V
+Flip-Flops|20|retail range $15-25|V
+Work Boots|160|retail range $150-350|V
+Winter Coat|200|retail range $100-425|V
+Rain Jacket|100|retail range from ~$100|V
+Baseball Cap|25|globalprice.info ($20-30)|V
+Beanie|20|carhartt.com|V
+Pack of Socks|15|retail range $15-30|V
+Leather Belt|30|retail range $20-40|V
+Leather Wallet|40|carhartt.com ($30-45)|V
+Sunglasses|50|retail range $30-50 (polarized)|V
+Men's Suit|500|generationtux.com ($500-600)|V
+Prom Dress|450|nathantailors.com 2026 ($450-550)|P
+Wedding Dress|2100|theknot.com|V
+Tuxedo Rental|200|hopsa.studio ($150-300)|V
+Swimsuit|35|retail range $25-40|V
+Backpack|50|factsyourself.com median $194 skews premium|P
+Pajama Set|30|globalprice.info ($20-40)|V
+Winter Gloves|10|homedepot.com (from $9.88)|V
+Cowboy Boots|250|jimsww.com ($150-350)|V
+Rain Boots|55|retail range $40-70|V
+Pro Sports Jersey|149.99|nflshop.com (Game jersey)|V
+Bathrobe|40|retail range $30-50|V
+Necktie|35|retail range $20-45|V
+Scarf|40|retail range $25-55|V
+Halloween Costume|30|retail range $20-40|V
+Claw Hammer|15|homedepot.com (16 oz, $9.97 sale)|P
+Screwdriver Set|25|homedepot.com (set + tape $34.97)|V
+Cordless Drill|129|factsyourself.com median|V
+Tape Measure|15|homedepot.com|P
+Wrench Set|60|homedepot.com (11 pc $60)|V
+Toolbox|40|homedepot.com ($35-40)|V
+Circular Saw|150|factsyourself.com saws $209 / homedepot.com compact $50|P
+Chainsaw|250|homedepot.com gas $149; range to $400|P
+Ladder|199|homedepot.com (22 ft multi-position)|V
+Leaf Blower|150|homedepot.com compact $65; range higher|P
+Lawn Mower|405|lawnlove.com 2026|V
+Riding Mower|3940|lawnlove.com 2026|V
+Snow Blower|1400|lawnlove.com 2026 (two-stage)|V
+Pressure Washer|210|adnanpaintingandremodeling.com 2026|V
+Generator|600|adnanpaintingandremodeling.com 2026 (portable)|V
+Shop Vac|105|gardenandhomereviews.com 2026|V
+Garden Hose|46.98|homedepot.com (50 ft)|V
+Wheelbarrow|90|diyvspros.com|V
+Shovel|25|homedepot.com ($21.91-32.22)|V
+Flashlight|20|retail range $3-20|P
+Duct Tape|8|retail range $5-10|V
+Gallon of Paint|35|diyvspros.com $25 basic; premium higher|P
+Work Gloves|10|retail range $3-15|P
+Padlock|10|retail range $3-10|V
+Extension Cord|20|retail range under $50|P
+Car Jump Starter|129|homedepot.com|V
+Air Compressor|130|homedepot.com (6 gal, $99-169)|V
+Welder|400|metaljointpro.com (beginner MIG $220-600)|V
+Workbench|250|retail range $100-500|P
+Bag of Charcoal|20|homedepot.com (16 lb $10-24)|V
+Teddy Bear|25|buildabear.com ($16-48)|V
+Deck of Cards|3.39|walmart.com|V
+Puzzle Cube|9.49|amazon.com (original 3x3)|V
+Board Game|40|zikanalytics.com eBay avg ~$45|V
+Jigsaw Puzzle|20|lego.com puzzles $17.95-22.99|V
+Brick Building Set|54|basketprice.com avg set Nov 2026|V
+Yo-Yo|4.99|target.com|V
+Water Gun|9|walmart.com|V
+Foam Dart Blaster|30|hasbro holiday list ($10-45)|V
+Remote Control Car|40|zikanalytics.com|V
+Fashion Doll|15|mattel.com basic dolls ($10+)|P
+Action Figure|20|zikanalytics.com avg $38 (collector-skewed)|P
+Kite|15|retail range, no listing found|P
+Slime Kit|20|nymag.com (from $10)|P
+Modeling Dough Set|15|hasbro holiday list ($14.99+)|V
+Toy Train Set|112.99|target.com|V
+Dollhouse|150|mattel.com ($100-200 typical)|V
+Kids' Bike|105|metricscart.com Walmart avg|V
+Ride-On Toy Car|278|walmart.com (12V, reg. price)|V
+Trampoline|300|search avg ~$249; 12-ft models higher|P
+Swing Set|1000|search avg ~$1,000|V
+Bounce House|250|search avg ~$250|V
+Pack of Trading Cards|5|pokemoncardlist.net (MSRP $4.99)|V
+Chess Set|38.95|walmart.com (wood)|V
+Pinball Machine|7000|pinballvauls.com (new Pro $7,000-7,500)|V
+Arcade Cabinet|800|fun-space.com (home retro $500-1,000)|V
+Ping Pong Table|450|pickswetrust.com ($430-500)|V
+Pool Table|3500|gameroomwise.com 2026 ($2,400-6,000)|V
+Foosball Table|120|walmart.com (48 in.)|V
+Air Hockey Table|650|pickswetrust.com ($650-1,000)|V
+Basketball|30|reedleys.com ($20-40)|V
+Football|40|retail $39.99|V
+Soccer Ball|25|retail range $15-30|V
+Baseball Glove|60|latestcost.com|V
+Baseball Bat|160|latestcost.com|V
+Golf Balls (Dozen)|50|ballcaddie.com (premium $58)|V
+Golf Driver|475|forgiving.golf Nov 2026 avg|V
+Set of Golf Clubs|615|forgiving.golf Nov 2026 avg complete set|V
+Tennis Racket|150|reedleys.com ($25-120) / performance higher|P
+Skateboard|140|ska8.com 2026 ($100-180)|V
+Scooter|31.97|walmart.com (kick scooter)|V
+Electric Scooter|500|factsyourself.com ($399 commuter, $650 all)|V
+Mountain Bike|1500|factsyourself.com median|V
+Road Bike|1700|factsyourself.com median $1,727|V
+Electric Bike|2000|factsyourself.com median $2,700 (middle half from $1,163)|P
+Bike Helmet|60|ska8.com ($40-100)|V
+Yoga Mat|40|outdoorgearlab.com|V
+Dumbbells (Pair)|40|outdoorgearlab.com|V
+Treadmill|800|factsyourself.com median $799|V
+Exercise Bike|550|factsyourself.com median|V
+Snowboard|500|skiboulder.com ($500-1,000)|V
+Skis|700|skiboulder.com (setup $1,100-1,600)|P
+Ski Lift Ticket|214|skiboulder.com 2026 (major resorts)|V
+Surfboard|500|retail range $300-800|V
+Kayak|500|paddlerpicks.com ($300-1,000)|V
+Canoe|1000|retail range $500-1,500|V
+Paddleboard|300|funwaterboard.com ($220-340)|V
+Tent|150|travelandleisure.com REI ($100-200)|V
+Sleeping Bag|80|REI deals ($45-110)|V
+Camping Stove|60|trailandtarp.com ($33-133)|V
+Cooler|130|factsyourself.com hard coolers $134|V
+Hiking Boots|180|velo.bargains 2026 ($215 avg)|V
+Fishing Rod|80|blablaprice.com combo ($65-120)|V
+Hunting Rifle|500|deerhuntertips.com ($400-600)|V
+Crossbow|550|archerytrade.org median $556|V
+Compound Bow|500|deerhuntertips.com ($350-600)|V
+Hockey Stick|200|retail range $65-400|P
+Boxing Gloves|80|sportloom.com ($60-120)|V
+Monthly Gym Pass|54|search 2026 avg $54/month|V
+Basketball Hoop|500|portable ~$300 to in-ground $870-1,100|P
+Pickleball Paddle|100|search ($90-150)|V
+Bowling Ball|80|search ($60-99)|V
+Super Bowl Ticket|8300|seatpick.com LXI typical resale $8,282|V
+NBA Courtside Seat=>NBA Game Ticket|63|rotowire.com 2026-27 avg cheapest ticket|V
+Golf Cart|10350|eacarts.com 2026 (new 4-seat from $10,349)|V
+Bag of Dog Food|60|petco.com 30 lb $77; store brands lower|P
+Cat Litter|15|petco.com ($10-20)|V
+Dog Leash|15|petco.com $14.99|V
+Dog Bed|40|petsmart.com from $21; range higher|P
+Cat Tree|90|petsmart.com ($49-210)|V
+Dog Toy|12|chewy.com ($10-15)|V
+Fish Tank|100|petco.com 20 gal tank $35 (kit higher)|P
+Goldfish|5|petco.com ($4.79+)|V
+Hamster|24|thevetdesk.com (PetSmart $23-25)|V
+Parakeet|36|petsmart.com $35.99|V
+Bearded Dragon|60|petsmart.com $59.99|V
+Purebred Puppy|2000|costflock.com 2026|V
+Rescue Dog Adoption|225|costflock.com 2026|V
+Pet Microchip|45|costflock.com 2026|V
+Vet Checkup|100|petplace.com|V
+Dog Grooming|70|petplace.com|V
+Horse|3000|bridleway.co 2026 ($2,500-4,000)|V
+Saddle|1500|sportsmonkie.com (new $1,000-2,000)|V
+Chicken Coop|300|small prefab coops; larger $1,200+|P
+Live Chicken=>Baby Chick|4.50|tractorsupply.com ($3-6 each)|V
+Toothpaste|4.17|walmart.com|V
+Toothbrush|4|Oral-B manual $1.99-10.99 (search)|V
+Shampoo|10|walmart.com $10.74|V
+Deodorant|6.96|walmart.com|V
+Bar of Soap|1.50|walmart.com multipacks ($7.98)|P
+Sunscreen|8.88|walmart.com|V
+Razor Pack|14|walmart.com ($13.97)|V
+Lipstick|12|factsyourself.com makeup $13; walmart from $5.34|P
+Mascara|12|factsyourself.com makeup $13|P
+Perfume|135|factsyourself.com median (women $137)|V
+Cologne|135|factsyourself.com median (men $135)|V
+Nail Polish|8.99|walmart.com|V
+Bandages Box|3.29|target.com (30 ct)|V
+Pain Relievers|10|walmart.com from $2.08 (small bottle)|P
+Vitamins|12|walmart.com ($10.99-12.88)|V
+Haircut|53|yelp.com Nov 2026 avg|V
+Manicure|28|salonsrated.com 2026 ($20-35)|V
+Massage|100|groupon.com (60 min)|V
+Teeth Whitening|825|self.inc 2026 (professional)|V
+Hearing Aids=>Hearing Aids (Pair)|8000|carecostindex.com ($4,000 per ear)|V
+Braces|5500|carecostindex.com|V
+Prescription Glasses|350|glasses.com (avg without insurance)|V
+Contact Lenses (Year)|380|lenspricer.com 2026 (bi-weekly)|V
+Wheelchair|300|walmart.com electric $440; manual lower|P
+Ambulance Ride|1200|carecostindex.com (uninsured)|V
+Tattoo (Small)|180|search 2026|V
+Ear Piercing|60|search 2026|V
+Hair Straightener|60|factsyourself.com stylers range $52-227|P
+Electric Shaver|95|factsyourself.com median|V
+Face Moisturizer|15|walmart.com $14.97|V
+Compact Car|28030|kbb.com Oct 2026 ATP|V
+Midsize Sedan|34150|kbb.com Oct 2026 ATP|V
+Pickup Truck|67912|kbb.com Oct 2026 ATP (full-size)|V
+Minivan|49358|kbb.com Oct 2026 ATP|V
+SUV|46495|factsyourself.com median|V
+Electric Car|56220|kbb.com Oct 2026 EV ATP|V
+Sports Car|70000|porsche.com 911 $135,500; Mustang ~$30k|P
+Supercar|300000|caranddriver.com (flagships to $608k)|P
+Hypercar|4100000|caranddriver.com (Tourbillon $4.1-4.6M)|V
+Muscle Car|49995|dodge.com (2026 Charger R/T)|V
+Motorcycle|12000|ratemysalespro.com ($12-25k)|V
+Dirt Bike|10299|powersports.honda.com (2026 CRF450R incl. destination)|V
+Moped|3500|listedsince.com ($3-4k)|V
+ATV|8000|atv.com 2026 (common models $4,599-10,999)|V
+Snowmobile|15000|ski-doo.brp.com / polaris.com 2026 MSRPs|V
+Jet Ski|15000|usmarineconnection.org Q4 2026|V
+Speedboat|65000|usmarineconnection.org Q4 2026|V
+Pontoon Boat|59000|usmarineconnection.org Q4 2026|V
+Sailboat|99900|usmarineconnection.org Q4 2026|V
+Fishing Boat|48945|usmarineconnection.org Q4 2026|V
+Yacht|5000000|80-ft yacht $5-10M (search)|P
+Superyacht=>Luxury Car|62453|kbb.com Oct 2026 ATP (luxury car)|V
+RV=>RV (Motorhome)|207756|jdpowervalues.com Class A avg|V
+Camper Trailer|25565|jdpowervalues.com travel trailer avg|V
+School Bus|150000|modernpublicfleet.com ($148.5-262.5k)|V
+City Bus|600000|michigan.gov diesel $356-399k; hybrid $1.07M|P
+Semi Truck|170000|commercialvehicleguide.com ($120-200k)|V
+Fire Truck|1100000|modernpublicfleet.com|V
+Ambulance|300000|frazerbilt.com ($200-450k)|V
+Police Car|55000|modernpublicfleet.com ($45.9-59.3k)|V
+Garbage Truck|400000|cabtoaxle.com 2026 ($280-500k)|V
+Tow Truck|110000|search ($100-125k light-duty)|V
+Limousine|150000|search ($150-300k), no listing found|P
+Forklift|35000|practicetestgeeks.com ($25-45k)|V
+Tractor|60000|paramountfinancial.com ($12.8k-117k)|P
+Bulldozer|450000|equipmentpricing.com (D6-class $380-480k)|V
+Excavator|260000|equipmentpricing.com ($220-300k)|V
+Small Plane|580000|pilot-next.com (new Cessna 172S)|V
+Private Jet|25000000|thejetfinder.com (light $12-14M, large $78M)|P
+Helicopter|1500000|flyrobinson.com (R66 $1.46M)|V
+Hot Air Balloon|65000|thepricer.org ($49-86k)|V
+Airliner|121600000|Boeing list (737 MAX 8)|V
+Subway Car|2700000|cbcny.org (R211 per car)|V
+Train Locomotive|3500000|several million per search, no exact figure|P
+Used Car|27133|kbb.com 2026 avg listing|V
+Luxury Watch|10050|rolex.com (Submariner)|V
+Diamond Ring (1 ct)|6000|rockher.com ($5,200-7,300)|V
+Gold Bar (1 kg)|113800|spot $3,539/oz Nov 20 2026 (thegoldrates.com)|V
+Cartier Love Bracelet|7950|cartier.com US list price, classic 18K yellow gold LOVE bracelet (read Nov 16 2026, thecaratcut.com)|V
+Box of Chocolates|40|godiva.com: Assorted Chocolate Gold Gift Box, 19 pc, $40 (Nov 2026)|V
+Designer Handbag|3000|luxecharts.com (EUR 1,950-6,650)|V
+Designer Sneakers=>Record Handbag|10100000|sothebys.com (Paris 2025)|V
+Fur Coat|5760|casiani.com 2026 (mink median)|V
+Grand Piano=>Record Watch|31000000|limitededitionseurope.com / businessinsider.com (Christie's 2019, CHF 31M)|V
+Mansion=>Manhattan Apartment|2009000|corcoran.com 3Q 2026 avg sale|V
+Private Island|12700000|elitetraveler.com (Caribbean avg)|P
+Penthouse=>Record Wine Bottle|558000|guinnessworldrecords.com (Sotheby's 2018)|V
+First-Class Flight|8000|elysiumjet.com ($8-14k one way)|V
+Space Flight Seat|450000|mostexpensives.com ($200-300k Blue Origin; others higher)|P
+Racehorse|188000|keeneland.com Sept 2026 yearling avg|V
+Bottle of Rare Whisky=>Record Whisky|2734254|guinnessworldrecords.com (Sotheby's 2023)|V
+Caviar (1 oz)|150|thepricer.org ($160-420/oz premium)|P
+Truffle (1 lb)|4000|bashtiancaviar.com (white truffle from $3,995)|V
+Wagyu Steak=>Wagyu Steak (1 lb)|200|thepricer.org (A5 $180-300/lb)|V
+Pearl Necklace|1250|thesouthseapearl.com 2026|V
+Gold Chain|2000|peterstone.com ($150-2,500)|P
+Crystal Chandelier=>Jet Charter (1 hr)|4150|aircharteradvisors.com (light jet $3,500-4,800/hr)|V
+Swimming Pool|65909|angi.com 2026 (in-ground)|V
+Tiny House|45000|homeadvisor.com|V
+Average US Home|416700|nar.realtor Oct 2026 median|V
+Wine Cellar=>Ounce of Platinum|1295|kitco.com spot Nov 20 2026|V
+Personal Chef (Year)=>Lab Diamond (1 ct)|554|stonealgo.com Nov 18 2026 avg|V
+Ivy League Tuition|62226|registrar.fas.harvard.edu 2026-27|V
+Luxury Cruise|28598|rssc.com (Mediterranean suite fare)|V
+Rookie Baseball Card=>Record Coin|18900000|gobankingrates.com (1933 gold coin, 2021)|V
+Vintage Comic Book=>Record Comic Book|9120000|gobankingrates.com (Superman #1, Nov 2025)|V
+Signed Baseball|200|search ($75-316)|V
+Signed Jersey=>Record Jersey|24120000|qz.com (Heritage 2024)|V
+Vinyl Record|30|range $5-500; new LP ~$30|P
+Gold Coin (1 oz)|3700|spot $3,539 + dealer premium|V
+Silver Dollar Coin|55|spot $41 + premium|P
+Rare Stamp=>Record Stamp|8310000|gobankingrates.com / mentalfloss.com (Sotheby's 2021)|V
+Vintage Guitar=>Record Guitar|6010000|guinnessworldrecords.com (Julien's 2020)|V
+Electric Guitar|400|latestcost.com ($250 beginner)|P
+Acoustic Guitar|200|firstinstrumentguide.com ($150-250)|V
+Drum Set|800|latestcost.com|V
+Violin|200|firstinstrumentguide.com (student outfit)|V
+Trumpet|600|thepricer.org ($500-700)|V
+Saxophone|1200|search ($700-1,600)|V
+Digital Piano|600|pianopower.org ($400-800)|V
+Upright Piano|7000|search ($4,400-11,500)|V
+Meteorite (Small)|100|saphia.io ($1-10/g)|P
+Dinosaur Fossil Tooth=>Record Sword|17400000|bonhams.com / CNN: Tipu Sultan's bedchamber sword sold for GBP 14,080,900 (about $17.4M), Bonhams London, May 23 2023|V
+Antique Clock=>Apple-1 Computer|905000|bonhams.com / Reuters: 1976 Apple-1 sold for $905,000, Bonhams New York, Oct 22 2014|V
+Sealed Retro Game=>Record Video Game|1560000|ha.com (Heritage 2021, sealed N64 game)|V
+Rare Trading Card|32940|gradevalue.com (PSA 10 1999 holo)|V
+10-Carat Diamond|408110|stonealgo.com Nov 2026 avg|V
+T. rex Skeleton|50100000|apnews.com: T. rex 'Gus' sold for $50.1M, Sotheby's New York, Jul 14 2026|V
+Banksy Print|50000|morerare.com (GBP 1k-190k)|P
+Picasso Painting=>Record Picasso|179365000|guinnessworldrecords.com / reuters.com (Christie's 2015)|V
+Rare Sneakers=>Record Sneakers|2200000|Sotheby's 2023 sale of game-worn sneakers (news reports)|P
+Classic Car|25421|hagerty.com May 2026 avg sale|V
+Megalodon Tooth|300|fossilera.com buyers guide: 5 to 5.5 inch commercial-grade megalodon tooth $200-400|V
+Vinyl Toy Figure|15|range $6-20|V
+Humvee|186000|militarymachine.com (up-armored)|V
+M4 Rifle|1000|legalclarity.org ($642 in 2013 dollars)|P
+Kevlar Helmet|350|legalclarity.org ($300-350)|V
+Body Armor Vest|800|legalclarity.org (IOTV $791)|V
+Night Vision Goggles|15000|legalclarity.org ($10-20k)|V
+Javelin Missile|507000|comptroller.defense.gov FY2026 P-1|V
+Stinger Missile|737000|forbes.com 2026|V
+Tomahawk Missile|2300000|forbes.com 2026|V
+Patriot Missile|4988000|forbes.com 2026 (PAC-3 MSE)|V
+Hellfire Missile|173000|comptroller.defense.gov FY2026 P-1|V
+Abrams Tank|10000000|militarymachine.com ($10-15M)|V
+Bradley Vehicle|3500000|search (M2A4 ~$3.5M)|V
+Stryker Vehicle|4507000|asafm.army.mil FY2026|V
+MRAP Truck|600000|range up to $1.2M|P
+F-35 Fighter Jet|92000000|airandspaceforces.com 2026 (F-35A)|V
+F-16 Fighter Jet|65000000|militarymachine.com ($60-80M)|V
+F-22 Raptor|143000000|militarymachine.com|V
+B-2 Bomber|2100000000|militarymachine.com|V
+B-21 Bomber|692000000|af.mil fact sheet (2022 dollars)|V
+Black Hawk Helicopter|19000000|militarymachine.com|V
+Apache Helicopter|35000000|militarymachine.com ($35-52M)|V
+Chinook Helicopter|29700000|search (Block II, FY2017 dollars)|P
+Osprey Aircraft|93400000|militarymachine.com|V
+C-130 Cargo Plane|111000000|militarymachine.com|V
+Air Force One Jet|2974000000|avbrief.com VC-25B MSAR|V
+Reaper Drone|30000000|everycrsreport.com 2026|V
+Switchblade Drone|175000|propelrc.com ($150-200k, 600 model)|V
+Aircraft Carrier|13300000000|congress.gov CRS|V
+Navy Destroyer|2700000000|congress.gov CRS|V
+Attack Submarine|5000000000|everycrsreport.com 2026|V
+Army MRE|15.85|dla.mil ($190.19 per 12-meal case)|V
+Combat Boots|150|legalclarity.org ($80-150)|V
+Military Parachute|10000|247wallst.com 2026 (T-11)|V
+HIMARS Launcher|5900000|search (flyaway)|V
+Howitzer|3738000|armyencyclopedia.com (M777)|V
+Hand Grenade|58|battlepolicy.com (FY2026)|V
+Sniper Rifle|12000|snipershide.com (M110 system)|V
+Machine Gun|9000|defensefeeds.com ($6-12k)|V
+Pro Football Stadium|2000000000|search ($1.5-2.5B)|V
+Mega Cruise Ship|2000000000|buildmatinsight.com ($1.8-2.2B)|V
+Space Telescope|9700000000|planetary.org (JWST)|V
+Space Shuttle Launch|1500000000|abc7news.com (avg incl. program)|V
+Mars Rover|2725000000|planetary.org (Perseverance)|V
+Satellite|300000000|keeptrack.space ($9M small to $700M+ GEO)|P
+Skyscraper|1000000000|skyscraperday.com ($300-1,000/sq ft)|P
+Wind Turbine|4000000|onshore EUR 1.2-1.3M/MW x 3 MW|V
+Oil Rig|650000000|legalclarity.org ($500-800M drillship)|V
+Rollercoaster|20000000|efinancialmodels.com ($10-60M steel)|V
+Ferris Wheel|1000000|range $30k-3.5M+|P
+Pro Football Team|9500000000|forbes.com 2026 avg NFL team|V
+Super Bowl Ad (30s)|9000000|2027 rate card $8.5-10M|V
+Blockbuster Movie|250000000|futureblind.com 2026|V
+Olympic Gold Medal|1300|metal value at Nov 20 2026 spot (6 g gold, ~500 g silver)|V
+Lighthouse=>Record License Plate|14970000|guinnessworldrecords.com (Dubai 2023)|V
+Movie Theater|45000000|filmgrail.com (multiplex $40-50M)|V
+Water Tower|4800000|beltontexas.gov / pilotpointtx.gov ($3.15-6.54M)|V
+Giraffe=>Record Ruby Slippers|32500000|ha.com (Heritage Dec 2024)|V
+Elephant|150000|thepricer.org ($100-500k)|V
+Panda Loan (Year)|1000000|welovepandas.org / apnews.com|V
+Personal Submarine|6350000|fastcompany.com (Triton)|V
+Space Station|150000000000|esa.int (~EUR 100B; commonly cited $150B)|P
+Moon Rocket Launch|4100000000|space.com (Artemis I)|V
+Trip to Space Station|70000000|businessinsider.com (Jun 2025): Axiom Space ISS seat about $70M|V
+Nuclear Reactor|15000000000|Vogtle 3&4 ~$30B total|V
+World's Tallest Tower|1500000000|Burj Khalifa reported cost|V
+Pro Hockey Team|2430000000|sportico.com 2026 avg NHL team ($2.43B, Sep 29 2026)|V
+Hosting the Olympics|5200000000|wikipedia Cost of the Olympic Games (avg sports cost)|V
+Super Bowl Ring|40000|si.com ($30-50k)|V
+Particle Collider|4000000000|repository.cern (LHC)|V
+Supercomputer|600000000|Frontier reported cost|V
+AI Data Center|35000000000|investing.com (1 GW $35-38B)|V
+Chip Factory|20000000000|construction-physics.com|V
+Theme Park|3000000000|search (mega park $2-4B)|V
+Real Castle|1850000|search (European castle median EUR 1.7M)|P
+Ghost Town=>Record Meteorite|5300000|reuters.com (Sotheby's July 2025)|V
+Texas Ranch=>Record Domain Name|30000000|sec.gov filing (Voice.com, 2019)|V
+Golf Course|10000000|blazeestimating.com ($5-15M)|V
+Tunnel Boring Machine|76000000|heavyequipmentappraisal.com (16.5 m TBM)|V
+Mining Dump Truck|5000000|caterpillarsupply.com (797F)|V
+Icebreaker Ship|1900000000|cbo.gov (Polar Security Cutter)|V
+Container Ship|261500000|heisenbergshipping.com June 2026|V
+Oil Tanker|130500000|heisenbergshipping.com June 2026 (VLCC)|V
+NASA Spacesuit=>Record Team Sale|10000000000|reuters.com (pro basketball team, 2025)|V
+Big Fireworks Show|187000|search (major-city July 4 show)|V
+Da Vinci Painting|450312500|christies.com: Salvator Mundi sold for $450,312,500, Christie's New York, Nov 15 2017|V
+1955 Mercedes Coupe|143000000|rmsothebys.com: 300 SLR Uhlenhaut Coupe sold for EUR 135M (about $143M, CNBC), May 5 2022|V
+59-Carat Pink Diamond|71200000|guinnessworldrecords.com / AP: CTF Pink Star sold for $71.2M, Sotheby's Hong Kong, Apr 4 2017|V
+Record Baseball Card|12600000|ha.com (2022)|V
+Stegosaurus Skeleton|44600000|sothebys.com / BBC: Stegosaurus 'Apex' sold for $44.6M, Sotheby's New York, Jul 17 2024|V
+Record Home Sale|238000000|nytimes.com (2019)|V
+Stradivarius Violin|11250000|alux.com (record 2025)|V
+Fabergé Egg=>Vegas Casino Resort|4300000000|rwlasvegas.com fact sheet / Bloomberg: Resorts World Las Vegas cost $4.3B, opened Jun 24 2021|V
+Taxi Medallion=>Record Tuna|3250000|Toyosu auction Jan 2026 (510.3M yen)|V
+Solid Gold Toilet|12100000|sothebys.com (Nov 2025)|V
+Dog Cloning=>1962 Ferrari Race Car|51705000|sothebys.com / hagerty.com: 1962 Ferrari 330 LM / 250 GTO sold for $51.7M, RM Sotheby's New York, Nov 13 2023|V

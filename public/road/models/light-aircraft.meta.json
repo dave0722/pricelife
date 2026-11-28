@@ -1,0 +1,102 @@
+{
+  "schema": 1,
+  "slug": "light-aircraft",
+  "name": "Light Aircraft",
+  "category": "vehicles",
+  "tags": [
+    "vehicle",
+    "aircraft",
+    "light aircraft",
+    "propeller",
+    "piston",
+    "high wing",
+    "general aviation",
+    "airplane",
+    "plane",
+    "airfield",
+    "aviation"
+  ],
+  "description": "Four-seat high-wing single-engine light aircraft, about 8 m long with an 11 m wingspan. White with a maroon side stripe and spinner, braced wings, a two-blade propeller and fixed tricycle gear with wheel fairings.",
+  "license": "CC0-1.0",
+  "version": 1,
+  "changes": "First release.",
+  "created": "2026-10-27",
+  "updated": "2026-10-27",
+  "units": "meters",
+  "up": "+Y",
+  "forward": "+Z",
+  "dimensions": {
+    "x": 11.283,
+    "y": 3.014,
+    "z": 8.285
+  },
+  "parts": [
+    "aileron_L",
+    "aileron_R",
+    "door_L",
+    "door_R",
+    "elevator_L",
+    "elevator_R",
+    "flap_L",
+    "flap_R",
+    "propeller",
+    "rudder"
+  ],
+  "animations": [],
+  "wind": false,
+  "preview": "/models/light-aircraft/v1/preview.webp",
+  "files": [
+    {
+      "lod": 0,
+      "path": "/models/light-aircraft/v1/lod0.glb",
+      "bytes": 1100688,
+      "sha256": "0c2618e1f5ae08c898297b747b7bff908e57e723b78f3a4e89d8e8498815945c",
+      "triangles": 40064
+    },
+    {
+      "lod": 1,
+      "path": "/models/light-aircraft/v1/lod1.glb",
+      "bytes": 485636,
+      "sha256": "874e8685fe3c39efdb7f6e0658f4287d94f244fc67512d622dffa1d1d17c34b5",
+      "triangles": 15942
+    },
+    {
+      "lod": 2,
+      "path": "/models/light-aircraft/v1/lod2.glb",
+      "bytes": 208500,
+      "sha256": "b853fb7fe22ac6f018dc08024f98f1499adf759e5928090147de7b5ba1dcd225",
+      "triangles": 4450
+    }
+  ],
+  "versions": [
+    {
+      "version": 1,
+      "date": "2026-10-27",
+      "changes": "First release.",
+      "preview": "/models/light-aircraft/v1/preview.webp",
+      "files": [
+        {
+          "lod": 0,
+          "path": "/models/light-aircraft/v1/lod0.glb",
+          "bytes": 1100688,
+          "sha256": "0c2618e1f5ae08c898297b747b7bff908e57e723b78f3a4e89d8e8498815945c",
+          "triangles": 40064
+        },
+        {
+          "lod": 1,
+          "path": "/models/light-aircraft/v1/lod1.glb",
+          "bytes": 485636,
+          "sha256": "874e8685fe3c39efdb7f6e0658f4287d94f244fc67512d622dffa1d1d17c34b5",
+          "triangles": 15942
+        },
+        {
+          "lod": 2,
+          "path": "/models/light-aircraft/v1/lod2.glb",
+          "bytes": 208500,
+          "sha256": "b853fb7fe22ac6f018dc08024f98f1499adf759e5928090147de7b5ba1dcd225",
+          "triangles": 4450
+        }
+      ]
+    }
+  ]
+}

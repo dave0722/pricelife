@@ -1,0 +1,10 @@
+{
+ "source": "https://tevy.dev/models/bus-stop",
+ "file": "https://tevy.dev/models/bus-stop/v1/lod2.glb",
+ "license": "CC0-1.0",
+ "sha256": "4e76b078df928879d09f1ba9f6007b1bdd33c62a14d83bf60d4657adc2ceac5f",
+ "sha256_ok": true,
+ "triangles": 237,
+ "lod": 2,
+ "name": "Rural Bus Stop"
+}

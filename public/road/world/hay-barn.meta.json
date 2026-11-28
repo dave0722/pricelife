@@ -1,0 +1,10 @@
+{
+ "source": "https://tevy.dev/models/hay-barn",
+ "file": "https://tevy.dev/models/hay-barn/v2/lod2.glb",
+ "license": "CC0-1.0",
+ "sha256": "c04c2f06ab54a7e825952db2bfbe59bac869d8b434df06f1f7b45bed2793e609",
+ "sha256_ok": true,
+ "triangles": 836,
+ "lod": 2,
+ "name": "Old Hay Barn"
+}

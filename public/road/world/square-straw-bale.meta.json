@@ -1,0 +1,10 @@
+{
+ "source": "https://tevy.dev/models/square-straw-bale",
+ "file": "https://tevy.dev/models/square-straw-bale/v1/lod2.glb",
+ "license": "CC0-1.0",
+ "sha256": "e0269d40510925945d66bc2f4bf7fc473834ee639f21df89fdb218265eb67a87",
+ "sha256_ok": true,
+ "triangles": 20,
+ "lod": 2,
+ "name": "Square Straw Bale"
+}

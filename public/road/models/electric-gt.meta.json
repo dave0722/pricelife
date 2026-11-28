@@ -1,0 +1,93 @@
+{
+  "schema": 1,
+  "slug": "electric-gt",
+  "name": "Electric Grand Tourer",
+  "category": "vehicles",
+  "tags": [
+    "vehicle",
+    "car",
+    "electric",
+    "grand tourer",
+    "coupe",
+    "hero"
+  ],
+  "description": "Original long-hood electric grand tourer coupe, 4.68 m long. A short Kamm tail with a full-width light band and a diffuser, slim projector headlamps and a simple cabin. The active rear wing is modelled deployed and stows 0.105 m down.",
+  "license": "CC0-1.0",
+  "version": 1,
+  "changes": "First release.",
+  "created": "2026-10-26",
+  "updated": "2026-10-27",
+  "units": "meters",
+  "up": "+Y",
+  "forward": "+Z",
+  "dimensions": {
+    "x": 2.14,
+    "y": 1.294,
+    "z": 4.675
+  },
+  "parts": [
+    "wheel_FL",
+    "wheel_FR",
+    "wheel_RL",
+    "wheel_RR",
+    "steering_wheel",
+    "spoiler"
+  ],
+  "animations": [],
+  "wind": false,
+  "preview": "/models/electric-gt/v1/preview.webp",
+  "files": [
+    {
+      "lod": 0,
+      "path": "/models/electric-gt/v1/lod0.glb",
+      "bytes": 2271860,
+      "sha256": "2e436afb1791544717627c2f2a2089292c2c804bacb494bddf5dd86f091533e8",
+      "triangles": 125676
+    },
+    {
+      "lod": 1,
+      "path": "/models/electric-gt/v1/lod1.glb",
+      "bytes": 827560,
+      "sha256": "3cc3e0028fb7fec0fd50f59715550a587cd67e609cb4b4fd9391734377aaec81",
+      "triangles": 34635
+    },
+    {
+      "lod": 2,
+      "path": "/models/electric-gt/v1/lod2.glb",
+      "bytes": 114892,
+      "sha256": "0a6ae1eb931161d7310bfaebaa1bab22948d28a3cdcdbb162e9917946440b837",
+      "triangles": 7567
+    }
+  ],
+  "versions": [
+    {
+      "version": 1,
+      "date": "2026-10-27",
+      "changes": "First release.",
+      "preview": "/models/electric-gt/v1/preview.webp",
+      "files": [
+        {
+          "lod": 0,
+          "path": "/models/electric-gt/v1/lod0.glb",
+          "bytes": 2271860,
+          "sha256": "2e436afb1791544717627c2f2a2089292c2c804bacb494bddf5dd86f091533e8",
+          "triangles": 125676
+        },
+        {
+          "lod": 1,
+          "path": "/models/electric-gt/v1/lod1.glb",
+          "bytes": 827560,
+          "sha256": "3cc3e0028fb7fec0fd50f59715550a587cd67e609cb4b4fd9391734377aaec81",
+          "triangles": 34635
+        },
+        {
+          "lod": 2,
+          "path": "/models/electric-gt/v1/lod2.glb",
+          "bytes": 114892,
+          "sha256": "0a6ae1eb931161d7310bfaebaa1bab22948d28a3cdcdbb162e9917946440b837",
+          "triangles": 7567
+        }
+      ]
+    }
+  ]
+}

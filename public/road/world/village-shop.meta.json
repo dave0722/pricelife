@@ -1,0 +1,10 @@
+{
+ "source": "https://tevy.dev/models/village-shop",
+ "file": "https://tevy.dev/models/village-shop/v2/lod2.glb",
+ "license": "CC0-1.0",
+ "sha256": "fd177fbf573dfad69e384f92d74c6cc6c2b5fcce8b1265f6d2aac86216ca3e38",
+ "sha256_ok": true,
+ "triangles": 954,
+ "lod": 2,
+ "name": "Village Grocery Shop"
+}

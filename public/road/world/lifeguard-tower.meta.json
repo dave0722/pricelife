@@ -1,0 +1,10 @@
+{
+ "source": "https://tevy.dev/models/lifeguard-tower",
+ "file": "https://tevy.dev/models/lifeguard-tower/v2/lod2.glb",
+ "license": "CC0-1.0",
+ "sha256": "ccee2fdbb3fe29bf6b84cae8e2e79cad495202472418a3208648373f33634552",
+ "sha256_ok": true,
+ "triangles": 1528,
+ "lod": 2,
+ "name": "Lifeguard Tower"
+}
