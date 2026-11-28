@@ -397,55 +397,81 @@ export async function createRoadScene(o: RoadSceneOpts) {
 
   // collectible gold coins for the post-answer driving phase (procedural / own art)
   const coinGroup = new THREE.Group(); scene.add(coinGroup);
-  const coinGeo = new THREE.CylinderGeometry(0.55, 0.55, 0.1, 28); coinGeo.rotateX(Math.PI / 2);
-  const coinMat = new THREE.MeshStandardMaterial({ color: 0xffd24a, metalness: 0.95, roughness: 0.22, emissive: new THREE.Color(0xc98600), emissiveIntensity: 0.7 });
-  type CoinVis = { root: THREE.Group; mesh: THREE.Mesh; glow: THREE.Sprite; spot: CoinSpot | null };
+  const coinGeo = new THREE.CylinderGeometry(0.55, 0.55, 0.1, 32); coinGeo.rotateX(Math.PI / 2);
+  const coinRimGeo = new THREE.TorusGeometry(0.48, 0.07, 8, 28);
+  const coinMat = new THREE.MeshStandardMaterial({ color: 0xffd24a, metalness: 1, roughness: 0.16, emissive: new THREE.Color(0xc98600), emissiveIntensity: 0.9, envMapIntensity: 1.6 });
+  type CoinVis = { root: THREE.Group; mesh: THREE.Mesh; ring: THREE.Mesh; glow: THREE.Sprite; spot: CoinSpot | null; collecting: number };
   const coinPool: CoinVis[] = [];
   for (let i = 0; i < COIN_POOL; i++) {
     const root = new THREE.Group(); root.visible = false;
     const mesh = new THREE.Mesh(coinGeo, coinMat); root.add(mesh);
+    const ring = new THREE.Mesh(coinRimGeo, coinMat); root.add(ring);
     const glow = new THREE.Sprite(additive(new THREE.Color(2.1, 1.5, 0.35), glowTex, 0.72)); glow.scale.set(1.7, 1.7, 1); root.add(glow);
-    coinGroup.add(root); coinPool.push({ root, mesh, glow, spot: null });
+    coinGroup.add(root); coinPool.push({ root, mesh, ring, glow, spot: null, collecting: 0 });
   }
-  const burstPool: { s: THREE.Sprite; life: number }[] = [];
+  const burstPool: { s: THREE.Sprite; life: number; vx: number; vy: number; vz: number }[] = [];
   for (let i = 0; i < 16; i++) {
-    const s = new THREE.Sprite(additive(new THREE.Color(2.4, 1.85, 0.4), glowTex, 0)); s.visible = false; coinGroup.add(s); burstPool.push({ s, life: 0 });
+    const s = new THREE.Sprite(additive(new THREE.Color(2.4, 1.85, 0.4), glowTex, 0)); s.visible = false; coinGroup.add(s); burstPool.push({ s, life: 0, vx: 0, vy: 0, vz: 0 });
   }
   let coinPhase: CoinPhaseState | null = null; let coinSteer = 0; let coinSteerX = 0; let coinPaused = false; let coinReduced = false;
   let onCoinCollect: ((cash: number, n: number) => void) | null = null; let onCoinEnd: (() => void) | null = null;
   function hideCoins() { for (const c of coinPool) { c.root.visible = false; c.spot = null; } }
   function placeSpot(spot: CoinSpot, travel: number) {
     let vis = coinPool.find((c) => c.spot && c.spot.id === spot.id);
-    if (!vis) vis = coinPool.find((c) => !c.spot && !c.root.visible) ?? coinPool.find((c) => !c.spot);
+    if (!vis) vis = coinPool.find((c) => !c.spot && !c.root.visible && c.collecting <= 0) ?? coinPool.find((c) => !c.spot && c.collecting <= 0);
     if (!vis) return;
-    vis.spot = spot;
+    vis.spot = spot; vis.collecting = 0;
     const z = -(spot.travel - travel);
     const [bx, by] = bendAt(z, { x: bendX, y: bendY });
     const hover = 0.85 + (coinReduced ? 0 : 0.12 * Math.sin(t * 3.2 + spot.id));
-    vis.root.position.set(spot.x + bx, (groundWorld ? 0.2 : alt) + hover + by, z);
+    let x = spot.x + bx;
+    // magnet pull: draw near coins toward the vehicle's lane
+    const dz = -z;
+    if (dz < 5.5 && dz > -1 && !coinReduced) {
+      const pull = Math.max(0, 1 - dz / 5.5);
+      x += (coinSteerX - x) * pull * 0.65;
+    }
+    vis.root.position.set(x, (groundWorld ? 0.2 : alt) + hover + by, z);
     vis.root.rotation.y = coinReduced ? 0.4 : t * 3.2 + spot.id;
+    vis.root.scale.set(1, 1, 1);
     vis.glow.scale.setScalar(coinReduced ? 1.3 : 1.55 + 0.2 * Math.sin(t * 5 + spot.id));
-    vis.mesh.visible = true; vis.glow.visible = true; vis.root.visible = true;
+    (vis.glow.material as THREE.SpriteMaterial).opacity = coinReduced ? 0.5 : 0.72;
+    vis.mesh.visible = true; vis.ring.visible = true; vis.glow.visible = true; vis.root.visible = true;
   }
   function burstAt(x: number, y: number, z: number) {
     if (coinReduced) return;
     let used = 0;
     for (const b of burstPool) {
       if (b.life > 0) continue;
-      b.life = 0.35; b.s.visible = true; b.s.position.set(x + (Math.random() - 0.5) * 0.5, y + Math.random() * 0.4, z + (Math.random() - 0.5) * 0.5);
-      b.s.scale.setScalar(0.6); (b.s.material as THREE.SpriteMaterial).opacity = 1; if (++used >= 4) break;
+      const ang = Math.random() * Math.PI * 2, spd = 1.5 + Math.random() * 2.5;
+      b.life = 0.45; b.vx = Math.cos(ang) * spd; b.vy = 2.5 + Math.random() * 2; b.vz = Math.sin(ang) * spd;
+      b.s.visible = true; b.s.position.set(x, y, z);
+      b.s.scale.setScalar(0.5); (b.s.material as THREE.SpriteMaterial).opacity = 1; if (++used >= 6) break;
     }
   }
   function syncCoinVisuals(travel: number) {
     const live = new Set((coinPhase?.coins ?? []).map((c) => c.id));
-    for (const c of coinPool) { if (c.spot && !live.has(c.spot.id)) { c.root.visible = false; c.spot = null; } }
+    for (const c of coinPool) { if (c.collecting > 0) continue; if (c.spot && !live.has(c.spot.id)) { c.root.visible = false; c.spot = null; } }
     if (coinPhase) for (const spot of coinPhase.coins) placeSpot(spot, travel);
+  }
+  function updateCollecting(dt: number) {
+    for (const c of coinPool) {
+      if (c.collecting <= 0) continue;
+      c.collecting -= dt; const k = Math.max(0, c.collecting / 0.4);
+      c.root.position.y += dt * 7 * k;
+      c.root.rotation.y += dt * 14 * k;
+      c.root.scale.setScalar(k * 0.8 + 0.15);
+      (c.glow.material as THREE.SpriteMaterial).opacity = k * 0.72;
+      if (c.collecting <= 0) { c.root.visible = false; c.spot = null; c.root.scale.set(1, 1, 1); (c.glow.material as THREE.SpriteMaterial).opacity = 0.72; }
+    }
   }
   function updateBursts(dt: number) {
     for (const b of burstPool) {
       if (b.life <= 0) { b.s.visible = false; continue; }
-      b.life -= dt; const k = Math.max(0, b.life / 0.35);
-      b.s.scale.setScalar(0.6 + (1 - k) * 1.8); (b.s.material as THREE.SpriteMaterial).opacity = k;
+      b.life -= dt; const k = Math.max(0, b.life / 0.45);
+      b.s.position.x += b.vx * dt; b.s.position.y += b.vy * dt; b.s.position.z += b.vz * dt;
+      b.vy -= 9.8 * dt;
+      b.s.scale.setScalar(0.5 + (1 - k) * 1.5); (b.s.material as THREE.SpriteMaterial).opacity = k;
       if (b.life <= 0) b.s.visible = false;
     }
   }
@@ -1156,15 +1182,15 @@ diffuseColor.rgb = mix(diffuseColor.rgb * vec3(1.12, 1.06, 1.0), (jacket * jk + 
         const step = stepPhase(coinPhase, dt * 1000, actual, coinSteerX, { paused: coinPaused });
         for (const c of step.collected) {
           const vis = coinPool.find((v) => v.spot && v.spot.id === c.id);
-          if (vis) { burstAt(vis.root.position.x, vis.root.position.y, vis.root.position.z); vis.root.visible = false; vis.spot = null; }
+          if (vis) { burstAt(vis.root.position.x, vis.root.position.y, vis.root.position.z); vis.collecting = 0.4; vis.spot = null; }
           else burstAt(c.x, groundWorld ? 1 : alt + 0.8, 0);
         }
         if (step.cash && onCoinCollect) onCoinCollect(step.cash, step.collected.length);
         syncCoinVisuals(coinPhase.travel);
         if (step.ended) { const done = onCoinEnd; coinPhase = null; hideCoins(); onCoinEnd = null; onCoinCollect = null; done?.(); }
       } else if (coinGroup.children.length) { /* keep bursts decaying after the phase */ }
-      updateBursts(dt);
-    } else updateBursts(dt);
+      updateBursts(dt); updateCollecting(dt);
+    } else { updateBursts(dt); updateCollecting(dt); }
 
     // chase camera: lags behind speed changes, sways, rolls and looks into the curve ahead; the menu drifts slowly
     if (!dbg) {
