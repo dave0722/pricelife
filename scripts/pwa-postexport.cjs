@@ -7,7 +7,7 @@ const crypto = require('crypto');
 const dir = path.resolve(process.argv[2] || 'dist-web');
 const root = path.resolve(__dirname, '..');
 
-for (const f of ['icon-192.png', 'icon-512.png', 'icon.png']) fs.copyFileSync(path.join(root, 'assets', f), path.join(dir, f));
+for (const f of ['icon-192.png', 'icon-512.png', 'icon.png', 'og-image.png']) fs.copyFileSync(path.join(root, 'assets', f), path.join(dir, f)); // og-image.png: 1200x630 home link preview (scripts/make-og.py)
 // Ship /ads.txt for AdSense site review of pricelife.app. ADSENSE_ENABLED stays off; this file
 // only declares the publisher and does not turn on interstitials, the anchor, or rewarded ads.
 const adsTxtLine = 'google.com, pub-5714506265295616, DIRECT, f08c47fec0942fa0\n';
@@ -28,6 +28,11 @@ const manifest = {
   background_color: '#0B0B0F',
   theme_color: '#0B0B0F',
   categories: ['games', 'entertainment', 'education'],
+  lang: 'en',
+  // Long-press the installed icon: jump straight into today's Daily Ladder (same link the reminder push opens).
+  shortcuts: [
+    { name: 'Daily Ladder', short_name: 'Daily', description: "Rank today's prices before time runs out", url: './?play=ladder', icons: [{ src: 'icon-192.png', sizes: '192x192', type: 'image/png' }] },
+  ],
   icons: [
     { src: 'icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
     { src: 'icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
@@ -40,7 +45,7 @@ fs.writeFileSync(path.join(dir, 'manifest.webmanifest'), JSON.stringify(manifest
 const files = [];
 (function walk(d) { for (const e of fs.readdirSync(d, { withFileTypes: true })) { const p = path.join(d, e.name); if (e.isDirectory()) walk(p); else files.push('/' + path.relative(dir, p).split(path.sep).join('/')); } })(dir);
 // Road to Riches 3D assets (~14 MB: models, HDR, plates) are cached on first use, not on install.
-const precache = files.filter((f) => !f.endsWith('metadata.json') && !f.startsWith('/road/') && !['/sw.js', '/404.html', '/_redirects', '/_headers', '/.nojekyll', '/ads.txt'].includes(f) && !SITE.files.includes(f)).map((f) => (f === '/index.html' ? './' : '.' + f));
+const precache = files.filter((f) => !f.endsWith('metadata.json') && !f.startsWith('/road/') && !['/sw.js', '/404.html', '/_redirects', '/_headers', '/.nojekyll', '/ads.txt', '/og-image.png'].includes(f) && !SITE.files.includes(f)).map((f) => (f === '/index.html' ? './' : '.' + f));
 // the Road assets are runtime-cached under the same name: their sizes go in too, so a re-encoded model / HDR (same file
 // name) gets a new cache and installed apps fetch the new file instead of keeping the old one
 const roadSig = files.filter((f) => f.startsWith('/road/')).map((f) => f + ':' + fs.statSync(path.join(dir, f)).size).join('|');
@@ -127,7 +132,12 @@ if (!html.includes('manifest.webmanifest')) {
 <meta name="description" content="${manifest.description}"/>
 <meta property="og:title" content="PriceLife — Guess the Price"/>
 <meta property="og:description" content="${manifest.description}"/>
-<meta property="og:image" content="icon-512.png"/>
+<meta property="og:image" content="${PREVIEW ? 'https://pricelife-preview.pricelife.workers.dev' : 'https://pricelife.app'}/og-image.png"/>
+<meta property="og:image:width" content="1200"/>
+<meta property="og:image:height" content="630"/>
+<meta property="og:image:alt" content="PriceLife: Guess the price. Build your fortune."/>
+<meta name="twitter:card" content="summary_large_image"/>
+<meta name="twitter:image" content="${PREVIEW ? 'https://pricelife-preview.pricelife.workers.dev' : 'https://pricelife.app'}/og-image.png"/>
 <style>html,body{background:#0B0B0F;height:100%;height:100dvh;overflow:hidden;overscroll-behavior:none;-webkit-tap-highlight-color:transparent;touch-action:manipulation;-webkit-user-select:none;user-select:none;-webkit-text-size-adjust:100%}input,textarea{-webkit-user-select:text;user-select:text}</style>
 </head>`);
   html = html.replace('</body>', `<script>(function(){var e2e=false;try{e2e=!!localStorage.getItem('pricelife.e2e.nowMs')}catch(_){}
@@ -158,7 +168,7 @@ fs.writeFileSync(path.join(dir, 'index.html'), html);
     '<meta name="twitter:card" content="summary_large_image"/>',
     `<meta name="twitter:image" content="${origin}/og-challenge.png"/>`,
   ].join('\n');
-  let ch = html.replace(/<meta property="og:(title|description|image|url|type)"[^>]*>\n?/g, '');
+  let ch = html.replace(/<meta (property="og:(title|description|image(:\w+)?|url|type)"|name="twitter:(card|image)")[^>]*>\n?/g, ''); // the home tags (incl. og-image / twitter card) are replaced by the challenge preview below
   ch = ch.replace(/<title>[^<]*<\/title>/, '<title>You\'ve been challenged on PriceLife</title>');
   if (!ch.includes('name="robots"')) ch = ch.replace('</head>', '<meta name="robots" content="noindex"/>\n</head>'); // same page as /, keep it out of search
   ch = ch.replace('</head>', og + '\n</head>');
@@ -172,7 +182,11 @@ fs.writeFileSync(path.join(dir, '_redirects'), [
   '/*    /index.html   200',
   '',
 ].join('\n'));
-fs.writeFileSync(path.join(dir, '_headers'), `/
+fs.writeFileSync(path.join(dir, '_headers'), `/*
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: camera=(), microphone=(), geolocation=()
+/
   Cache-Control: no-cache
 /sw.js
   Cache-Control: no-cache
