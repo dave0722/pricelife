@@ -17,6 +17,11 @@ function randomSecret(): string {
   if (c?.getRandomValues) c.getRandomValues(a); else for (let i = 0; i < a.length; i++) a[i] = Math.floor(Math.random() * 256);
   return Array.from(a, (b) => b.toString(16).padStart(2, '0')).join('');
 }
+/** True when this device already has a stored identity. Does not mint one. */
+export async function hasDeviceIdentity(): Promise<boolean> {
+  try { const s = await AsyncStorage.getItem(ID_KEY); return !!(s && s.length >= 32); } catch { return false; }
+}
+
 export function deviceSecret(): Promise<string> {
   if (!secretP) secretP = (async () => {
     try { const s = await AsyncStorage.getItem(ID_KEY); if (s && s.length >= 32) return s; } catch {}

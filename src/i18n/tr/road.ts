@@ -43,6 +43,7 @@ export const road: Record<string, Row> = {
   'Sports car': ['Deportivo', 'Esportivo', 'Voiture de sport', 'Sportwagen', 'स्पोर्ट्स कार'],
   'Stretch limo': ['Limusina', 'Limusine', 'Limousine', 'Stretchlimo', 'लिमोज़ीन'],
   'Luxury 4x4': ['4x4 de lujo', '4x4 de luxo', '4x4 de luxe', 'Luxus-4x4', 'लग्ज़री 4x4'],
+  'Chinook': ['Chinook', 'Chinook', 'Chinook', 'Chinook', 'चिनूक'],
   'Helicopter': ['Helicóptero', 'Helicóptero', 'Hélicoptère', 'Hubschrauber', 'हेलीकॉप्टर'],
   'Personal plane': ['Avioneta', 'Avião particular', 'Avion perso', 'Privatflugzeug', 'निजी विमान'],
   'Fighter jet': ['Caza', 'Caça', 'Avion de chasse', 'Kampfjet', 'फाइटर जेट'],

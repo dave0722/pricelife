@@ -35,4 +35,3 @@ dist-preview/
 
 # a node_modules symlink (worktree sharing) must never be committed
 /node_modules
-.env

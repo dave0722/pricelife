@@ -160,10 +160,10 @@ describe('save state', () => {
     s = G.submitLadder(s, s.run!.itemIds, T0 + 20_000);
     expect(s.run?.finished).toBe(true);
     expect(G.runPoints(s.run!)).toBe(1000);
-    expect(s.fortune).toBe(61426);
-    expect(G.runEarned(s.run!)).toBe(61426);
-    expect(s.run!.rightBonus).toEqual({ rights: 6, mult: 2, earned: 30713 });
-    expect(s.daily.history[S].wealth).toBe(61426);
+    expect(s.fortune).toBe(18428); // pace 60 days (PACE_SCALE 0.3); was 61,426
+    expect(G.runEarned(s.run!)).toBe(18428);
+    expect(s.run!.rightBonus).toEqual({ rights: 6, mult: 2, earned: 9214 });
+    expect(s.daily.history[S].wealth).toBe(18428);
     const rec = s.daily.history[S];
     expect(rec.points).toBe(1000);
     expect(rec.ladder?.attempts.length).toBe(1);
@@ -178,7 +178,7 @@ describe('save state', () => {
     expect(G.ladderScore(s.run as any).lives).toBe(2);
     s = G.submitLadder(s, ids, T0 + 20_000);
     expect(G.runPoints(s.run!)).toBe(800);
-    expect(s.fortune).toBe(49614);
+    expect(s.fortune).toBe(14884); // pace 60 days; was 49,614
   });
   test('the clock: no submit after the buzzer; the timeout books the locked steps', () => {
     let s = start(); const ids = s.run!.itemIds;
@@ -239,5 +239,26 @@ describe('launch day: a Daily Run from before the update (ladder #1 = today)', (
   });
   test('the server takes launch-day runs and refuses them from the next day', () => {
     expect(mig).toMatch(/new\.day > \(select min\(day\) from leaderboard\.ladder_days\) then raise exception 'ladder_day'/);
+  });
+});
+
+describe('view results recap', () => {
+  const A = ['a', 'b', 'c', 'd', 'e', 'f'];
+  const n = null as string | null;
+  test('a perfect first submit lists every rung as right, with that item as the pick', () => {
+    const rows = L.ladderRungRecap(A, [A]);
+    expect(rows).toHaveLength(6);
+    expect(rows.every((r) => r.right && r.pickId === r.itemId && r.mark === 'right')).toBe(true);
+    expect(rows.map((r) => r.index)).toEqual([0, 1, 2, 3, 4, 5]);
+  });
+  test('an unlocked rung keeps the last item placed there as the pick, and the real item stays the answer', () => {
+    const rows = L.ladderRungRecap(A, [['b', 'a', n, n, n, n]]);
+    expect(rows[0]).toMatchObject({ itemId: 'a', pickId: 'b', right: false, mark: 'near' });
+    expect(rows[1]).toMatchObject({ itemId: 'b', pickId: 'a', right: false, mark: 'near' });
+    expect(rows[2]).toMatchObject({ itemId: 'c', pickId: null, right: false, mark: 'wrong' });
+  });
+  test('a later lock replaces the earlier wrong pick with the item that belongs on that rung', () => {
+    const rows = L.ladderRungRecap(A, [['b', n, n, n, n, n], A]);
+    expect(rows[0]).toMatchObject({ itemId: 'a', pickId: 'a', right: true, lockedOn: 2, mark: 'right' });
   });
 });

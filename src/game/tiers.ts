@@ -45,8 +45,17 @@ export const LEGACY_TIERS: Tier[] = [
  * current wealth (WEALTH_RATE, 0.00035 as of Nov 27 2026 11:16 PM so David's actual pace hits $1T in about 30 days). Server copy:
  * supabase/migrations/20261123200000_faster_hashtag_wealth.sql (leaderboard.tier_mult + day_wealth_ceil + gain).
  */
-export const BASE_RATE = 0.021;
-export const WEALTH_RATE = 0.00035;
+/**
+ * PACE KNOB (David, Nov 29 2026 1:33 AM: "Need to make strong player 60 days"). Every earning mode pays through rateFor (Daily, Road answers
+ * and coins, Higher or Lower, 1v1, Ladder) or the challenge pot, so scaling these three numbers by one factor scales every payout alike
+ * (relative mode rewards, boost and right-answer bonuses unchanged). Server copy: leaderboard.tier_mult / session_wealth_pot
+ * (supabase/migrations/20261129070000_pace_60d.sql). 1 = the 30-day pace of Nov 27.
+ */
+export const PACE_SCALE = 0.3;
+/** The $/pt floor before the pace knob (fixed scale factors such as payouts.ts HOL_CASH_SCALE are defined on it). */
+export const BASE_RATE_UNPACED = 0.021;
+export const BASE_RATE = BASE_RATE_UNPACED * PACE_SCALE;
+export const WEALTH_RATE = 0.00035 * PACE_SCALE;
 export const WEALTH_RATE_CAP = 1_000_000_000_000;
 /**
  * NO DAILY CAP (David, Nov 27 2026 10:07 PM: "Remove it but make sure pace is still kept"). The per-day wealth ceiling is gone;
@@ -170,7 +179,7 @@ export const TRAVEL_MODES: { mode: TravelMode; threshold: number; label: string 
   { mode: 'suv', threshold: 40_000_000, label: tx('SUV') }, // was the compact car (Nov 22 10:38 PM: "a suv with rich")
   { mode: 'sports', threshold: 300_000_000, label: tx('Electric GT') }, // labels follow the Road main rides (David, Nov 25 1:11 PM); mode ids + thresholds unchanged
   { mode: 'limo', threshold: 2_500_000_000, label: tx('Stretch limo') },
-  { mode: 'heli', threshold: 20_000_000_000, label: tx('Helicopter') },
+  { mode: 'heli', threshold: 20_000_000_000, label: tx('Chinook') },
   { mode: 'jet', threshold: 150_000_000_000, label: tx('Fighter jet') },
   { mode: 'rocket', threshold: 1_000_000_000_000, label: tx('Spaceplane') },
 ];
@@ -250,11 +259,11 @@ export function dayWealthCeil(start: number): number {
   return Math.max(s + 1, Math.floor(s * mult));
 }
 /** Full day's challenges pay this much. Sized from effective wealth (same taper as run pay) so a set is a bonus, not a 5x jump. */
-export const CHALLENGE_POT_RATE = 0.20;
+export const CHALLENGE_POT_RATE = 0.20 * PACE_SCALE;
 export function sessionWealthPot(fortune: number): number {
   const s = Math.max(0, Math.floor(Number(fortune) || 0));
   const raw = Math.round(effectiveWealth(s) * CHALLENGE_POT_RATE);
-  if (s <= 0) return Math.max(DAY_WEALTH_FIRST_CAP, raw);
+  if (s <= 0) return Math.max(Math.round(DAY_WEALTH_FIRST_CAP * PACE_SCALE), raw);
   return Math.max(0, raw);
 }
 /** One easy + one medium + one hard = a full day's set (weights 2+3+5). */

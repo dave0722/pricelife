@@ -1,5 +1,5 @@
 /** David, Nov 25 6:26 PM: "Each vehicle should travel faster than the previous one" across the whole ride ladder. */
-import { RIDES, MPH_RANGE, MAX_LEVEL, cruiseMps, streamMps, mphAt, AIR_STREAM, SPACE_STREAM, topMph, newRoadSave, RUSH, RUSH_MS, isStalled } from '../../src/road/road';
+import { RIDES, MPH_RANGE, MAX_LEVEL, SPEED_AS, cruiseMps, streamMps, mphAt, AIR_STREAM, SPACE_STREAM, topMph, newRoadSave, RUSH, RUSH_MS, isStalled } from '../../src/road/road';
 
 const ORDER = ['walk', 'kick', 'skate', 'longboard', 'bike', 'roadbike', 'moped', 'sportbike', 'suv', 'muscle', 'egt', 'sports', 'limo', 'gwagon', 'heli', 'propplane', 'fighter', 'jet', 'spaceplane', 'rocket'];
 
@@ -15,19 +15,15 @@ describe('every ride is faster than the one before it', () => {
     const road = newRoadSave();
     for (let i = 1; i < ORDER.length; i++) for (let l = 0; l <= MAX_LEVEL; l++) for (let k = 0; k <= MAX_LEVEL; k++) {
       const a = ORDER[i - 1] as any, b = ORDER[i] as any;
-      expect(cruiseMps(b, k)).toBeGreaterThan(cruiseMps(a, l));
+      // the jet, spaceplane and rocket move at the helicopter's pace (David, Nov 28 1:41 PM): their scene speed is not on the ladder
+      if (!SPEED_AS[b] && !SPEED_AS[a]) expect(cruiseMps(b, k)).toBeGreaterThan(cruiseMps(a, l));
       expect(mphAt(b, k)).toBeGreaterThan(mphAt(a, l));
       expect(topMph({ ...road, garage: { [b]: { engine: k } } }, b)).toBeGreaterThan(topMph({ ...road, garage: { [a]: { engine: l } } }, a));
     }
   });
-  it('aircraft: the ground streams past faster (speed and apparent speed / height) for each aircraft in turn', () => {
-    const air = ORDER.filter((id) => AIR_STREAM[id as keyof typeof AIR_STREAM]);
-    expect(air).toEqual(['heli', 'propplane', 'fighter', 'jet']);
-    for (let i = 1; i < air.length; i++) {
-      const a = AIR_STREAM[air[i - 1] as 'heli']!, b = AIR_STREAM[air[i] as 'heli']!;
-      expect(streamMps(air[i] as any, 0)).toBeGreaterThan(streamMps(air[i - 1] as any, MAX_LEVEL));
-      expect(b.v / b.alt).toBeGreaterThan((a.v / a.alt) * (cruiseMps(air[i - 1] as any, MAX_LEVEL) / cruiseMps(air[i - 1] as any, 0)));
-    }
+  it('aircraft: every aircraft streams at the spaceplane pace (David, Nov 29 12:55 AM) and flies at one height', () => {
+    for (const id of ['heli', 'propplane', 'fighter', 'jet', 'rocket'] as const) { expect(AIR_STREAM[id]!.v).toBe(AIR_STREAM.spaceplane!.v); for (const L of [0, MAX_LEVEL]) expect(streamMps(id, L)).toBeCloseTo(streamMps('spaceplane', L), 9); }
+    for (const id of ['heli', 'propplane', 'fighter', 'jet', 'spaceplane', 'rocket'] as const) expect(AIR_STREAM[id]!.alt).toBe(AIR_STREAM.jet!.alt); // one flight height
     expect(SPACE_STREAM.rocket!).toBeGreaterThan(SPACE_STREAM.spaceplane!);
   });
   it('a right answer rushes you farther the rarer it is; a miss stalls you until a right answer', () => {

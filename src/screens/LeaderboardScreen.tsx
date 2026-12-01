@@ -1,7 +1,8 @@
 /**
- * Leaderboard: REAL players only (no generated players). Today / This Week / All Time boards from Supabase, top 50 plus
- * the player's own rank. All Time wealth lists every non-hidden player (including $0 and unnamed, who show a Player######
- * label). Names are unique and filtered server-side; a taken or rejected name is refused and the player is asked for another, not given a silent Player######. EDIT has rename, hide, anonymous name and delete. There is no join step.
+ * Leaderboard: REAL players only (no generated players). Today / This Week / All Time boards from Supabase. All Time
+ * wealth lists every non-hidden player (including $0 and unnamed, who show a Player###### label); the list scrolls.
+ * Daily points boards request the top 50 plus the player's own rank. Names are unique and filtered server-side; a taken
+ * or rejected name is refused and the player is asked for another, not given a silent Player######. EDIT has rename, hide, anonymous name and delete. There is no join step.
  */
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { View, Image, Pressable, FlatList, Text, TextInput, ActivityIndicator } from 'react-native';
@@ -21,6 +22,7 @@ import { hexA, boxGlow, NeonButton, NeonCard, textGlow } from '../ui/neon/kit';
 import { CHAR_OUTFITS } from '../ui/neon/assets';
 import { characterFor } from '../game/characters';
 import { lbApi, LbError, LbProfile } from '../leaderboard/api';
+import { WEALTH_BOARD_LIMIT } from '../leaderboard/limits';
 import { syncNow, onSyncChange, resyncProfile, setOptOut, syncSnapshot } from '../leaderboard/sync';
 import { wealthSyncNow } from '../leaderboard/wealthSync';
 import { TIERS, tierFor } from '../game/tiers';
@@ -52,7 +54,7 @@ const EMPTY_W: Record<Period, string> = { today: tx('Nobody has earned wealth to
 /** The wealth board (server ledger, supabase/migrations/20261122000000_wealth_ledger.sql) in the points board's shape. */
 async function wealthBoard(p: Period): Promise<Board> {
   try { await Promise.race([wealthSyncNow(), new Promise((r) => setTimeout(r, 2500))]); } catch {}
-  const w = await lbApi.wealthBoard(p, 50);
+  const w = await lbApi.wealthBoard(p, WEALTH_BOARD_LIMIT);
   return {
     period: w.period, day: w.day, week: w.week, server_now: '', count: Number(w.count) || 0,
     top: (w.top ?? []).map((r) => ({ rank: r.rank, name: r.name, tag: r.tag, character: r.character, outfit: r.outfit, points: Number(r.value) || 0, wealth: Number(r.wealth) || 0, tier: r.tier, me: r.me })),

@@ -5,7 +5,9 @@ import { VEHICLES } from '../../src/road/vehicles';
 import { RIDES, STAT_IDS, STAT_NAMES, cruiseMps, topMph, newRoadSave, lookFor, MAX_LEVEL } from '../../src/road/road';
 
 const glb = (file: string) => { const b = fs.readFileSync(path.join(__dirname, '../../public/road/models', file)); const l = b.readUInt32LE(12); return JSON.parse(b.subarray(20, 20 + l).toString('utf8')); };
-const mats = (file: string): string[] => (glb(file).materials ?? []).map((m: any) => m.name);
+// procedural rides ('proc:chinook') build their meshes in code (three is ESM-only under jest): read the material names it declares, m('name', ...)
+const procMats = (file: string): string[] => { const src = fs.readFileSync(path.join(__dirname, '../../src/road', file.slice(5) + '.ts'), 'utf8'); return [...src.matchAll(/\bm\('([\w]+)'/g)].map((x) => x[1]); };
+const mats = (file: string): string[] => (file.startsWith('proc:') ? procMats(file) : (glb(file).materials ?? []).map((m: any) => m.name));
 
 describe('gold finish / gold glow', () => {
   it('level 0 does nothing, every level after is a visible step up', () => {

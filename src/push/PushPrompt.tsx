@@ -19,6 +19,7 @@ import { SITE_URL } from '../game/share';
 import { PUSH_MORNING } from './config';
 import {
   e2ePushFlag,
+  forDevice,
   isInAppBrowser,
   needsHomeScreenHint,
   preferredBrowserName,
@@ -160,7 +161,7 @@ function OpenSafariCard({ onDismiss }: { onDismiss: () => void }) {
       <NeonCard color={C.glowA} style={styles.card} testID="push-open-safari-card">
         <Icon name="star" size={28} color={C.gold} stroke={2.2} />
         <NeonText size={20} color="#fff" style={{ marginTop: 10, textAlign: 'center' }} testID="push-open-safari-title">{tx('Open in Safari for daily reminders')}</NeonText>
-        <Text style={styles.body} testID="push-open-safari-body">{OPEN_SAFARI_HINT}</Text>
+        <Text style={styles.body} testID="push-open-safari-body">{forDevice(OPEN_SAFARI_HINT)}</Text>
         <CopyLinkButton />
         <Pressable onPress={() => { sfx('tap'); onDismiss(); }} testID="btn-push-later" accessibilityRole="button" accessibilityLabel={tx('Not now')} style={{ marginTop: 12, padding: 8 }}>
           <Text style={styles.later}>{tx('Not now')}</Text>
@@ -282,7 +283,7 @@ export function PushSettingsRow() {
     return (
       <View testID="push-homescreen-hint" style={{ marginTop: 8, marginBottom: 4 }}>
         <Text style={styles.settingsLabel}>{tx('Daily reminders')}</Text>
-        <Text style={styles.hint} testID="push-settings-hint">{hint}</Text>
+        <Text style={styles.hint} testID="push-settings-hint">{forDevice(hint)}</Text>
       </View>
     );
   }

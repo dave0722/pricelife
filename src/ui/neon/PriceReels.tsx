@@ -4,7 +4,8 @@
  * so regular tests stay fast. A preview / e2e hook can seek and pause the animation.
  */
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Text, View, useWindowDimensions } from 'react-native';
+import { Text, View } from 'react-native';
+import { useWindowDimensions } from '../frame';
 import { formatMoney } from '../../game/format';
 import { IS_E2E } from '../../store/clock';
 import { C, F } from '../theme';

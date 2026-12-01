@@ -3,7 +3,8 @@
  * the Daily Price Ladder (or the Daily Run on non-ladder days), Higher or Lower, Showdown 1v1 and the Archive.
  */
 import React from 'react';
-import { View, Text, ScrollView, useWindowDimensions } from 'react-native';
+import { View, Text, ScrollView } from 'react-native';
+import { useWindowDimensions } from '../ui/frame';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useStore, actions, go, back } from '../store/game';
 import { isLadderDay } from '../game/ladderRules';

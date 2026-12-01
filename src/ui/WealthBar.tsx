@@ -38,6 +38,7 @@ export function WealthBar({
   delay = WEALTH_BAR_DELAY_MS,
   duration = WEALTH_BAR_DURATION_MS,
   potEmpty,
+  hideEarned,
 }: {
   fortune: number;
   earned: number;
@@ -45,6 +46,8 @@ export function WealthBar({
   delay?: number;
   duration?: number;
   potEmpty?: boolean;
+  /** Ladder results: keep the bar, hide the small +$ line (the big earned amount stays on the card). */
+  hideEarned?: boolean;
 }) {
   const reduced = useReduced();
   const from = fortuneBefore(fortune, earned);
@@ -105,7 +108,7 @@ export function WealthBar({
       accessibilityValue={{ min: 0, max: 100, now: Math.round(end.progress * 100) }}
       accessibilityLabel={`${end.tier}${end.next ? ` → ${end.next}` : ''}${gain > 0 ? `, +${formatShort(gain)}` : potEmpty ? ', ' + t("Today's bonus cash is used up") : ''}`}
       style={{ alignSelf: 'stretch', marginTop: compact ? 8 : 12 }}>
-      {gain > 0 ? (
+      {gain > 0 && !hideEarned ? (
         <View ref={earnedWrapRef} style={{ alignItems: 'center', marginBottom: 2, opacity: reduced ? 1 : 0 }}>
           <Text ref={earnedRef} testID="summary-wealth-earned" style={{ fontFamily: F.bodyHeavy, fontSize: compact ? 11 : 12, color: C.win }}>
             {`+${formatShort(reduced ? gain : 0)}`}

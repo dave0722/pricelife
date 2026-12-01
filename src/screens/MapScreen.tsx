@@ -10,10 +10,11 @@ import { LADDER_MARK_EMOJI, LadderRungMark } from '../game/share';
 import { ITEM_IMG } from '../ui/itemImages';
 import { Icon } from '../ui/neon/icons';
 import React, { useEffect, useRef, useState } from 'react';
-import { View, Image, ScrollView, Text, Pressable, useWindowDimensions } from 'react-native';
+import { View, Image, ScrollView, Text, Pressable } from 'react-native';
+import { useWindowDimensions } from '../ui/frame';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
-import { useStore, actions, go } from '../store/game';
+import { useStore, actions, go, getStore } from '../store/game';
 import { TIERS, TRAVEL_LABEL, TravelMode } from '../game/tiers';
 import { playerStatus } from '../game/progress';
 import { formatMoney, formatShort } from '../game/format';
@@ -38,7 +39,9 @@ import { AnchorAdBanner, useAnchorAdHeight } from '../revenue/AnchorAd';
 import { ensureHoverCss, hoverAnim, hoverShadowAnim } from '../ui/neon/hover';
 import { CitySky, HeaderStars, SkyTraffic, ensureAmbientCss, usePageVisible, usePrefersReducedMotion } from '../ui/ambient/HomeAmbient';
 import { RoadTraffic, RoadOccluders } from '../ui/ambient/RoadTraffic';
-import { roadSpot } from '../road/road';
+import { roadSpot, activeRide, newRoadSave, zoneFor } from '../road/road';
+import { prefetchRoad } from '../road/preload';
+import { roadConfigFor } from '../road/quality';
 import { DestinationsSheet, AnchorPress, type Anchor } from '../ui/DestinationsSheet';
 import { t, getLang } from '../i18n';
 /** Shrink one-line tile copy that runs longer in other languages (English sizes unchanged). */
@@ -69,6 +72,16 @@ export function MapScreen() {
   const reduced = reducedSetting || osReduced;
   const pageVisible = usePageVisible();
   useEffect(() => { ensureHoverCss(); ensureAmbientCss(); }, []);
+  // Road to Riches warm-up (road/preload.ts): once the Map has settled, its 3D code, light map, your ride and today's
+  // backdrop download in the background so the Road screen opens fast on older phones / slow links (web only)
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    let idle = 0; const t = setTimeout(() => {
+      const warm = () => { const s = getStore().game; prefetchRoad(activeRide(s.road ?? newRoadSave(), s.fortune, playerStatus(s).mode), { hd: roadConfigFor(s.settings.quality).hd, plate: zoneFor(s.fortune).plate }); };
+      const ric = (window as any).requestIdleCallback; if (ric) idle = ric(warm, { timeout: 1200 }); else warm();
+    }, 350); // load perf (Dec 1): was 1.2 s + up to 3 s idle, so a quick tap on Road to Riches beat the code prefetch on old phones
+    return () => { clearTimeout(t); const c = (window as any).cancelIdleCallback; if (idle && c) c(idle); };
+  }, []);
   const tier = st.tier;
   const mode = st.mode;
   const status = dailyStatus(g, now());

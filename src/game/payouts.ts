@@ -13,7 +13,7 @@
  * factors above). Past it they still score and count for challenges, but pay $0 until the next NY day.
  */
 import { nyDateKey } from './time';
-import { BASE_RATE, FORTUNE_PER_POINT, earningsFor, capFortuneGain, dayWealthCeil } from './tiers';
+import { BASE_RATE_UNPACED, PACE_SCALE, FORTUNE_PER_POINT, earningsFor, capFortuneGain, dayWealthCeil } from './tiers';
 
 export const PRACTICE_PAYOUT = 0.5;
 export const PRACTICE_PAID_RUNS = 3;
@@ -23,9 +23,10 @@ export const HOL_STREAK_STEP = 2;
 export const HOL_STREAK_MAX_BONUS = 20;
 export const HOL_PAYOUT = 0.5;
 /** Dollars at $0 for a streak-1 right. Two rights = $13,200. Scales with rateFor at higher fortunes. */
-export const HOL_MIN_PER_RIGHT = 6_000;
-/** 6,000 / (10 pts x 0.5 x $21/pt) = 400/7. Applied after the 1,200-point bonus pot, so the pot still lasts as long. */
-export const HOL_CASH_SCALE = HOL_MIN_PER_RIGHT / (HOL_POINTS_PER_RIGHT * HOL_PAYOUT * FORTUNE_PER_POINT * BASE_RATE);
+export const HOL_MIN_PER_RIGHT = Math.round(6_000 * PACE_SCALE);
+/** 6,000 / (10 pts x 0.5 x $21/pt) = 400/7 (fixed: the pace knob scales Higher or Lower through rateFor like every other mode). Applied
+ *  after the 1,200-point bonus pot, so the pot still lasts as long. */
+export const HOL_CASH_SCALE = 6_000 / (HOL_POINTS_PER_RIGHT * HOL_PAYOUT * FORTUNE_PER_POINT * BASE_RATE_UNPACED);
 export const HOL_1V1_POINTS_PER_RIGHT = 15;
 export const BONUS_PLAY_CAP_POINTS = 1200;
 /**

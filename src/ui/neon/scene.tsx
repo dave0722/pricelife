@@ -1,6 +1,7 @@
 /** Painted footer scene with parallax depth (sky + skyline layer, road + trees layer) and an optional vehicle on the road. */
 import React, { useRef } from 'react';
-import { View, Image, StyleProp, ViewStyle, useWindowDimensions } from 'react-native';
+import { View, Image, StyleProp, ViewStyle } from 'react-native';
+import { useWindowDimensions } from '../frame';
 import { LinearGradient } from 'expo-linear-gradient';
 import { C } from '../theme';
 import { hexA } from './glow';

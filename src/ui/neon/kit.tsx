@@ -3,7 +3,8 @@
  * stay razor sharp at any device pixel ratio. Painted art (map, skyline, chest, vehicles, avatars) lives in assets/neon.
  */
 import React, { useEffect, useRef } from 'react';
-import { View, Text, Pressable, Image, StyleSheet, Platform, ViewStyle, StyleProp, TextStyle, useWindowDimensions } from 'react-native';
+import { View, Text, Pressable, Image, StyleSheet, Platform, ViewStyle, StyleProp, TextStyle } from 'react-native';
+import { useWindowDimensions } from '../frame';
 import Svg, { Defs, LinearGradient as SvgLinear, Stop, Text as SvgText, Circle } from 'react-native-svg';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';

@@ -66,7 +66,7 @@ function CharacterRow() {
 
 const SCORING_ROWS: [string, string][] = [[tx('Within {n}%', { n: 1 }), '+100'], [tx('{range}% off', { range: '1-5' }), '+80'], [tx('{range}% off', { range: '5-10' }), '+60'], [tx('{range}% off', { range: '10-20' }), '+40'], [tx('{range}% off', { range: '20-35' }), '+20'], [tx('{range}% off', { range: '35-50' }), '0'], [tx('More than 50% off or no pick'), '-25']];
 
-const Q = [{ id: 'auto', label: tx('Auto') }, { id: 'high', label: tx('High') }, { id: 'low', label: tx('Low') }, { id: 'off', label: tx('Off') }] as const;
+const Q = [{ id: 'auto', label: tx('Auto') }, { id: 'ultra', label: tx('Ultra') }, { id: 'high', label: tx('High') }, { id: 'medium', label: tx('Medium') }, { id: 'low', label: tx('Low') }, { id: 'off', label: tx('Off') }] as const;
 
 export function SettingsScreen() {
   const st = useStore((s) => s.game.settings);
@@ -112,13 +112,14 @@ export function SettingsScreen() {
         <Toggle label={tx('Sound effects')} value={st.sound} onChange={(v) => actions.settings({ sound: v })} testID="toggle-sound" />
         {Platform.OS !== 'web' && <Toggle label={tx('Haptics (vibration)')} value={st.haptics} onChange={(v) => actions.settings({ haptics: v })} testID="toggle-haptics" />}
         <Toggle label={tx('Reduce motion')} value={st.reducedMotion} onChange={(v) => actions.settings({ reducedMotion: v })} testID="toggle-motion" />
+        <Toggle label={tx('Camera shake')} value={st.cameraShake !== false} onChange={(v) => actions.settings({ cameraShake: v })} testID="toggle-shake" />
         <PushSettingsRow />
         <Body heavy size={16} style={{ marginTop: 8 }}>{tx('Effects quality')}</Body>
         <View style={{ flexDirection: 'row', backgroundColor: 'rgba(0,0,0,0.3)', borderRadius: 999, padding: 4, marginTop: 6, borderWidth: 1, borderColor: 'rgba(34,230,255,0.3)' }}>
           {Q.map((q) => (
             <Pressable key={q.id} testID={`quality-${q.id}`} accessibilityRole="radio" accessibilityState={{ selected: st.quality === q.id }} onPress={() => { sfx('tick'); actions.settings({ quality: q.id }); if (q.id === 'auto') setUi({ runtimeQualityLow: false }); }}
               style={{ flex: 1, paddingVertical: 7, borderRadius: 999, alignItems: 'center', backgroundColor: st.quality === q.id ? 'rgba(34,230,255,0.18)' : 'transparent', borderWidth: 1.5, borderColor: st.quality === q.id ? C.glowA : 'transparent' }}>
-              <Body heavy>{q.label}</Body>
+              <Body heavy size={12}>{q.label}</Body>
             </Pressable>
           ))}
         </View>

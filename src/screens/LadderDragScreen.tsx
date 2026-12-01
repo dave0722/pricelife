@@ -8,7 +8,8 @@
  * (state.submitLadder) and replayed by the server (lb_ladder_submit), so reloading never gives free time or tries.
  */
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { View, Text, Image, useWindowDimensions } from 'react-native';
+import { View, Text, Image } from 'react-native';
+import { useWindowDimensions } from '../ui/frame';
 import Svg, { Circle } from 'react-native-svg';
 import { actions, useStore } from '../store/game';
 import { IS_E2E, now } from '../store/clock';

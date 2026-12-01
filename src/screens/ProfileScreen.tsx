@@ -1,6 +1,7 @@
 /** Profile (NEON-SPEC screen 6): avatar card with level + XP, stat tiles, character upgrades (4 outfits), footer. */
 import React from 'react';
-import { View, Image, Text, Pressable, useWindowDimensions } from 'react-native';
+import { View, Image, Text, Pressable } from 'react-native';
+import { useWindowDimensions } from '../ui/frame';
 import { ScreenShell } from '../ui/Shell';
 import { useStore, go } from '../store/game';
 import { playerStatus } from '../game/progress';

@@ -39,8 +39,8 @@ test('progress is monotonic and bounded', () => {
 test('earnings: points x $1,000 x the rate (rateFor) x the daily bonus x combo', () => {
   expect(FORTUNE_PER_POINT).toBe(1000); // 1 point = $1,000 base
   const { rateFor } = require('../../src/game/tiers');
-  expect(earningsFor(80, 0, false)).toBe(Math.round(80 * 1000 * 0.021)); // $21/pt floor (hashtag road, Nov 23 2:02 PM)
-  expect(earningsFor(80, 0, true)).toBe(Math.round(80 * 1000 * 0.021 * 2));
+  expect(earningsFor(80, 0, false)).toBe(Math.round(80 * 1000 * 0.021 * 0.3)); // $6.30/pt floor ($21 x PACE_SCALE 0.3, pace 60 days)
+  expect(earningsFor(80, 0, true)).toBe(Math.round(80 * 1000 * 0.021 * 0.3 * 2));
   for (const f of [1_000_000, 10_000_000, 1e9]) expect(earningsFor(100, f, false, 1.5)).toBe(Math.round(100 * 1000 * rateFor(f) * 1.5));
   expect(earningsFor(0, 5e9, true, 2)).toBe(0);
 });

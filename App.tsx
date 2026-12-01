@@ -39,6 +39,8 @@ import { InterstitialOverlay } from './src/revenue/InterstitialAd';
 import { PushPrompt } from './src/push/PushPrompt';
 import { ErrorBoundary, CrashProbe, installGlobalErrorGuards } from './src/ui/ErrorBoundary';
 import { C, MAX_W, applyTheme, THEME_DARK } from './src/ui/theme';
+import { useWindowDimensions as useRNDims } from 'react-native';
+import { FrameContext, frameFor } from './src/ui/frame';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
 installGlobalErrorGuards();
@@ -99,6 +101,11 @@ export default function App() {
   useEffect(() => { if (Platform.OS === 'web' && typeof document !== 'undefined') { document.body.style.backgroundColor = C.bgDeep; document.querySelector('meta[name="theme-color"]')?.setAttribute('content', C.bg); } }, [themeId]);
   const ready = useStore((s) => s.ui.ready);
   const restoreOpen = useStore((s) => s.ui.restoreOpen);
+  const win = useRNDims();
+  const screen = useStore((s) => s.ui.screen);
+  const frame = React.useMemo(() => frameFor(win.width, win.height, screen), [win.width, win.height, screen]);
+  // iPad: the Road 3D view runs edge to edge (its panels sit in a centred column, RoadScreen.tsx); every other screen is a centred column.
+  const wide = frame.tablet && screen === 'road';
   useEffect(() => { boot().then(() => { initLeaderboardSync(); initWealthSync(); initSaveTransfer(); void probeWelcomeBack(); }).catch(() => {}); }, []);
   useEffect(() => {
     if ((fontsLoaded || fontError) && ready) SplashScreen.hideAsync().catch(() => {});
@@ -148,7 +155,9 @@ export default function App() {
   return (
     <SafeAreaProvider>
       <View style={[styles.outer, { backgroundColor: C.bgDeep }]} key={themeId}>
-        <View style={[styles.phone, { backgroundColor: C.bg }]}>
+        {frame.tablet && !wide ? <Sky style={StyleSheet.absoluteFill} /> : null}
+        <View style={[styles.phone, { backgroundColor: C.bg }, frame.tablet ? { maxWidth: wide ? 100000 : frame.col, ...(wide ? null : tabletEdge) } : null]}>
+          <FrameContext.Provider value={frame}>
           <ErrorBoundary>
             <Router />
           </ErrorBoundary>
@@ -156,12 +165,16 @@ export default function App() {
           <PushPrompt />
           <RestoreSaveModal visible={!!restoreOpen} onClose={() => setUi({ restoreOpen: false })} />
           <InterstitialOverlay />
+          </FrameContext.Provider>
         </View>
       </View>
       <StatusBar style={THEME_DARK ? 'light' : 'dark'} />
     </SafeAreaProvider>
   );
 }
+
+/** iPad: a faint neon edge so the column reads as the game's stage on the sky behind it. */
+const tabletEdge = Platform.OS === 'web' ? ({ boxShadow: '0 0 40px rgba(0,0,0,0.55), 0 0 0 1px rgba(120,90,255,0.18)' } as any) : null;
 
 const styles = StyleSheet.create({
   outer: { flex: 1, backgroundColor: C.bgDeep, alignItems: 'center' },

@@ -4,7 +4,8 @@
  * Opens from the next-stop bar in Price Ride (between questions; the run holds while it is open) and from the Home tile.
  */
 import React, { useEffect, useRef } from 'react';
-import { Modal, View, Text, Pressable, ScrollView, useWindowDimensions, Animated, Easing } from 'react-native';
+import { Modal, View, Text, Pressable, ScrollView, Animated, Easing } from 'react-native';
+import { useWindowDimensions } from './frame';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ZONES, RIDES } from '../road/road';
 import { TIERS } from '../game/tiers';

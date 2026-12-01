@@ -8,7 +8,8 @@ import { board } from './board';
 import { misc } from './misc';
 import { results } from './results';
 import { games } from './games';
-const PARTS: Record<string, Row>[] = [common, road, ride, home, board, misc, results, games];
+import { share } from './share';
+const PARTS: Record<string, Row>[] = [common, road, ride, home, board, misc, results, games, share];
 /** Keys defined twice with different text (tests require none). */
 export const TR_CONFLICTS: string[] = [];
 export const TR: Record<string, Row> = {};

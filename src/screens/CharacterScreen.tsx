@@ -6,7 +6,8 @@
  * starting-tee -> crown portraits for the selected one (portraits only, no labels).
  */
 import React, { useEffect, useState } from 'react';
-import { View, Pressable, Image, TextInput, Text, useWindowDimensions } from 'react-native';
+import { View, Pressable, Image, TextInput, Text } from 'react-native';
+import { useWindowDimensions } from '../ui/frame';
 import { ScreenShell } from '../ui/Shell';
 import { takePendingInvite } from '../showdown/store';
 import { CHARACTERS, characterFor, outfitName, validName, cleanName } from '../game/characters';
@@ -33,7 +34,7 @@ export function CharacterScreen() {
   }, [welcome, firstRun]);
   const { width: W } = useWindowDimensions();
   const [gridW, setGridW] = useState(0);
-  const GAP = 10; const cw = gridW > 0 ? gridW : Math.min(W, MAX_W) - 36; const cardW = Math.floor((cw - 2 * GAP) / 3); const picH = Math.round(cardW * 1.2);
+  const GAP = 10; const cw = gridW > 0 ? gridW : W - 36; const cardW = Math.floor((cw - 2 * GAP) / 3); const picH = Math.round(cardW * 1.2);
   const pvW = Math.round(Math.min(84, cw * 0.22)); const pvH = Math.round(pvW * 1.12);
   const ch = characterFor(sel);
   const name = validName(nick); const ok = name != null; const problem = cleanName(nick).length > 0 ? nicknameProblem(nick) : null;

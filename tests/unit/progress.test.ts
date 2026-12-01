@@ -33,7 +33,7 @@ test('a fresh player is Broke, on foot, $0, starting outfit — Home/Profile/Jou
   expect(st.nextRide?.mode).toBe('skate');
   expect(st.nextRideText).toBe('Next: Skateboard at $5K');
   expect(st.nextGoal).toBe('Next: Starter at $5,000');
-  expect(st.perPoint).toBe('$21/pt');
+  expect(st.perPoint).toBe('$6.30/pt'); // $21 floor x PACE_SCALE 0.3
   expect(st.outfit).toBe(0);
   expect(st.level.level).toBe(1);
   expect(st.topMilestone).toBe('Broke');
@@ -47,7 +47,7 @@ test('mid fortune ($21,850) is Starter on a skateboard (rides respaced Nov 22 9:
   expect(st.coins).toBe('21,850');
   expect(st.coinsLabel).toBe('$21,850');
   expect(st.nextGoal).toBe('Next: Getting By at $600,000');
-  expect(st.perPoint).toBe('$21/pt'); // max($21 floor, wealth x 0.0007 / 1000)
+  expect(st.perPoint).toBe('$6.30/pt'); // max($6.30 floor, wealth x WEALTH_RATE / 1000)
   expect(st.nextRide?.mode).toBe('bike');
   // selector still reports the current tier as the top milestone when the save's highestTierSeen is stale
   expect(st.topMilestone).toBe('Starter');

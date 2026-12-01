@@ -3,7 +3,7 @@ import React, { useRef } from 'react';
 import { View, Image, Text } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
-import { go } from '../store/game';
+import { go, actions } from '../store/game';
 import { C, F } from '../ui/theme';
 import { sfx } from '../ui/feedback';
 import { Wordmark, NeonButton, hexA, textGlow } from '../ui/neon/kit';
@@ -48,9 +48,9 @@ export function TitleScreen() {
         <Pop from={0.7} ms={900}><Float amp={5} ms={3200}><Logo size={Math.min(54, W * 0.13)} /></Float></Pop>
       </View>
       <View style={{ flex: 1 }} />
-      <View style={{ paddingBottom: Math.max(ins.bottom, bottom) + 28, paddingHorizontal: 24 }}>
+      <View style={{ paddingBottom: Math.max(ins.bottom, bottom) + 28, paddingHorizontal: 24, width: '100%', maxWidth: 520, alignSelf: 'center' }}>
         <Rise delay={350}>
-          <NeonButton testID="btn-play" title={t('Play Now')} icon="play" variant="magenta" pulse onPress={() => { sfx('whoosh'); go('map', { reset: true }); }} />
+          <NeonButton testID="btn-play" title={t('Play Now')} icon="play" variant="magenta" pulse onPress={() => { sfx('whoosh'); actions.titlePlay(); }} />
         </Rise>
         <Text style={{ fontFamily: F.body, fontSize: 12, color: C.textDim, marginTop: 12, textAlign: 'center' }}>{t('Free to play · No account · Virtual money only')}</Text>
         <RestoreFromCodeLink style={{ marginTop: 14 }} />

@@ -7,6 +7,8 @@ import { deviceSecret } from '../showdown/api';
 import { SUPABASE_URL, SUPABASE_KEY } from '../showdown/config';
 import { rpcAllowed } from '../config/preview';
 import { ROAD_COIN_WEALTH_READY } from '../road/gates';
+import { WEALTH_BOARD_LIMIT } from './limits';
+export { WEALTH_BOARD_LIMIT } from './limits';
 
 export type Period = 'today' | 'week' | 'all';
 export interface BoardRow { rank: number; name: string; tag?: number | null; character: string; outfit?: number; points: number; me: boolean; /** wealth board only */ wealth?: number; tier?: number }
@@ -54,6 +56,8 @@ export const lbApi = {
   /** Daily Price Ladder: every submit (steps 1..6 bottom to top: item id or null); the server scores them (leaderboard.ladder_score). */
   ladderSubmit: (day: string, attempts: (string | null)[][]) => rpc<SubmitResult>('lb_ladder_submit', { p_day: day, p_attempts: attempts }),
   double: (day: string) => rpc<SubmitResult>('lb_double', { p_day: day }),
+  /** Mint a unique Player###### if this device has no board name yet; registers the device. Existing names are left alone. */
+  ensurePlaceholder: () => rpc<LbProfile>('lb_ensure_placeholder', {}),
   /** Sync the in-game profile (name, character, earned outfit); registers this device on first call. */
   profile: (name: string, character: string, outfit: number) => rpc<LbProfile>('lb_profile', { p_name: name, p_character: character, p_outfit: outfit }),
   /** Explicit rename; raises name_taken / offensive / reserved / short / letters / rate_limited and changes nothing then. */
@@ -72,15 +76,22 @@ export const lbApi = {
   runStart: (run: string, mode: 'practice' | 'archive' | 'hol') => rpc<{ run_id: string; started_at: string }>('lb_run_start', { p_run: run, p_mode: mode }),
   runSubmit: (run: string, mode: 'practice' | 'archive' | 'hol', a: { day?: string; items?: string[]; picks?: (number | null)[]; dirs?: (string | null)[]; points?: number[] }) =>
     rpc<ServerWealth>('lb_run_submit', { p_run: run, p_mode: mode, p_day: a.day ?? null, p_items: a.items ?? null, p_picks: a.picks ?? null, p_dirs: a.dirs ?? null, p_points: a.points ?? null }),
+  /** Mid-run wealth for Higher or Lower / archive (pending 20261201140000_mode_progress.sql). */
+  runProgress: (run: string, mode: 'archive' | 'hol', a: { day?: string; items?: string[]; dirs?: (string | null)[]; points?: number[] }) =>
+    rpc<ServerWealth>('lb_run_progress', { p_run: run, p_mode: mode, p_day: a.day ?? null, p_items: a.items ?? null, p_dirs: a.dirs ?? null, p_points: a.points ?? null }),
+  /** Mid-game Daily Ladder wealth (same pending migration). The official finish still goes through ladderSubmit. */
+  ladderProgress: (day: string, attempts: (string | null)[][]) => rpc<ServerWealth>('lb_ladder_progress', { p_day: day, p_attempts: attempts }),
   /** Road to Riches (migration 20261125080000_road_guesses.sql, gated by src/road/server.ts ROAD_SERVER_READY). */
   roadLog: (run: string, items: string[], picks: (number | null)[]) => rpc<{ status: string; logged: number }>('road_log', { p_run: run, p_items: items, p_picks: picks }),
   /** Road economy (migration 20261125190000_road_economy.sql, gated by src/road/gates.ts ROAD_ECONOMY_READY). */
   roadSubmit: (run: string, items: string[], picks: (number | null)[], ride: string, coins = 0) => rpc<ServerWealth>('lb_road_submit', { p_run: run, p_items: items, p_picks: picks, p_ride: ride, ...(ROAD_COIN_WEALTH_READY && coins > 0 ? { p_coins: Math.max(0, Math.floor(coins)) } : {}) }),
+  /** Per-question Road wealth (supabase/pending/20261201120000_road_progress.sql, gated by ROAD_PROGRESS_READY): books the answered prefix. */
+  roadProgress: (run: string, items: string[], picks: (number | null)[]) => rpc<ServerWealth>('lb_road_progress', { p_run: run, p_items: items, p_picks: picks }),
   roadBuy: (ref: string, ride: string, stat: string) => rpc<ServerWealth & { level?: number; cost?: number }>('lb_road_buy', { p_ref: ref, p_ride: ride, p_stat: stat }),
   roadRarity: (item: string, pctOff: number) => rpc<{ n: number; closer_pct: number | null }>('road_item_rarity', { p_item: item, p_pct: pctOff }, false),
   matchCredit: (match: string) => rpc<ServerWealth>('lb_match_credit', { p_match: match }),
   claimChallenges: (day: string, ids: string[]) => rpc<ServerWealth>('lb_challenge_claim', { p_day: day, p_ids: ids }),
-  wealthBoard: async (period: Period, limit = 50) => rpc<WealthBoard>('lb_wealth_board', { p_period: period, p_secret: await deviceSecret(), p_limit: limit }, false),
+  wealthBoard: async (period: Period, limit = WEALTH_BOARD_LIMIT) => rpc<WealthBoard>('lb_wealth_board', { p_period: period, p_secret: await deviceSecret(), p_limit: limit }, false),
   /** Read-only: does not register this device. */
   whoami: () => rpc<{ registered: boolean; profile?: LbProfile; wealth?: number }>('lb_whoami', {}),
   /** Mint a new code (invalidates the previous). Returns the plaintext once. */

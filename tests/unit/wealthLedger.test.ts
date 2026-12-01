@@ -85,7 +85,9 @@ test('migration constants = the app (tiers, rides, pot, practice, High/Low, 1v1 
   const HOL = fs.readFileSync(path.join(__dirname, '../../supabase/migrations/20261123240000_hol_payout.sql'), 'utf8');
   const { HOL_CASH_SCALE, HOL_MIN_PER_RIGHT } = require('../../src/game/payouts');
   expect(HOL).toContain('400::float8 / 7::float8');
-  expect(HOL).toContain(`js_round(${HOL_MIN_PER_RIGHT}::float8 * p_paid / 5::float8)`);
+  expect(HOL).toContain('js_round(6000::float8 * p_paid / 5::float8)');
+  const P60 = fs.readFileSync(path.join(__dirname, '../../supabase/migrations/20261129070000_pace_60d.sql'), 'utf8');
+  expect(P60).toContain(`js_round(${HOL_MIN_PER_RIGHT}::float8 * p_paid / 5::float8)`); // pace 60 days: $1,800
   expect(HOL).toContain('leaderboard.hol_gain(me, paid, t)');
   expect(HOL_CASH_SCALE).toBeCloseTo(400 / 7);
   expect(SQL).toContain(`if paidn >= ${SHOWDOWN_PAID_PER_DAY} then`);

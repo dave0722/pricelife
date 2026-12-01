@@ -45,3 +45,26 @@ export function shouldShowSaveScoreButton(opts: {
 export function canShowPushPrompt(opts: { screen: string; finishedGames: number }): boolean {
   return opts.finishedGames >= 1 && opts.screen === 'map';
 }
+
+/**
+ * Brand-new device on the plain site URL (no query, not a challenge path): skip the Title and
+ * drop into Road to Riches at its first price question, on the default starter ride (walk).
+ * Returning players (a save or a device identity) and any link with parameters still open on the Title.
+ */
+export function shouldInstantStartRoad(opts: {
+  hasSave: boolean;
+  hasIdentity: boolean;
+  search?: string;
+  pathname?: string;
+}): boolean {
+  if (opts.hasSave || opts.hasIdentity) return false;
+  const path = String(opts.pathname || '/');
+  if (/\/challenge(\.html)?\/?$/i.test(path)) return false;
+  let q: URLSearchParams;
+  try { q = new URLSearchParams(String(opts.search || '').replace(/^\?/, '')); } catch { return false; }
+  for (const _ of q.keys()) return false;
+  return true;
+}
+
+/** @deprecated same gate as shouldInstantStartRoad (plain-URL first visit). */
+export const shouldInstantStartDaily = shouldInstantStartRoad;

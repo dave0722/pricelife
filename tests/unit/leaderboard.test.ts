@@ -146,6 +146,15 @@ describe('sync queue', () => {
     const playing = { run: { mode: 'daily', date: T, finished: false }, daily: { history: { [T]: rec(Array(10).fill(100)) } } };
     expect(pendingWork({ ...empty(), optOut: true }, playing, T, P)).toEqual({});
   });
+  test('Title without play sends nothing; starting a Daily as a guest still registers the run start and never claims You', () => {
+    const you = { name: 'You', character: 'char1', outfit: 0 };
+    const title = { run: null, daily: { history: {} }, profile: { onboarded: false, nickname: 'You', characterId: 'char1' } };
+    expect(pendingWork(empty(), title, T, you)).toEqual({});
+    const daily = { run: { mode: 'daily', date: T, finished: false }, daily: { history: {} }, profile: { onboarded: false, nickname: 'You', characterId: 'char1' } };
+    expect(pendingWork(empty(), daily, T, you)).toEqual({ start: T });
+    const road = { run: { mode: 'practice', date: T, finished: false, road: true }, daily: { history: {} }, profile: { onboarded: false, nickname: 'You', characterId: 'char1' } };
+    expect(pendingWork(empty(), road, T, you)).toEqual({});
+  });
   test('a daily run in progress gets a server start once', () => {
     const g = { run: { mode: 'daily', date: T, finished: false }, daily: { history: {} } };
     expect(pendingWork(empty(), g, T).start).toBe(T);

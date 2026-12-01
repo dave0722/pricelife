@@ -1,6 +1,7 @@
 /** Tier unlock: camera push-in along the painted road to the new tier's node, then the new status + new ride. */
 import React, { useEffect } from 'react';
-import { View, Image, Text, StyleSheet, useWindowDimensions } from 'react-native';
+import { View, Image, Text, StyleSheet } from 'react-native';
+import { useWindowDimensions } from '../ui/frame';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useStore, actions } from '../store/game';
 import { TIERS, TRAVEL_BY_TIER, TRAVEL_LABEL, modesInTier, perPointLabel } from '../game/tiers';

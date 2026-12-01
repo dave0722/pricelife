@@ -229,3 +229,37 @@ export function roadShareText(x: RoadShareInput): string {
   const squares = Array.from({ length: x.total }, (_, i) => (x.tiers[i] ? ROAD_TIER_EMOJI[x.tiers[i]!] ?? '⬛' : '⬛')).join('');
   return `PriceLife · Road to Riches\n🛣️ ${x.answered}/${x.total} · ${hearts} · +${x.earned}\n${squares}${x.best ? `\nBest: ${x.best}` : ''}\n${x.link}`;
 }
+
+/**
+ * Higher or Lower friend challenge (Nov 29 2026): `?h=<seed base36>&s=<right answers>&n=<name>`. The seed fixes the whole
+ * item chain (holRules.newHolRunSeeded), so the friend gets the exact same pairs. Pure URL: no accounts, no database.
+ */
+export interface HolChallenge { seed: number; points: number | null; name: string | null }
+export const HOL_MAX_LINK_SCORE = 999;
+
+export function holChallengeLink(base: string, c: HolChallenge): string {
+  const q = new URLSearchParams({ h: (c.seed >>> 0).toString(36) });
+  if (c.points != null) q.set('s', String(Math.max(0, Math.min(HOL_MAX_LINK_SCORE, Math.round(c.points)))));
+  const n = sanitizeName(c.name);
+  if (n && n !== 'You') q.set('n', n);
+  return `${base.split('?')[0].split('#')[0]}?${q.toString()}`;
+}
+
+export type HolParseResult = { ok: true; challenge: HolChallenge } | { ok: false; reason: 'none' | 'invalid' };
+
+export function parseHolChallenge(search: string): HolParseResult {
+  const q = new URLSearchParams(search.startsWith('?') ? search.slice(1) : search);
+  const raw = q.get('h');
+  if (raw == null) return { ok: false, reason: 'none' };
+  if (!/^[0-9a-z]{1,7}$/.test(raw)) return { ok: false, reason: 'invalid' };
+  const seed = parseInt(raw, 36);
+  if (!Number.isFinite(seed) || seed < 0 || seed > 0xffffffff) return { ok: false, reason: 'invalid' };
+  const sRaw = q.get('s');
+  const points = sRaw != null && /^\d{1,3}$/.test(sRaw) ? Number(sRaw) : null;
+  return { ok: true, challenge: { seed, points, name: sanitizeName(q.get('n')) } };
+}
+
+/** Head-to-head outcome from the player's side. */
+export function h2hOutcome(me: number, them: number): ShowdownOutcome {
+  return me > them ? 'win' : me < them ? 'loss' : 'tie';
+}

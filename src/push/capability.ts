@@ -16,6 +16,17 @@ export function isIosWeb(): boolean {
   return nav.platform === 'MacIntel' && (nav.maxTouchPoints || 0) > 1;
 }
 
+/** iPad (including iPadOS that reports as MacIntel). */
+export function isIPadWeb(): boolean {
+  if (!isWeb()) return false;
+  const ua = navigator.userAgent || '';
+  if (/iPad/.test(ua)) return true;
+  const nav = navigator as Navigator & { platform?: string; maxTouchPoints?: number };
+  return nav.platform === 'MacIntel' && (nav.maxTouchPoints || 0) > 1;
+}
+/** The iPhone wording of a hint, said for the device in hand ("On iPhone, ..." -> "On iPad, ..."; every language keeps the device name as is). */
+export function forDevice(text: string): string { return isIPadWeb() ? text.replace(/iPhone/g, 'iPad') : text; }
+
 export function isStandalonePwa(): boolean {
   if (!isWeb()) return false;
   try {

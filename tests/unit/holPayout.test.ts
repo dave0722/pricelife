@@ -1,7 +1,7 @@
 import * as G from '../../src/game/state';
 import { creditHol } from '../../src/leaderboard/wealthMath';
 import { applyHolGuess, holCashFor, holPaidPoints, HOL_CASH_SCALE, HOL_MIN_PER_RIGHT, rightBonusMult } from '../../src/game/payouts';
-import { capDayGain, rateFor, FORTUNE_PER_POINT, BASE_RATE } from '../../src/game/tiers';
+import { capDayGain, rateFor, FORTUNE_PER_POINT, BASE_RATE, PACE_SCALE } from '../../src/game/tiers';
 
 const T = Date.UTC(2026, 10, 23, 17);
 
@@ -40,17 +40,17 @@ function oldRights(start: number, n: number) {
 }
 
 describe('Higher or Lower solo payout (David, Nov 23 8:37 PM)', () => {
-  test('scale is exact: streak-1 at $0 is $6,000 and two rights are $13,200', () => {
+  test('scale is exact: streak-1 at $0 is $6,000 x PACE_SCALE ($1,800) and two rights are $13,200 x PACE_SCALE ($3,960)', () => {
     expect(HOL_CASH_SCALE).toBeCloseTo(400 / 7);
     expect(holCashFor(holPaidPoints(1), 0)).toBe(HOL_MIN_PER_RIGHT);
-    expect(playRights(0, 1)).toBe(6_000);
-    expect(playRights(0, 2)).toBe(13_200);
-    expect(playRights(0, 2)).toBeGreaterThanOrEqual(12_000);
+    expect(playRights(0, 1)).toBe(Math.round(6_000 * PACE_SCALE));
+    expect(playRights(0, 2)).toBe(Math.round(13_200 * PACE_SCALE));
+    expect(playRights(0, 2)).toBeGreaterThanOrEqual(12_000 * PACE_SCALE);
   });
 
-  test('two rights pay at least $12K at $0, $100K, $10M and $1B', () => {
+  test('two rights pay at least $12K x PACE_SCALE at $0, $100K, $10M and $1B', () => {
     for (const f of [0, 100_000, 10_000_000, 1_000_000_000]) {
-      expect(playRights(f, 2)).toBeGreaterThanOrEqual(12_000);
+      expect(playRights(f, 2)).toBeGreaterThanOrEqual(12_000 * PACE_SCALE);
     }
   });
 

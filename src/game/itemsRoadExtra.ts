@@ -156,7 +156,7 @@ const ROWS: R[] = [
 function difficulty(p: number): Item["difficulty"] { return p < 100 ? "easy" : p < 10000 ? "medium" : "hard"; }
 export const ROAD_EXTRA_ITEMS: Item[] = ROWS.map(([id, name, image, price, basis, category]) => ({
   id, name, description: '', image, price, priceType: 'average' as const, basis, status: 'verified' as const,
-  difficulty: difficulty(price), category,
+  verifiedOn: null, difficulty: difficulty(price), category, fact: basis,
 }));
 export const ROAD_EXTRA_LUXURY_IDS: readonly string[] = ROAD_EXTRA_ITEMS.filter((i) => i.category === "luxury").map((i) => i.id);
 export const ROAD_EXTRA_COMMON_ITEMS: Item[] = ROAD_EXTRA_ITEMS.filter((i) => i.category !== "luxury");

@@ -18,13 +18,13 @@ describe('Showdown fortune payout', () => {
     const s = G.newSave(NOON(2026, 11, 20));
     const r = credit(s, { points: 655 });
     const expectDollars = earningsFor(655, 0, false, 1);
-    expect(expectDollars).toBe(Math.round(655 * 1000 * 0.021)); // $13,755 at the $21/pt floor
+    expect(expectDollars).toBe(Math.round(655 * 1000 * 0.021 * 0.3)); // $4,127 at the $6.30/pt floor (pace 60 days)
     expect(r.earned).toBe(expectDollars);
     expect(r.state.fortune).toBe(expectDollars);
     expect(r.reason).toBe('paid');
     expect(r.record?.points).toBe(655);
     // Daily Run applies x2 before rounding, so it is about twice as much (not used for Showdown)
-    expect(earningsFor(655, 0, true, 1)).toBe(Math.round(655 * 1000 * 0.021 * 2));
+    expect(earningsFor(655, 0, true, 1)).toBe(Math.round(655 * 1000 * 0.021 * 0.3 * 2));
     expect(r.earned).toBeLessThan(earningsFor(655, 0, true, 1));
   });
 

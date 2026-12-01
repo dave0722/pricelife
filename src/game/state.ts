@@ -67,6 +67,13 @@ export interface RunState {
   roadBoost?: { pct: number; cash: number };
   /** Coins collected on the driving phases this run (count the server re-checks). */
   roadCoins?: number;
+  /** Seed of this road run's drives (coin layout + boost roll per drive); a friend challenge replays it (game/roadChallenge.ts). */
+  roadSeed?: number;
+  /** Friend challenge: the challenger's ride + Power / Time levels lent for this run, their score and name. */
+  roadLend?: { ride: string; engine: number; time: number };
+  roadVs?: { points: number | null; name: string | null };
+  /** Challenge score inputs: coins collected / coins reached over all drives (all road runs). */
+  roadDrive?: { coins: number; passed: number };
   /** Wealth actually applied from those coins (after day / ride caps). */
   roadCoinEarned?: number;
 }
@@ -84,7 +91,7 @@ export interface LadderRun {
   pausedLeftMs?: number | null;
 }
 export interface DailyRecord { points: number; wealth: number; completedAt: number; /** per-question log (since the neon build) */ log?: { itemId: string; correct: boolean; earned: number; points?: number; timedOut?: boolean }[]; /** Daily Price Ladder: the submits, for the server (lb_ladder_submit) */ ladder?: { attempts: (string | null)[][] } }
-export interface Settings { sound: boolean; haptics: boolean; reducedMotion: boolean; quality: 'auto' | 'high' | 'low' | 'off'; theme: ThemeId; /** set once the player picks a theme in Settings */ themeChosen?: boolean; /** in-game reminder prompt already shown (or accepted / dismissed) */ pushPrompted?: boolean }
+export interface Settings { sound: boolean; haptics: boolean; reducedMotion: boolean; quality: 'auto' | 'ultra' | 'high' | 'medium' | 'low' | 'off'; /** Road to Riches camera rumble on boost / coin pickups (default on) */ cameraShake?: boolean; theme: ThemeId; /** set once the player picks a theme in Settings */ themeChosen?: boolean; /** in-game reminder prompt already shown (or accepted / dismissed) */ pushPrompted?: boolean }
 export interface PracticeSave {
   date: string | null;
   runs: number;
@@ -445,7 +452,7 @@ export function dailyStatus(s: SaveState, now: number): 'available' | 'in-progre
   return 'available';
 }
 
-export function startRun(s0: SaveState, mode: RunMode, now: number, rand: () => number = Math.random, opts: { date?: string; vs?: { name: string; points: number } | null; road?: boolean } = {}): SaveState {
+export function startRun(s0: SaveState, mode: RunMode, now: number, rand: () => number = Math.random, opts: { date?: string; vs?: { name: string; points: number } | null; road?: boolean; roadChallenge?: { seed: number; items: string[]; ride: string; engine: number; time: number; points: number | null; name: string | null }; replay?: boolean } = {}): SaveState {
   const sDay = ensureDay(s0, now);
   const today = nyDateKey(now);
   const dailyDone = !!sDay.daily.history[today];
@@ -492,7 +499,11 @@ export function startRun(s0: SaveState, mode: RunMode, now: number, rand: () => 
     payFactor = practiceFactor(runs);
     const exclude = dailyItemIds(today);
     const bag = { remaining: practice.bag ?? [], last: practice.last ?? null, rev: practice.bagRev ?? '' };
-    if (opts.road) {
+    if (opts.road && opts.roadChallenge) {
+      // friend challenge: the challenger's 10 items, in order; the player's own deal bag is left alone
+      itemIds = opts.roadChallenge.items.slice(0, 10);
+      practice = { ...practice, date: today, runs: runs + 1 };
+    } else if (opts.road) {
       // Road to Riches: mostly everyday + 1-2 famous luxury (David, Nov 25 11:30 AM).
       // One combined cycle (David, Nov 26 10:22 PM): luxury is not reshuffled until the whole
       // remaining deck is exhausted, so memorable items do not repeat early.
@@ -510,7 +521,12 @@ export function startRun(s0: SaveState, mode: RunMode, now: number, rand: () => 
   } else {
     itemIds = dailyItemIds(date);
   }
-  const run: RunState = { mode, date, itemIds, index: 0, guesses: [], startedAt: now, finished: false, qStartedAt: null, vs: opts.vs ?? null, paid, payFactor, ...(opts.road && mode === 'practice' ? { road: true } : {}) };
+  const rc = opts.road && mode === 'practice' ? opts.roadChallenge : undefined;
+  if (rc && opts.replay) paid = false; // a challenge link this device already finished: replay for fun, no wealth
+  const road = opts.road && mode === 'practice'
+    ? { road: true as const, roadSeed: rc ? rc.seed >>> 0 : Math.floor(rand() * 4294967296) >>> 0, roadDrive: { coins: 0, passed: 0 }, ...(rc ? { roadLend: { ride: rc.ride, engine: rc.engine, time: rc.time }, roadVs: { points: rc.points, name: rc.name } } : {}) }
+    : {};
+  const run: RunState = { mode, date, itemIds, index: 0, guesses: [], startedAt: now, finished: false, qStartedAt: null, vs: opts.vs ?? null, paid, payFactor, ...road };
   return { ...s, run, practice };
 }
 

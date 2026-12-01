@@ -199,7 +199,7 @@ const LEVEL_RIDES: { main: { id: RideId; label: string; kind: TravelMode }; extr
   { main: { id: 'suv', label: tx('SUV'), kind: 'suv' }, extra: { id: 'muscle', label: tx('Muscle car'), kind: 'suv', threshold: 100_000_000 } },
   { main: { id: 'egt', label: tx('Electric GT'), kind: 'sports' }, extra: { id: 'sports', label: tx('Sports car'), kind: 'sports', threshold: 1_000_000_000 } },
   { main: { id: 'limo', label: tx('Stretch limo'), kind: 'limo' }, extra: { id: 'gwagon', label: tx('Luxury 4x4'), kind: 'suv', threshold: 7_500_000_000 } },
-  { main: { id: 'heli', label: tx('Helicopter'), kind: 'heli' }, extra: { id: 'propplane', label: tx('Personal plane'), kind: 'jet', threshold: 50_000_000_000 } },
+  { main: { id: 'heli', label: tx('Chinook'), kind: 'heli' }, extra: { id: 'propplane', label: tx('Personal plane'), kind: 'jet', threshold: 50_000_000_000 } },
   { main: { id: 'fighter', label: tx('Fighter jet'), kind: 'jet' }, extra: { id: 'jet', label: tx('Private jet'), kind: 'jet', threshold: 400_000_000_000 } },
   { main: { id: 'spaceplane', label: tx('Spaceplane'), kind: 'rocket' }, extra: { id: 'rocket', label: tx('Rocket ship'), kind: 'rocket', threshold: 3_000_000_000_000 } },
 ];
@@ -412,15 +412,43 @@ export function animRate(mode: RideId, engineLevel = 0): number {
   const L = Math.max(0, Math.min(MAX_LEVEL, engineLevel)); const x = Math.max(mphAt(mode, L) / mphAt(mode, 0) - 1, 0.08 * L);
   return 1 + (ANIM_MAX - 1) * Math.tanh(x / (ANIM_MAX - 1));
 }
-export function cruiseMps(mode: RideId, engineLevel = 0): number { return 4.6 * Math.pow(mphAt(mode, engineLevel) / 5, 0.55); }
+/**
+ * David, Nov 28 1:41 PM: the private jet, the spaceplane and the rocket fly at the HELICOPTER's pace (visual speed, drive
+ * speed, flight height) and only the zone / scene differs. Their stock-mph gauge and their coin count (so pay) keep their
+ * own ladder place; only how fast the world moves, and so how far apart the coins are, follows the helicopter.
+ */
+/**
+ * David, Nov 28 9:00 PM: "Make all non flying vehicles same speed as luxury 4x4." Every ground ride (walk ... limo) streams the world at
+ * the Luxury 4x4's pace (same Power level), so the road looks equally fast on any ride. Only the visual / drive speed follows: the
+ * speedometer (mph), the ladder order and the coins per drive (10 + ladder index + Power) keep each ride's own values. Aircraft unchanged.
+ */
+export const GROUND_PACE_RIDE: RideId = 'gwagon';
+/** the spaceplane's pace = the helicopter's mph ladder (SPEED_AS) and AIR_STREAM 60 m/s; every aircraft uses it */
+export const AIR_PACE_RIDE: RideId = 'spaceplane';
+const AIR_PACE_MPH_RIDE: RideId = 'heli';
+export const SPEED_AS: Partial<Record<RideId, RideId>> = {
+  // David, Nov 29 12:55 AM: every aircraft flies at the spaceplane's pace (which is the helicopter's mph ladder + 60 m/s stream), so coin
+  // pop-in and spacing feel the same in the air; each ride keeps its own mph gauge, ladder place and coins per drive (pay).
+  heli: AIR_PACE_MPH_RIDE, propplane: AIR_PACE_MPH_RIDE, fighter: AIR_PACE_MPH_RIDE, jet: AIR_PACE_MPH_RIDE, spaceplane: AIR_PACE_MPH_RIDE, rocket: AIR_PACE_MPH_RIDE,
+  walk: GROUND_PACE_RIDE, kick: GROUND_PACE_RIDE, skate: GROUND_PACE_RIDE, longboard: GROUND_PACE_RIDE, bike: GROUND_PACE_RIDE, roadbike: GROUND_PACE_RIDE,
+  moped: GROUND_PACE_RIDE, sportbike: GROUND_PACE_RIDE, suv: GROUND_PACE_RIDE, muscle: GROUND_PACE_RIDE, egt: GROUND_PACE_RIDE, sports: GROUND_PACE_RIDE, limo: GROUND_PACE_RIDE,
+};
+export function cruiseMps(mode: RideId, engineLevel = 0): number { return 4.6 * Math.pow(mphAt(SPEED_AS[mode] ?? mode, engineLevel) / 5, 0.55); }
 /**
  * How fast the 3D world streams under an aircraft (m/s) at its flight height (m): speed / height (how fast the ground
  * seems to move) rises with every aircraft in the ladder, so the fighter looks faster than the personal plane and the
  * private jet faster still. The spaceplane / rocket fly over the shader Earth: `space` scales how fast it turns.
  */
+/** low flight: the default height above the ground (m), ~25 ft (David, Nov 28 7:08 PM) */
+export const LOW_FLIGHT_AGL = 5.5; // ~18 ft since Nov 28 11:38 PM (coins.ts AIR_AGL.def)
 export const AIR_STREAM: Partial<Record<RideId, { v: number; alt: number }>> = {
-  heli: { v: 60, alt: 50 }, propplane: { v: 170, alt: 130 }, fighter: { v: 640, alt: 420 }, jet: { v: 1150, alt: 560 },
+  heli: { v: 60, alt: LOW_FLIGHT_AGL }, propplane: { v: 60, alt: LOW_FLIGHT_AGL } /* was 170 */, fighter: { v: 60, alt: LOW_FLIGHT_AGL } /* was 640 */, jet: { v: 60, alt: LOW_FLIGHT_AGL },
+  // David, Nov 28 1:41 / 1:46 PM: heli, private jet, spaceplane and rocket fly at the helicopter's pace. Nov 28 7:08 PM: every
+  // aircraft now flies LOW — ~25 ft above the ground under it (terrain-following, climb / skim with the controls), not 560 m.
+  spaceplane: { v: 60, alt: LOW_FLIGHT_AGL }, rocket: { v: 60, alt: LOW_FLIGHT_AGL },
 };
+/** The one cruise height (m above the ground) of every aircraft: ~25 ft (coins.ts AIR_AGL.def; was 560 m). */
+export const COMMON_FLIGHT_ALT = LOW_FLIGHT_AGL;
 export const SPACE_STREAM: Partial<Record<RideId, number>> = { spaceplane: 1, rocket: 1.8 };
 /** World stream speed (m/s) for a ride at a Power level: ground rides = cruiseMps; aircraft = AIR_STREAM scaled by Power. */
 export function streamMps(mode: RideId, engineLevel = 0): number {
@@ -455,5 +483,5 @@ export const TRAVEL_COPY: Record<TravelStyle, { begins: string; sub: string; go:
   fly: { begins: tx('FLIGHT BEGINS!'), sub: tx('Answer to keep the engines roaring'), go: tx('FLY! ▸'), keep: tx('KEEP FLYING'), did: tx('FLEW') },
 };
 /** Typical cruising altitude (ft) shown on the altimeter for flying rides (helicopters low, jets high, rockets in space). */
-export const CRUISE_ALT_FT: Partial<Record<RideId, number>> = { heli: 1_500, propplane: 6_500, fighter: 50_000, jet: 45_000, spaceplane: 330_000, rocket: 1_300_000 };
+export const CRUISE_ALT_FT: Partial<Record<RideId, number>> = { heli: 18, propplane: 18, fighter: 18, jet: 18, spaceplane: 18, rocket: 18 }; // low flight: ~25 ft above the ground (the HUD shows the live height)
 

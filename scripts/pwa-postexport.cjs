@@ -12,6 +12,9 @@ for (const f of ['icon-192.png', 'icon-512.png', 'icon.png']) fs.copyFileSync(pa
 // only declares the publisher and does not turn on interstitials, the anchor, or rewarded ads.
 const adsTxtLine = 'google.com, pub-5714506265295616, DIRECT, f08c47fec0942fa0\n';
 fs.writeFileSync(path.join(dir, 'ads.txt'), adsTxtLine);
+// Crawlable static pages (how to play, FAQ, about, contact, privacy, terms, guides) + sitemap.xml + robots.txt, and a
+// server-rendered intro inside index.html's #root (AdSense "low value content", Nov 29 2026). See scripts/site-pages.cjs.
+const SITE = require('./site-pages.cjs').buildSite(dir, { preview: process.env.EXPO_PUBLIC_PREVIEW === '1' });
 // maskable icon = pixel coin inside the 80% safe zone on the Black theme background (scripts/make-brand.py)
 const manifest = {
   name: 'PriceLife — Guess the Price',
@@ -37,14 +40,19 @@ fs.writeFileSync(path.join(dir, 'manifest.webmanifest'), JSON.stringify(manifest
 const files = [];
 (function walk(d) { for (const e of fs.readdirSync(d, { withFileTypes: true })) { const p = path.join(d, e.name); if (e.isDirectory()) walk(p); else files.push('/' + path.relative(dir, p).split(path.sep).join('/')); } })(dir);
 // Road to Riches 3D assets (~14 MB: models, HDR, plates) are cached on first use, not on install.
-const precache = files.filter((f) => !f.endsWith('metadata.json') && !f.startsWith('/road/') && !['/sw.js', '/404.html', '/_redirects', '/_headers', '/.nojekyll', '/ads.txt'].includes(f)).map((f) => (f === '/index.html' ? './' : '.' + f));
-const version = crypto.createHash('sha1').update(precache.join('|') + fs.readFileSync(path.join(dir, 'index.html'))).digest('hex').slice(0, 10);
+const precache = files.filter((f) => !f.endsWith('metadata.json') && !f.startsWith('/road/') && !['/sw.js', '/404.html', '/_redirects', '/_headers', '/.nojekyll', '/ads.txt'].includes(f) && !SITE.files.includes(f)).map((f) => (f === '/index.html' ? './' : '.' + f));
+// the Road assets are runtime-cached under the same name: their sizes go in too, so a re-encoded model / HDR (same file
+// name) gets a new cache and installed apps fetch the new file instead of keeping the old one
+const roadSig = files.filter((f) => f.startsWith('/road/')).map((f) => f + ':' + fs.statSync(path.join(dir, f)).size).join('|');
+const version = crypto.createHash('sha1').update(precache.join('|') + fs.readFileSync(path.join(dir, 'index.html')) + roadSig).digest('hex').slice(0, 10);
 // Private preview build (EXPO_PUBLIC_PREVIEW=1): its own cache namespace, so it can never touch the live app's caches.
 const PREVIEW = process.env.EXPO_PUBLIC_PREVIEW === '1';
 const CACHE_PREFIX = PREVIEW ? 'pricelife-preview' : 'pricelife';
 const sw = `// PriceLife service worker (generated). Offline-first: everything is precached on install.
 const CACHE = '${CACHE_PREFIX}-${version}';
 const PRECACHE = ${JSON.stringify(precache)};
+// static content pages (scripts/site-pages.cjs): network-first, cached under their own URL, never as the app shell
+const PAGES = ${JSON.stringify(SITE.paths)};
 self.addEventListener('install', (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(PRECACHE)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', (e) => { e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim())); });
 self.addEventListener('fetch', (e) => {
@@ -52,7 +60,9 @@ self.addEventListener('fetch', (e) => {
   if (req.method !== 'GET' || new URL(req.url).origin !== location.origin) return;
   if (new URL(req.url).pathname === '/ads.txt') return;
   const home = new URL('./', self.registration.scope).href;
-  if (req.mode === 'navigate') { e.respondWith(fetch(req).then((r) => { if (r.ok) { const c = r.clone(); caches.open(CACHE).then((x) => x.put(home, c)); } return r; }).catch(() => caches.match(home))); return; }
+  let pth = new URL(req.url).pathname; if (pth.endsWith('.html')) pth = pth.slice(0, -5); if (pth.length > 1 && pth.endsWith('/')) pth = pth.slice(0, -1);
+  if (req.mode === 'navigate' && (PAGES.includes(pth) || pth.endsWith('.xml') || pth.endsWith('.txt'))) { e.respondWith(fetch(req).then((r) => { if (r.ok && !r.redirected) { const c = r.clone(); caches.open(CACHE).then((x) => x.put(req, c)); } return r; }).catch(() => caches.match(req).then((hit) => hit || caches.match(home)))); return; }
+  if (req.mode === 'navigate') { e.respondWith(fetch(req).then((r) => { if (r.ok && !/^\/challenge/.test(pth)) { const c = r.clone(); caches.open(CACHE).then((x) => x.put(home, c)); } return r; }).catch(() => caches.match(home))); return; }
   e.respondWith(caches.match(req).then((hit) => hit || fetch(req).then((r) => { if (r.ok) { const c = r.clone(); caches.open(CACHE).then((x) => x.put(req, c)); } return r; })));
 });
 self.addEventListener('push', (e) => {
@@ -123,7 +133,9 @@ if (!html.includes('manifest.webmanifest')) {
   html = html.replace('</body>', `<script>(function(){var e2e=false;try{e2e=!!localStorage.getItem('pricelife.e2e.nowMs')}catch(_){}
 /* first visit (no save yet): the offline precache (~900 files) waits 45 s so it never competes with the first round (David, Nov 26 2026) */
 var first=true;try{first=!localStorage.getItem('pricelife.save.v1')}catch(_){}
-if('serviceWorker' in navigator&&location.protocol!=='file:'&&!e2e){addEventListener('load',function(){setTimeout(function(){navigator.serviceWorker.register('sw.js').catch(function(){})},first?45000:0)})}
+/* a friend-challenge link: the Road / game it opens loads first; the precache waits 60 s instead of fighting it for the link (David, Nov 29 2026) */
+var ch=location.pathname.indexOf('/challenge')===0||/[?&][rhc]=/.test(location.search);
+if('serviceWorker' in navigator&&location.protocol!=='file:'&&!e2e){addEventListener('load',function(){setTimeout(function(){navigator.serviceWorker.register('sw.js').catch(function(){})},ch?60000:first?45000:0)})}
 /* ask the browser not to evict the save (localStorage) under storage pressure; installed PWAs are usually granted this */
 if(navigator.storage&&navigator.storage.persist){navigator.storage.persisted().then(function(p){if(!p)navigator.storage.persist()}).catch(function(){})}})();</script>
 </body>`);
@@ -132,6 +144,26 @@ if(navigator.storage&&navigator.storage.persist){navigator.storage.persisted().t
 }
 html = ensureWwwRedirect(ensureAdSenseVerification(fs.readFileSync(path.join(dir, 'index.html'), 'utf8')));
 fs.writeFileSync(path.join(dir, 'index.html'), html);
+// Friend-challenge landing (Nov 29 2026): /challenge?c=..|h=.. is the same app page with its own link preview
+// (static image, no player data). The app reads the query exactly as on /, then shows Title -> Challenge.
+{
+  const origin = process.env.EXPO_PUBLIC_PREVIEW === '1' ? 'https://pricelife-preview.pricelife.workers.dev' : 'https://pricelife.app';
+  const og = [
+    '<meta property="og:type" content="website"/>',
+    `<meta property="og:url" content="${origin}/challenge"/>`,
+    '<meta property="og:title" content="You\'ve been challenged on PriceLife"/>',
+    '<meta property="og:description" content="Same prices, same clock. Think you can beat my score?"/>',
+    `<meta property="og:image" content="${origin}/og-challenge.png"/>`,
+    '<meta property="og:image:width" content="1200"/><meta property="og:image:height" content="630"/>',
+    '<meta name="twitter:card" content="summary_large_image"/>',
+    `<meta name="twitter:image" content="${origin}/og-challenge.png"/>`,
+  ].join('\n');
+  let ch = html.replace(/<meta property="og:(title|description|image|url|type)"[^>]*>\n?/g, '');
+  ch = ch.replace(/<title>[^<]*<\/title>/, '<title>You\'ve been challenged on PriceLife</title>');
+  if (!ch.includes('name="robots"')) ch = ch.replace('</head>', '<meta name="robots" content="noindex"/>\n</head>'); // same page as /, keep it out of search
+  ch = ch.replace('</head>', og + '\n</head>');
+  fs.writeFileSync(path.join(dir, 'challenge.html'), ch);
+}
 // SPA fallback for static hosts (GitHub Pages serves 404.html for unknown paths; Netlify/Cloudflare use _redirects)
 fs.copyFileSync(path.join(dir, 'index.html'), path.join(dir, '404.html'));
 fs.writeFileSync(path.join(dir, '_redirects'), [
@@ -151,11 +183,15 @@ fs.writeFileSync(path.join(dir, '_headers'), `/
 /ads.txt
   Content-Type: text/plain; charset=utf-8
   Cache-Control: no-cache
+/site.css
+  Content-Type: text/css; charset=utf-8
+/sitemap.xml
+  Content-Type: application/xml; charset=utf-8
 /_expo/*
   Cache-Control: public, max-age=31536000, immutable
 /assets/*
   Cache-Control: public, max-age=31536000, immutable
 `);
 fs.writeFileSync(path.join(dir, '.nojekyll'), '');
-fs.writeFileSync(path.join(dir, 'robots.txt'), 'User-agent: *\nAllow: /\n');
+// robots.txt (with the Sitemap line) is written by scripts/site-pages.cjs
 console.log(`PWA ready in ${dir}: ${precache.length} files precached, cache ${version}`);

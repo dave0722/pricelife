@@ -6,7 +6,8 @@
  * Real players only: the opponent's numbers are whatever the server reports for them.
  */
 import React, { useEffect, useRef, useState } from 'react';
-import { View, Text, Pressable, Image, ActivityIndicator, useWindowDimensions, LayoutChangeEvent } from 'react-native';
+import { View, Text, Pressable, Image, ActivityIndicator, LayoutChangeEvent } from 'react-native';
+import { useWindowDimensions } from '../ui/frame';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { C, F } from '../ui/theme';
 import { sfx, haptic } from '../ui/feedback';

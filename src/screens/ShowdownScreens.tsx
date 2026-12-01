@@ -5,7 +5,8 @@
  * Screens: hub + match history, invite landing (?vs=CODE), lobby (share / copy / ready), live play, result.
  */
 import React, { useEffect, useRef, useState } from 'react';
-import { View, Text, Pressable, Image, TextInput, ScrollView, Platform, Share, useWindowDimensions, ActivityIndicator } from 'react-native';
+import { View, Text, Pressable, Image, TextInput, ScrollView, Platform, Share, ActivityIndicator } from 'react-native';
+import { useWindowDimensions } from '../ui/frame';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ScreenShell } from '../ui/Shell';
 import { useBottomInset, BOTTOM_MARGIN } from '../ui/bottomInset';
@@ -405,7 +406,7 @@ export function ShowdownPlayScreen() {
         </View>
         {playing && round && !done ? (
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: tiny ? 8 : 10 }} testID="sd-choices">
-            {round.options.map((o, i) => {
+            {(round.options ?? []).map((o, i) => {
               const state = reveal ? (i === reveal.correct_index ? 'right' : i === reveal.choice ? 'wrong' : 'dim') : picking != null ? (i === picking ? 'picked' : 'dim') : 'idle';
               return <SdChoice key={showIdx + ':' + i} value={o} index={i} h={btnH} state={state} onPress={() => pick(i)} />;
             })}

@@ -1,59 +1,66 @@
 import React from 'react';
-import { View, Text } from 'react-native';
+import { View, Text, Pressable } from 'react-native';
 import { ScreenShell } from '../ui/Shell';
 import { useStore, actions } from '../store/game';
 import { dailyNumber } from '../game/share';
-import { dailyLength } from '../game/daily';
-import { maxPointsFor, QUESTION_SECONDS } from '../game/scoring';
+import { isLadderDay, ladderNumber } from '../game/ladderRules';
 import { nyDateKey } from '../game/time';
 import { now } from '../store/clock';
 import { C, F } from '../ui/theme';
-import { NeonCard, NeonButton, NeonText } from '../ui/neon/kit';
-import { Pop, Float, PulseRing } from '../ui/neon/motion';
-import { IconBadge } from '../ui/neon/kit';
+import { NeonButton, NeonText, textGlow } from '../ui/neon/kit';
+import { Pop } from '../ui/neon/motion';
+import { sfx } from '../ui/feedback';
 import { useBottomInset } from '../ui/bottomInset';
 import { t as tx } from '../i18n';
 
 const WHY: Record<string, string> = {
-  invalid: "That challenge link looks broken.",
+  invalid: tx('That challenge link looks broken.'),
   future: tx("That day's prices aren't out yet. No peeking!"),
   'too-old': tx('That challenge is from before PriceLife launched.'),
 };
 
-/** Landing page for a friend's challenge link (?c=date&s=points&n=name). Everything is client-side. */
+/**
+ * Landing page for a friend's challenge link, after the Title (Nov 29 2026, "clean but punchy"): their score huge,
+ * one line saying who and which game, one short punch line, ONE button. Daily sets (?c=date&s=&n=) and Higher or Lower
+ * chains (?h=seed&s=&n=). Everything is client-side; the score shown is exactly the one in the link.
+ */
 export function ChallengeScreen() {
   const ui = useStore((s) => s.ui);
-  const bottom = useBottomInset(); // safe area / Netlify corner badge
-  const c = ui.challenge;
+  const bottom = useBottomInset();
+  const c = ui.challenge; const h = ui.holChallenge; const rd = ui.roadChallenge;
   const today = nyDateKey(now());
-  const accept = () => { actions.acceptChallenge(); };
+  const name = (rd?.name ?? h?.name ?? c?.name) || null;
+  const points = rd ? rd.points : h ? h.points : c ? c.points : null;
+  const game = rd ? tx('Road to Riches · score') : h ? tx('Higher or Lower') : c ? (isLadderDay(c.date) ? tx('Daily Ladder #{n}', { n: ladderNumber(c.date) }) : `Daily #${dailyNumber(c.date)}`) : '';
+  const ok = !!(rd || h || c);
   return (
     <ScreenShell title={tx('Challenge!')} titleColor={C.glowB} onBack={false} footer={150} testID="screen-challenge">
-      <View style={{ flex: 1, justifyContent: 'center', paddingBottom: 60 + bottom }}>
-        <Pop>
-          <NeonCard color={C.glowB} style={{ alignItems: 'center', padding: 18 }}>
-            {c ? (
-              <>
-                <Float amp={4}><View style={{ alignItems: 'center', justifyContent: 'center' }}><PulseRing color={C.glowB} size={64} /><IconBadge name="trophy" color={C.gold} size={56} /></View></Float>
-                <Text style={{ fontFamily: F.hud, fontSize: 12, letterSpacing: 2, color: C.glowA, marginTop: 10 }} testID="challenge-number">PRICELIFE #{dailyNumber(c.date)}</Text>
-                <NeonText size={24} style={{ marginTop: 8 }} testID="challenge-headline">
-                  {c.name ? tx('{name} challenges you!', { name: c.name }) : tx('A friend challenges you!')}
-                </NeonText>
-                {c.points != null && <Text style={{ fontFamily: F.black, fontSize: 30, color: C.gold, marginTop: 8 }} testID="challenge-score">{c.points} / {maxPointsFor(dailyLength(c.date))}</Text>}
-                <Text style={{ fontFamily: F.body, fontSize: 14, color: C.text, textAlign: 'center', marginTop: 10, lineHeight: 20 }}>
-                  {tx('Same {n} items, 6 price choices, {s} seconds each.', { n: dailyLength(c.date), s: QUESTION_SECONDS })} {c.date === today ? tx("It's today's daily!") : tx('From {date} (archive, no streak).', { date: c.date })}
-                </Text>
-                <NeonButton testID="btn-accept-challenge" title={c.points != null ? tx('Beat That Score') : tx('Play It')} icon="play" pulse style={{ marginTop: 16, alignSelf: 'stretch' }} onPress={accept} />
-              </>
-            ) : (
-              <>
-                <NeonText size={22} color={C.lose} testID="challenge-error">{WHY[ui.challengeError ?? 'invalid'] ?? WHY.invalid}</NeonText>
-                <Text style={{ fontFamily: F.body, fontSize: 13, color: C.textDim, textAlign: 'center', marginTop: 8 }}>{tx("You can still play today's daily.")}</Text>
-              </>
-            )}
-            <NeonButton testID="btn-skip-challenge" title={c ? tx('Not now') : tx('Go to game')} variant="ghost" size="sm" style={{ marginTop: 12, alignSelf: 'stretch' }} onPress={() => actions.dismissChallenge()} />
-          </NeonCard>
-        </Pop>
+      <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', paddingHorizontal: 22, paddingBottom: 60 + bottom }}>
+        {ok ? (
+          <>
+            <Text testID="challenge-number" style={{ fontFamily: F.hud, fontSize: 12, letterSpacing: 3, color: C.textDim }}>{game.toUpperCase()}</Text>
+            <Text testID="challenge-headline" style={{ fontFamily: F.bodyHeavy, fontSize: 18, color: '#fff', marginTop: 16, textAlign: 'center' }}>
+              {name ? tx('{name} scored', { name }) : tx('Your friend scored')}
+            </Text>
+            <Pop from={0.6} ms={520}>
+              <Text testID="challenge-score" style={[{ fontFamily: F.black, fontSize: points != null ? 110 : 56, lineHeight: points != null ? 124 : 66, color: C.gold, textAlign: 'center' }, textGlow(C.gold, 22, 0.9)]}>
+                {points != null ? points : '?'}
+              </Text>
+            </Pop>
+            <NeonText size={26} color={C.glowB} style={{ marginTop: 6 }}>{tx('Think you can beat that?')}</NeonText>
+            {rd ? <Text testID="challenge-note" style={{ fontFamily: F.body, fontSize: 12, color: C.textDim, marginTop: 8, textAlign: 'center' }}>{tx('Same road, same ride. Score = how close you guess + coins grabbed.')}</Text> : null}
+            {c && !h && !rd && c.date !== today ? <Text testID="challenge-note" style={{ fontFamily: F.body, fontSize: 12, color: C.textDim, marginTop: 8, textAlign: 'center' }}>{isLadderDay(c.date) ? tx("That ladder has closed. Play today's instead.") : tx('From {date} (archive, no streak).', { date: c.date })}</Text> : null}
+            <NeonButton testID="btn-accept-challenge" title={tx('Beat it')} icon="play" variant="magenta" pulse style={{ marginTop: 36, alignSelf: 'stretch' }} onPress={() => { sfx('whoosh'); actions.acceptChallenge(); }} />
+          </>
+        ) : (
+          <>
+            <NeonText size={22} color={C.lose} testID="challenge-error">{WHY[ui.challengeError ?? 'invalid'] ?? WHY.invalid}</NeonText>
+            <Text style={{ fontFamily: F.body, fontSize: 13, color: C.textDim, textAlign: 'center', marginTop: 8 }}>{tx("You can still play today's daily.")}</Text>
+          </>
+        )}
+        <Pressable testID="btn-skip-challenge" accessibilityRole="button" onPress={() => actions.dismissChallenge()} hitSlop={10} style={{ marginTop: 18, padding: 6 }}>
+          <Text style={{ fontFamily: F.bodyHeavy, fontSize: 14, color: C.textDim, textDecorationLine: 'underline' }}>{ok ? tx('Not now') : tx('Go to game')}</Text>
+        </Pressable>
       </View>
     </ScreenShell>
   );

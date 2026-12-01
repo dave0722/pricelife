@@ -9,6 +9,7 @@ import { api, subscribe, serverNow, MatchState, Round, AnswerResult, Peek, Histo
 import { REVEAL_MS, phaseAt, inviteLink, errorText } from './logic';
 import { PUBLIC_SITE } from './config';
 import { checkin } from '../analytics/checkin';
+import { ensureBoardPlaceholder } from '../leaderboard/wealthSync';
 import { IS_E2E } from '../store/clock';
 import { isAdsMock } from '../revenue/ads';
 
@@ -138,6 +139,7 @@ export const sd = {
     for (let attempt = 0; attempt < 4; attempt++) {
       try {
         const r = await api.answer(m.id, idx, choice);
+        void ensureBoardPlaceholder();
         const cur = st.match!;
         const until = Date.now() + (r.exact ? REVEAL_MS.exact : REVEAL_MS.miss);
         set({ picking: null, offline: false, reveal: { ...r, until }, match: { ...cur, me: { ...cur.me, score: r.score, answered: r.answered, correct: r.correct, next_allowed_at: r.next_allowed_at } } });
@@ -159,7 +161,7 @@ export const sd = {
     set({ picking: dir === 'higher' ? 1 : 0 });
     for (let attempt = 0; attempt < 4; attempt++) {
       try {
-        holApply(await api.holAnswer(m.id, idx, dir));
+        holApply(await api.holAnswer(m.id, idx, dir)); void ensureBoardPlaceholder();
         return;
       } catch (e) {
         const c = fail(e);
@@ -175,7 +177,7 @@ export const sd = {
     const m = st.match; if (!m || st.picking != null || st.holReveal) return;
     set({ picking: 2 });
     for (let attempt = 0; attempt < 10; attempt++) {
-      try { holApply(await api.holTimeout(m.id, idx)); return; }
+      try { holApply(await api.holTimeout(m.id, idx)); void ensureBoardPlaceholder(); return; }
       catch (e) {
         const c = fail(e);
         if (c === 'not_yet') { await new Promise((res) => setTimeout(res, 500)); continue; }
@@ -191,7 +193,7 @@ export const sd = {
     const idx = m.me.answered;
     set({ picking: 0 });
     for (let attempt = 0; attempt < 4; attempt++) {
-      try { rideApply(await api.rideAnswer(m.id, idx, pick)); return; }
+      try { rideApply(await api.rideAnswer(m.id, idx, pick)); void ensureBoardPlaceholder(); return; }
       catch (e) {
         const c = fail(e);
         if (c === 'too_fast') { await new Promise((res) => setTimeout(res, 250)); continue; }
@@ -206,7 +208,7 @@ export const sd = {
     const m = st.match; if (!m || st.picking != null || st.rideReveal) return;
     set({ picking: -1 });
     for (let attempt = 0; attempt < 10; attempt++) {
-      try { rideApply(await api.rideTimeout(m.id, idx)); return; }
+      try { rideApply(await api.rideTimeout(m.id, idx)); void ensureBoardPlaceholder(); return; }
       catch (e) {
         const c = fail(e);
         if (c === 'not_yet') { await new Promise((res) => setTimeout(res, 500)); continue; }

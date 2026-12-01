@@ -13,27 +13,27 @@ const grinderPl = PLAYERS[3];
 afterAll(() => {
   console.log(res.map(({ pl, r }) => `${pl.name}\n  outfits (wealth ${OUTFIT_WEALTH.join('/')}) on day: ${r.outfitDay.join(' / ')}\n  tiers ${TIERS.map((t) => t.name).join('/')} on day: ${r.tierDay.join(' / ')}\n  rides ${TRAVEL_MODES.map((m) => m.mode).join('/')} on day: ${r.modeDay.join(' / ')}\n  rode all 10: ${r.allModes}`).join('\n'));
 });
-// HASHTAG ROAD + bigger challenges on top of the day cap (option a, Nov 23 2026): a 5-min every-other-day
-// player who finishes that day's set reaches #Billy in a bit under 2 weeks and #Trilly in ~3 weeks.
-// Option (b) trims the cap (setChallengeCurveTrim) if we need the original ~2-week / ~6-week targets.
-// Daily and heavy players are faster on the calendar but cannot reach #Trilly in a couple of days.
-test('hashtag road: 5 min every other day hits #Milly around a week, #Billy in a bit under 2 weeks, #Trilly in ~3 weeks', () => {
+// HASHTAG ROAD after PACE 60 DAYS (Nov 29 2026, PACE_SCALE 0.3 on every $/pt): every tag is ~3x further on the calendar than
+// the old 3-week road (5-min every other day was #Milly ~day 6, #Billy ~day 10, #Trilly ~day 23). Measured at 5 seeds:
+// 5-min every other day #Milly 25 / #Billy 111 / #Trilly 787; 15-min daily #Billy 15 / #Trilly 98; heavy daily #Billy 17 / #Trilly 120.
+// Daily and heavy players are still far faster on the calendar but cannot reach #Trilly in a couple of days.
+test('hashtag road (pace 60): 5 min every other day hits #Milly in ~3-4 weeks, #Billy in ~4 months, #Trilly in ~2 years', () => {
   const milly = medianTagDay(casual5Pl, 1_000_000, seeds);
   const billy = medianTagDay(casual5Pl, 1_000_000_000, seeds);
   const trilly = medianTagDay(casual5Pl, 1_000_000_000_000, seeds);
-  expect(milly).toBeGreaterThanOrEqual(3); expect(milly).toBeLessThanOrEqual(9); // ~2–5 sessions
-  expect(billy).toBeGreaterThanOrEqual(7); expect(billy).toBeLessThanOrEqual(11); // ~5 sessions, just under 2 weeks
-  expect(trilly).toBeGreaterThanOrEqual(19); expect(trilly).toBeLessThanOrEqual(27); // ~11–12 sessions, ~3 weeks
+  expect(milly).toBeGreaterThanOrEqual(18); expect(milly).toBeLessThanOrEqual(32);
+  expect(billy).toBeGreaterThanOrEqual(95); expect(billy).toBeLessThanOrEqual(130);
+  expect(trilly).toBeGreaterThanOrEqual(700); expect(trilly).toBeLessThanOrEqual(880);
 });
-test('hashtag road: 15-min daily and heavy daily are faster, but not #Trilly in a couple of days', () => {
+test('hashtag road (pace 60): 15-min daily and heavy daily are faster, but not #Trilly in a couple of days', () => {
   const midBilly = medianTagDay(mid15Pl, 1_000_000_000, seeds);
   const midTrilly = medianTagDay(mid15Pl, 1_000_000_000_000, seeds);
   const heavyBilly = medianTagDay(grinderPl, 1_000_000_000, seeds);
   const heavyTrilly = medianTagDay(grinderPl, 1_000_000_000_000, seeds);
-  expect(midBilly).toBeGreaterThanOrEqual(3); expect(midBilly).toBeLessThanOrEqual(8);
-  expect(midTrilly).toBeGreaterThanOrEqual(9); expect(midTrilly).toBeLessThanOrEqual(15);
-  expect(heavyBilly).toBeGreaterThanOrEqual(2); // no daily cap since Nov 27 2026: a grinder can reach $1B on day 2 expect(heavyBilly).toBeLessThanOrEqual(8);
-  expect(heavyTrilly).toBeGreaterThanOrEqual(9); expect(heavyTrilly).toBeLessThanOrEqual(15);
+  expect(midBilly).toBeGreaterThanOrEqual(11); expect(midBilly).toBeLessThanOrEqual(20);
+  expect(midTrilly).toBeGreaterThanOrEqual(85); expect(midTrilly).toBeLessThanOrEqual(112);
+  expect(heavyBilly).toBeGreaterThanOrEqual(2); expect(heavyBilly).toBeLessThanOrEqual(22);
+  expect(heavyTrilly).toBeGreaterThanOrEqual(100); expect(heavyTrilly).toBeLessThanOrEqual(140);
   expect(heavyTrilly).toBeGreaterThan(3); // anti-farm: not a couple of days
 });
 test('every player rides all 10 travel modes, in order', () => {
@@ -50,4 +50,19 @@ test('the skateboard lands in the first sessions; later rides stay in order', ()
       if (r.outfitDay[i] > 0 && r.outfitDay[i - 1] > 0) expect(r.outfitDay[i]).toBeGreaterThanOrEqual(r.outfitDay[i - 1]);
     }
   }
+});
+
+// PACE 60 DAYS (David, Nov 29 2026 1:33 AM: "Need to make strong player 60 days"): at David's own mix (Daily + 3 Road with their
+// coins + 1 Higher or Lower, no challenge set) a strong player reaches the rocket ($1T) in about 60 days; an average player later.
+// Before the knob (PACE_SCALE 1) this sim gave strong day 19, average day 33.
+test('pace 60: strong player reaches the rocket in about 60 days, average player later', () => {
+  const rocket = TRAVEL_MODES[TRAVEL_MODES.length - 1].threshold;
+  const strongPl = PLAYERS.find((p) => p.name.startsWith('david strong'))!;
+  const avgPl = PLAYERS.find((p) => p.name.startsWith('david average'))!;
+  const s = medianTagDay(strongPl, rocket, seeds);
+  const a = medianTagDay(avgPl, rocket, seeds);
+  console.log(`pace 60: rocket on day ${s} (strong), ${a} (average)`);
+  expect(s).toBeGreaterThanOrEqual(55);
+  expect(s).toBeLessThanOrEqual(65);
+  expect(a).toBeGreaterThan(s);
 });

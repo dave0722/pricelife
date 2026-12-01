@@ -126,12 +126,12 @@ describe('travel modes', () => {
     for (let i = 1; i < TRAVEL_MODES.length; i++) expect(TRAVEL_MODES[i].threshold).toBeGreaterThan(TRAVEL_MODES[i - 1].threshold);
     // respaced evenly along ~8 months of every-other-day play (David, Nov 22 9:25 PM); the skateboard stays in the first session
     expect(TRAVEL_MODES.map((m) => m.threshold)).toEqual([0, 5_000, 600_000, 5_000_000, 40_000_000, 300_000_000, 2_500_000_000, 20_000_000_000, 150_000_000_000, 1_000_000_000_000]);
-    expect(TRAVEL_MODES.map((m) => m.label)).toEqual(['Lamborfeeties', 'Skateboard', 'Bicycle', 'Moped scooter', 'SUV', 'Electric GT', 'Stretch limo', 'Helicopter', 'Fighter jet', 'Spaceplane']);
+    expect(TRAVEL_MODES.map((m) => m.label)).toEqual(['Lamborfeeties', 'Skateboard', 'Bicycle', 'Moped scooter', 'SUV', 'Electric GT', 'Stretch limo', 'Chinook', 'Fighter jet', 'Spaceplane']);
   });
   test('one ride per level (Nov 22 10:38 PM): each of the 10 levels starts on its own ride at the same threshold', () => {
     expect(TRAVEL_BY_TIER).toEqual(TRAVEL_ORDER);
     expect(TIERS.map((t) => modesInTier(t.index))).toEqual(TRAVEL_ORDER.map((m) => [m]));
-    expect(TIERS.map((t) => [t.name, TRAVEL_LABEL[TRAVEL_BY_TIER[t.index]]])).toEqual([['Broke', 'Lamborfeeties'], ['Starter', 'Skateboard'], ['Getting By', 'Bicycle'], ['Comfortable', 'Moped scooter'], ['Rich', 'SUV'], ['Wealthy', 'Electric GT'], ['Elite', 'Stretch limo'], ['Billionaire', 'Helicopter'], ['Mogul', 'Fighter jet'], ['Trillionaire', 'Spaceplane']]);
+    expect(TIERS.map((t) => [t.name, TRAVEL_LABEL[TRAVEL_BY_TIER[t.index]]])).toEqual([['Broke', 'Lamborfeeties'], ['Starter', 'Skateboard'], ['Getting By', 'Bicycle'], ['Comfortable', 'Moped scooter'], ['Rich', 'SUV'], ['Wealthy', 'Electric GT'], ['Elite', 'Stretch limo'], ['Billionaire', 'Chinook'], ['Mogul', 'Fighter jet'], ['Trillionaire', 'Spaceplane']]);
   });
   test('travelModeFor follows fortune thresholds', () => {
     TRAVEL_MODES.forEach((m, i) => {
@@ -177,10 +177,10 @@ describe('pacing: no travel mode (and so no tier) is ever skipped', () => {
       if (right(1)) expect(seen).toContain(1); // a perfect first daily already reaches the skateboard
     }
   });
-  test('the first exact guess earns $4,200 on foot (100 pts × $1,000 × $0.021 floor × 2 daily); the skateboard comes a few picks later', () => {
+  test('the first exact guess earns $1,260 on foot (100 pts × $1,000 × $0.0063 floor × 2 daily; pace 60 days); the skateboard comes a few picks later', () => {
     let s = G.startQuestion(G.startRun(fresh(), 'daily', T, mulberry32(1)), T);
     s = G.submitPick(s, rightChoice(s), T + 500);
-    expect(s.fortune).toBe(4200);
+    expect(s.fortune).toBe(1260);
     expect(travelModeFor(s.fortune)).toBe('walk');
   });
 });

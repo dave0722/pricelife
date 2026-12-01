@@ -8,6 +8,7 @@
  */
 import type { Item } from './items';
 import exotic from './itemsExotic.json';
+import { mulberry32 } from './rng';
 
 /** v3 items that absorbed a duplicate exotic sale (Nov 21 2026 de-dupe): drawn like exotics (weight 4). */
 const PROMOTED: ReadonlySet<string> = new Set((exotic as unknown as { promoted?: string[] }).promoted ?? []);
@@ -84,6 +85,8 @@ export interface HolRun {
   streak: number; // right answers in a row (live)
   bestStreak: number;
   over: boolean;
+  /** Seeded chain (friend challenges, Nov 29 2026): pair k is drawn with holStepRng(seed, k), so the same seed gives the same items. */
+  seed?: number;
 }
 
 export function newHolRun(pool: readonly Item[], rng: () => number): HolRun {
@@ -92,6 +95,26 @@ export function newHolRun(pool: readonly Item[], rng: () => number): HolRun {
   const b = pickNext(pool, new Set([a.id]), a, rng, 0);
   if (!b) throw new Error('No items');
   return { ids: [a.id, b.id], idx: 0, score: 0, answered: 0, streak: 0, bestStreak: 0, over: false };
+}
+
+/** Fresh 32-bit seed for a new solo run. */
+export function newHolSeed(rand: () => number = Math.random): number { return Math.floor(rand() * 0x100000000) >>> 0; }
+/** Stateless per-draw RNG: draw number `k` (0 = first known item, 1 = first mystery item, ...) of chain `seed`. */
+export function holStepRng(seed: number, k: number): () => number {
+  return mulberry32((Math.imul((seed >>> 0) ^ 0x9e3779b9, 0x85ebca6b) + Math.imul(k + 1, 0xc2b2ae35)) >>> 0);
+}
+/** A run whose whole item chain follows from `seed` (the answers never change which items come next). */
+export function newHolRunSeeded(pool: readonly Item[], seed: number): HolRun {
+  const s = seed >>> 0;
+  const a = pickNext(pool, new Set(), null, holStepRng(s, 0));
+  if (!a) throw new Error('No items');
+  const b = pickNext(pool, new Set([a.id]), a, holStepRng(s, 1), 0);
+  if (!b) throw new Error('No items');
+  return { ids: [a.id, b.id], idx: 0, score: 0, answered: 0, streak: 0, bestStreak: 0, over: false, seed: s };
+}
+/** RNG for the run's next draw: seeded runs stay on their chain, older (unseeded) saved runs keep Math.random. */
+export function holNextRng(run: HolRun, rand: () => number = Math.random): () => number {
+  return run.seed != null ? holStepRng(run.seed, run.ids.length) : rand;
 }
 
 export interface HolStep { run: HolRun; right: boolean; prev: number; next: number }
@@ -108,7 +131,7 @@ export function holAnswer(run: HolRun, dir: HolDir | null, byId: (id: string) =>
     const nxt = pickNext(pool, new Set(ids), b, rng, ids.length - 1);
     if (nxt) ids = [...ids, nxt.id]; else over = true; // pool exhausted: a (very) perfect run ends here
   }
-  return { run: { ids, idx: over ? run.idx : run.idx + 1, score, answered, streak, bestStreak: Math.max(run.bestStreak, streak), over }, right, prev: a.price, next: b.price };
+  return { run: { ...run, ids, idx: over ? run.idx : run.idx + 1, score, answered, streak, bestStreak: Math.max(run.bestStreak, streak), over }, right, prev: a.price, next: b.price };
 }
 
 /** Share text for a finished run (no link tracking, no names). */

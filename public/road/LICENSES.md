@@ -27,6 +27,7 @@ Every asset here is free to use commercially. Nothing was purchased.
 | `env-night-city.hdr` | Night city HDRI (lighting / reflections only, never shown) | Poly Haven "Shanghai Bund" 1k, https://polyhaven.com/a/shanghai_bund | CC0 1.0 |
 | `plates/*.jpg` | Painted night-road backgrounds (10 zones) | Generated for PriceLife in this project (same pipeline as the home map art) | Project-owned |
 | `plates-hd/*.webp` | The same 10 plates upscaled 2x to 1800x3200 (WebP q88) | Upscaled on the build box with Real-ESRGAN ncnn-vulkan v0.2.5.0, model `realesr-animevideov3` x2 (github.com/xinntao/Real-ESRGAN) | Project-owned output; tool + model BSD-3-Clause |
+| (checkpoint, riches plates, Nov 28 2026 8:59 PM) | Painted fireworks removed from the sky, including the residual cliff-side burst on riches and faint arch-top sparks on checkpoint (cloned/fitted night sky, cliff and waterfall left intact); other 8 plates had none at full resolution (JPEG and HD WebP) | Edited on the build box from the project-owned plates | Project-owned |
 | `libs/basis_transcoder.{js,wasm}` | KTX2 texture transcoder | three.js r187 `examples/jsm/libs/basis` (Binomial Basis Universal) | Apache-2.0 (three.js wrapper MIT) |
 | `src/road/vendor/KTX2Loader.js` | KTX2 loader (import.meta removed for Metro) | three.js r187 | MIT |
 
@@ -35,7 +36,7 @@ The v2 mockup's Ferrari 458 model (unverifiable license, real trademark) was rem
 The limo is tevy's CC0 Family Sedan stretched in code; riders on the skateboard / bicycle / scooter are tevy's CC0 Casual Walker posed in code.
 
 Bonus rides (Nov 25 2026): each file above was downloaded from tevy.dev with its metadata (`models/*.meta.json`, which states `"license": "CC0-1.0"`) and checked against the published sha256.
-Live scenery effects (clouds, waterfalls, water, fireworks, light flicker, lamps, contrails) are procedural shader / sprite code written for this project: no third-party art.
+Live scenery effects (clouds, waterfalls, water, light flicker, lamps, contrails) are procedural shader / sprite code written for this project: no third-party art.
 
 ### The 3D world below the flying rides (Nov 25 2026, `src/road/world.ts`)
 | File | What | Source | License |

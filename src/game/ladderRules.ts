@@ -230,6 +230,26 @@ export function ladderRungMarks(answer: readonly string[], attempts: readonly La
   });
 }
 
+/** One rung on the end-of-run "View results" breakdown (bottom/cheapest first). Names and prices are looked up in the UI. */
+export type LadderRungRecap = {
+  index: number;
+  itemId: string;
+  right: boolean;
+  lockedOn: number | null;
+  mark: LadderRungMark;
+  /** Last item the player placed on this rung; null if they never put anything here. */
+  pickId: string | null;
+};
+export function ladderRungRecap(answer: readonly string[], attempts: readonly LadderAttempt[]): LadderRungRecap[] {
+  const scored = scoreLadder(answer, attempts);
+  const marks = ladderRungMarks(answer, attempts);
+  return answer.map((itemId, index) => {
+    let pickId: string | null = null;
+    for (const a of attempts) if (a[index] != null) pickId = a[index] as string;
+    return { index, itemId, right: scored.lockedOn[index] != null, lockedOn: scored.lockedOn[index], mark: marks[index], pickId };
+  });
+}
+
 /** Ms left on the clock: 90 s from the start, + 1 s per reveal already shown. */
 export function ladderTimeLeft(startedAt: number, submits: number, now: number): number {
   return Math.max(0, startedAt + LADDER_MS + submits * REVEAL_PAUSE_MS - now);

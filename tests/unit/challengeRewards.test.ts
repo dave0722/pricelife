@@ -23,17 +23,17 @@ describe('challenge payouts keep pace with a session', () => {
       const pot = sessionWealthPot(f);
       const day = challengePayout('easy', f) + challengePayout('medium', f) + challengePayout('hard', f);
       expect(day).toBe(pot);
-      expect(challengePayout('easy', f)).toBe(Math.round(pot * 0.2));
-      expect(challengePayout('medium', f)).toBe(Math.round(pot * 0.3));
-      expect(challengePayout('hard', f)).toBe(Math.round(pot * 0.5));
+      expect(challengePayout('easy', f)).toBe(Math.round(pot * 2 / 10)); // same float order as the server's challenge_payout
+      expect(challengePayout('medium', f)).toBe(Math.round(pot * 3 / 10));
+      expect(challengePayout('hard', f)).toBe(pot - Math.round(pot * 2 / 10) - Math.round(pot * 3 / 10)); // remainder
     }
   });
 
-  test('$0 floor is $50K / $75K / $125K', () => {
-    expect(sessionWealthPot(0)).toBe(250_000);
-    expect(challengePayout('easy', 0)).toBe(50_000);
-    expect(challengePayout('medium', 0)).toBe(75_000);
-    expect(challengePayout('hard', 0)).toBe(125_000);
+  test('$0 floor is $15K / $22.5K / $37.5K (pace 60 days: $250K x PACE_SCALE 0.3)', () => {
+    expect(sessionWealthPot(0)).toBe(75_000);
+    expect(challengePayout('easy', 0)).toBe(15_000);
+    expect(challengePayout('medium', 0)).toBe(22_500);
+    expect(challengePayout('hard', 0)).toBe(37_500);
   });
 
   test('claim pays at current wealth (no day start any more)', () => {
@@ -52,8 +52,8 @@ describe('challenge payouts keep pace with a session', () => {
     const now = NOW;
     let s = completeAll(G.newSave(now), now);
     const r = G.claimChallenges(s, now);
-    expect(r.total).toBe(250_000);
-    expect(r.state.fortune).toBe(250_000);
+    expect(r.total).toBe(75_000);
+    expect(r.state.fortune).toBe(75_000);
     const next = capDayGain(r.state.fortune, 10_000_000, G.wealthDayStart(r.state, now), G.wealthDayChallengeEarned(r.state, now));
     expect(next).toBe(4_999_999); // ride cap just below the moped
   });

@@ -1,7 +1,11 @@
 import { useSyncExternalStore, useReducer, useRef, useLayoutEffect, startTransition } from 'react';
 import { AppState, Platform, Share, Image as RNImage } from 'react-native';
-import { parseChallenge, challengeLink, shareCard, ladderShareCard, SITE_URL, APP_SHARE_URL, APP_SHARE_LINE } from '../game/share';
-import { ladderNumber } from '../game/ladderRules';
+import { parseChallenge, challengeLink, shareCard, ladderShareCard, SITE_URL, APP_SHARE_URL, APP_SHARE_LINE, parseHolChallenge, holChallengeLink, h2hOutcome, dailyNumber, type HolChallenge } from '../game/share';
+import { renderCardPng, type CardSpec } from '../game/shareCard';
+import { parseRoadChallenge, roadChallengeLink, roadChallengeScore, roadScoreLine, challengeDone, roadDoneKey, type RoadChallenge } from '../game/roadChallenge';
+import { ladderCardSpec, dailyCardSpec, h2hCardSpec, holCardSpec, roadCardSpec, cardShareText } from '../game/cardSpecs';
+import { downloadBlob, canShareFiles } from '../game/shareOut';
+import { ladderNumber, isLadderDay } from '../game/ladderRules';
 import { shareOrCopy, blobToFile } from '../game/shareOut';
 import { renderLadderCardPng } from '../game/shareImage';
 import { lbApi } from '../leaderboard/api';
@@ -11,6 +15,8 @@ import { ITEM_IMG } from '../ui/itemImages';
 import { ITEM_BY_ID } from '../game/items';
 import * as G from '../game/state';
 import { loadRaw, saveRaw, wipe } from './storage';
+import { IS_PREVIEW } from '../config/preview';
+import { previewRideFromSearch, seedPreviewRide } from '../config/previewRide';
 import { now, IS_E2E } from './clock';
 import { canSwipeBack, NO_BACK_SCREENS } from './backPolicy';
 import { clearStalePaused, holSession, isFinishedResult, parkActiveRun, pauseRunClock, resumeRunClock, sessionFor, stashActiveRun, type PausedHol } from '../game/resume';
@@ -31,6 +37,17 @@ export interface UiState {
   /** Friend challenge from the URL (?c=date&s=points&n=name), or why it was rejected. */
   challenge: { date: string; points: number | null; name: string | null } | null;
   challengeError: 'invalid' | 'future' | 'too-old' | null;
+  /** Higher or Lower friend challenge from the URL (?h=seed&s=score&n=name). */
+  holChallenge?: HolChallenge | null;
+  /** Accepted Higher or Lower challenge, consumed by HigherLowerScreen when it starts the seeded run. */
+  holStart?: HolChallenge | null;
+  /** Road to Riches friend challenge from the URL (?r=seed&i=items&v=ride&p=levels&s=score&n=name), and once accepted. */
+  roadChallenge?: RoadChallenge | null;
+  roadStart?: RoadChallenge | null;
+  /** Challenge screen is waiting behind the Title (returning players never skip the Title). */
+  challengePending?: boolean;
+  /** Head-to-head for a challenge on a Daily Ladder this player already finished today (their real score vs the link's). */
+  h2hToday?: { date: string; me: number; them: number; name: string | null } | null;
   /** Ad / direct landing (?play=ride, or a first visit from an ad link): Price Ride starts its first round at once (consumed by RoadScreen). */
   roadAutoStart?: boolean;
   /** After a Showdown-funded milestone, where to go when the celebration closes. */
@@ -118,6 +135,8 @@ import { TIERS, type TravelMode } from '../game/tiers';
 import { ROAD_ECONOMY_READY } from '../road/gates';
 import { buyUpgrade, creditRoadAnswer, newRoadSave, roadKm, pickRide, roadCompletionBonus, roadLivesLeft, roadRunBoost, autoRide, type StatId, type RideId, type RideInfo } from '../road/road';
 import { t as tx } from '../i18n';
+import { shouldInstantStartRoad } from '../game/firstVisit';
+import { hasDeviceIdentity } from '../showdown/api';
 
 /**
  * Ad / direct landing straight into a first Price Ride round (David, Nov 26 2026: 1,140 overnight ad visitors, almost none
@@ -141,8 +160,10 @@ function keptWebSearch(): string {
   const keep = new URLSearchParams();
   const mock = q.get('adsMock');
   if (mock) keep.set('adsMock', mock);
+  if (IS_PREVIEW) { for (const k of ['ride', 'boostcoin', 'boostseed', 'roadtier', 'roadfps', 'roaddpr', 'perf']) { const v = q.get(k); if (v) keep.set(k, v); } }
   const s = keep.toString();
-  return location.pathname + (s ? '?' + s : '') + location.hash;
+  const path = /^\/challenge(\.html)?\/?$/.test(location.pathname) ? '/' : location.pathname; // the OG landing path is just the app
+  return path + (s ? '?' + s : '') + location.hash;
 }
 
 export async function boot() {
@@ -152,18 +173,43 @@ export async function boot() {
   let screen: Screen = 'title';
   let openLadder = false;
   let rideLanding = false;
-  const vsCode = Platform.OS === 'web' && typeof location !== 'undefined' ? inviteCodeFromSearch(location.search) : null;
+  // Preview-only (?ride=rocket|jet|heli|…): seed an in-memory run with that ride and skip the Title. Production ignores this.
+  const previewRide = IS_PREVIEW && Platform.OS === 'web' && typeof location !== 'undefined' ? previewRideFromSearch(location.search) : null;
+  if (previewRide) {
+    store = { ...store, game: seedPreviewRide(store.game, previewRide, now()) };
+    rideLanding = true;
+  }
+  const vsCode = !previewRide && Platform.OS === 'web' && typeof location !== 'undefined' ? inviteCodeFromSearch(location.search) : null;
   if (vsCode) { // Showdown invite link (?vs=CODE)
     setPendingInvite(vsCode); screen = 'sdInvite';
     try { history.replaceState(null, '', keptWebSearch()); } catch {}
   } else if (Platform.OS === 'web' && typeof location !== 'undefined' && location.search) {
-    const play = new URLSearchParams(location.search).get('play');
-    const r = parseChallenge(location.search, nyDateKey(now()));
-    if (r.ok) { setUi({ challenge: r.challenge }); screen = 'challenge'; }
-    else if (r.reason !== 'none') { setUi({ challengeError: r.reason }); screen = 'challenge'; }
-    else if (play === 'ladder') { screen = 'map'; openLadder = true; }
-    else if (isRideLanding(location.search, !raw)) rideLanding = true;
+    if (!previewRide) {
+      const play = new URLSearchParams(location.search).get('play');
+      const r = parseChallenge(location.search, nyDateKey(now()));
+      const h = parseHolChallenge(location.search);
+      const rd = parseRoadChallenge(location.search);
+      // challenge links open behind the Title (Nov 29 2026): Play on the Title goes to the challenge
+      if (rd.ok) { setUi({ roadChallenge: rd.challenge, challengePending: true }); warmRoadForChallenge(rd.challenge.ride); }
+      else if (rd.reason !== 'none') { setUi({ challengeError: 'invalid', challengePending: true }); }
+      else if (h.ok) { setUi({ holChallenge: h.challenge, challengePending: true }); }
+      else if (r.ok) { setUi({ challenge: r.challenge, challengePending: true }); }
+      else if (r.reason !== 'none' || h.reason !== 'none') { setUi({ challengeError: r.reason !== 'none' ? r.reason : 'invalid', challengePending: true }); }
+      else if (play === 'ladder') { screen = 'map'; openLadder = true; }
+      else if (isRideLanding(location.search, !raw)) rideLanding = true;
+    }
     try { history.replaceState(null, '', keptWebSearch()); } catch {}
+  }
+  // Brand-new device, plain pricelife.app URL (no query, no challenge path): skip Title and start Road to Riches
+  // at its first price question (default starter ride). Returning players and any link with parameters still open on the Title.
+  if (!rideLanding && !openLadder && screen === 'title' && !store.ui.challengePending && Platform.OS === 'web' && typeof location !== 'undefined') {
+    const instant = shouldInstantStartRoad({
+      hasSave: !!raw,
+      hasIdentity: await hasDeviceIdentity(),
+      search: location.search,
+      pathname: location.pathname,
+    });
+    if (instant) rideLanding = true;
   }
   // ad landing (David, Nov 26 8:35 AM): skip Title + Home and drop straight into the first Price Ride round; Back goes Home
   if (rideLanding) setUi({ ready: true, screen: 'road', history: ['map'], roadAutoStart: true });
@@ -276,9 +322,11 @@ export function setHolVisibilityHooks(hide: (() => void) | null, show: (() => vo
 
 export const actions = {
   selectCharacter(id: string, nickname: string) { setGame((g) => G.selectCharacter(g, id, nickname)); },
+  /** After a guest answers a question or finishes a run: mint a Player###### row if they have no board name. */
+  noteGuestPlayed() { void wealth().ensureBoardPlaceholder(); },
   // Screen changes render as transitions on web, so a fast second tap can reach the outgoing screen's handler
   // after the store has moved on: every action checks the store's current screen, not the one it was rendered on.
-  startRun(mode: G.RunMode, opts: { date?: string; vs?: { name: string; points: number } | null; road?: boolean } = {}) {
+  startRun(mode: G.RunMode, opts: { date?: string; vs?: { name: string; points: number } | null; road?: boolean; roadChallenge?: RoadChallenge; replay?: boolean } = {}) {
     if (IN_RUN_SCREENS.has(store.ui.screen)) return false;
     // David, Nov 25 9:43 AM: the Guess Game is gone; every practice run is a Road to Riches run (same economy, mode id 'practice').
     if (mode === 'practice') opts = { ...opts, road: true };
@@ -287,7 +335,7 @@ export const actions = {
       setGame((g) => G.startRun(G.clearFinishedRun(g), mode, now(), Math.random, opts));
       if (opts.vs && store.game.run && !store.game.run.vs) setGame((g) => ({ ...g, run: { ...g.run!, vs: opts.vs } }));
       // practice / archive runs get a server run id: the wealth ledger scores and books each one once (wealthSync.ts)
-      if (!resuming && (mode === 'practice' || mode === 'archive') && store.game.run && !store.game.run.rid && !store.game.run.finished && store.game.run.index === 0) {
+      if (!resuming && (mode === 'practice' || mode === 'archive') && store.game.run && store.game.run.paid !== false && !store.game.run.rid && !store.game.run.finished && store.game.run.index === 0) {
         const rid = newRunId(); setGame((g) => ({ ...g, run: { ...g.run!, rid } })); void wealth().noteRunStart(rid, mode);
       }
       const g = store.game;
@@ -376,6 +424,7 @@ export const actions = {
       setGame((g) => G.timeoutQuestion(g, now()));
       noteRunGame(wasFinished);
       noteDailyDone(wasFinished);
+      void wealth().ensureBoardPlaceholder();
       go('result', { replace: true }); return true;
     } catch { return false; }
   },
@@ -387,6 +436,7 @@ export const actions = {
       setGame((g) => G.submitLadder(g, order, now()));
       noteRunGame(wasFinished);
       noteDailyDone(wasFinished);
+      void wealth().ensureBoardPlaceholder();
       flushSave();
       const r = store.game.run;
       return G.isLadderRun(r) ? G.ladderScore(r) : null;
@@ -403,6 +453,7 @@ export const actions = {
       setGame((g) => G.ladderTimeout(g, now()));
       noteRunGame(wasFinished);
       noteDailyDone(wasFinished);
+      void wealth().ensureBoardPlaceholder();
       flushSave();
       return true;
     } catch { return false; }
@@ -412,17 +463,40 @@ export const actions = {
     if (store.ui.screen !== 'ladder' || !store.game.run?.finished) return;
     go(store.game.pendingUpgrade ? 'upgrade' : 'summary', { replace: true });
   },
+  /** Title "Play Now": a challenge link waits behind the Title, everything else goes Home. */
+  titlePlay() {
+    if (store.ui.challengePending) { setUi({ challengePending: false }); go('challenge', { reset: true }); return; }
+    go('map', { reset: true });
+  },
   acceptChallenge() {
+    const rc = store.ui.roadChallenge;
+    if (rc) { // a fresh run on the challenger's road: any unfinished Road run on this device is set aside (not resumed)
+      setGame((g) => ({ ...g, run: g.run && g.run.mode === 'practice' ? null : g.run, pausedModes: g.pausedModes ? { ...g.pausedModes, practice: undefined } : g.pausedModes }));
+      setUi({ roadChallenge: null, challenge: null, challengeError: null, roadStart: rc, roadAutoStart: true });
+      store = { ...store, ui: { ...store.ui, screen: 'map', history: [] } }; go('road'); return;
+    }
+    const hc = store.ui.holChallenge;
+    if (hc) { setUi({ holChallenge: null, challenge: null, challengeError: null, holStart: hc }); store = { ...store, ui: { ...store.ui, screen: 'map', history: [] } }; actions.clearHolPause(); go('hol'); return; }
     const c = store.ui.challenge; if (!c) { go('map', { reset: true }); return; }
+    // today's ladder already done: no replay, straight to the head-to-head with this player's real score
+    { const g0 = store.game; const rec = g0.daily.history[c.date];
+      if (c.date === nyDateKey(now()) && c.points != null && rec?.ladder && G.dailyStatus(g0, now()) === 'done') {
+        setUi({ challenge: null, challengeError: null, h2hToday: { date: c.date, me: rec.points, them: c.points, name: c.name } });
+        store = { ...store, ui: { ...store.ui, screen: 'map', history: [] } }; go('summary'); return;
+      } }
     const vs = c.points != null ? { name: c.name || tx('Your friend'), points: c.points } : null;
     const g = store.game;
     const today = nyDateKey(now());
     setUi({ challenge: null, challengeError: null });
     store = { ...store, ui: { ...store.ui, screen: 'map', history: [] } };
     if (c.date === today && G.dailyStatus(g, now()) !== 'done') { if (!actions.startRun('daily', { vs })) go('map', { reset: true }); return; }
+    if (c.date !== today && isLadderDay(c.date)) { // a past Daily Ladder can't be replayed: today's ladder instead (no head-to-head)
+      if (G.dailyStatus(g, now()) !== 'done') { if (!actions.startRun('daily')) go('map', { reset: true }); } else go('map', { reset: true });
+      return;
+    }
     if (!actions.startRun('archive', { date: c.date, vs })) go('map', { reset: true });
   },
-  dismissChallenge() { setUi({ challenge: null, challengeError: null }); go(store.game.profile.onboarded ? 'map' : 'title', { reset: true }); },
+  dismissChallenge() { setUi({ challenge: null, challengeError: null, holChallenge: null, roadChallenge: null, challengePending: false }); go(store.game.profile.onboarded ? 'map' : 'title', { reset: true }); },
   /** Share the finished run: Web Share API, then clipboard, then a visible text fallback. Returns the text. */
   async share(_withLink = true): Promise<string> {
     const g = store.game; const run = g.run; if (!run) return '';
@@ -459,6 +533,96 @@ export const actions = {
     if (result === 'shared' || result === 'copied') { void checkin('share'); setGame((g) => G.noteChallengeEvent(g, { type: 'share' }, now())); }
     return text;
   },
+  /**
+   * Share a neon result card (Nov 29 2026): the share sheet with the PNG + text/link when the browser takes files;
+   * otherwise copy the text (with the link) and download the PNG. Never throws; no tracking.
+   */
+  async shareCardOut(spec: CardSpec, text: string, link: string, filename: string): Promise<'shared' | 'copied' | 'shown' | 'cancelled'> {
+    let blob: Blob | null = null;
+    try { blob = await renderCardPng(spec); } catch {}
+    const file = blob ? blobToFile(blob, filename) : null;
+    let result: 'shared' | 'copied' | 'shown' | 'cancelled';
+    if (Platform.OS !== 'web' || canShareFiles(file)) {
+      result = await shareOrCopy(text, { title: 'PriceLife', url: link, file, copy: text });
+    } else {
+      let copied = false;
+      try { const nav: any = (globalThis as any).navigator; if (nav?.clipboard?.writeText) { await nav.clipboard.writeText(text); copied = true; } } catch {}
+      if (blob) downloadBlob(blob, filename);
+      result = copied ? 'copied' : blob ? 'shown' : await shareOrCopy(text, { title: 'PriceLife', url: link });
+      if (copied) toast(blob ? tx('Link copied, card saved') : tx('Link copied!'));
+      else if (blob) toast(tx('Card saved'));
+      if (result === 'copied' || result === 'shown') return result;
+    }
+    if (result === 'copied') toast(tx('Link copied!'));
+    else if (result === 'shown') toast(tx('Copy the text below'));
+    return result;
+  },
+  /** "Challenge a friend" / "Challenge back" from a finished Daily Ladder, daily or archive run: card + link with this score. */
+  async challengeFriend(): Promise<string> {
+    const g = store.game; const run = g.run;
+    const h2h = store.ui.h2hToday;
+    const nick = g.profile.nickname;
+    if (h2h && (!run || run.date !== h2h.date || !run.finished)) {
+      const link = challengeLinkFor(h2h.date, h2h.me, nick);
+      const spec = h2hCardSpec({ tag: tx('Daily Ladder #{n}', { n: ladderNumber(h2h.date) }), outcome: h2hOutcome(h2h.me, h2h.them), me: h2h.me, them: h2h.them, opponent: h2h.name });
+      const text = cardShareText(spec, link);
+      await actions.shareCardOut(spec, text, link, `pricelife-ladder-${ladderNumber(h2h.date)}.png`);
+      return text;
+    }
+    if (!run) return '';
+    const points = G.runScore(run);
+    const link = challengeLinkFor(run.date, points, nick);
+    let spec: CardSpec; let file: string;
+    if (G.isLadderRun(run)) {
+      const marks = G.ladderRunMarks(run); const n = ladderNumber(run.date);
+      spec = run.vs ? h2hCardSpec({ tag: tx('Daily Ladder #{n}', { n }), outcome: h2hOutcome(points, run.vs.points), me: points, them: run.vs.points, opponent: run.vs.name })
+        : ladderCardSpec({ number: n, right: marks.filter((m) => m === 'right').length, total: marks.length || 6, timeMs: G.ladderElapsedMs(run) });
+      file = `pricelife-ladder-${n}.png`;
+    } else {
+      const marks = G.runMarks(run); const n = dailyNumber(run.date);
+      const label = run.mode === 'archive' ? tx('Archive #{n}', { n }) : `Daily #${n}`;
+      const fast = run.guesses.filter((x) => x.correct && !x.timedOut && typeof x.ms === 'number' && x.ms! > 0).map((x) => x.ms!);
+      spec = run.vs ? h2hCardSpec({ tag: label, outcome: h2hOutcome(points, run.vs.points), me: points, them: run.vs.points, opponent: run.vs.name })
+        : dailyCardSpec({ label, right: marks.filter((m) => m === 'right').length, total: run.itemIds.length, points, fastestMs: fast.length ? Math.min(...fast) : null });
+      file = `pricelife-daily-${n}.png`;
+    }
+    const text = cardShareText(spec, link);
+    const r = await actions.shareCardOut(spec, text, link, file);
+    if (r === 'shared' || r === 'copied') { void checkin('share'); setGame((g) => G.noteChallengeEvent(g, { type: 'share' }, now())); }
+    return text;
+  },
+  /** One finished drive: coins collected / coins reached (the challenge score's coin share; every road run keeps it). */
+  roadNoteDrive(coins: number, passed: number) {
+    setGame((g) => (g.run && g.run.road && !g.run.finished ? { ...g, run: { ...g.run, roadDrive: { coins: (g.run.roadDrive?.coins ?? 0) + Math.max(0, coins), passed: (g.run.roadDrive?.passed ?? 0) + Math.max(0, passed) } } } : g));
+  },
+  /** Road to Riches: card + a link that replays this road (items, seeded coins, this ride lent) against this score. */
+  async roadChallengeFriend(): Promise<string> {
+    const g = store.game; const run = g.run; if (!run || !run.road) return '';
+    const sc = roadChallengeScore(run.guesses, run.itemIds.length || 10, run.roadDrive?.coins ?? 0, run.roadDrive?.passed ?? 0);
+    const line = roadScoreLine(sc, tx);
+    const perks = run.roadPerks; const lend = run.roadLend;
+    const ride = (lend?.ride ?? perks?.ride ?? g.road?.ride ?? 'walk') as any;
+    const lv = (stat: 'engine' | 'time') => lend ? lend[stat] : ((g.road as any)?.garage?.[ride]?.[stat] ?? 0);
+    const link = run.roadSeed != null ? roadChallengeLink(challengeBase(), { seed: run.roadSeed, items: run.itemIds, ride, engine: lv('engine'), time: lv('time'), points: sc.score, name: g.profile.nickname }) : null;
+    const url = link ?? (Platform.OS === 'web' && typeof location !== 'undefined' ? location.origin : SITE_URL);
+    const vs = run.roadVs;
+    const spec = vs && vs.points != null
+      ? { ...h2hCardSpec({ tag: 'Road to Riches', outcome: h2hOutcome(sc.score, vs.points), me: sc.score, them: vs.points, opponent: vs.name }) }
+      : roadCardSpec({ score: sc.score, line });
+    const text = cardShareText(spec, url);
+    const r = await actions.shareCardOut(spec, text, url, 'pricelife-road-to-riches.png');
+    if (r === 'shared' || r === 'copied') setGame((g) => G.noteChallengeEvent(g, { type: 'share' }, now()));
+    return text;
+  },
+  /** Higher or Lower: card + a link that replays this exact item chain (seed) against this score. */
+  async holChallengeFriend(score: number, bestStreak: number, seed: number | undefined, vs?: { name: string | null; points: number } | null): Promise<string> {
+    const link = seed != null ? holChallengeLinkFor(seed, score, store.game.profile.nickname) : (Platform.OS === 'web' && typeof location !== 'undefined' ? location.origin : SITE_URL);
+    const spec = vs ? h2hCardSpec({ tag: tx('Higher or Lower'), outcome: h2hOutcome(score, vs.points), me: score, them: vs.points, opponent: vs.name }) : holCardSpec({ score, bestStreak });
+    const text = cardShareText(spec, link);
+    const r = await actions.shareCardOut(spec, text, link, 'pricelife-higher-or-lower.png');
+    if (r === 'shared' || r === 'copied') setGame((g) => G.noteChallengeEvent(g, { type: 'share' }, now()));
+    return text;
+  },
   /** Home Share button (David, Nov 22 9:23 PM): the native share sheet with the game's link, else copy it. No tracking. */
   async shareApp(): Promise<string> {
     const text = `${APP_SHARE_LINE} ${APP_SHARE_URL}`;
@@ -486,6 +650,7 @@ export const actions = {
       setGame((g) => G.submitChoice(g, index, now()));
       noteRunGame(wasFinished);
       noteDailyDone(wasFinished);
+      void wealth().ensureBoardPlaceholder();
       go('result', { replace: true });
       return true;
     } catch (e: any) {
@@ -500,6 +665,7 @@ export const actions = {
       setGame((g) => G.submitPick(g, value, now()));
       noteRunGame(wasFinished);
       noteDailyDone(wasFinished);
+      void wealth().ensureBoardPlaceholder();
       go('result', { replace: true });
       return true;
     } catch (e: any) {
@@ -580,6 +746,8 @@ export const actions = {
     const r = store.game.run;
     if (r && r.mode === 'practice' && !r.finished && store.ui.screen === 'road') return true;
     if (r?.finished) setGame((g) => G.clearFinishedRun(g));
+    const rc = store.ui.roadStart;
+    if (rc) { setUi({ roadStart: null }); return actions.startRun('practice', { road: true, roadChallenge: rc, replay: challengeDone(roadDoneKey(rc.seed)) }); }
     return actions.startRun('practice', { road: true });
   },
   /** Typed price (or null = clock ran out) for the current road question. Returns the record + fortune before/after. */
@@ -592,6 +760,7 @@ export const actions = {
       if (value == null) setGame((g) => G.timeoutQuestion(g, now()));
       else setGame((g) => G.submitGuess(g, value, now(), { atBuzzer }));
       noteRunGame(wasFinished);
+      void wealth().ensureBoardPlaceholder();
       const rec = store.game.run!.guesses[store.game.run!.guesses.length - 1];
       setGame((g) => ({ ...g, road: creditRoadAnswer(g.road ?? newRoadSave(), rec.earned, rec.pctOff) }));
       flushSave();
@@ -612,10 +781,10 @@ export const actions = {
     if (r?.finished) {
       const km = roadKm(store.game.fortune);
       // 10/10 completion bonus (David, Nov 25 11:2x AM): Road Cash, paced to the wealth economy (road.ts roadCompletionBonus)
-      const bonus = r.road && !r.roadBonus ? roadCompletionBonus(store.game.fortune, G.runEarned(r), roadLivesLeft(r), r.guesses.length) : null;
+      const bonus = r.road && !r.roadBonus && r.paid !== false ? roadCompletionBonus(store.game.fortune, G.runEarned(r), roadLivesLeft(r), r.guesses.length) : null;
       // Cash Boost (slot 2, David Nov 25 6:32 PM): +pct of everything the run earned, credited as Road Cash like the
       // completion bonus (the server ledger books the fortune itself, so this is the path that really sticks)
-      const boost = roadRunBoost(r, G.runEarned(r));
+      const boost = r.paid === false ? null : roadRunBoost(r, G.runEarned(r));
       setGame((g) => ({ ...g, run: g.run ? { ...g.run, ...(bonus ? { roadBonus: bonus } : {}), ...(boost ? { roadBoost: boost } : {}) } : g.run, road: { ...(g.road ?? newRoadSave()), cash: (g.road?.cash ?? 0) + (bonus?.cash ?? 0) + (boost?.cash ?? 0), runs: (g.road?.runs ?? 0) + 1, bestKm: Math.max(g.road?.bestKm ?? 0, km) } }));
       revenue.onEvent({ type: 'run_finished', mode: 'practice', points: G.runScore(r) });
     }
@@ -649,6 +818,7 @@ export const actions = {
     const n = Math.max(0, Math.round(amount));
     const c = Math.max(0, Math.floor(count));
     if (!n && !c) { if (flush) flushSave(); return; }
+    if (store.game.run?.paid === false) { if (flush) flushSave(); return; } // replayed challenge: no wealth
     setGame((g) => {
       const applied = n ? G.applyFortuneGain(g, n) : { state: g, earned: 0 };
       const got = applied.earned;
@@ -674,8 +844,9 @@ export const actions = {
   },
   openArchive() { go('archive'); },
   async finishRun(next: Screen = 'map') {
+    if (store.ui.h2hToday) { setUi({ h2hToday: null }); if (!store.game.run) { go(next, { reset: true }); return; } }
     const r = store.game.run;
-    if (r?.finished) revenue.onEvent({ type: 'run_finished', mode: r.mode, points: G.runScore(r) });
+    if (r?.finished) { void wealth().ensureBoardPlaceholder(); revenue.onEvent({ type: 'run_finished', mode: r.mode, points: G.runScore(r) }); }
     if (r?.finished && r.mode === 'daily') void checkin('daily_run');
     // Interstitial at this natural break only when 3 finished games are due (all modes combined). Rematch skips it.
     if (r?.finished && (adsLive() || isAdsMock())) await revenue.afterScoreBreak('daily_score');
@@ -736,9 +907,14 @@ export const actions = {
   queueMatchWealth(matchId: string) { void wealth().queueWealth({ kind: 'match', id: matchId, at: Date.now() }); },
   /** Leave Higher or Lower: celebrate a tier reached there first, then Home. */
   holHome() { actions.leaveMode(); },
+  /** Mid-game Higher or Lower wealth: each answer is booked even if the game is not finished (HOL_PROGRESS_READY). */
+  holProgress(chain?: { rid: string; ids: string[]; dirs: ('higher' | 'lower' | null)[] }) {
+    if (chain && chain.dirs.length > 0) void wealth().queueWealth({ kind: 'hol_progress', id: `${chain.rid}#${chain.dirs.length}`, at: Date.now(), run: chain.rid, items: chain.ids.slice(0, chain.dirs.length + 1), dirs: chain.dirs });
+  },
   /** Solo Higher or Lower run finished: keep the personal bests (wealth was paid per right guess; no analytics). */
   holFinish(score: number, bestStreak: number, chain?: { rid: string; ids: string[]; dirs: ('higher' | 'lower' | null)[] }): boolean {
     noteCompletedGame('hol');
+    void wealth().ensureBoardPlaceholder();
     if (chain && chain.dirs.length > 0) void wealth().queueWealth({ kind: 'hol', id: chain.rid, at: Date.now(), items: chain.ids.slice(0, chain.dirs.length + 1), dirs: chain.dirs });
     let newBest = false;
     setGame((g) => { const r = G.recordHol(g, score, bestStreak); newBest = r.newBest; return r.state; });
@@ -750,7 +926,8 @@ export const actions = {
     if (adsLive() || isAdsMock()) await revenue.afterScoreBreak('hol_result');
   },
   /** Road to Riches results Share (same share-or-copy flow and toasts as Higher or Lower; no tracking). */
-  async roadShare(text: string): Promise<string> {
+  async roadShare(text: string, card?: { earned: string; answered: number; total: number; best: string | null }): Promise<string> {
+    if (card && Platform.OS === 'web') return actions.roadChallengeFriend();
     const result = await shareOrCopy(text, { title: 'PriceLife Road to Riches' });
     if (result === 'copied') toast(tx('Copied!'));
     else if (result === 'shown') toast(tx('Copy the text below'));
@@ -776,10 +953,16 @@ export const actions = {
   tick() { setGame((g) => G.ensureDay(g, now())); },
 };
 
-/** Page URL for challenge links (web: current origin + path, so sub-path hosting works). */
+/** Challenge links land on /challenge (static copy of the app page with its own link preview; same app). */
+function challengeBase(): string {
+  const origin = Platform.OS === 'web' && typeof location !== 'undefined' && /^https?:/.test(location.origin) ? location.origin : SITE_URL;
+  return origin + '/challenge';
+}
 export function challengeLinkFor(date: string, points: number | null, name: string) {
-  const base = Platform.OS === 'web' && typeof location !== 'undefined' ? location.origin + location.pathname : SITE_URL + '/';
-  return challengeLink(base, { date, points, name });
+  return challengeLink(challengeBase(), { date, points, name });
+}
+export function holChallengeLinkFor(seed: number, points: number | null, name: string) {
+  return holChallengeLink(challengeBase(), { seed, points, name });
 }
 
 /** Decode the run's item sprites before the first prompt (web), so nothing pops in mid-run. */
@@ -802,4 +985,17 @@ function preloadRun(run: G.RunState | null) {
 
 if (IS_E2E && typeof globalThis !== 'undefined') {
   (globalThis as any).__pricelifeGo = go;
+}
+
+/** A Road challenge link: start the Road warm-up (road/preload.ts: 3D code, light map, the lent ride, today's backdrop)
+ *  right after the Title's first paint instead of waiting for the Map, so "Beat it" finds it all downloaded. */
+function warmRoadForChallenge(ride: string) {
+  if (typeof window === 'undefined') return;
+  setTimeout(() => {
+    try {
+      const { prefetchRoad } = require('../road/preload'); const { zoneFor, RIDE } = require('../road/road'); const { roadConfigFor } = require('../road/quality');
+      const g = getStore().game; const r = (RIDE as any)[ride] ? ride : 'walk';
+      prefetchRoad(r, { hd: roadConfigFor(g.settings.quality).hd, plate: zoneFor(g.fortune).plate });
+    } catch {}
+  }, 400);
 }

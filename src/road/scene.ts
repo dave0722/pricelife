@@ -5,8 +5,8 @@
  *
  * Alive pass (David, Nov 25 9:43 AM): the plate is shaded live, in plate space so effects stay glued to the painting
  * while it moves: drifting clouds, twinkling windows / stars / neon, flowing waterfalls, rippling water and shimmering
- * wet-road reflections, live fireworks over the Blvd and the Riches, and depth-weighted parallax (the road edges rush
- * past faster than the skyline). On top, 3D ambient life (no traffic since Nov 25 4:35 PM),
+ * wet-road reflections, and depth-weighted parallax (the road edges rush past faster than the skyline).
+ * On top, 3D ambient life (no traffic since Nov 25 4:35 PM),
  * passing street lamps, and clouds streaming past aircraft.
  *
  * Animation: wheels roll at exactly speed / radius; two-wheelers lean, cars roll and steer; rotors / fans spin; aircraft
@@ -18,36 +18,56 @@
  * No post-processing pass (glow is additive sprites) so it holds 30+ fps on phones; frame rate is capped and the
  * resolution adapts down when a device can't keep up.
  */
+import { buildChinook } from './chinook';
+import { createPerfMon, modelStats, type PerfMon } from './perfmon';
+import { IS_PREVIEW } from '../config/preview';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { KTX2Loader } from './vendor/KTX2Loader.js';
 import { HDRLoader } from 'three/examples/jsm/loaders/HDRLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
-import { createWorld, bendAt } from './world';
+import { createWorld } from './world';
+import { mergeStatic, type MergeResult } from './merge';
+import { HANDLING, AIR_HANDLING, createBody, gust, type Body } from './handling';
+import { createPost } from './post';
+import { TIER_CONFIG, type RoadTier } from './quality';
+import { PATH_MIN_L, fillPath, pathPoint, pathHeading, headingRate, gradeAt, elevAt, type PathShape } from './path';
 import { createMarkers, markerLayout, type MarkerStop } from './markers';
 import { createSky } from './sky';
 import { goldPlan, GOLD_TRIM_RE, boostSpeedMul, type GoldPlan } from './upgrades';
 import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { AIR_STREAM, SPACE_STREAM, cruiseMps, animRate, type RideId } from './road';
-import { COIN_POOL, createPhase, stepPhase, steerToX, type CoinPhaseState, type CoinSpot } from './coins';
-import { VEHICLES, VehicleDef } from './vehicles';
+import { newDriveWall, tickDriveWall, driveWallDue, DRIVE_GRACE_MS, AIR_STEER_K, AIR_STEER_RATE_MPS, STEER_RATE_MPS, GROUND_STEER_K, BOOST_SPEED_MUL, COIN_POOL, DRIVE_PHASE_MS, DRIVE_RUSH, driveMps, createPhase, stepPhase, coinsPassed, coinsTaken, coinLayoutKey, steerToX, AIR_AGL, AIR_BANDS, climbStep, climbToAgl, coinDrawScale, type CoinPhaseState, type CoinSpot } from './coins';
+import { VEHICLES, VehicleDef, rideModelFiles } from './vehicles';
+import { prefetchSettled } from './preload';
 import { makeRig, gripAnchors, rimAnchors, type Rig } from './rig';
 
 /** models whose nose isn't on +Z: extra garage turn so the front faces the viewer */
 const GARAGE_TURN: Partial<Record<string, number>> = { heli: 0.95, fighter: 0.95, jet: 0.95, spaceplane: 0.95, skate: -0.77, longboard: -0.77 }; // boards: turn so the deck shows at three-quarters, not edge-on
+/** head / tail / brake lamp materials in the CC0 ride models: lit so the lamps read at night */
+const LIGHT_RE = /(head|tail|brake|fog|rear)[ _.-]?(light|lamp)|headlamp|taillamp/i;
+const UP_Y = new THREE.Vector3(0, 1, 0);
+/** the finish pass (finishVehicle): the material names the tevy.dev CC0 models use (checked in every glb, Nov 28) */
+const LAMP_NAV_RE = /nav_|strobe|beacon/i;
+const LAMP_TAIL_RE = /light_rear|lamp_red|lens_red|backlight|^red(\.\d+)?$|tail|brake/i;
+const LAMP_HEAD_RE = /light_front|light_drl|projector|^lamp(\.\d+)?$|landing_light|head/i;
+const GLASS_RE = /^(glass|glass_clear|cockpit_glass|canopy_glass|cabin_glass|cabin_window|glass_canopy|tint)$/i;
+const TIRE_RE = /^(tire|tyre|rubber|tire_rubber)(\.\d+)?$/i;
+const METAL_RE = /^(chrome(\.\d+)?(_body)?|rim_machined|brushed_metal|oleo_chrome(_2s)?|alloy(\.\d+)?|disc(\.\d+)?|brake_disc|disc_edge|hub|wheel_hub|exhaust(_metal|_steel)?|bolt|probe_metal|fan_titanium)$/i;
 export type RoadView = 'menu' | 'chase' | 'question' | 'garage' | 'finale';
 /**
  * hd: load the 2x Real-ESRGAN plates (1800x3200 WebP, public/road/plates-hd/) instead of the 900x1600 JPEG fallback
  * (low quality setting, low-memory devices or Save-Data). maxDpr: render up to this device pixel ratio (2-3x).
  */
-export interface RoadSceneOpts { canvas: HTMLCanvasElement; base?: string; fpsCap?: number; maxDpr?: number; still?: boolean; hd?: boolean; /** debug: keep the procedural sky dome instead of the painted backdrop */ noPlateBg?: boolean }
+export interface RoadSceneOpts { canvas: HTMLCanvasElement; base?: string; fpsCap?: number; maxDpr?: number; still?: boolean; hd?: boolean; /** graphics tier (quality.ts); default 'high' */ tier?: RoadTier; /** camera rumble on boost / coin pickups (Settings > Camera shake) */ shake?: boolean; /** debug: keep the procedural sky dome instead of the painted backdrop */ noPlateBg?: boolean; /** the ride the screen opens with: its files start downloading alongside the light map */ ride?: RideId; /** still cutouts of the ride alone (transparent canvas; no plate, world, dim or bob) */ thumb?: boolean }
 export interface RoadStats { fps: number; frameMs: number; dpr: number; frames: number; drawCalls: number; triangles: number; dim?: { w: number; h: number; len: number }; alt?: number; runHz?: number; slip?: number; foot?: number[] }
 
 const PLATE_HORIZON = 0.54; // vanishing point of every plate (fraction of height from the top)
 
 /** Live-effect regions per plate, in plate uv with y measured from the TOP: [x0, y0, x1, y1]. */
 type Rect = [number, number, number, number];
-interface PlateFx { clouds: number; water?: Rect[]; falls?: Rect[]; fireworks?: Rect; lamps: boolean }
+interface PlateFx { clouds: number; water?: Rect[]; falls?: Rect[]; lamps: boolean }
 const PLATE_FX: Record<string, PlateFx> = {
   backroads: { clouds: 0.5, lamps: false },
   'road-town': { clouds: 0.42, lamps: true },
@@ -55,10 +75,10 @@ const PLATE_FX: Record<string, PlateFx> = {
   coast: { clouds: 0.46, water: [[0, 0.5, 0.56, 0.63]], lamps: true },
   uptown: { clouds: 0.4, lamps: true },
   'road-city': { clouds: 0.3, lamps: true },
-  checkpoint: { clouds: 0, fireworks: [0, 0, 1, 0.37], lamps: true },
+  checkpoint: { clouds: 0, lamps: true },
   'mansion-menu': { clouds: 0.42, falls: [[0.55, 0.48, 0.655, 0.62]], water: [[0.42, 0.6, 0.72, 0.665]], lamps: false },
   island: { clouds: 0.46, water: [[0, 0.5, 0.47, 0.66], [0.6, 0.5, 1, 0.64]], lamps: false },
-  riches: { clouds: 0, fireworks: [0, 0, 1, 0.36], falls: [[0.615, 0.37, 0.665, 0.5], [0.725, 0.355, 0.8, 0.5]], water: [[0.36, 0.665, 0.64, 0.775]], lamps: false },
+  riches: { clouds: 0, falls: [[0.615, 0.37, 0.665, 0.5], [0.725, 0.355, 0.8, 0.5]], water: [[0.36, 0.665, 0.64, 0.775]], lamps: false },
 };
 
 function glowTexture() {
@@ -76,6 +96,42 @@ function softShadowTexture() {
   const r = g.createRadialGradient(64, 64, 8, 64, 64, 64); r.addColorStop(0, 'rgba(0,0,0,0.9)'); r.addColorStop(0.55, 'rgba(0,0,0,0.55)'); r.addColorStop(1, 'rgba(0,0,0,0)');
   g.fillStyle = r; g.fillRect(0, 0, 128, 128); return new THREE.CanvasTexture(c);
 }
+/** the coin's minted face (own art): gold dish, a beaded inner ring and a raised $; used as colour, bump and glow map */
+function coinFaceTexture() {
+  const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d')!;
+  const r = g.createRadialGradient(100, 90, 10, 128, 128, 130); r.addColorStop(0, '#fff1b8'); r.addColorStop(0.45, '#ffc93a'); r.addColorStop(0.85, '#c98a12'); r.addColorStop(1, '#8a5a06');
+  g.fillStyle = r; g.fillRect(0, 0, 256, 256);
+  g.strokeStyle = '#7a4c04'; g.lineWidth = 7; g.beginPath(); g.arc(128, 128, 112, 0, Math.PI * 2); g.stroke();
+  g.strokeStyle = '#ffe48a'; g.lineWidth = 3; g.beginPath(); g.arc(128, 128, 106, 0, Math.PI * 2); g.stroke();
+  g.fillStyle = '#ffe9a0'; for (let i = 0; i < 36; i++) { const a = (i / 36) * Math.PI * 2; g.beginPath(); g.arc(128 + Math.cos(a) * 96, 128 + Math.sin(a) * 96, 3, 0, Math.PI * 2); g.fill(); }
+  g.font = '900 150px "Lilita One", "Arial Black", Impact, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.fillStyle = '#6e4200'; g.fillText('$', 133, 140); // shadow side of the emboss
+  const tg = g.createLinearGradient(0, 50, 0, 210); tg.addColorStop(0, '#fffbe6'); tg.addColorStop(0.5, '#ffd24a'); tg.addColorStop(1, '#e09a10');
+  g.fillStyle = tg; g.fillText('$', 128, 134);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
+}
+/** four-point star glint */
+function starTexture() {
+  const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d')!;
+  const r = g.createRadialGradient(32, 32, 0, 32, 32, 32); r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(0.15, 'rgba(255,255,255,0.6)'); r.addColorStop(0.4, 'rgba(255,255,255,0)');
+  g.fillStyle = r; g.fillRect(0, 0, 64, 64); g.fillStyle = 'rgba(255,255,255,0.9)';
+  g.beginPath(); g.moveTo(32, 0); g.lineTo(35, 29); g.lineTo(64, 32); g.lineTo(35, 35); g.lineTo(32, 64); g.lineTo(29, 35); g.lineTo(0, 32); g.lineTo(29, 29); g.closePath(); g.fill();
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+/** nitro exhaust flame: hot at the top (the tail pipe end, v = 1), a soft long tail below */
+function flameTexture() {
+  const c = document.createElement('canvas'); c.width = 32; c.height = 128; const g = c.getContext('2d')!;
+  const gr = g.createLinearGradient(0, 0, 0, 128); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.25, 'rgba(255,255,255,0.8)'); gr.addColorStop(0.7, 'rgba(255,255,255,0.2)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = gr; g.fillRect(0, 0, 32, 128);
+  const sx = g.createLinearGradient(0, 0, 32, 0); sx.addColorStop(0, 'rgba(0,0,0,1)'); sx.addColorStop(0.5, 'rgba(0,0,0,0)'); sx.addColorStop(1, 'rgba(0,0,0,1)'); g.globalCompositeOperation = 'destination-out'; g.fillStyle = sx; g.fillRect(0, 0, 32, 128);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+/** soft ring for the collect shockwave */
+function ringTexture() {
+  const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d')!;
+  const r = g.createRadialGradient(64, 64, 34, 64, 64, 62); r.addColorStop(0, 'rgba(255,255,255,0)'); r.addColorStop(0.55, 'rgba(255,255,255,1)'); r.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = r; g.fillRect(0, 0, 128, 128); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
 function cloudTexture() {
   const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d')!;
   for (let i = 0; i < 14; i++) { const x = 30 + Math.random() * 68, y = 44 + Math.random() * 40, r = 18 + Math.random() * 22; const gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, 'rgba(255,255,255,0.5)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 128, 128); }
@@ -85,7 +141,7 @@ function cloudTexture() {
 const PLATE_VS = `varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }`;
 const PLATE_FS = `uniform sampler2D map; uniform vec2 cover; uniform float zoom; uniform float opacity; uniform vec2 anchor; uniform float dim;
 uniform float time; uniform float cloudY;
-uniform float bgMode; uniform float panX; uniform vec3 bgFog; uniform float flyK; uniform float hzU; uniform float scaleU; uniform float ph; uniform float spaceU; uniform float hgtU; uniform float cloudU; uniform float scrollU; uniform float aspU; uniform float w3d; uniform vec4 water[2]; uniform vec4 falls[2]; uniform vec4 fw; uniform float fwOn; uniform float live; varying vec2 vUv;
+uniform float bgMode; uniform float panX; uniform vec3 bgFog; uniform float flyK; uniform float hzU; uniform float scaleU; uniform float ph; uniform float spaceU; uniform float hgtU; uniform float cloudU; uniform float scrollU; uniform float aspU; uniform float w3d; uniform vec4 water[2]; uniform vec4 falls[2]; uniform float live; varying vec2 vUv;
 float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float noise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
   return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y); }
@@ -184,24 +240,6 @@ void main(){
       float cl = smoothstep(0.52, 0.86, cm) * band * (1.0 - smoothstep(0.35, 0.7, L));
       c = mix(c, c * 0.8 + vec3(0.78, 0.5, 0.95) * 0.22, cl * 0.42);
     }
-    // fireworks: the painted bursts pulse; new shells keep bursting
-    if (fwOn > 0.5) {
-      float fr = inRect(p, fw, 0.04);
-      if (fr > 0.0) {
-        c *= 1.0 + fr * 0.45 * sin(time * 2.4 + hash(floor(p * 34.0)) * 6.28) * smoothstep(0.45, 0.9, L);
-        for (int k = 0; k < 3; k++) {
-          float fk = float(k); float tt = time / 2.6 + fk * 0.37; float id = floor(tt); float ph = fract(tt);
-          vec2 ctr = fw.xy + (fw.zw - fw.xy) * vec2(0.12 + 0.76 * hash(vec2(id, fk + 1.0)), 0.18 + 0.55 * hash(vec2(fk + 3.0, id)));
-          ctr.y += ph * ph * 0.03;
-          vec2 q = (p - ctr) * vec2(0.5625, 1.0); float dist = length(q); float rad = 0.075 * sqrt(ph);
-          float ang = atan(q.y, q.x);
-          float rays = pow(abs(cos(ang * 7.0 + id * 1.7)), 28.0);
-          float shell = smoothstep(rad + 0.006, rad - 0.004, dist) * smoothstep(rad * 0.25, rad, dist);
-          vec3 col = 0.5 + 0.5 * cos(6.28 * (hash(vec2(id, fk)) + vec3(0.0, 0.33, 0.67)));
-          c += col * rays * shell * pow(1.0 - ph, 1.4) * 1.8 * fr;
-        }
-      }
-    }
   }
   if (bgMode > 0.5) {
     // HD painted backdrop behind the real 3D world (David 6:50 PM): the painting's sky, skyline and horizon lights are
@@ -235,17 +273,42 @@ const RUN = {
 };
 const STANCE = 0.3; // fraction of the cycle a foot is planted (running: ~30%, the rest is swing + flight)
 
+/** load-time marks (performance.mark, read by qa/road-load.mjs): road:create, road:env, road:ready = first frame drawn
+ *  with the ride and the backdrop in place (the screen is playable). Cheap, no tracking: they never leave the page. */
+const loadMark = (n: string) => { try { performance.mark('road:' + n); } catch { /* old browsers */ } };
+
 export async function createRoadScene(o: RoadSceneOpts) {
+  loadMark('create');
   const base = o.base ?? '/road/';
   const canvas = o.canvas;
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false, powerPreference: 'high-performance', preserveDrawingBuffer: !!o.still });
+  const thumb = !!o.thumb;
+  // the post tiers draw into their own MSAA target and only blit the finished frame to the canvas: a multisampled canvas
+  // there was a second full-size MSAA buffer resolved every frame for nothing (3D upgrade perf, Nov 30)
+  const aaCanvas = thumb || !!o.still || !TIER_CONFIG[o.tier ?? 'high'].post;
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: aaCanvas, alpha: thumb, powerPreference: 'high-performance', preserveDrawingBuffer: !!o.still || thumb });
+  if (thumb) renderer.setClearColor(0x000000, 0);
+  renderer.localClippingEnabled = true;
   const maxDpr = Math.min(o.maxDpr ?? 2, window.devicePixelRatio || 1);
   const maxAniso = renderer.capabilities.getMaxAnisotropy();
-  let dpr = maxDpr;
+  // High starts at 2x (4x MSAA keeps it crisp) and the governor climbs to the tier's cap within ~8 clean seconds on a
+  // device that holds the frame rate: a phone never opens at its heaviest setting and judders while it settles
+  let dpr = (o.tier ?? 'high') === 'high' || (o.tier ?? 'high') === 'ultra' ? Math.min(maxDpr, 1.75) : maxDpr;
+  // effects tier: low-memory / few-core / Save-Data devices (or the low quality setting: no HD plates) start with
+  // reduced particles and no warp lines; anyone whose frame rate can't hold at 1x resolution drops to it too
+  const nav: any = typeof navigator !== 'undefined' ? navigator : {};
+  const tier: RoadTier = o.tier ?? 'high'; const tcfg = TIER_CONFIG[tier];
+  const lowTier = o.tier ? tier === 'low' : (!o.hd || (nav.deviceMemory && nav.deviceMemory <= 3) || (nav.hardwareConcurrency && nav.hardwareConcurrency <= 4) || !!nav.connection?.saveData);
+  if (!thumb && typeof window !== 'undefined') (window as any).__roadTier = tier + (lowTier ? '/lite' : ''); // QA (load checks): the tier Auto picked
+  let shakeOn = o.shake !== false;
+  let shadowOn = !thumb && tcfg.shadow > 0 && !lowTier; let shadowReal = false;
+  if (shadowOn) { renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.shadowMap.autoUpdate = false; }
   renderer.setPixelRatio(dpr);
-  renderer.toneMapping = THREE.NeutralToneMapping;
+  // ACES filmic (3D upgrade): a filmic toe and shoulder for the PBR rides and the world; the painted plates are drawn by
+  // their own shader without the tone-mapping chunk, so the art keeps its colours. Exposure lifts the mids ACES darkens.
+  renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.12;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.autoClear = false;
+  let post: ReturnType<typeof createPost> | null = null; let postFailed = false;
 
   // ---- plate layers (two, for crossfades and the endless dolly loop)
   const plateScene = new THREE.Scene(); const plateCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
@@ -254,13 +317,13 @@ export async function createRoadScene(o: RoadSceneOpts) {
   const mkLayer = () => { const m = new THREE.ShaderMaterial({ vertexShader: PLATE_VS, fragmentShader: PLATE_FS, transparent: true, depthTest: false, depthWrite: false,
     uniforms: { map: { value: null }, cover: { value: new THREE.Vector2(1, 1) }, zoom: { value: 1 }, opacity: { value: 0 }, anchor: { value: new THREE.Vector2(0.5, 1 - PLATE_HORIZON) }, dim: { value: 1 },
       time: timeU, cloudY: { value: 0 }, water: { value: [new THREE.Vector4(-1, -1, -1, -1), new THREE.Vector4(-1, -1, -1, -1)] }, falls: { value: [new THREE.Vector4(-1, -1, -1, -1), new THREE.Vector4(-1, -1, -1, -1)] },
-      fw: { value: new THREE.Vector4(-1, -1, -1, -1) }, fwOn: { value: 0 }, live: { value: 1 },
+      live: { value: 1 },
       bgMode: { value: 0 }, panX: { value: 0 }, bgFog: { value: new THREE.Color() }, flyK: { value: 0 }, hzU: { value: PLATE_HORIZON }, scaleU: { value: 1 }, ph: { value: PLATE_HORIZON }, spaceU: { value: 0 }, hgtU: { value: 3 }, cloudU: { value: 0 }, scrollU: { value: 0 }, w3d: { value: 0 }, aspU: { value: 0.46 } } });
     const mesh = new THREE.Mesh(quad, m); mesh.frustumCulled = false; plateScene.add(mesh); return m; };
   const layers = [mkLayer(), mkLayer()];
   const setFx = (m: THREE.ShaderMaterial, name: string) => {
     const fx = PLATE_FX[name] ?? { clouds: 0.4, lamps: true }; const u = m.uniforms; const R = (r?: Rect) => (r ? new THREE.Vector4(r[0], r[1], r[2], r[3]) : new THREE.Vector4(-1, -1, -1, -1));
-    u.cloudY.value = fx.clouds; u.water.value = [R(fx.water?.[0]), R(fx.water?.[1])]; u.falls.value = [R(fx.falls?.[0]), R(fx.falls?.[1])]; u.fw.value = R(fx.fireworks); u.fwOn.value = fx.fireworks ? 1 : 0;
+    u.cloudY.value = fx.clouds; u.water.value = [R(fx.water?.[0]), R(fx.water?.[1])]; u.falls.value = [R(fx.falls?.[0]), R(fx.falls?.[1])];
   };
   const texLoader = new THREE.TextureLoader();
   const plates = new Map<string, Promise<THREE.Texture>>();
@@ -274,8 +337,8 @@ export async function createRoadScene(o: RoadSceneOpts) {
   };
   const loadPlate = (name: string) => {
     if (!plates.has(name)) {
-      const lo = () => texLoader.loadAsync(`${base}plates/${name}.jpg`).then((t) => prep(t, false));
-      plates.set(name, o.hd ? texLoader.loadAsync(`${base}plates-hd/${name}.webp`).then((t) => prep(t, true)).catch(lo) : lo());
+      const lo = () => prefetchSettled(`${base}plates/${name}.jpg`).then(() => texLoader.loadAsync(`${base}plates/${name}.jpg`)).then((t) => prep(t, false));
+      plates.set(name, o.hd ? prefetchSettled(`${base}plates-hd/${name}.webp`).then(() => texLoader.loadAsync(`${base}plates-hd/${name}.webp`)).then((t) => prep(t, true)).catch(lo) : lo());
     }
     const i = plateUse.indexOf(name); if (i >= 0) plateUse.splice(i, 1); plateUse.push(name);
     while (plateUse.length > PLATE_KEEP) {
@@ -290,23 +353,49 @@ export async function createRoadScene(o: RoadSceneOpts) {
   // ---- 3D scene
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(44, 1, 0.1, 1500); camera.rotation.order = 'YXZ';
-  const pmrem = new THREE.PMREMGenerator(renderer);
-  const hdr = await new HDRLoader().loadAsync(`${base}env-night-city.hdr`); hdr.mapping = THREE.EquirectangularReflectionMapping;
-  scene.environment = pmrem.fromEquirectangular(hdr).texture; hdr.dispose(); pmrem.dispose();
-  scene.environmentIntensity = 0.8; scene.environmentRotation = new THREE.Euler(0, 1.2, 0);
-  scene.add(new THREE.HemisphereLight(0x8a6bff, 0x10051e, 0.7));
-  const key = new THREE.DirectionalLight(0xffd9f2, 0.6); key.position.set(-3, 6, 4); scene.add(key);
-  const magenta = new THREE.PointLight(0xff3fd0, 10, 14); const cyan = new THREE.PointLight(0x22e6ff, 10, 14); scene.add(magenta, cyan);
-
   const ktx2 = new KTX2Loader().setTranscoderPath(`${base}libs/`).detectSupport(renderer);
   const gltfLoader = new GLTFLoader().setKTX2Loader(ktx2 as any).setMeshoptDecoder(MeshoptDecoder);
   const models = new Map<string, Promise<any>>();
-  const loadModel = (file: string) => { if (!models.has(file)) models.set(file, gltfLoader.loadAsync(`${base}models/${file}`)); return models.get(file)!; };
+  // a file the Map's idle prefetch (preload.ts) is still downloading is awaited, not fetched a second time
+  const loadModel = (file: string) => { if (!models.has(file)) { const u = `${base}models/${file}`; models.set(file, Promise.all([prefetchSettled(file.startsWith('runner/') ? `${base}models/runner/` : u), prefetchSettled(`${base}libs/`)]).then(() => gltfLoader.loadAsync(u))); } return models.get(file)!; };
+  // load order (older phones on a slow link): the light map, the ride you will see and its backdrop come first; the
+  // world's props wait for the first frame (world.loadProps below), the next zone's plate too (preload)
+  if (o.ride) for (const f of rideModelFiles(o.ride)) if (/\.(gltf|glb)$/.test(f)) loadModel(f).catch(() => {});
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  const hdrUrl = `${base}env-night-city.hdr`;
+  // load perf (Dec 1): the drive no longer waits for the 408 KB light map. It starts on a tiny procedural night gradient
+  // of the same size (512 x 256, so the PMREM output and every shader stay identical: no recompile on the swap) and the
+  // real HDR streams in after the first frame with the ride (stills / thumbnails still wait for it)
+  let envRT: THREE.WebGLRenderTarget | null = null;
+  const setEnv = (t: THREE.Texture) => { t.mapping = THREE.EquirectangularReflectionMapping; const rt = pmrem.fromEquirectangular(t); t.dispose(); scene.environment = rt.texture; envRT?.dispose(); envRT = rt; };
+  let hdrStarted = false; let disposed = false;
+  const loadHdr = () => { if (hdrStarted) return Promise.resolve(); hdrStarted = true; return prefetchSettled(hdrUrl).then(() => new HDRLoader().loadAsync(hdrUrl)).then((h) => { if (!disposed) setEnv(h); pmrem.dispose(); loadMark('env'); }).catch((e) => console.warn('road env', e)); };
+  if (o.still || thumb) await loadHdr();
+  else {
+    const W = 512, H = 256, d = new Uint16Array(W * H * 4); const hf = THREE.DataUtils.toHalfFloat;
+    for (let y = 0; y < H; y++) {
+      const v = 1 - y / (H - 1); const up = v * 2 - 1; // +1 zenith, -1 nadir (row 0 is the top: HDR -Y order, flipY off)
+      const g = Math.exp(-Math.abs(up) * 9); const sky = Math.max(0, up);
+      const r = 0.012 + 0.03 * sky + 0.34 * g, gg = 0.01 + 0.02 * sky + 0.16 * g, b = 0.03 + 0.07 * sky + 0.26 * g;
+      const hr = hf(up < 0 ? r * 0.35 : r), hg = hf(up < 0 ? gg * 0.35 : gg), hb = hf(up < 0 ? b * 0.35 : b), one = hf(1);
+      for (let x = 0; x < W; x++) { const o4 = (y * W + x) * 4; d[o4] = hr; d[o4 + 1] = hg; d[o4 + 2] = hb; d[o4 + 3] = one; }
+    }
+    const ph = new THREE.DataTexture(d, W, H, THREE.RGBAFormat, THREE.HalfFloatType); ph.colorSpace = THREE.LinearSRGBColorSpace; ph.minFilter = ph.magFilter = THREE.LinearFilter; ph.generateMipmaps = false; ph.flipY = true; ph.needsUpdate = true;
+    setEnv(ph); setTimeout(() => void loadHdr(), 15000); // fallback if the ride never reports ready
+  }
+  scene.environmentIntensity = 0.8; scene.environmentRotation = new THREE.Euler(0, 1.2, 0);
+  scene.add(new THREE.HemisphereLight(0x8a6bff, 0x10051e, 0.7));
+  const key = new THREE.DirectionalLight(0xffd9f2, thumb ? 0.85 : 0.6); key.position.set(-3, 6, 4); scene.add(key);
+  const magenta = new THREE.PointLight(0xff3fd0, thumb ? 14 : 10, 14); const cyan = new THREE.PointLight(0x22e6ff, thumb ? 14 : 10, 14); scene.add(magenta, cyan);
+  // neon rim light from behind and above the ride: a cool edge on the silhouette so it separates from the dark city
+  const rim = new THREE.DirectionalLight(0x8fdcff, thumb ? 1.35 : 0.9); rim.position.set(0, 5, -7); scene.add(rim);
+  if (thumb) scene.environmentIntensity = 1.05;
+
 
   const glowTex = glowTexture(); const streakTex = streakTexture(); const shadowTex = softShadowTexture(); const cloudTex = cloudTexture();
   const additive = (color: THREE.Color, map = glowTex, opacity = 1) => new THREE.SpriteMaterial({ map, color, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, transparent: true, opacity });
   // the real 3D world you fly over (streamed chunks, instanced CC0 + procedural props, the neon road, fog)
-  const world = createWorld((u) => gltfLoader.loadAsync(u), base, renderer.capabilities.getMaxAnisotropy()); scene.add(world.group);
+  const world = createWorld((u) => gltfLoader.loadAsync(u), base, renderer.capabilities.getMaxAnisotropy(), tcfg.detail, !!lowTier); scene.add(world.group);
   // 3D mile markers (David, Nov 25 6:43 PM): roadside posts on the ground, floating signs for aircraft
   const markers = createMarkers(world.bendMat); world.group.add(markers.group);
   let trip: { end: number; k: number; acc: number; done: () => void; stops: MarkerStop[]; dTo?: number; pass?: boolean } | null = null;
@@ -331,11 +420,23 @@ export async function createRoadScene(o: RoadSceneOpts) {
   const RIDE_LAYER = 1; [key, magenta, cyan].forEach((l) => l.layers.enableAll()); scene.children.forEach((c) => { if ((c as any).isLight) c.layers.enableAll(); });
   const dimScene = new THREE.Scene(); const dimMat = new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0, depthTest: false, depthWrite: false });
   { const q = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), dimMat); q.frustumCulled = false; dimScene.add(q); }
-  let dimC = 1;
-  if (o.still) await world.ready;
+  let dimC = 1; let zonePending: string | null = null; let dimFast = 0;
+  if (o.still) { world.loadProps(); await world.ready; }
+  else setTimeout(() => world.loadProps(), 12000); // fallback: the props never wait on a ride that failed to load
   const root = new THREE.Group(); scene.add(root);
   const shadow = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: shadowTex, transparent: true, depthWrite: false, toneMapped: false }));
   shadow.rotation.x = -Math.PI / 2; shadow.position.y = 0.01; shadow.renderOrder = 1; scene.add(shadow);
+  // High / Ultra: a real ride-only shadow (one directional shadow map around the ride; the ride casts, a transparent catcher
+  // plane under it receives; nothing else in the scene casts or receives). Intensity 0: it adds a shadow, not light.
+  const shadowLight = new THREE.DirectionalLight(0xffffff, 0); shadowLight.layers.enableAll(); shadowLight.castShadow = shadowOn;
+  const catcher = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.ShadowMaterial({ color: 0x05020c, opacity: 0.72, transparent: true, depthWrite: false }));
+  catcher.receiveShadow = true; catcher.layers.set(RIDE_LAYER); catcher.visible = false; catcher.renderOrder = 2; catcher.scale.set(16, 1, 16);
+  if (shadowOn) {
+    const sc = shadowLight.shadow; sc.mapSize.set(tcfg.shadow, tcfg.shadow); sc.camera.near = 1; sc.camera.far = 80; /* aircraft cast from up to ~60 m above the ground */ sc.bias = -0.0004; sc.normalBias = 0.02; sc.radius = 3;
+    scene.add(shadowLight, shadowLight.target, catcher);
+  }
+  if ((globalThis as any).__roadQA) (globalThis as any).__roadShadowDbg = () => ({ enabled: renderer.shadowMap.enabled, shadowOn, lightCast: shadowLight.castShadow, catcherVis: catcher.visible, catcherPos: catcher.position.toArray(), lightPos: shadowLight.position.toArray(), casters: (() => { let n = 0; vehicle?.traverse((o: any) => { if (o.castShadow) n++; }); return n; })(), mapSize: shadowLight.shadow.mapSize.toArray(), hasMap: !!shadowLight.shadow.map, catcher, shadowLight });
+  const setShadowExtent = (len: number) => { const e = Math.max(4, len * 0.9); const c = shadowLight.shadow.camera as THREE.OrthographicCamera; c.left = -e; c.right = e; c.top = e; c.bottom = -e; c.updateProjectionMatrix(); };
 
   // speed streaks: thin neon dashes on the road surface; they move at exactly the ground speed (the feet / wheels match them)
   const streaks: THREE.Mesh[] = [];
@@ -346,6 +447,35 @@ export async function createRoadScene(o: RoadSceneOpts) {
     m.rotation.x = -Math.PI / 2; m.userData.lane = (i % 6) - 2.5; m.userData.z = -Math.random() * 90; streakGroup.add(m); streaks.push(m);
   }
   // (no coins in any animation: David, Nov 25 6:26 PM)
+  // BOOST / RUSH warp lines: thin neon streaks rushing past around the ride (one instanced draw call, crossed quads so
+  // they read from any angle), and a pulsing light pool under the ride while boosting
+  const WARP = 56; const warpGeo = mergeGeometries([new THREE.PlaneGeometry(0.09, 1), new THREE.PlaneGeometry(0.09, 1).rotateY(Math.PI / 2)]); warpGeo.rotateX(-Math.PI / 2);
+  const warp = new THREE.InstancedMesh(warpGeo, new THREE.MeshBasicMaterial({ map: streakTex, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, side: THREE.DoubleSide, opacity: 0 }), WARP);
+  warp.frustumCulled = false; warp.instanceMatrix.setUsage(THREE.DynamicDrawUsage); scene.add(warp); warp.visible = false;
+  const warpD: { x: number; y: number; z: number; l: number }[] = [];
+  { const wc = new THREE.Color(); for (let i = 0; i < WARP; i++) { const side = i % 2 ? 1 : -1; warpD.push({ x: side * (2.4 + Math.random() * 6.5), y: 0.4 + Math.random() * 3.6, z: -8 - Math.random() * 70, l: 0.6 + Math.random() * 0.8 });
+    warp.setColorAt(i, i % 3 === 0 ? wc.setRGB(0.5, 2.0, 2.6) : i % 3 === 1 ? wc.setRGB(2.4, 0.5, 2.0) : wc.setRGB(2.4, 2.2, 1.8)); } }
+  const warpM = new THREE.Matrix4(), warpP = new THREE.Vector3(), warpS = new THREE.Vector3(), warpQ = new THREE.Quaternion();
+  const boostPool = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: glowTex, color: new THREE.Color(0.4, 1.6, 2.4), transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }));
+  boostPool.visible = false; scene.add(boostPool); let boostVis = 0; let sparkAcc = 0;
+  // visual-only boost (David: effects only, no pickups / economy): a Rare+ answer's speed burst scaled by Cash Boost (turbo),
+  // eased in and out; it never touches the ride's speed, the coin phase or its line-up. cashGlow: Cash Boost level glow.
+  let fxB = 0; let fxBK = 0; let fxBAge = 0; let fxBMs = 0; let cashGlow = 0; let multVis = 0;
+  const NITRO_OFF = new Set<string>(['walk', 'skate', 'kick', 'longboard', 'bike', 'roadbike']); // no engine, no exhaust
+  const flameTex = flameTexture();
+  // nitro exhaust: two tail-pipe flames (outer blue-pink, inner white-hot), crossed quads, ONE instanced draw call
+  const flameGeo = mergeGeometries([new THREE.PlaneGeometry(1, 1), new THREE.PlaneGeometry(1, 1).rotateY(Math.PI / 2)]); flameGeo.rotateX(-Math.PI / 2); flameGeo.translate(0, 0, 0.5);
+  const nitro = new THREE.InstancedMesh(flameGeo, new THREE.MeshBasicMaterial({ map: flameTex, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, side: THREE.DoubleSide }), 4);
+  nitro.frustumCulled = false; nitro.instanceMatrix.setUsage(THREE.DynamicDrawUsage); nitro.visible = false; scene.add(nitro);
+  { const nc = new THREE.Color(); [[0.6, 1.5, 3.2], [0.6, 1.5, 3.2], [3.0, 2.8, 2.6], [3.0, 2.8, 2.6]].forEach(([r, g, b], i) => nitro.setColorAt(i, nc.setRGB(r, g, b))); }
+  const nitroM = new THREE.Matrix4(), nitroP = new THREE.Vector3(), nitroS = new THREE.Vector3(), nitroQ = new THREE.Quaternion();
+  // gold glow while any multiplier (Boost burst, Rush, Cash Boost) is on: a gold halo around the ride and a gold pool on the road
+  const multAura = new THREE.Sprite(additive(new THREE.Color(2.4, 1.6, 0.35), glowTex, 0)); multAura.visible = false; scene.add(multAura);
+  const multPool = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: glowTex, color: new THREE.Color(2.2, 1.4, 0.3), transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }));
+  multPool.visible = false; scene.add(multPool);
+  // headlights you can see: a warm beam pool on the road ahead of every wheeled ground ride (one additive quad)
+  const headPool = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: glowTex, color: new THREE.Color(1.5, 1.3, 1.0), transparent: true, opacity: 0.3, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }));
+  headPool.visible = false; scene.add(headPool);
 
   // ---- ambient life: street lamps, sky clouds (no traffic: David, Nov 25 4:35 PM "get rid of traffic")
   const ambient = new THREE.Group(); scene.add(ambient);
@@ -361,25 +491,47 @@ export async function createRoadScene(o: RoadSceneOpts) {
   const skyGroup = new THREE.Group(); scene.add(skyGroup);
   for (let i = 0; i < 7; i++) { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: cloudTex, color: new THREE.Color(0.75, 0.55, 0.95), transparent: true, depthWrite: false, opacity: 0, fog: false })); s.userData.z = -i * 25; s.userData.x = (i % 2 ? -1 : 1) * (14 + Math.random() * 40); s.userData.y = (Math.random() - 0.5) * 16; s.userData.s = 18 + Math.random() * 18; skyGroup.add(s); skyClouds.push(s); }
   skyGroup.visible = false;
-  // contrails / exhaust trails for aircraft and rockets
+  // contrails / exhaust trails for aircraft and rockets.
+  // Unit quad in XY, origin on the y=0 edge, extending down local -Y. A +X quarter-turn maps that onto model -Z (aft of the nozzles). +Z is the nose in the files.
   const trailGeo = new THREE.PlaneGeometry(1, 1).translate(0, -0.5, 0);
   const trails: THREE.Mesh[] = [];
 
   // ---- vehicle state
   let def: VehicleDef = VEHICLES.walk; let mode: RideId = 'walk'; let vehicle: THREE.Object3D | null = null; let mixer: THREE.AnimationMixer | null = null;
   let spinners: { o: THREE.Object3D; axis: 'x' | 'y' | 'z'; rate: number; wheel: boolean }[] = [];
+  // flying polish (3D upgrade): rotor / propeller blur discs that fade in with the spin rate, and a rotor speed that
+  // follows the load (climb, lane-change bank, boost) with inertia instead of a fixed rate
+  let rotorRpm = 1, rotorRate = 0; const rotorDiscs: THREE.Mesh[] = [];
+  const discGeo = new THREE.CircleGeometry(1, 48);
+  const discMat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { k: { value: 0 } },
+    vertexShader: 'varying vec2 vP; void main(){ vP = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: 'uniform float k; varying vec2 vP; void main(){ float r = length(vP); float a = (0.1 + 0.24 * smoothstep(0.55, 0.97, r) + 0.05 * sin(r * 38.0)) * (1.0 - smoothstep(0.95, 1.0, r)) * smoothstep(0.06, 0.18, r); gl_FragColor = vec4(0.06, 0.065, 0.075, a * k); }' });
+  function rotorDisc(o: THREE.Object3D, axis: 'x' | 'y' | 'z') {
+    o.updateWorldMatrix(true, true); const inv = o.matrixWorld.clone().invert(); const bb = new THREE.Box3(), tb = new THREE.Box3(), M = new THREE.Matrix4();
+    o.traverse((n: any) => { if (!n.isMesh) return; if (!n.geometry.boundingBox) n.geometry.computeBoundingBox(); tb.copy(n.geometry.boundingBox).applyMatrix4(M.multiplyMatrices(inv, n.matrixWorld)); bb.union(tb); });
+    if (bb.isEmpty()) return null;
+    const ax = axis === 'x' ? 0 : axis === 'y' ? 1 : 2; const lim = (i: number) => Math.max(Math.abs(bb.min.getComponent(i)), Math.abs(bb.max.getComponent(i)));
+    const r = Math.max(...[0, 1, 2].filter((i) => i !== ax).map(lim)); if (!(r > 0.05)) return null;
+    const d = new THREE.Mesh(discGeo, discMat); d.name = 'rotor_blur'; d.scale.setScalar(r * 1.02); d.renderOrder = 3; d.castShadow = false;
+    if (axis === 'y') d.rotation.x = -Math.PI / 2; else if (axis === 'x') d.rotation.y = Math.PI / 2;
+    d.position.setComponent(ax, (bb.min.getComponent(ax) + bb.max.getComponent(ax)) / 2); o.add(d); return d;
+  }
   let steerNodes: THREE.Object3D[] = []; let steeringWheel: THREE.Object3D | null = null; let pedals: THREE.Object3D[] = []; let cranks: THREE.Object3D | null = null;
   let hidden: THREE.Object3D[] = []; let tilt: THREE.Group | null = null; let body: THREE.Object3D | null = null;
   const glows: THREE.Sprite[] = []; const flames: THREE.Sprite[] = [];
   let paintColor = new THREE.Color(0x5b16c9); let gold = false; let goldLevel = 0;
-  let view: RoadView = 'chase'; let power = 0; let cruiseRef = 0; let speed = 0; let targetSpeed = 0; let boost = 0; let t = 0; let rushT = 1, rush = 1;
+  let view: RoadView = 'chase'; let power = 0; let cruiseRef = 0; let speed = 0; let targetSpeed = 0; let boost = 0; let t = 0; let rushT = 1, rush = 1; let dbMul = 1; /* boost coin: the drive's extra speed (eased) */
   let zoom = 1; let carYaw = 0; let alt = 0; let camH = 0;
   let vehicleToken = 0;
   let dim = { w: 1, h: 1, len: 1 };
   // rider / runner
+  let carClipL: THREE.Plane | null = null; const carClipW = new THREE.Plane(); /* enclosed cars: the driver is cut off below the car's floor (no shoes under the body) */
   let rider: THREE.Object3D | null = null; let rig: Rig | null = null; let riderKind: 'walk' | 'stand' | 'sit' | null = null;
   const bones: Record<string, THREE.Object3D> = {};
+  let crankArm: THREE.Object3D | null = null;
+  const LEG_SLOW = 0.2; /* leg cycle rate on foot, bike and road bike: one-fifth of before */
   let runPhase = 0; let runCycleM = 2.6; let runLift: number[] = []; const GAITS = [0.55, 1]; let gaitCycle = [1.4, 2.6]; let gaitLift: number[][] = [[], []]; let gaitK = 1; let gaitWarp: number[][] = [[], []]; let runDist = 0; let runWarp: number[] = []; let crank = 0; let slip = 0;
+  const QA_ON = !!(globalThis as any).__roadQA || !!(globalThis as any).__roadDebugRig;
   const tmpQ = new THREE.Quaternion(); const tmpE = new THREE.Euler(); const tmpV = new THREE.Vector3();
 
   /** Gold finish, one clear step per level: 1 gold wheels/trim (or a light gold tint on rides without wheels), then the
@@ -395,85 +547,233 @@ export async function createRoadScene(o: RoadSceneOpts) {
   const sparkles: THREE.Sprite[] = []; for (let i = 0; i < 14; i++) { const sp = new THREE.Sprite(additive(new THREE.Color(2.2, 1.7, 0.7))); sp.userData.a = (i / 14) * Math.PI * 2; sp.userData.h = (i * 0.618) % 1; goldG.add(sp); sparkles.push(sp); }
   const goldLight = new THREE.PointLight(0xffc04a, 0, 8, 1.6); goldLight.layers.enableAll(); goldG.add(goldLight);
 
-  // collectible gold coins for the post-answer driving phase (procedural / own art)
+  // collectible gold coins for the post-answer driving phase (procedural / own art): a minted coin with a raised,
+  // reeded-look rim and an embossed $ face (bump-mapped, metal reflecting the night-city HDRI), a soft glow, a light
+  // pool on the road under it and a star glint. Bodies are instanced (2 draw calls for every coin + the flyers).
   const coinGroup = new THREE.Group(); scene.add(coinGroup);
-  const coinGeo = new THREE.CylinderGeometry(0.55, 0.55, 0.1, 32); coinGeo.rotateX(Math.PI / 2);
-  const coinRimGeo = new THREE.TorusGeometry(0.48, 0.07, 8, 28);
-  const coinMat = new THREE.MeshStandardMaterial({ color: 0xffd24a, metalness: 1, roughness: 0.16, emissive: new THREE.Color(0xc98600), emissiveIntensity: 0.9, envMapIntensity: 1.6 });
-  type CoinVis = { root: THREE.Group; mesh: THREE.Mesh; ring: THREE.Mesh; glow: THREE.Sprite; spot: CoinSpot | null; collecting: number };
+  const COIN_FLY = 8, COIN_INST = COIN_POOL + COIN_FLY;
+  const coinRimGeo = (() => {
+    const pts = [[0.39, -0.052], [0.415, -0.08], [0.515, -0.08], [0.552, -0.05], [0.558, 0], [0.552, 0.05], [0.515, 0.08], [0.415, 0.08], [0.39, 0.052]].map(([x, y]) => new THREE.Vector2(x, y));
+    const g = new THREE.LatheGeometry(pts, 40); g.rotateX(Math.PI / 2); return g;
+  })();
+  const coinFaceGeo = mergeGeometries([new THREE.CircleGeometry(0.405, 40).translate(0, 0, 0.053), new THREE.CircleGeometry(0.405, 40).rotateY(Math.PI).translate(0, 0, -0.053)]);
+  const coinTex = coinFaceTexture();
+  const coinRimMat = new THREE.MeshStandardMaterial({ color: 0xffd552, metalness: 1, roughness: 0.2, emissive: new THREE.Color(0xffa812), emissiveIntensity: 1.35, envMapIntensity: 1.9 });
+  const coinFaceMat = new THREE.MeshStandardMaterial({ color: 0xffffff, map: coinTex, bumpMap: coinTex, bumpScale: 3, metalness: 1, roughness: 0.32, emissive: new THREE.Color(0xffffff), emissiveMap: coinTex, emissiveIntensity: 0.6, envMapIntensity: 1.5 });
+  const coinRims = new THREE.InstancedMesh(coinRimGeo, coinRimMat, COIN_INST), coinFaces = new THREE.InstancedMesh(coinFaceGeo, coinFaceMat, COIN_INST);
+  const coinPools = new THREE.InstancedMesh(new THREE.PlaneGeometry(1.9, 1.9).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: glowTex, color: new THREE.Color(1.25, 0.82, 0.18), transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }), COIN_POOL);
+  // fake contact shadow under each coin (blob, one draw call), drawn before the additive light pool
+  const coinShadows = new THREE.InstancedMesh(new THREE.PlaneGeometry(1.1, 1.1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: shadowTex, transparent: true, opacity: 0.5, depthWrite: false, toneMapped: false }), COIN_POOL);
+  coinShadows.renderOrder = 1; coinPools.renderOrder = 2;
+  const ZERO_M = new THREE.Matrix4().makeScale(0, 0, 0);
+  for (const im of [coinRims, coinFaces, coinPools, coinShadows]) { im.frustumCulled = false; im.instanceMatrix.setUsage(THREE.DynamicDrawUsage); for (let i = 0; i < im.count; i++) im.setMatrixAt(i, ZERO_M); coinGroup.add(im); }
+  const starTex = starTexture();
+  type CoinVis = { root: THREE.Group; idx: number; glow: THREE.Sprite; glint: THREE.Sprite; spot: CoinSpot | null; mark?: boolean };
   const coinPool: CoinVis[] = [];
   for (let i = 0; i < COIN_POOL; i++) {
     const root = new THREE.Group(); root.visible = false;
-    const mesh = new THREE.Mesh(coinGeo, coinMat); root.add(mesh);
-    const ring = new THREE.Mesh(coinRimGeo, coinMat); root.add(ring);
-    const glow = new THREE.Sprite(additive(new THREE.Color(2.1, 1.5, 0.35), glowTex, 0.72)); glow.scale.set(1.7, 1.7, 1); root.add(glow);
-    coinGroup.add(root); coinPool.push({ root, mesh, ring, glow, spot: null, collecting: 0 });
+    const glow = new THREE.Sprite(additive(new THREE.Color(2.5, 1.75, 0.4), glowTex, 0.7)); glow.scale.set(1.8, 1.8, 1); root.add(glow);
+    const glint = new THREE.Sprite(additive(new THREE.Color(2.6, 2.3, 1.6), starTex, 0)); glint.position.set(0.32, 0.3, 0.12); root.add(glint);
+    coinGroup.add(root); coinPool.push({ root, idx: i, glow, glint, spot: null });
   }
-  const burstPool: { s: THREE.Sprite; life: number; vx: number; vy: number; vz: number }[] = [];
-  for (let i = 0; i < 16; i++) {
-    const s = new THREE.Sprite(additive(new THREE.Color(2.4, 1.85, 0.4), glowTex, 0)); s.visible = false; coinGroup.add(s); burstPool.push({ s, life: 0, vx: 0, vy: 0, vz: 0 });
+  // the BOOST coin (David, Nov 28 8:52 PM): one special coin in about 1 drive in 10: bigger, pulsing electric blue with a cycling rainbow rim
+  // and a lightning bolt. Procedural (no art, no fireworks): a disc, a hue-cycling rim, a bolt, a blue glow and (ground) a blue road light.
+  const boostCoin = new THREE.Group(); boostCoin.visible = false; coinGroup.add(boostCoin);
+  const bcDisc = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.5, 0.1, 40).rotateX(Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x1b6bff, metalness: 0.7, roughness: 0.22, emissive: new THREE.Color(0x1d7bff), emissiveIntensity: 1.5, envMapIntensity: 1.4 }));
+  const bcRim = new THREE.Mesh(new THREE.TorusGeometry(0.53, 0.07, 12, 48), new THREE.MeshBasicMaterial({ color: 0x66e6ff, toneMapped: false }));
+  const bcBolt = (() => { const sh = new THREE.Shape(); [[0.1, 0.46], [-0.24, -0.02], [-0.04, -0.02], [-0.14, -0.46], [0.26, 0.06], [0.05, 0.06], [0.22, 0.46]].forEach(([x, y], i) => (i ? sh.lineTo(x, y) : sh.moveTo(x, y))); sh.closePath();
+    const g = new THREE.ExtrudeGeometry(sh, { depth: 0.07, bevelEnabled: false }); g.translate(0, 0, -0.035); return new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: new THREE.Color(2.4, 2.3, 1.5), toneMapped: false })); })();
+  bcBolt.position.z = 0.07; const bcBolt2 = bcBolt.clone(); bcBolt2.position.z = -0.07; bcBolt2.scale.x = -1;
+  const bcGlow = new THREE.Sprite(additive(new THREE.Color(0.5, 1.2, 3.0), glowTex, 0.85)); bcGlow.scale.set(3.4, 3.4, 1);
+  boostCoin.add(bcDisc, bcRim, bcBolt, bcBolt2, bcGlow);
+  const bcPool = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 3.4).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: glowTex, color: new THREE.Color(0.3, 0.8, 2.2), transparent: true, opacity: 0.6, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false })); bcPool.visible = false; coinGroup.add(bcPool);
+  // collect FX: the coin flies into the ride (arc, spin-up, shrink), a gold flash + expanding ring where it was taken,
+  // and a shower of gold sparks (one Points draw call shared with the boost sparks)
+  const flyers: { on: boolean; k: number; from: THREE.Vector3; spin: number }[] = Array.from({ length: COIN_FLY }, () => ({ on: false, k: 0, from: new THREE.Vector3(), spin: 0 }));
+  const ringTex = ringTexture();
+  // kind 0 flash, 1 ring (shockwave), 2 small gold glint — no expanding 4-point star (reads as a firework)
+  const BURST_MAX = [0.3, 0.5, 0.28];
+  const burstPool: { s: THREE.Sprite; life: number; kind: number }[] = [];
+  for (let i = 0; i < 24; i++) {
+    const kind = i % 3;
+    const s = new THREE.Sprite(additive(kind === 1 ? new THREE.Color(3.0, 2.2, 0.7) : kind === 2 ? new THREE.Color(2.8, 2.2, 1.0) : new THREE.Color(3.0, 2.2, 0.5), kind === 1 ? ringTex : glowTex, 0)); s.visible = false; coinGroup.add(s); burstPool.push({ s, life: 0, kind });
   }
-  let coinPhase: CoinPhaseState | null = null; let coinSteer = 0; let coinSteerX = 0; let coinPaused = false; let coinReduced = false;
-  let onCoinCollect: ((cash: number, n: number) => void) | null = null; let onCoinEnd: (() => void) | null = null;
-  function hideCoins() { for (const c of coinPool) { c.root.visible = false; c.spot = null; } }
+  const SPARKS = 260; const sparkPos = new Float32Array(SPARKS * 3), sparkCol = new Float32Array(SPARKS * 3), sparkVel = new Float32Array(SPARKS * 3), sparkLife = new Float32Array(SPARKS), sparkMax = new Float32Array(SPARKS), sparkTint = new Float32Array(SPARKS * 3);
+  const sparkGeo = new THREE.BufferGeometry(); sparkGeo.setAttribute('position', new THREE.BufferAttribute(sparkPos, 3).setUsage(THREE.DynamicDrawUsage)); sparkGeo.setAttribute('color', new THREE.BufferAttribute(sparkCol, 3).setUsage(THREE.DynamicDrawUsage));
+  const sparks = new THREE.Points(sparkGeo, new THREE.PointsMaterial({ size: 0.22, map: glowTex, vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, sizeAttenuation: true }));
+  sparks.frustumCulled = false; scene.add(sparks); let sparkNext = 0; let sparkLive = 0;
+  function spark(x: number, y: number, z: number, vx: number, vy: number, vz: number, life: number, r: number, g: number, b: number) {
+    const i = sparkNext; sparkNext = (sparkNext + 1) % SPARKS;
+    sparkPos.set([x, y, z], i * 3); sparkVel.set([vx, vy, vz], i * 3); sparkTint.set([r, g, b], i * 3); sparkLife[i] = life; sparkMax[i] = life; sparkLive = 1.5;
+  }
+  let fxQ = lowTier ? 0.5 : 1; let fxQ0 = fxQ; // 1 full effects, 0.5 reduced (low-end tier or the frame rate can't hold even at 1x resolution)
+  let coinPunch = 0; let lastDist = 0;
+  // LOW-ALTITUDE FLIGHT (David, Nov 28 7:08 PM): aircraft hold a height above the ground under them (flyAgl, eased by the
+  // shared altitude hold in coins.ts), follow the terrain / fly over the neon gantries, and climb / skim with the controls
+  let aglSm = -1, climbC = 0, flyAgl: number = AIR_AGL.def, flyV = 0, floorSm = 0, aglNow: number = AIR_AGL.def, flyY: number = AIR_AGL.def, camAlt = -1, flyBase: number = AIR_AGL.def, gantryW = 30;
+  const lowAir = () => !!def.air && view !== 'garage' && worldOn && !groundWorld;
+  /** the floor (m) an aircraft holding `h` m AGL must clear at road-space (x, z): the terrain, or a gantry's beam unless it fits under */
+  const floorFor = (x: number, z: number, h: number) => {
+    const g = world.groundAt(x, z); if (h + dim.h <= world.GANTRY.under - 0.5) return g;
+    const k = world.gantryK(z, gantryW, 230); return k > 0 ? Math.max(g, k * (world.GANTRY.top + 0.9)) : g;
+  };
+  // rotor wash / jet wake: a small pool of soft dust puffs on the ground under a low aircraft (off on the Low tier)
+  const DUST = 28; const dust: { s: THREE.Sprite; on: boolean; life: number; age: number; vx: number; vz: number; g: number }[] = [];
+  let dustAcc = 0;
+  for (let i = 0; i < DUST; i++) { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: cloudTex, color: new THREE.Color(0.62, 0.55, 0.62), transparent: true, depthWrite: false, opacity: 0 })); sp.visible = false; scene.add(sp); dust.push({ s: sp, on: false, life: 1, age: 0, vx: 0, vz: 0, g: 0 }); }
+  function updateDust(dt: number) {
+    const live = lowAir() && !!vehicle && !lowTier && fxQ > 0.5 && !coinReduced && view !== 'menu' && dt > 0;
+    const heli = mode === 'heli', reach = heli ? 14 : 9; // rotor wash reaches ~45 ft; a jet / rocket wake ~30 ft
+    if (live && aglNow < reach && routeV > 1) {
+      const sx = root.position.x + (coinPhase ? coinSteerX : 0), k = 1 - aglNow / reach;
+      dustAcc += dt * (heli ? 34 : 20) * k;
+      while (dustAcc >= 1) { dustAcc -= 1; const d = dust.find((q) => !q.on); if (!d) { dustAcc = 0; break; }
+        const a = Math.random() * Math.PI * 2, r = heli ? Math.max(1.2, dim.w * 0.35) : Math.max(0.6, dim.w * 0.18), out = heli ? 5 + Math.random() * 6 : 1.5 + Math.random() * 2;
+        const z0 = heli ? Math.sin(a) * r : dim.len * (0.3 + Math.random() * 0.4); const x0 = sx + (heli ? Math.cos(a) * r : (Math.random() - 0.5) * dim.w * 0.4);
+        d.on = true; d.age = 0; d.life = 0.55 + Math.random() * 0.4; d.vx = Math.cos(a) * out; d.vz = routeV * 0.92 + (heli ? Math.sin(a) * out : 0); /* left on the ground: streams back at the real ground speed */
+        d.g = world.groundAt(x0, z0) + 0.4; d.s.position.set(x0, d.g, z0); d.s.visible = true; (d.s.material as THREE.SpriteMaterial).opacity = 0; d.s.userData.k = k * (heli ? 0.42 : 0.26); }
+    } else dustAcc = 0;
+    for (const d of dust) { if (!d.on) continue; d.age += dt; const u = d.age / d.life; if (u >= 1 || !live) { d.on = false; d.s.visible = false; continue; }
+      d.s.position.x += d.vx * dt; d.s.position.z += d.vz * dt; d.s.position.y = d.g + u * 1.2; const sc = (mode === 'heli' ? 2.2 : 1.4) + u * (mode === 'heli' ? 5 : 3);
+      d.s.scale.set(sc * 1.6, sc, 1); (d.s.material as THREE.SpriteMaterial).opacity = d.s.userData.k * Math.sin(Math.PI * u); }
+  }
+  let coinPhase: CoinPhaseState | null = null; let coinSteer = 0; let coinSteerX = 0; let coinPaused = false; let coinReduced = false; let steerVis = 0;
+  let onCoinCollect: ((cash: number, n: number) => void) | null = null; let onCoinEnd: ((passed: number, got: number) => void) | null = null; let coinRand: (() => number) | null = null;
+  const coinM = new THREE.Matrix4(), coinQ = new THREE.Quaternion(), coinS = new THREE.Vector3(), coinP = new THREE.Vector3(), coinE = new THREE.Euler();
+  function setCoinBody(i: number, p: THREE.Vector3, rotY: number, s: number) {
+    if (s <= 0) { coinRims.setMatrixAt(i, ZERO_M); coinFaces.setMatrixAt(i, ZERO_M); }
+    else { coinQ.setFromEuler(coinE.set(0, rotY, 0)); coinM.compose(p, coinQ, coinS.setScalar(s)); coinRims.setMatrixAt(i, coinM); coinFaces.setMatrixAt(i, coinM); }
+    coinRims.instanceMatrix.needsUpdate = true; coinFaces.instanceMatrix.needsUpdate = true;
+  }
+  function hideCoin(c: CoinVis) { if (c.spot?.boost) { boostCoin.visible = false; bcPool.visible = false; } c.root.visible = false; c.spot = null; setCoinBody(c.idx, coinP, 0, 0); coinPools.setMatrixAt(c.idx, ZERO_M); coinShadows.setMatrixAt(c.idx, ZERO_M); coinPools.instanceMatrix.needsUpdate = true; coinShadows.instanceMatrix.needsUpdate = true; }
+  function hideCoins() { boostCoin.visible = false; bcPool.visible = false; for (const c of coinPool) hideCoin(c); for (let i = 0; i < COIN_FLY; i++) { flyers[i].on = false; setCoinBody(COIN_POOL + i, coinP, 0, 0); } }
   function placeSpot(spot: CoinSpot, travel: number) {
-    let vis = coinPool.find((c) => c.spot && c.spot.id === spot.id);
-    if (!vis) vis = coinPool.find((c) => !c.spot && !c.root.visible && c.collecting <= 0) ?? coinPool.find((c) => !c.spot && c.collecting <= 0);
+    let vis: CoinVis | undefined, free: CoinVis | undefined, free2: CoinVis | undefined;
+    for (let i = 0; i < coinPool.length; i++) { const c = coinPool[i]; if (c.spot) { if (c.spot.id === spot.id) { vis = c; break; } } else if (!free && !c.root.visible) free = c; else if (!free2) free2 = c; }
+    if (!vis) vis = free ?? free2;
     if (!vis) return;
-    vis.spot = spot; vis.collecting = 0;
+    vis.spot = spot; vis.mark = true;
     const z = -(spot.travel - travel);
-    const [bx, by] = bendAt(z, { x: bendX, y: bendY });
-    const hover = 0.85 + (coinReduced ? 0 : 0.12 * Math.sin(t * 3.2 + spot.id));
-    let x = spot.x + bx;
-    // magnet pull: draw near coins toward the vehicle's lane
-    const dz = -z;
-    if (dz < 5.5 && dz > -1 && !coinReduced) {
-      const pull = Math.max(0, 1 - dz / 5.5);
-      x += (coinSteerX - x) * pull * 0.65;
+    // in the air the coin sits exactly on the ride's flight plane (its centre line, no bob); on the ground at a reachable height for this ride
+    const hover = groundWorld ? Math.min(0.85, Math.max(0.55, dim.h * 0.55)) + (coinReduced ? 0 : 0.08 * Math.sin(t * 3.2 + spot.id)) : dim.h * 0.5;
+    // low flight: the coin floats at its band above the floor under it (terrain / gantry), not at the ride's height
+    const cy = !groundWorld && spot.y != null && worldOn ? floorFor(spot.x, z, spot.y) + spot.y : groundWorld ? 0.2 : alt;
+    onPath(-z, spot.x, cy + hover); vis.root.position.set(pp.x, pp.y, pp.z); const by = pp.y - cy - hover;
+    const rotY = coinReduced ? 0.4 : t * 3.2 + spot.id;
+    // coins grow in from the horizon (coinDrawScale): at speed they start earlier and stay large enough to read ~1.2 s out
+    const s = coinDrawScale(-z, Math.max(0, simV), !groundWorld);
+    setCoinBody(vis.idx, vis.root.position, rotY, s);
+    vis.glow.scale.setScalar((coinReduced ? 1.3 : 1.55 + 0.2 * Math.sin(t * 5 + spot.id)) * s);
+    const gl = coinReduced ? 0 : Math.pow(Math.max(0, Math.sin(t * 2.1 + spot.id * 1.7)), 30); (vis.glint.material as THREE.SpriteMaterial).opacity = gl; vis.glint.scale.setScalar(0.25 + 0.75 * gl); vis.glint.visible = gl > 0.01;
+    if (groundWorld) { coinQ.setFromAxisAngle(UP_Y, -pathHeading(world.path.tab, pathD, -z)); coinM.compose(coinP.set(vis.root.position.x, 0.04 + by, vis.root.position.z), coinQ, coinS.set(s, 1, s)); coinShadows.setMatrixAt(vis.idx, coinM); coinM.compose(coinP.set(vis.root.position.x, 0.05 + by, vis.root.position.z), coinQ.identity(), coinS.set(s, 1, s)); coinPools.setMatrixAt(vis.idx, coinM); coinQ.identity(); } else { coinPools.setMatrixAt(vis.idx, ZERO_M); coinShadows.setMatrixAt(vis.idx, ZERO_M); }
+    coinPools.instanceMatrix.needsUpdate = true; coinShadows.instanceMatrix.needsUpdate = true;
+    vis.glow.visible = true; vis.root.visible = true;
+    if (spot.boost) { // the boost coin replaces this slot's gold body: bigger, pulsing, blue with a rainbow rim
+      setCoinBody(vis.idx, coinP, 0, 0); coinPools.setMatrixAt(vis.idx, ZERO_M); coinShadows.setMatrixAt(vis.idx, ZERO_M); vis.glow.visible = false; vis.glint.visible = false;
+      const pulse = coinReduced ? 1 : 1 + 0.12 * Math.sin(t * 6.5), k = s * 1.9 * pulse; boostCoin.visible = true; boostCoin.position.copy(vis.root.position); boostCoin.rotation.y = coinReduced ? 0.4 : Math.sin(t * 2.2) * 0.75; // swings toward the camera so the bolt always reads (a spinning disc goes edge-on) boostCoin.scale.setScalar(k);
+      (bcRim.material as THREE.MeshBasicMaterial).color.setHSL(coinReduced ? 0.56 : (t * 0.45) % 1, 1, 0.58); (bcDisc.material as THREE.MeshStandardMaterial).emissiveIntensity = coinReduced ? 1.5 : 1.2 + 0.7 * (0.5 + 0.5 * Math.sin(t * 6.5));
+      bcGlow.scale.setScalar(3.4 * (coinReduced ? 1 : 0.92 + 0.12 * Math.sin(t * 6.5 + 1)));
+      bcPool.visible = groundWorld; if (groundWorld) { bcPool.position.set(vis.root.position.x, 0.06 + by, vis.root.position.z); bcPool.scale.setScalar(s * 1.6); }
     }
-    vis.root.position.set(x, (groundWorld ? 0.2 : alt) + hover + by, z);
-    vis.root.rotation.y = coinReduced ? 0.4 : t * 3.2 + spot.id;
-    vis.root.scale.set(1, 1, 1);
-    vis.glow.scale.setScalar(coinReduced ? 1.3 : 1.55 + 0.2 * Math.sin(t * 5 + spot.id));
-    (vis.glow.material as THREE.SpriteMaterial).opacity = coinReduced ? 0.5 : 0.72;
-    vis.mesh.visible = true; vis.ring.visible = true; vis.glow.visible = true; vis.root.visible = true;
   }
   function burstAt(x: number, y: number, z: number) {
     if (coinReduced) return;
-    let used = 0;
+    const got = [false, false, false];
     for (const b of burstPool) {
-      if (b.life > 0) continue;
-      const ang = Math.random() * Math.PI * 2, spd = 1.5 + Math.random() * 2.5;
-      b.life = 0.45; b.vx = Math.cos(ang) * spd; b.vy = 2.5 + Math.random() * 2; b.vz = Math.sin(ang) * spd;
-      b.s.visible = true; b.s.position.set(x, y, z);
-      b.s.scale.setScalar(0.5); (b.s.material as THREE.SpriteMaterial).opacity = 1; if (++used >= 6) break;
+      if (b.life > 0 || got[b.kind]) continue;
+      got[b.kind] = true; b.life = BURST_MAX[b.kind]; b.s.visible = true; b.s.position.set(x, y, z);
+      b.s.scale.setScalar(b.kind === 1 ? 0.5 : b.kind === 2 ? 0.45 : 0.9); (b.s.material as THREE.SpriteMaterial).opacity = 1; (b.s.material as THREE.SpriteMaterial).rotation = 0;
+      if (got[0] && got[1] && got[2]) break;
+    }
+    // pooled sparks (none on the low tier): a tight gold glint and a flat ring of embers — not an upward firework fan
+    if (fxQ > 0.5) {
+      for (let i = 0; i < 8; i++) { const a = Math.random() * Math.PI * 2, u = Math.random(); spark(x, y, z, Math.cos(a) * (0.6 + u * 1.8), 0.4 + Math.random() * 1.4, Math.sin(a) * (0.6 + u * 1.8), 0.35 + Math.random() * 0.25, 3.0, 2.0 + Math.random() * 0.5, 0.4 + Math.random() * 0.4); }
+      for (let i = 0; i < 12; i++) { const a = (i / 12) * Math.PI * 2; spark(x, y, z, Math.cos(a) * 3.2, 0.2 + Math.random() * 0.5, Math.sin(a) * 3.2, 0.35 + Math.random() * 0.15, 3.0, 1.7, 0.3); }
     }
   }
+  function launchFlyer(from: THREE.Vector3, spin: number) {
+    if (coinReduced) return; const f = flyers.find((q) => !q.on); if (!f) return;
+    f.on = true; f.k = 0; f.from.copy(from); f.spin = spin;
+  }
+  // coin draw distance / size: coinDrawScale in placeSpot (appear 2.4 s out at speed, readable by 1.2 s)
   function syncCoinVisuals(travel: number) {
-    const live = new Set((coinPhase?.coins ?? []).map((c) => c.id));
-    for (const c of coinPool) { if (c.collecting > 0) continue; if (c.spot && !live.has(c.spot.id)) { c.root.visible = false; c.spot = null; } }
+    // allocation-free: placeSpot marks the slots it fills this frame, the rest are hidden
+    for (let i = 0; i < coinPool.length; i++) coinPool[i].mark = false;
     if (coinPhase) for (const spot of coinPhase.coins) placeSpot(spot, travel);
-  }
-  function updateCollecting(dt: number) {
-    for (const c of coinPool) {
-      if (c.collecting <= 0) continue;
-      c.collecting -= dt; const k = Math.max(0, c.collecting / 0.4);
-      c.root.position.y += dt * 7 * k;
-      c.root.rotation.y += dt * 14 * k;
-      c.root.scale.setScalar(k * 0.8 + 0.15);
-      (c.glow.material as THREE.SpriteMaterial).opacity = k * 0.72;
-      if (c.collecting <= 0) { c.root.visible = false; c.spot = null; c.root.scale.set(1, 1, 1); (c.glow.material as THREE.SpriteMaterial).opacity = 0.72; }
-    }
+    for (let i = 0; i < coinPool.length; i++) { const c = coinPool[i]; if (c.spot && !c.mark) hideCoin(c); }
   }
   function updateBursts(dt: number) {
     for (const b of burstPool) {
       if (b.life <= 0) { b.s.visible = false; continue; }
-      b.life -= dt; const k = Math.max(0, b.life / 0.45);
-      b.s.position.x += b.vx * dt; b.s.position.y += b.vy * dt; b.s.position.z += b.vz * dt;
-      b.vy -= 9.8 * dt;
-      b.s.scale.setScalar(0.5 + (1 - k) * 1.5); (b.s.material as THREE.SpriteMaterial).opacity = k;
+      b.life -= dt; const max = BURST_MAX[b.kind]; const k = Math.max(0, b.life / max);
+      b.s.position.z += lastDist; // taken coins stay where they were on the road
+      b.s.scale.setScalar(b.kind === 1 ? 0.5 + (1 - k) * 4.2 : b.kind === 2 ? 0.45 + k * 0.15 : 0.9 + (1 - k) * 1.8); (b.s.material as THREE.SpriteMaterial).opacity = (b.kind === 1 ? k * k : b.kind === 2 ? Math.min(1, k * 1.8) : k)
+        // fade out once the taken coin's spot slides behind the ride toward the camera (no screen-filling star), and
+        // a little softer under the bloom so the burst glows instead of washing the frame out
+        * Math.max(0, Math.min(1, 1 - (b.s.position.z - 1) / 3)) * (post && postWanted() ? 0.65 : 1);
       if (b.life <= 0) b.s.visible = false;
     }
+    // flyers: arc up and into the ride, spinning faster, shrinking as they are absorbed
+    const tx = root.position.x + (coinPhase ? coinSteerX : 0), ty = groundWorld ? Math.max(0.8, dim.h * 0.7) : alt + dim.h * 0.5, tz = 0;
+    flyers.forEach((f, i) => {
+      if (!f.on) return; f.k += dt / 0.42; f.from.z += lastDist;
+      if (f.k >= 1) { f.on = false; setCoinBody(COIN_POOL + i, coinP, 0, 0); const n = fxQ > 0.5 ? 10 : 0; for (let j = 0; j < n; j++) { const a = Math.random() * Math.PI * 2; spark(tx, ty, tz, Math.cos(a) * 2.2, 1 + Math.random() * 2, Math.sin(a) * 2.2, 0.35, 2.8, 2.2, 0.8); } return; }
+      const e = f.k * f.k; coinP.set(f.from.x + (tx - f.from.x) * e, f.from.y + (ty - f.from.y) * e + Math.sin(Math.PI * f.k) * 0.9, f.from.z + (tz - f.from.z) * e);
+      setCoinBody(COIN_POOL + i, coinP, f.spin + f.k * 22, (1 + 0.3 * Math.sin(Math.PI * f.k)) * (1 - 0.75 * f.k));
+    });
+    // sparks: ballistic with drag + gravity, carried back with the road, fading
+    if (sparkLive > 0) {
+      sparkLive -= dt; const drag = Math.exp(-dt * 1.8);
+      for (let i = 0; i < SPARKS; i++) {
+        const o = i * 3; if (sparkLife[i] <= 0) { if (sparkCol[o] !== 0) { sparkCol[o] = sparkCol[o + 1] = sparkCol[o + 2] = 0; } continue; }
+        sparkLife[i] -= dt; if (sparkPos[o + 2] > 2.5) sparkLife[i] = 0; /* gone just behind the ride, before they reach the camera */ const k = Math.max(0, sparkLife[i] / sparkMax[i]);
+        sparkVel[o] *= drag; sparkVel[o + 2] *= drag; sparkVel[o + 1] = sparkVel[o + 1] * drag - 9 * dt;
+        sparkPos[o] += sparkVel[o] * dt; sparkPos[o + 1] = Math.max((groundWorld ? 0.05 : -1e4), sparkPos[o + 1] + sparkVel[o + 1] * dt); sparkPos[o + 2] += sparkVel[o + 2] * dt + lastDist;
+        sparkCol[o] = sparkTint[o] * k; sparkCol[o + 1] = sparkTint[o + 1] * k; sparkCol[o + 2] = sparkTint[o + 2] * k;
+      }
+      sparkGeo.attributes.position.needsUpdate = true; sparkGeo.attributes.color.needsUpdate = true; sparks.visible = true;
+    } else sparks.visible = false;
+  }
+
+  /** (Nov 28) a finish pass on the CC0 ride models before paint: glass becomes cheap tinted reflective glass (no
+   * transmission: three.js would otherwise render the whole scene a second time every frame for it), lenses go clear,
+   * tyres matte rubber, chrome / machined rims / discs mirror-bright under the night HDRI, and every head / tail / indicator
+   * / nav lamp is lit (warm white heads matching the headlight beam pool, red tails, amber indicators, blinking strobes). */
+  let blinkers: { m: any; k: number; ph: number }[] = [];
+  function finishVehicle(obj: THREE.Object3D) {
+    const done = new Map<THREE.Material, THREE.Material>(); blinkers = [];
+    const fix = (m0: any): any => {
+      if (!m0 || m0.userData?.fin) return m0; const hit = done.get(m0); if (hit) return hit;
+      const nm: string = m0.name ?? ''; const c = m0.clone(); c.userData = { ...m0.userData, fin: true };
+      const lamp = !m0.emissive || /screen|display|instrument/i.test(nm) ? null : LAMP_NAV_RE.test(nm) ? 'nav' : /thruster_glow/.test(nm) ? 'glow' : LAMP_TAIL_RE.test(nm) ? 'tail' : /amber/i.test(nm) ? 'amber' : LAMP_HEAD_RE.test(nm) ? 'head' : null;
+      if (c.transmission) { c.transmission = 0; c.thickness = 0; c.transparent = true; c.depthWrite = false; c.opacity = Math.min(c.opacity ?? 1, 0.45); }
+      if (lamp) {
+        c.userData.lit = true; c.userData.lamp = lamp; c.toneMapped = false;
+        if (lamp === 'tail') { c.emissive.set(0xff1a2c); c.emissiveIntensity = Math.max(c.emissiveIntensity ?? 1, 2.6); }
+        else if (lamp === 'head') { c.emissive.set(0xfff1d6); c.emissiveIntensity = Math.max(c.emissiveIntensity ?? 1, 3); }
+        else if (lamp === 'amber') { c.emissive.set(0xff9a1a); c.emissiveIntensity = Math.max(c.emissiveIntensity ?? 1, 1.2); }
+        else { if (c.emissive.getHex() === 0) c.emissive.set(/red/i.test(nm) ? 0xff2020 : /green/i.test(nm) ? 0x20ff60 : 0xffffff); c.emissiveIntensity = Math.max(c.emissiveIntensity ?? 1, lamp === 'glow' ? 2.5 : 4);
+          if (/strobe|beacon/i.test(nm)) blinkers.push({ m: c, k: c.emissiveIntensity, ph: /beacon/i.test(nm) ? 0.5 : 0 }); }
+        if (c.transparent && c.opacity < 0.6) c.opacity = 0.85;
+      } else if (GLASS_RE.test(nm)) {
+        c.transparent = true; c.depthWrite = false; c.opacity = 0.5; c.color.set(0x0b121c); c.roughness = 0.03; c.metalness = 0; c.envMapIntensity = 1.8;
+        if ('clearcoat' in c) { c.clearcoat = 1; c.clearcoatRoughness = 0.02; }
+      } else if (/^lens/i.test(nm)) { c.transparent = true; c.depthWrite = false; c.opacity = 0.28; c.roughness = 0.02; c.envMapIntensity = 1.6; }
+      else if (/mirror_glass|^mirror$/i.test(nm)) { c.color.set(0xdfe6ef); c.metalness = 1; c.roughness = 0.03; c.envMapIntensity = 1.6; }
+      else if (TIRE_RE.test(nm)) { c.metalness = 0; c.roughness = Math.max(c.roughness ?? 0.9, 0.85); c.envMapIntensity = 0.35; }
+      else if (METAL_RE.test(nm)) { c.metalness = Math.max(c.metalness ?? 0, 0.92); c.roughness = Math.min(c.roughness ?? 0.3, 0.2); c.envMapIntensity = 1.5; }
+      else if (/trim_gloss|carbon|grille/i.test(nm)) { c.roughness = Math.min(c.roughness ?? 0.4, 0.22); c.envMapIntensity = 1.2; }
+      else if (!m0.transmission) { done.set(m0, m0); return m0; } // untouched: keep the shared material
+      done.set(m0, c); return c;
+    };
+    obj.traverse((n: any) => { if (!n.isMesh) return; n.material = Array.isArray(n.material) ? n.material.map(fix) : fix(n.material); });
+  }
+  /** head lamp glows (model space of the ride): one soft sprite per side over the lit head lamp meshes, wheeled rides only */
+  function headGlowSpots(b: THREE.Object3D): THREE.Vector3[] {
+    const sides: THREE.Box3[] = [new THREE.Box3(), new THREE.Box3()];
+    b.traverse((n: any) => { if (!n.isMesh) return; const mats = Array.isArray(n.material) ? n.material : [n.material]; if (!mats.some((m: any) => m?.userData?.lamp === 'head')) return;
+      const bb = rideBox(n, b); const cx = bb.getCenter(tmpV).x; sides[cx < 0 ? 0 : 1].union(bb); });
+    return sides.filter((x) => !x.isEmpty()).map((x) => { const c = x.getCenter(new THREE.Vector3()); c.z = x.max.z + 0.03; return c; });
   }
 
   function paintVehicle(obj: THREE.Object3D) {
@@ -483,9 +783,10 @@ export async function createRoadScene(o: RoadSceneOpts) {
       mats.forEach((m: any, i: number) => {
         if (def.paint.includes(m.name)) { const c = m.userData.cloned ? m : m.clone(); c.userData.cloned = true; c.color = paintColor.clone().lerp(GOLD_C, gp.body);
           c.emissive = GOLD_C.clone().multiplyScalar(0.05 * gp.glow + (gp.solid ? 0.12 : 0) + 0.1 * gp.body * gp.glow); if (gp.solid) c.metalness = 1;
-          if ('clearcoat' in c) { c.clearcoat = 1; c.clearcoatRoughness = 0.05; } c.metalness = Math.max(c.metalness, 0.55 + 0.4 * gp.body); c.roughness = Math.min(c.roughness, 0.35 - 0.15 * gp.body); if (Array.isArray(n.material)) n.material[i] = c; else n.material = c; }
+          if ('clearcoat' in c) { c.clearcoat = 1; c.clearcoatRoughness = 0.05; } c.metalness = Math.max(c.metalness, 0.55 + 0.4 * gp.body); c.roughness = Math.min(c.roughness, 0.35 - 0.15 * gp.body); c.envMapIntensity = 1.3; if (Array.isArray(n.material)) n.material[i] = c; else n.material = c; }
         else if (gp.body > 0 && def.goldOnly?.includes(m.name)) { const c = m.clone(); c.color = (m.color as THREE.Color).clone().lerp(GOLD_C, gp.body); c.metalness = Math.max(c.metalness, 0.4 + 0.5 * gp.body); c.roughness = Math.min(c.roughness, 0.4 - 0.15 * gp.body);
           if (c.emissive) c.emissive = GOLD_C.clone().multiplyScalar(0.05 * gp.glow + 0.1 * gp.body * gp.glow); if (Array.isArray(n.material)) n.material[i] = c; else n.material = c; }
+        else if (LIGHT_RE.test(m.name ?? '') && m.emissive && !m.userData.lit) { const c = m.clone(); c.userData.lit = true; if (c.emissive.getHex() === 0) c.emissive.set(/tail|brake|rear/i.test(m.name) ? 0xff2030 : 0xfff1d6); c.emissiveIntensity = Math.max(c.emissiveIntensity ?? 1, 2.2); c.toneMapped = false; if (Array.isArray(n.material)) n.material[i] = c; else n.material = c; }
         else if (gp.trim && GOLD_TRIM_RE.test(m.name)) { const c = m.clone(); c.color = new THREE.Color(0xffc23a); c.metalness = 1; c.roughness = 0.2; if (c.emissive) c.emissive = GOLD_C.clone().multiplyScalar(0.25 * gp.glow); if (Array.isArray(n.material)) n.material[i] = c; else n.material = c; }
       });
     });
@@ -511,7 +812,7 @@ export async function createRoadScene(o: RoadSceneOpts) {
   /** who sits in the rides that have no rider: a driver behind the wheel, a pilot under the canopy (part names in the glb) */
   const CREW: Partial<Record<RideId, { glass?: string[]; seatX?: number }>> = {
     suv: {}, sports: {}, limo: {}, muscle: {}, egt: {}, gwagon: {},
-    heli: { glass: ['glass_canopy', 'interior'], seatX: 0.22 }, propplane: { glass: ['glass_cockpit', 'cabin'], seatX: 0.2 }, jet: { glass: ['cockpit'] }, fighter: { glass: ['canopy', 'cockpit'] },
+    /* heli (CH-47 Chinook): enclosed cockpit with dark glass, no pilot body (no feet / legs to poke out) */ propplane: { glass: ['glass_cockpit', 'cabin'], seatX: 0.2 }, jet: { glass: ['cockpit'] }, fighter: { glass: ['canopy', 'cockpit'] },
   };
   const rideBox = (o: THREE.Object3D, space: THREE.Object3D) => { o.updateMatrixWorld(true); const bb = new THREE.Box3().setFromObject(o); const inv = space.matrixWorld.clone().invert(); return bb.applyMatrix4(inv); };
   /** pelvis position (ride space) for the driver / pilot, and the roof height the head has to clear */
@@ -793,19 +1094,57 @@ diffuseColor.rgb = mix(diffuseColor.rgb * vec3(1.12, 1.06, 1.0), (jacket * jk + 
     return Math.max(1.6, Math.min(3.6, 2 * (zmax - zmin) * r.scale.z * 0.92));
   }
 
+  // ---- shader / texture warm-up (perf audit: first appearances compiled shaders mid-frame, e.g. the first ride after a
+  // switch, the first boost coin or spark burst of a drive). compileAsync runs the program set-up synchronously, so the
+  // fog / layer / visibility state is flipped only around each call and restored at once.
+  async function warmUp(obj: THREE.Object3D, all: boolean) {
+    const R: any = renderer; if (typeof R.compileAsync !== 'function') return;
+    const hidden: THREE.Object3D[] = []; const mask = camera.layers.mask; const f0 = scene.fog; const jobs: Promise<unknown>[] = [];
+    try {
+      if (all) obj.traverse((n) => { if (!n.visible) { hidden.push(n); n.visible = true; } });
+      obj.traverse((n: any) => { if (!n.material) return; for (const m of Array.isArray(n.material) ? n.material : [n.material]) for (const k of ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'emissiveMap', 'aoMap', 'bumpMap', 'alphaMap']) { const tx = m?.[k]; if (tx?.isTexture && tx.image) { try { renderer.initTexture(tx); } catch { /* not decodable yet: uploads on first use */ } } } });
+      for (const lay of all ? [0, RIDE_LAYER] : [RIDE_LAYER]) for (const f of [fog, null]) { camera.layers.set(lay); scene.fog = f; jobs.push(R.compileAsync(obj, camera, obj === scene ? null : scene)); }
+    } catch (e) { console.warn('warm-up', e); }
+    finally { camera.layers.mask = mask; scene.fog = f0; for (const n of hidden) n.visible = false; }
+    await Promise.all(jobs).catch(() => {});
+  }
+  /** the whole-scene warm-up in small slices (load perf, Nov 30): one mesh per material / mesh kind, every layer and fog
+   *  state, yielding to the page every ~30 ms, so the shader compiles never land as one 1-2 s main-thread block */
+  async function warmUpSliced(obj: THREE.Object3D) {
+    const R: any = renderer; if (typeof R.compile !== 'function') return;
+    const reps = new Map<string, any>();
+    obj.traverse((n: any) => { if (!n.material) return; const ms = Array.isArray(n.material) ? n.material : [n.material]; const k = ms.map((m: any) => m?.uuid).join() + (n.isInstancedMesh ? 'i' : '') + (n.isSkinnedMesh ? 's' : '') + (n.isPoints ? 'p' : '') + (n.isLine ? 'l' : '') + (n.isSprite ? 'S' : ''); if (!reps.has(k)) reps.set(k, n); });
+    let t0 = performance.now();
+    for (const n of reps.values()) {
+      const mask = camera.layers.mask, f0 = scene.fog, vis = n.visible;
+      try {
+        for (const m of Array.isArray(n.material) ? n.material : [n.material]) for (const k of ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'emissiveMap', 'aoMap', 'bumpMap', 'alphaMap']) { const tx = m?.[k]; if (tx?.isTexture && tx.image) { try { renderer.initTexture(tx); } catch { /* uploads on first use */ } } }
+        n.visible = true;
+        for (const lay of [0, RIDE_LAYER]) for (const f of [fog, null]) { camera.layers.set(lay); scene.fog = f; R.compile(n, camera, scene); }
+      } catch (e) { /* a mesh that cannot compile yet compiles on first use */ }
+      finally { n.visible = vis; camera.layers.mask = mask; scene.fog = f0; }
+      if (performance.now() - t0 > 30) { await new Promise((r) => setTimeout(r, 0)); t0 = performance.now(); }
+    }
+  }
+  let warmedFx = false;
+  let rideBody: Body | null = null;
+  let shadowDirty = true; // a new ride / view redraws its shadow on the very next frame
+  let lastMerge: (MergeResult & { ride: string }) | null = null;
   async function setVehicle(m: RideId, look: { paint?: number; gold?: boolean; goldLevel?: number } = {}) {
     const token = ++vehicleToken; const d = VEHICLES[m] ?? VEHICLES.walk;
     if (look.paint != null) paintColor = new THREE.Color(look.paint); gold = !!look.gold; goldLevel = look.goldLevel ?? (gold ? 3 : 0);
     { // the character's outfit follows the gold level on foot and on every rider (boards, bikes, scooters) alike
       const op = goldPlan(goldLevel, true); rimGoldU.value = op.glow; outfitU.goldBody.value = op.body; outfitU.goldShoe.value = op.trim ? 1 : 0; outfitU.goldGlow.value = op.glow; }
+    if (m !== 'walk' && !d.file.startsWith('proc:')) loadModel(d.file).catch(() => {}); // in parallel with the character, not after it
     const runner = m === 'walk' ? await buildRunner().catch((e) => { console.warn('runner', e); return null; }) : null; if (token !== vehicleToken) return;
     // riders on boards / bikes / scooters are the same detailed character (seated: UAL Driving_Loop, standing: Idle_Loop)
     const riderBody = (d.rider || CREW[m]) && m !== 'walk' ? await buildRunner().catch((e) => { console.warn('rider', e); return null; }) : null; if (token !== vehicleToken) return;
-    const g = runner ? { scene: runner } : await loadModel(d.file); if (token !== vehicleToken) return;
+    const g = runner ? { scene: runner } : d.file === 'proc:chinook' ? { scene: buildChinook() } : await loadModel(d.file); if (token !== vehicleToken) return;
     const w = d.rider && !runner && !riderBody ? await loadModel(VEHICLES.walk.file) : null; if (token !== vehicleToken) return;
-    def = d; mode = m;
+    def = d; mode = m; rideBody = HANDLING[m] ? createBody(HANDLING[m]!) : AIR_HANDLING[m] ? createBody(AIR_HANDLING[m]!) : null;
     const group = new THREE.Group(); const tiltG = new THREE.Group(); group.add(tiltG);
     const b = runner ?? (SkeletonUtils.clone(g.scene) as THREE.Object3D); tiltG.add(b);
+    if (!runner) { const ks: THREE.Object3D[] = []; b.traverse((n) => { if (/^kickstand/i.test(n.name) && !/^kickstand/i.test(n.parent?.name ?? '')) ks.push(n); }); for (const n of ks) n.removeFromParent(); } // David: no kickstand on the bikes (every view; counts toward neither bbox nor shadows)
     if (def.stretch) { // limo: stretch the body, push the axles apart
       b.traverse((n: any) => { if (n.isMesh && !/wheel|caliper|brake|tire|rim/i.test(n.name) && !/wheel_/i.test(n.parent?.name || '')) { n.scale.z *= def.stretch!; n.position.z *= def.stretch!; } });
       ['wheel_FL', 'wheel_FR', 'caliper_FL', 'caliper_FR', 'steer_FL', 'steer_FR', 'wheel_RL', 'wheel_RR', 'caliper_RL', 'caliper_RR'].forEach((nm) => { const x = b.getObjectByName(nm); if (x) x.position.z *= def.stretch!; });
@@ -816,19 +1155,20 @@ diffuseColor.rgb = mix(diffuseColor.rgb * vec3(1.12, 1.06, 1.0), (jacket * jk + 
       b.position.x -= c.x; b.position.z -= c.z; b.position.y -= bb.min.y; const sz = bb.getSize(new THREE.Vector3());
       dim = { w: m === 'walk' ? 0.62 : Math.max(sz.x, 0.3), h: def.rider && m !== 'walk' ? Math.max(sz.y, 1.75) : sz.y, len: Math.max(sz.z, 0.3) }; }
     gp = goldPlan(goldLevel, m === 'walk' || (!d.air && d.wheelR != null && hasTrim(b))); if (m === 'walk') { rimGoldU.value = gp.glow; outfitU.goldBody.value = gp.body; outfitU.goldShoe.value = gp.trim ? 1 : 0; outfitU.goldGlow.value = gp.glow; }
-    paintVehicle(b);
+    finishVehicle(b); paintVehicle(b);
     if (CREW[m]) b.traverse((n: any) => { // tinted (cars too, so the SUV / limo driver shows): see-through canopy / cockpit glass so the pilot shows
       if (!n.isMesh || !/canopy|glass/i.test(n.name + ' ' + (n.parent?.name || ''))) return;
       const tint = (m0: THREE.Material) => { const c = m0.clone() as THREE.MeshStandardMaterial; c.transparent = true; c.opacity = 0.32; c.depthWrite = false; if (c.color) c.color.lerp(new THREE.Color(0x9ab8ff), 0.5); c.metalness = Math.min(c.metalness ?? 0, 0.3); return c; };
       n.material = Array.isArray(n.material) ? n.material.map(tint) : tint(n.material); });
     spinners = (def.spin ?? []).map((s) => ({ o: b.getObjectByName(s.name)!, axis: s.axis, rate: s.rate, wheel: /wheel|crank/.test(s.name) })).filter((s) => s.o);
+    crankArm = m === 'bike' || m === 'roadbike' ? b.getObjectByName('cranks') ?? null : null; if (crankArm) { crankArm.userData.rx0 = crankArm.rotation.x; spinners = spinners.filter((s) => s.o !== crankArm); } // bikes: the crank arms turn with the legs (crank), not the wheels
     steerNodes = ['steer_FL', 'steer_FR', 'fork', 'handlebar', 'steering'].map((n) => b.getObjectByName(n)).filter(Boolean) as THREE.Object3D[];
     steeringWheel = b.getObjectByName('steering_wheel') ?? null;
     pedals = ['pedal_L', 'pedal_R'].map((n) => b.getObjectByName(n)).filter(Boolean) as THREE.Object3D[]; cranks = b.getObjectByName('cranks') ?? null;
     hidden = []; if (def.hide) b.traverse((n) => { if (def.hide!.test(n.name)) hidden.push(n); });
     for (const n of steerNodes) n.userData.q0 = n.quaternion.clone(); if (steeringWheel) steeringWheel.userData.q0 = steeringWheel.quaternion.clone();
     for (const p of pedals) p.userData.q0 = p.quaternion.clone();
-    mixer = null; rider = null; rig = null; qRun = null; boardFeet = null; riderKind = def.rider ?? null; for (const k in bones) delete bones[k];
+    carClipL = null; mixer = null; rider = null; rig = null; qRun = null; boardFeet = null; riderKind = def.rider ?? null; for (const k in bones) delete bones[k];
     if (runner) {
       const clips = runner.animations; const find = (n: string) => THREE.AnimationClip.findByName(clips, n);
       const idleC = find('Idle_Loop') ?? clips[0], runC = find('Jog_Fwd_Loop') ?? clips[0], sprC = find('Sprint_Loop');
@@ -862,6 +1202,13 @@ diffuseColor.rgb = mix(diffuseColor.rgb * vec3(1.12, 1.06, 1.0), (jacket * jk + 
         rig.fitLean((globalThis as any).__rigLeanMax ?? (crew ? 0.35 : m === 'sportbike' ? 0.95 : m === 'moped' ? 0.4 : m === 'roadbike' ? 1.2 : 0.6), (globalThis as any).__rigReach ?? (def.rider === 'sit' ? 0.5 : 0)); // relaxed cruising caps: torso more upright, head level (rig.ts applyLean); David, Nov 26 12:45 AM
         if (boardFeet) { for (let it = 0; it < 3; it++) { rig.solve(0, false); if (!fixSoles()) break; } soleCal = 6; }
       } catch (e) { console.warn('rig', e); rig = null; }
+      carClipL = null; // enclosed car (no glass part): clip the legs / shoes below the car's floor, whatever the seat height
+      if (crew) { try { // every enclosed ride with a driver / pilot (cars, limo, heli, planes, jets)
+        let floorY = Infinity; b.updateMatrixWorld(true); tiltG.updateMatrixWorld(true);
+        b.traverse((n: any) => { if (!n.isMesh || /wheel|tire|tyre|rim|brake|caliper|steering|seat|interior|glass|window|canopy|cockpit|skid|gear|strut|rotor|blade|prop|ski|pylon|antenna/i.test(n.name + ' ' + (n.parent?.name || ''))) return; const bb = rideBox(n, tiltG); if (bb.max.y - bb.min.y > 0.06 && bb.getSize(new THREE.Vector3()).x > 0.5) floorY = Math.min(floorY, bb.min.y); });
+        if (Number.isFinite(floorY)) { const clipY = floorY + 0.08; carClipL = new THREE.Plane(new THREE.Vector3(0, 1, 0), -clipY);
+          r.traverse((n: any) => { if (!n.isMesh) return; const ms = (Array.isArray(n.material) ? n.material : [n.material]).map((m: THREE.Material) => { const c = m.clone(); c.clippingPlanes = [carClipW]; return c; }); n.material = Array.isArray(n.material) ? ms : ms[0]; }); }
+      } catch (e) { console.warn('car clip', e); } }
     } else if (def.rider && w) {
       const r = m === 'walk' ? b : (SkeletonUtils.clone(w.scene) as THREE.Object3D);
       if (r !== b) { const s = SEAT[m] ?? { y: 0.15, z: 0 }; r.position.set(0, s.y, s.z); if (s.yaw) r.rotation.y = s.yaw; tiltG.add(r); }
@@ -873,29 +1220,49 @@ diffuseColor.rgb = mix(diffuseColor.rgb * vec3(1.12, 1.06, 1.0), (jacket * jk + 
       if (m === 'walk') measureRun(r);
     }
     body = b; tilt = tiltG;
+    try { tiltG.updateMatrixWorld(true); const bx = rideBox(b, tiltG); modelBox = Number.isFinite(bx.min.x) ? bx : null; } catch { modelBox = null; }
     group.rotation.y = Math.PI; // face away from the camera
     // light glows / engine flames / contrails
     glows.length = 0; flames.length = 0; trails.length = 0;
     const isCar = !def.rider && !def.air;
     const rocketish = m === 'rocket' || m === 'spaceplane';
     for (const p of def.tail ?? []) {
-      const s = new THREE.Sprite(additive(rocketish || m === 'jet' ? new THREE.Color(2.6, 1.6, 0.6) : new THREE.Color(2.8, 0.12, 0.25)));
-      s.position.set(p[0], p[1], p[2]); if (m === 'rocket') { s.position.set(0, -0.15, 0); group.add(s); } else b.add(s);
-      s.scale.set(isCar ? 0.55 : rocketish ? (m === 'rocket' ? 6 : 1.1) : 0.4, isCar ? 0.3 : rocketish ? (m === 'rocket' ? 6 : 1.1) : 0.3, 1); glows.push(s);
-      const f = new THREE.Sprite(additive(new THREE.Color(0.6, 1.4, 3.2), glowTex, 0));
+      // low chase camera looks almost down the rocket's tail: keep the exhaust dim and compact so it does not bloom over the body
+      const s = new THREE.Sprite(additive(m === 'rocket' ? new THREE.Color(1.05, 0.7, 0.35) : rocketish || m === 'jet' ? new THREE.Color(2.6, 1.6, 0.6) : new THREE.Color(2.8, 0.12, 0.25)));
+      s.position.set(p[0], p[1], p[2]); if (m === 'rocket') { s.position.set(0, dim.h * 0.5, -dim.len * 0.5 - 0.5); group.add(s); } else b.add(s);
+      s.scale.set(isCar ? 0.55 : m === 'rocket' ? 0.95 : rocketish ? 1.1 : 0.4, isCar ? 0.3 : m === 'rocket' ? 1.15 : rocketish ? 1.1 : 0.3, 1); glows.push(s);
+      const f = new THREE.Sprite(additive(m === 'rocket' ? new THREE.Color(0.55, 0.85, 1.25) : new THREE.Color(0.6, 1.4, 3.2), glowTex, 0));
       f.position.set(p[0], p[1] - 0.2 * (isCar ? 1 : 0), p[2] - 0.35); f.scale.set(0.5, 0.5, 1);
-      if (m === 'rocket') { f.position.set(0, -2.5, 0); f.scale.set(4, 9, 1); group.add(f); } else if (m === 'spaceplane') { f.position.set(p[0], p[1], p[2] - 1.2); f.scale.set(2, 3, 1); b.add(f); } else b.add(f);
+      if (m === 'rocket') { f.position.set(0, dim.h * 0.5, -dim.len * 0.5 - 1.5); f.scale.set(1.15, 1.35, 1); group.add(f); } else if (m === 'spaceplane') { f.position.set(p[0], p[1], p[2] - 1.2); f.scale.set(2, 3, 1); b.add(f); } else b.add(f);
       flames.push(f);
     }
-    for (const p of def.contrail ?? (m === 'rocket' ? [[0, -0.5, 0] as V3] : [])) {
-      const tr = new THREE.Mesh(trailGeo, new THREE.MeshBasicMaterial({ map: streakTex, color: m === 'rocket' ? new THREE.Color(1.6, 1.3, 1.2) : new THREE.Color(1.3, 1.25, 1.5), transparent: true, opacity: 0.32, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, side: THREE.DoubleSide }));
-      if (m === 'rocket') { tr.position.set(0, -1, 0); tr.scale.set(3, 70, 1); group.add(tr); } else { tr.position.set(p[0], p[1], p[2]); tr.rotation.x = -Math.PI / 2; tr.scale.set(0.9, 28, 1); b.add(tr); }
+    if (def.wheelR && !def.air && m !== 'walk') for (const p of headGlowSpots(b)) { // lit head lamps glow (seen in the garage / menu orbit)
+      const s = new THREE.Sprite(additive(new THREE.Color(2.2, 2.0, 1.7), glowTex, 0.85)); s.position.copy(p); s.scale.set(isCar ? 0.6 : 0.4, isCar ? 0.36 : 0.4, 1); b.add(s); glows.push(s); }
+    for (const p of def.contrail ?? (m === 'rocket' ? [[0, 0, 0] as V3] : [])) {
+      const tr = new THREE.Mesh(trailGeo, new THREE.MeshBasicMaterial({ map: streakTex, color: m === 'rocket' ? new THREE.Color(0.85, 0.75, 0.7) : new THREE.Color(1.3, 1.25, 1.5), transparent: true, opacity: m === 'rocket' ? 0.16 : 0.32, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, side: THREE.DoubleSide }));
+      // +X rotation: trail extends along model -Z, behind the engines. The previous -X rotation streamed the ribbons out the nose (David, Nov 29).
+      // Rocket: attach at the tail (the old z-20 offset only made sense when the ribbon grew forward toward the body).
+      if (m === 'rocket') { tr.position.set(0, dim.h * 0.5, -dim.len * 0.5); tr.rotation.x = Math.PI / 2; tr.scale.set(0.7, 28, 1); group.add(tr); } else { tr.position.set(p[0], p[1], p[2]); tr.rotation.x = Math.PI / 2; tr.scale.set(0.9, 28, 1); b.add(tr); }
       trails.push(tr);
     }
-    if (vehicle) root.remove(vehicle);
+    // fewer draw calls (3D upgrade perf): bake the parts that never move on their own into one mesh per material
+    if (m !== 'walk' && !(globalThis as any).__roadNoMerge) { try { const mr = mergeStatic(b, [...spinners.map((s) => s.o), crankArm, ...steerNodes, steeringWheel, ...pedals, cranks, ...hidden, rider, ...glows, ...flames, ...trails], new Set(blinkers.map((x) => x.m)));
+      lastMerge = { ride: m, ...mr }; } catch (e) { console.warn('ride merge', e); } }
+    rotorDiscs.length = 0; rotorRate = 0; rotorRpm = 1;
+    if (def.air && !worldLite) for (const s of spinners) { /* Low: no blur discs (one transparent fill per rotor) */ if (s.wheel || !/rotor|propeller/i.test(s.o.name)) continue; const d = rotorDisc(s.o, s.axis); if (d) { rotorDiscs.push(d); rotorRate = Math.max(rotorRate, Math.abs(s.rate)); } }
     group.add(goldG); group.traverse((n) => n.layers.set(RIDE_LAYER)); goldLight.layers.enableAll();
-    vehicle = group; root.add(group);
-    frameCamera(); frame(0);
+    if (tcfg.shadow > 0) group.traverse((n: any) => { if (n.isMesh && !n.isSprite) { const ms = Array.isArray(n.material) ? n.material : [n.material]; n.castShadow = ms.every((m: any) => m && !m.transparent && m.blending !== THREE.AdditiveBlending); } });
+    // warm-up (perf audit): the new ride's shaders compile (in parallel where the GPU driver allows) and its textures upload
+    // BEFORE it is shown, in every fog / light state it will be drawn in, so a first appearance or the first drive after a
+    // switch never compiles mid-frame; the old ride stays on screen meanwhile
+    await warmUp(group, false); if (token !== vehicleToken) return;
+    if (vehicle) root.remove(vehicle);
+    if (shadowOn) setShadowExtent(dim.len);
+    vehicle = group; root.add(group); shadowDirty = true;
+    frameCamera(true); frame(0);
+    // once, after the first ride is up: every effect that only appears mid-drive (coins, the boost coin, bursts, flyers,
+    // sparks, nitro, warp lines, glows) gets its shaders compiled now, on the menu / first question, not on first use
+    if (!warmedFx) { warmedFx = true; setTimeout(() => { void warmUpSliced(scene); }, 400); }
   }
 
   // ---- camera framing per view
@@ -911,26 +1278,57 @@ diffuseColor.rgb = mix(diffuseColor.rgb * vec3(1.12, 1.06, 1.0), (jacket * jk + 
   // alt / v: the real 3D world below (world.ts) — flight height in metres and how fast it streams past (m/s); the
   // spaceplane and rocket are above it all: there the shader's whole Earth (limb, cloud deck, city lights) takes over
   const FLY: Partial<Record<RideId, { s: number; hgt: number; cloud: number; space: number; e: number; wf: number; hzMin?: number; alt?: number; v?: number }>> = {
-    heli: { s: 0.62, hgt: 3, cloud: 0.12, space: 0, e: 0.2, wf: 0.92, alt: AIR_STREAM.heli!.alt, v: AIR_STREAM.heli!.v },
-    propplane: { s: 0.46, hgt: 10, cloud: 0.3, space: 0, e: 0.22, wf: 0.8, alt: AIR_STREAM.propplane!.alt, v: AIR_STREAM.propplane!.v },
-    jet: { s: 0.24, hgt: 60, cloud: 0.45, space: 0, e: 0.24, wf: 0.74, alt: AIR_STREAM.jet!.alt, v: AIR_STREAM.jet!.v },
-    fighter: { s: 0.2, hgt: 75, cloud: 0.45, space: 0, e: 0.24, wf: 0.68, alt: AIR_STREAM.fighter!.alt, v: AIR_STREAM.fighter!.v },
-    spaceplane: { s: 0.09, hgt: 450, cloud: 0.1, space: 0.6, e: 0.24, wf: 0.56, hzMin: 0.5 },
-    rocket: { s: 0.03, hgt: 3000, cloud: 0, space: 1, e: 0.08, wf: 0.3, hzMin: 0.66 },
+    heli: { s: 0.62, hgt: 3, cloud: 0.12, space: 0, e: 0.13, wf: 0.92, alt: AIR_STREAM.heli!.alt, v: AIR_STREAM.heli!.v },
+    propplane: { s: 0.46, hgt: 10, cloud: 0.3, space: 0, e: 0.14, wf: 0.8, alt: AIR_STREAM.propplane!.alt, v: AIR_STREAM.propplane!.v },
+    jet: { s: 0.62, hgt: 3, cloud: 0.12, space: 0, e: 0.13, wf: 0.74, alt: AIR_STREAM.jet!.alt, v: AIR_STREAM.jet!.v }, // heli height + pace (David, Nov 28 1:41 PM)
+    fighter: { s: 0.2, hgt: 75, cloud: 0.45, space: 0, e: 0.15, wf: 0.68, alt: AIR_STREAM.fighter!.alt, v: AIR_STREAM.fighter!.v },
+    spaceplane: { s: 0.62, hgt: 3, cloud: 0.12, space: 0, e: 0.13, wf: 0.8, alt: AIR_STREAM.spaceplane!.alt, v: AIR_STREAM.spaceplane!.v },
+    rocket: { s: 0.62, hgt: 3, cloud: 0.12, space: 0, e: 0.13, wf: 0.7, alt: AIR_STREAM.rocket!.alt, v: AIR_STREAM.rocket!.v },
   };
   const FLY_ALT = 80; // m: where aircraft sit in the 3D scene (road-level objects are hidden while flying)
   let bandT = 0.3, bandB = 0.84;
   const flyT = { k: 0, hz: PLATE_HORIZON, sc: 1, hgt: 3, cloud: 0, space: 0 }; const flyC = { ...flyT }; let scroll = 0;
   let worldOn = false; const fog = new THREE.Fog(new THREE.Color().setRGB(0.4, 0.19, 0.5, THREE.SRGBColorSpace), 100, 2000);
   const camBaseP = new THREE.Vector3(), camBaseR = new THREE.Euler(0, 0, 0, 'YXZ'); let groundWorld = false;
-  function frameCamera() { frameCamera0(); camBaseP.copy(camera.position); camBaseR.copy(camera.rotation); }
+  // idle / menu / garage / question framing: centre the ride's projected silhouette (its bounding box on screen, tail and rotors included)
+  // on the screen, not its model origin: a heli with a long tail, a stretch limo, a rocket all sit in the middle of the phone
+  let modelBox: THREE.Box3 | null = null; const cbV = new THREE.Vector3();
+  function centerRide() {
+    root.position.x = 0; if (!vehicle || !modelBox || view === 'chase') return;
+    for (let it = 0; it < 3; it++) {
+      vehicle.rotation.y = Math.PI + carYaw; vehicle.position.set(0, 0, 0); root.updateMatrixWorld(true); camera.updateMatrixWorld(true);
+      let lo = 9, hi = -9, depth = 0;
+      for (let i = 0; i < 8; i++) { cbV.set(i & 1 ? modelBox.max.x : modelBox.min.x, i & 2 ? modelBox.max.y : modelBox.min.y, i & 4 ? modelBox.max.z : modelBox.min.z); vehicle.localToWorld(cbV); depth += camera.position.distanceTo(cbV) / 8; cbV.project(camera); lo = Math.min(lo, cbV.x); hi = Math.max(hi, cbV.x); }
+      const ndc = (lo + hi) / 2; if (Math.abs(ndc) < 0.004) break;
+      root.position.x -= ndc * Math.tan((camera.fov * Math.PI) / 360) * camera.aspect * depth;
+    }
+  }
+  // Smooth hand-offs (question <-> chase, menu <-> question, garage): the framing the layout asks for is a TARGET; the base camera, the
+  // ride's yaw and its centring offset ease to it over ~0.65 s (smoothstep, driven by dt: frame-rate independent, no allocations per frame)
+  const CAM_EASE_S = 0.65; let camEaseT = 1, camInit = false, rootXT = 0, carYawV = Number.NaN;
+  const camFromP = new THREE.Vector3(), camToP = new THREE.Vector3(), camFromR = new THREE.Euler(0, 0, 0, 'YXZ'), camToR = new THREE.Euler(0, 0, 0, 'YXZ');
+  function frameCamera(hard = false) {
+    const rx = root.position.x; frameCamera0(); centerRide(); rootXT = root.position.x;
+    if (hard || !camInit) { camInit = true; camEaseT = 1; camBaseP.copy(camera.position); camBaseR.copy(camera.rotation); carYawV = carYaw; return; }
+    camFromP.copy(camBaseP); camFromR.copy(camBaseR); camToP.copy(camera.position); camToR.copy(camera.rotation); camEaseT = 0;
+    camera.position.copy(camBaseP); camera.rotation.copy(camBaseR); root.position.x = rx;
+  }
+  const easeCamera = (dt: number) => {
+    if (dt <= 0) { if (camEaseT >= 1) { root.position.x = rootXT; carYawV = carYaw; } return; }
+    const kx = 1 - Math.exp(-dt * 6); root.position.x += (rootXT - root.position.x) * kx;
+    if (Number.isNaN(carYawV)) carYawV = carYaw; { let d = carYaw - carYawV; d = ((d + Math.PI) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI) - Math.PI; carYawV += d * (1 - Math.exp(-dt * 5)); }
+    if (camEaseT < 1) { camEaseT = Math.min(1, camEaseT + dt / CAM_EASE_S); const k = camEaseT * camEaseT * (3 - 2 * camEaseT); camBaseP.lerpVectors(camFromP, camToP, k); camBaseR.set(camFromR.x + (camToR.x - camFromR.x) * k, camFromR.y + (camToR.y - camFromR.y) * k, camFromR.z + (camToR.z - camFromR.z) * k, 'YXZ'); }
+  };
   function frameCamera0() {
     if (worldOn || camera.near !== 0.1) { worldOn = false; camera.near = 0.1; camera.far = 1500; camera.updateProjectionMatrix(); }
     groundWorld = false;
     const aspect = camera.aspect, fovV = (camera.fov * Math.PI) / 180, th = Math.tan(fovV / 2), thH = th * aspect;
     if (view === 'garage') {
       const hy = 0.24, pitch = Math.atan((0.5 - hy) * 2 * th);
-      const size = Math.max(dim.w / (2 * thH * (def.air ? 0.8 : 0.4)), dim.h / (2 * th * (def.air ? 0.22 : 0.2)), dim.len * (def.air ? 0.5 : 0.6));
+      const stance0 = def.rider && !CREW[mode] ? SEAT[mode]?.yaw ?? 0 : 0; const turn0 = (globalThis as any).__garageYaw?.[mode] ?? GARAGE_TURN[mode] ?? 0; const yaw0 = (stance0 ? -0.35 - stance0 : -0.6) + turn0 - Math.PI;
+      // the width the ride really covers on screen once turned (a long thin rocket / limo is wider than its box): never wider than ~90% of the screen
+      const turnedW = dim.w * Math.abs(Math.cos(yaw0)) + dim.len * Math.abs(Math.sin(yaw0));
+      const size = Math.max(dim.w / (2 * thH * (def.air ? 0.8 : 0.4)), dim.h / (2 * th * (def.air ? 0.22 : 0.2)), dim.len * (def.air ? 0.5 : 0.6), turnedW / (2 * thH * 0.9 * 0.95));
       const dd = size * 0.95, contact = def.air ? 0.36 : 0.4;
       // facing the viewer (David 9:41 PM): a front three-quarter view of the ride; board riders stand sideways on the deck,
       // so the deck turns until the rider's chest faces the camera
@@ -946,15 +1344,19 @@ diffuseColor.rgb = mix(diffuseColor.rgb * vec3(1.12, 1.06, 1.0), (jacket * jk + 
     const side = Math.abs(Math.sin(carYaw));
     const fc = def.air ? FLY[mode] : undefined;
     if (fc) {
-      const hf = Math.min(0.34, (b0 - t0) * 0.78), e = fc.e;
+      // idle / start screens (menu, finale): the aircraft sits in the upper part of the clear band, smaller, so it stays clear above the bottom
+      // HUD (zone label, RESUME / PLAY) and the side cards, the way cars stand clear above it. Low flight only matters during the drive.
+      const idleAir = view === 'menu' || view === 'finale';
+      const hf = idleAir ? Math.min(0.27, (b0 - t0) * 0.6) : Math.min(0.34, (b0 - t0) * 0.78), e = fc.e; const cyA = idleAir ? t0 + (b0 - t0) * 0.42 : cy;
       const wProj = dim.w * (1 - side) + dim.len * side;
-      const hProj = mode === 'rocket' ? dim.h : dim.h * Math.cos(e) + dim.len * Math.sin(e) * (1 - side);
-      const wf = view === 'question' ? fc.wf * 0.8 : fc.wf;
-      const D = Math.max(wProj / (2 * thH * wf), hProj / (2 * th * hf), 2);
-      const pitch = e - Math.atan((cy - 0.5) * 2 * th);
-      alt = fc.alt ?? FLY_ALT; root.position.set(0, alt, 0); worldOn = !!fc.alt;
-      camera.near = 0.5; camera.far = worldOn ? alt * 40 + 8000 : 1500; camera.updateProjectionMatrix();
-      if (worldOn) { fog.near = alt * 1.6; fog.far = alt * 16 + 1400; }
+      const hProj = dim.h * Math.cos(e) + dim.len * Math.sin(e) * (1 - side);
+      const wf = view === 'question' ? fc.wf * 0.8 : idleAir ? fc.wf * 0.82 : fc.wf;
+      const D = Math.max(wProj / (2 * thH * wf), hProj / (2 * th * hf), 2, mode === 'rocket' ? dim.len * 1.6 : 0); // a long thin missile: stand well back so it reads as a small arrow, not a wall
+      const pitch = e - Math.atan((cyA - 0.5) * 2 * th);
+      alt = fc.alt ?? FLY_ALT; flyBase = alt; root.position.set(0, alt, 0); worldOn = !!fc.alt;
+      // low flight: a ground-like view distance (the camera rides ~10-20 m up, not 560 m)
+      camera.near = 0.3; camera.far = worldOn ? 12000 : 1500; camera.updateProjectionMatrix();
+      if (worldOn) { fog.near = 60; fog.far = 1500; }
       const yc = alt + dim.h / 2;
       camera.position.set(0, yc + D * Math.sin(e), D * Math.cos(e)); camera.rotation.set(-pitch, 0, 0); camH = camera.position.y;
       Object.assign(flyT, { k: 1, hz: Math.max(fc.hzMin ?? 0, 0.5 - Math.tan(pitch) / (2 * th)), sc: fc.s, hgt: fc.hgt, cloud: fc.cloud, space: fc.space });
@@ -968,7 +1370,7 @@ diffuseColor.rgb = mix(diffuseColor.rgb * vec3(1.12, 1.06, 1.0), (jacket * jk + 
     const wProj = dim.w * (1 - side) + dim.len * side;
     const wf = def.rider || mode === 'walk' ? 0.3 : view === 'menu' ? 0.62 : 0.46;
     const hProj = dim.h + dim.len * (1 - side) * 0.22; // its height plus the roof / length seen from just above
-    const dd = Math.max(wProj / (2 * thH * wf), hProj / (2 * th * hf), dim.len * 0.6);
+    const dd = Math.max(wProj / (2 * thH * wf), hProj / (2 * th * hf), dim.len * 0.6) * (view === 'menu' ? 1 : def.chaseFit ?? 1); // chaseFit: drive / chase only (garage + idle keep their fit)
     const pitch = Math.atan((0.5 - H) * 2 * th);
     const h = Math.max(0.3, (contact - H) * 2 * th * dd);
     alt = 0; camH = h;
@@ -987,9 +1389,14 @@ diffuseColor.rgb = mix(diffuseColor.rgb * vec3(1.12, 1.06, 1.0), (jacket * jk + 
     for (const L of layers) { const u = L.uniforms; u.flyK.value = flyC.k; u.hzU.value = flyC.hz; u.scaleU.value = flyC.sc; u.spaceU.value = flyC.space; u.hgtU.value = flyC.hgt; u.cloudU.value = flyC.cloud; u.scrollU.value = scroll; u.aspU.value = camera.aspect; u.w3d.value = worldOn && flyC.k > 0.5 ? 1 : 0; }
   }
 
+  let sizeW = 0, sizeH = 0, sizeDpr = 0;
   function resize() {
     const w = canvas.clientWidth || 390, h = canvas.clientHeight || 844;
-    renderer.setPixelRatio(dpr); renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
+    // a view change (question <-> drive <-> garage) only re-frames the camera: re-assigning the canvas size reallocates the
+    // drawing buffer and the post targets and forced an extra synchronous frame, a hitch at every transition (perf audit)
+    if (w === sizeW && h === sizeH && dpr === sizeDpr) { frameCamera(); return; }
+    sizeW = w; sizeH = h; sizeDpr = dpr;
+    renderer.setPixelRatio(dpr); renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); post?.setSize(w, h, dpr);
     for (const L of layers) { const tex = L.uniforms.map.value as THREE.Texture | null; const img: any = tex?.image; if (!img) continue; const ia = img.width / img.height, sa = w / h;
       L.uniforms.cover.value.set(sa < ia ? sa / ia : 1, sa < ia ? 1 : ia / sa); }
     frameCamera();
@@ -1000,21 +1407,75 @@ diffuseColor.rgb = mix(diffuseColor.rgb * vec3(1.12, 1.06, 1.0), (jacket * jk + 
     if (name === plateName) return; const tex = await loadPlate(name); plateName = name; sampleTone(name, tex);
     const [a, b] = layers; // a = current, b = incoming
     b.uniforms.map.value = tex; b.uniforms.zoom.value = 1; b.uniforms.opacity.value = instant ? 1 : 0; setFx(b, name);
-    zoneFx = PLATE_FX[name] ?? zoneFx; world.setZone(name); sky.setZone(name); syncEnv();
+    zoneFx = PLATE_FX[name] ?? zoneFx;
+    // a zone switch dips the 3D world to black (the ride stays lit), swaps the zone under the dip and lays the new chunks
+    // a few per frame, then fades back: no popping props, no terrain snap, no single-frame hitch (David 12:40 PM)
+    if (!instant && world.group.visible && !coinReduced) zonePending = name; else { zonePending = null; world.setZone(name); sky.setZone(name); syncEnv(); }
     if (instant) a.uniforms.opacity.value = 0;
     fadeFrom = instant ? null : a; fade = instant ? 1 : 0; layers.reverse(); zoom = 1; resize();
   }
 
   // ---- loop with an fps cap + adaptive resolution
-  const cap = o.fpsCap ?? 60; const minInterval = 1000 / cap - 0.5;
+  const cap = o.fpsCap ?? 60; let minInterval = 1000 / cap - Math.min(4, 250 / cap); // vsync-aligned: a frame 1-4 ms early still counts, so a 30 fps cap on a 60/90/120 Hz screen steps evenly (33 ms) instead of alternating 33 / 50 ms
+  let rawDtS = 0; let coinWall = newDriveWall(); // rawDtS: the real frame time (s); coinWall: the drive's wall clock (failsafe)
+  let dtSm = 0; // smoothed frame step: the sim and the camera advance by an even dt (jitter averaged out, a real hitch still passes through, clamped to 66 ms)
+  // dev / QA frame-time monitor (perfmon.ts): ?perf=1 on a preview build shows the HUD; the e2e harness gets the numbers only
+  const perfQS = typeof location !== 'undefined' && /[?&]perf=1/.test(location.search);
+  // dev HUD extras (sampled once a second, preview ?perf=1 only): what is drawn, roughly how much texture is resident, load time
+  function hudObjects() { let n = 0; scene.traverseVisible((o: any) => { if (o.isInstancedMesh) n += o.count; else if (o.isMesh || o.isPoints || o.isSprite) n++; }); return n; }
+  function hudTexMB() { const seen = new Set<any>(); let b = 0; const add = (t: any) => { if (!t || seen.has(t)) return; seen.add(t); if (t.isCompressedTexture && t.mipmaps) { for (const m of t.mipmaps) b += m.data?.byteLength ?? 0; return; } const im = t.image; const w = im?.width ?? 0, h = im?.height ?? 0; b += w * h * (t.type === THREE.HalfFloatType ? 8 : 4) * (t.generateMipmaps !== false ? 1.33 : 1); };
+    for (const sc of [scene, plateScene]) sc.traverse((o: any) => { const ms = o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : []; for (const m of ms) for (const k in m) { const v = m[k]; if (v && v.isTexture) add(v); else if (k === 'uniforms') for (const u in v) { const uv = v[u]?.value; if (uv && uv.isTexture) add(uv); } } });
+    add(scene.environment); return b / 1048576; }
+  function hudLoadMs() { try { const a = performance.getEntriesByName('road:create')[0], z = performance.getEntriesByName('road:ready')[0]; return a && z ? z.startTime - a.startTime : null; } catch { return null; } }
+  const perf: PerfMon | null = (IS_PREVIEW && perfQS) || (globalThis as any).__roadQA ? createPerfMon(renderer, { ride: () => mode, phase: () => (coinPhase ? 'drive' : view), tier: () => tier, dpr: () => dpr, objects: hudObjects, texMB: hudTexMB, loadMs: hudLoadMs }, { hud: IS_PREVIEW && perfQS }) : null;
+  let perfSimEnd = 0, perfRenMs = 0;
+  if (perf) (globalThis as any).__roadPerf = { summary: perf.summary, longFrames: perf.longFrames, reset: perf.reset, model: () => (vehicle ? modelStats(vehicle) : null), renderer, scene, breakdown: () => { const rows: [string, number, number][] = []; scene.traverseVisible((o: any) => { if (!o.isMesh && !o.isPoints) return; const g = o.geometry; const c = g.index ? g.index.count : g.attributes.position?.count ?? 0; const n = o.isInstancedMesh ? o.count : 1; rows.push([(o.name || o.parent?.name || o.type) + (o.isInstancedMesh ? '[i]' : ''), Math.round(c / 3), Math.round((c / 3) * n)]); }); return rows.sort((a, b) => b[2] - a[2]).slice(0, 30); }, info: () => ({ calls: renderer.info.render.calls, tris: renderer.info.render.triangles, geometries: renderer.info.memory.geometries, textures: renderer.info.memory.textures, programs: renderer.info.programs?.length ?? 0 }) };
+  let readyMarked = false; const platesLater: string[] = [];
   let raf = 0, last = 0, frames = 0, statFrames = 0, statT0 = 0, frameMsAvg = 16, lastFps = 0, slowWindows = 0, fastWindows = 0;
-  let roadDist = 0, bendX = 0, bendY = 0, lagV = 0; const hzV = new THREE.Vector3();
+  let roadDist = 0, lagV = 0, camSx = 0, camSxV = 0, camBank = 0;
+  // the fixed road / sky path (path.ts): u = distance / L, L = one 10 s drive at this ride's drive speed
+  let pathU = 0, pathKey = '', pathD = 10, pathGrade = 0, pathTurn = 0, pathLook = 0, routeV = 0, pathAmp = 0, pathHead0 = 0, pathGrade0 = 0;
+  const pathS: PathShape = { L: 200, head: 0.38, grade: 0.07, fly: false }; const pp = { x: 0, y: 0, z: 0 };
+  /** a flat road-space point (x lateral, y up, `a` m ahead) on the path, into `pp`; aircraft: plus the route's climb */
+  const onPath = (a: number, x: number, y: number) => { pathPoint(world.path.tab, pathD, a, x, y, pp); if (pathS.fly) pp.y += elevAt(pathU + a / pathS.L, pathS.grade, pathS.L) - elevAt(pathU, pathS.grade, pathS.L); return pp; }; const hzV = new THREE.Vector3();
   renderer.info.autoReset = false;
+  // ---- fixed-step gameplay (see the accumulator in frame): one 1/60 s step of climb, steer and the coin drive
+  const SIM_H = 1 / 60; let simAcc = 0, simAlpha = 0, simV = 0, simSteer = 0, simSteerP = 0, simAgl: number = AIR_AGL.def, simAglP: number = AIR_AGL.def, simPhase: CoinPhaseState | null = null, flyLift = 0; // flyLift: how far the terrain / gantry hold lifts the ride above its chosen height (last frame)
+  function simStep() {
+    const h = SIM_H;
+    if (lowAir()) { simAglP = simAgl; const r = climbStep(simAgl, flyV, coinPhase ? climbToAgl(climbC) : AIR_AGL.def, h); simAgl = r[0]; flyV = r[1]; } else { simAglP = simAgl; }
+    if (!coinPhase) { simPhase = null; simSteerP = simSteer = coinSteerX; return; }
+    if (simPhase !== coinPhase) { simPhase = coinPhase; simSteer = simSteerP = coinSteerX; }
+    if (coinPhase.ended) return;
+    // the finger target is filtered (exp damping) and slew-limited, so a fast swipe glides at 1.35x the planning rate instead of teleporting or overshooting
+    simSteerP = simSteer;
+    { const want = (steerToX(coinSteer, !!def.air) - simSteer) * (1 - Math.exp(-h * (def.air ? AIR_STEER_K : GROUND_STEER_K))), cap = (def.air ? AIR_STEER_RATE_MPS : STEER_RATE_MPS) * 1.35 * h; simSteer += want > cap ? cap : want < -cap ? -cap : want; } // aircraft: wider and quicker (coins.ts AIR_STEER_K)
+    // height for the pickup: this step's own climb (simAgl) plus the terrain lift, so every step of a long frame sweeps the real climb (was
+    // the last frame's height for all of a frame's steps: on a slow frame at speed the ride's pickup sat metres off the drawn ride)
+    const step = stepPhase(coinPhase, h * 1000, simV, simSteer, { rand: coinRand ?? undefined, paused: coinPaused, y: lowAir() ? simAgl + flyLift : undefined });
+    if (step.collected.length) {
+      for (const c of step.collected) {
+        const vis = coinPool.find((v) => v.spot && v.spot.id === c.id);
+        if (c.boost) { // the boost coin: flies into the ride and kicks the existing Boost visuals (flame, speed lines, FOV, glow); no spark burst
+          if (vis) { launchFlyer(vis.root.position, t * 3.2 + c.id); hideCoin(vis); } fxBK = 1; fxBMs = 4200; fxBAge = 0;
+        } else
+        if (vis) { burstAt(vis.root.position.x, vis.root.position.y, vis.root.position.z); launchFlyer(vis.root.position, t * 3.2 + c.id); hideCoin(vis); }
+        else burstAt(c.x, groundWorld ? 1 : alt + dim.h * 0.5, 0);
+        if (!coinReduced) coinPunch = Math.min(1, coinPunch + 0.45);
+      }
+      if (step.cash && onCoinCollect) onCoinCollect(step.cash, step.collected.length);
+    }
+  }
   function frame(dt: number) {
     t += dt; timeU.value = t; renderer.info.reset();
-    speed += (targetSpeed - speed) * Math.min(1, dt * (targetSpeed > speed ? 2 : 1.6)); // stall <-> resume eases both ways
+    easeCamera(dt);
+    speed += (targetSpeed - speed) * (1 - Math.exp(-dt * (targetSpeed > speed ? 2 : 1.6))); // stall <-> resume eases both ways
     rush += (rushT - rush) * Math.min(1, dt * (rushT > rush ? 4 : 1.4)); // burst: quick acceleration, smooth slow-down back to cruise
+    dbMul += ((coinPhase?.boosted ? BOOST_SPEED_MUL : 1) - dbMul) * Math.min(1, dt * 1.8); const bdK = Math.max(0, Math.min(1, (dbMul - 1) / (BOOST_SPEED_MUL - 1))); // boost coin taken: eases to the extra speed over ~0.6 s
     const rushK = Math.min(1, (rush - 1) / 3); // 0..1 how hard the reward rush is right now
+    // Boost burst envelope: quick rise, hold, soft fade over the last 40%
+    if (fxBMs > 0) { fxBAge += dt * 1000; const lf = fxBAge / fxBMs; fxB = lf >= 1 ? 0 : fxBK * Math.min(1, fxBAge / 220) * (lf > 0.6 ? (1 - lf) / 0.4 : 1); if (lf >= 1) { fxBMs = 0; fxBK = 0; } } else fxB = 0;
+    if (coinReduced) fxB = 0;
     const moving = speed > 0.3;
     // cadence-type motion (pedals, board push, rotors, props, exhaust) runs at the Power level's shared rate (road.ts animRate),
     // times the rush after a right answer (clamped so a big rush never looks broken); stopped = still
@@ -1034,51 +1495,82 @@ diffuseColor.rgb = mix(diffuseColor.rgb * vec3(1.12, 1.06, 1.0), (jacket * jk + 
     // vehicle motion
     if (vehicle && tilt && body) {
       const chase = view === 'chase' || view === 'question' || view === 'finale';
-      const sway = chase && moving ? Math.sin(t * 0.7) : 0; const swayV = chase && moving ? Math.cos(t * 0.7) * 0.7 : 0;
-      vehicle.rotation.y = Math.PI + carYaw + sway * (def.air ? 0.03 : 0.02) + ((globalThis as any).__roadYaw ?? 0);
+      const calmAir = !!def.air && !coinPhase; /* aircraft in the question / idle cruise hold perfectly steady: no sway, bank or bob */ const sway = chase && moving && !calmAir ? Math.sin(t * 0.7) : 0; const swayV = chase && moving && !calmAir ? Math.cos(t * 0.7) * 0.7 : 0;
+      vehicle.rotation.y = Math.PI + carYawV + sway * (def.air ? 0.03 : 0.02) + ((globalThis as any).__roadYaw ?? 0);
       vehicle.position.set(coinPhase ? coinSteerX : 0, 0, 0); tilt.rotation.set(0, 0, 0); tilt.position.set(0, 0, 0);
-      if (coinPhase) tilt.rotation.z += -coinSteer * 0.12;
       const inFlight = !!def.air && view !== 'garage';
       const hover = view === 'garage'; // the garage: character + ride float with a gentle bob, nothing else moves (David 9:41 PM)
-      for (const n of hidden) n.visible = !inFlight;
+      for (const n of hidden) n.visible = !inFlight && !thumb;
       if (inFlight) {
         // aircraft: heli flies nose-down; planes bank into the gentle turns; slight altitude bob in the air
         tilt.rotation.x = (def.pitch ?? 0) * (moving ? 1 : 0.4); tilt.rotation.z = -(def.bank ?? 0.05) * swayV;
-        if (mode === 'rocket') { tilt.rotation.z = 0; tilt.rotation.y = t * 0.6; }
-        vehicle.position.y = Math.sin(t * 1.3) * Math.max(0.15, dim.h * 0.04);
-      } else if (hover) {
+        vehicle.position.y = 0; // level on the flight plane: no hover bob (question, idle or drive)
+      } else if (hover && !thumb) {
         const amp = Math.max(0.035, dim.h * 0.03); vehicle.position.y = amp * (1.2 + Math.sin(t * 1.5)); tilt.rotation.z = 0.025 * Math.sin(t * 0.9); tilt.rotation.x = 0.015 * Math.sin(t * 1.5 + 0.8);
       } else if (def.lean) {
         tilt.rotation.z = -0.14 * swayV * Math.min(1, speed / 8); // two-wheelers lean into the sway (rider leans with the bike)
       } else if (!def.rider) {
-        tilt.rotation.z = 0.012 * swayV * Math.min(1, speed / 10); tilt.rotation.x = -0.004 * Math.min(1, boost * 3); // body roll + squat
+        tilt.rotation.z = 0.012 * swayV * Math.min(1, speed / 10); tilt.rotation.x = -0.004 * Math.min(1, Math.max(boost, fxB) * 3); // body roll + squat
         vehicle.position.y = Math.sin(t * 11) * 0.004 * Math.min(1, speed / 10);
       }
+      // coin-phase steering you can feel: the ride leans and noses into the lane change (eased, after the pose above)
+      { const dv = ((coinPhase && !hover ? coinSteer : 0) - steerVis) * (1 - Math.exp(-dt * 6)), cv = 3.2 * dt; steerVis += dv > cv ? cv : dv < -cv ? -cv : dv; } // lean / bank follow the steer, rate-capped (3.2 units/s)
+      if (Math.abs(steerVis) > 1e-3) { tilt.rotation.z += -steerVis * (def.lean ? 0.2 : inFlight ? 0.25 : 0.05); vehicle.rotation.y -= steerVis * 0.14; }
+      // the road's curve: two-wheelers lean into it, cars roll gently out of it (the camera / yaw follow it below)
+      if (!hover && moving && view !== 'menu') {
+        // the path under you: two-wheelers lean into the turn, cars roll a touch out of it, every ground ride pitches with
+        // the grade (nose up a climb, down over a crest); aircraft bank into the turn and pitch with the route's climb
+        const tr = Math.max(-2.2, Math.min(2.2, pathTurn)); const sp = Math.min(1, speed / 8);
+        if (groundWorld && !inFlight) { tilt.rotation.z += def.lean ? -tr * 0.17 * sp : !def.rider ? tr * 0.018 : 0; tilt.rotation.x -= Math.atan(pathGrade); }
+        else if (inFlight) { tilt.rotation.z += -tr * 0.16; tilt.rotation.x -= Math.atan(pathGrade) * 1.4; tilt.rotation.x += Math.max(-0.22, Math.min(0.22, flyV * 0.016)); /* nose up in a climb, down in a dive */ }
+      }
+      // handling feel (handling.ts, visual only): the sprung body squats / dives with the real travel speed, rolls out of
+      // lane changes and curves with a little overshoot, and sporty rides step the tail out in a quick lane change
+      if (rideBody && groundWorld && !inFlight && !hover && view !== 'menu' && !thumb) {
+        rideBody.step(dt, dt > 0 ? lastDist / dt : 0, coinPhase ? coinSteerX : 0, moving ? pathTurn * 0.1 : 0);
+        const bs = rideBody.s; tilt.rotation.z += bs.roll; tilt.rotation.x -= bs.pitch; vehicle.position.y += bs.heave; vehicle.rotation.y -= bs.slip;
+      } else if (rideBody && inFlight && !hover && view !== 'menu' && !thumb && AIR_HANDLING[mode]) {
+        // flight feel: bank into the sideways move with momentum (overshoot, settle), the heli's nose dips as it speeds up,
+        // lift lags speed changes; gusts sway it during a drive only (the question cruise holds steady: David)
+        rideBody.step(dt, dt > 0 ? lastDist / dt : 0, coinPhase ? coinSteerX : 0, moving ? pathTurn * 0.1 : 0);
+        const bs = rideBody.s, wa = coinPhase ? AIR_HANDLING[mode]!.wind : 0;
+        tilt.rotation.z -= bs.roll + wa * gust(t, 1.3); tilt.rotation.x += (mode === 'heli' ? bs.pitch : -bs.pitch * 0.5) + wa * 0.5 * gust(t * 0.8, 4.1);
+        vehicle.position.y += Math.max(-0.4, Math.min(0.4, bs.heave + wa * 6 * gust(t * 0.6, 2.7))); vehicle.rotation.y -= bs.slip + wa * 0.4 * gust(t * 0.7, 5.9);
+      } else rideBody?.reset();
       // steering follows the sway
-      const steer = -0.18 * swayV * (moving ? 1 : 0);
+      const steer = -0.18 * swayV * (moving ? 1 : 0) - steerVis * 0.35;
       for (const n of steerNodes) { n.quaternion.copy(n.userData.q0); n.rotateY(steer * (/steer_/.test(n.name) ? 1 : 0.5)); }
       if (steeringWheel) { steeringWheel.quaternion.copy(steeringWheel.userData.q0); steeringWheel.rotateZ(steer * 3); }
       // wheels roll at speed / radius; rotors / fans spin at their own rate
-      const wheelRate = (def.wheelR ? speed * boostSpeedMul(boost) * rush / def.wheelR : speed * 1.6);
-      for (const s of spinners) (s.o.rotation as any)[s.axis] += (s.wheel ? wheelRate * s.rate : s.rate * (def.air ? 6 : 1) * (view === 'garage' ? 1 : cadence)) * dt;
-      crank += wheelRate * 0.36 * dt * aRate; // pedal cadence: a higher gear's worth faster with each Power level
+      const wheelRate = (def.wheelR ? speed * boostSpeedMul(boost) * rush * dbMul / def.wheelR : speed * 1.6);
+      if (def.air) { // rotor / prop speed follows lift and load with inertia: spools up in a climb, a hard bank or a boost, settles in the cruise
+        const lift = inFlight && moving ? Math.max(0, Math.min(1, flyV / 8)) : 0, load = inFlight && moving ? Math.min(1, Math.abs(steerVis) * 0.8) : 0;
+        const rpmT = !inFlight ? 1 : !moving ? 0.8 : 0.9 + 0.1 * Math.min(1, speed / (def.air || 30)) + 0.3 * lift + 0.15 * load + 0.2 * Math.min(1, Math.max(boost, fxB) * 2);
+        rotorRpm += (rpmT - rotorRpm) * (1 - Math.exp(-dt * 1.6));
+        const omega = rotorRate * 6 * rotorRpm * (view === 'garage' ? 1 : cadence); discMat.uniforms.k.value = rotorDiscs.length ? Math.min(1, Math.max(0, (omega - 12) / 30)) : 0;
+      }
+      for (const s of spinners) (s.o.rotation as any)[s.axis] += (s.wheel ? wheelRate * s.rate : s.rate * (def.air ? 6 * rotorRpm : 1) * (view === 'garage' ? 1 : cadence)) * dt;
+      if (mode === 'bike' || mode === 'roadbike') { // David 11:46 PM: one pedal revolution = one Lamborfeeties stride cycle (same formula: ground speed / 2.6 m, capped at 4.5, x LEG_SLOW = max 0.9 rev/s, 1.11 s a turn), in every view; the crank arms follow the same angle (they used to spin with the wheels at ~130 rad/s)
+        const v = Math.max(0, speed) * boostSpeedMul(boost) * rush * dbMul; crank += (v > 0.4 ? Math.min(v / 2.6, 4.5) * LEG_SLOW : 0) * Math.PI * 2 * dt;
+        if (crankArm) crankArm.rotation.x = (crankArm.userData.rx0 ?? 0) + crank;
+      } else crank += Math.min(wheelRate * 0.36 * aRate, 20) * dt;
       for (const p of pedals) { p.quaternion.copy(p.userData.q0); p.rotateX(-crank); }
       // rider / runner
       if (mixer && rider) {
         resetBones();
         if (qRun) {
           // idle <-> jog crossfade by speed, jog -> sprint while boosting; each clip's rate = its cycles per second at this ground speed
-          const v = Math.max(0, speed) * boostSpeedMul(boost) * rush; qRun.w += ((v > 0.4 ? 1 : 0) - qRun.w) * Math.min(1, dt * 3.5); // eased crossfades (David 8:58 PM: no pops)
+          const v = Math.max(0, speed) * boostSpeedMul(boost) * rush * dbMul; qRun.w += ((v > 0.4 ? 1 : 0) - qRun.w) * Math.min(1, dt * 3.5); // eased crossfades (David 8:58 PM: no pops)
           const skT = qRun.sprint ? Math.min(1, Math.max(boost * 1.5, rushK * 1.5)) : 0; qRun.sk = (qRun.sk ?? skT) + (skT - (qRun.sk ?? skT)) * Math.min(1, dt * 3); const sk = qRun.sk;
           qRun.run.setEffectiveWeight(qRun.w * (1 - sk)); qRun.sprint?.setEffectiveWeight(qRun.w * sk); qRun.idle.setEffectiveWeight(1 - qRun.w);
-          qRun.run.timeScale = v > 0.4 ? (v / qRun.cycle) * qRun.dur : 1; if (qRun.sprint) qRun.sprint.timeScale = v > 0.4 ? (v / qRun.scycle) * qRun.sdur : 1; mixer.update(dt);
+          qRun.run.timeScale = v > 0.4 ? Math.min(v / qRun.cycle, 4.5) * LEG_SLOW * qRun.dur : 1; if (qRun.sprint) qRun.sprint.timeScale = v > 0.4 ? Math.min(v / qRun.scycle, 4.5) * LEG_SLOW * qRun.sdur : 1; /* on foot (Lamborfeeties) the legs cycle at 1/5 the old rate (cap 4.5 -> 0.9 strides/s) */ mixer.update(dt);
         } else mixer.update(dt);
         if (qRun) { /* clip-driven */ } else if (mode === 'walk') {
           // stride: cycles per second = ground speed / metres per cycle (measured from the planted foot's sweep)
           const v = Math.max(0, speed);
           gaitK = Math.max(GAITS[0], Math.min(GAITS[1], v / 4.6)); const gu = (gaitK - GAITS[0]) / (GAITS[1] - GAITS[0]);
           const cyc = gaitCycle[0] + (gaitCycle[1] - gaitCycle[0]) * gu; runCycleM = cyc;
-          const hz = v > 0.3 ? v / cyc : 0;
+          const hz = v > 0.3 ? Math.min(v / cyc, 4.5) * LEG_SLOW : 0; // 4x4 pace: legs top out at a sprint cadence
           runDist = (runDist + hz * dt) % 1; // fraction of a stride pair travelled
           { const A = gaitWarp[0], B = gaitWarp[1], N = B?.length ?? 0;
             if (N > 1) { let i = 0; const w = (k: number) => A[k] + (B[k] - A[k]) * gu; while (i < N - 2 && w(i + 1) < runDist) i++; const a = w(i), b2 = w(i + 1); runPhase = (i + (runDist - a) / Math.max(1e-6, b2 - a)) / (N - 1); }
@@ -1099,9 +1591,10 @@ diffuseColor.rgb = mix(diffuseColor.rgb * vec3(1.12, 1.06, 1.0), (jacket * jk + 
           applyDeltas(ex);
         }
       }
-      if (rig && rider) { try { vehicle?.updateMatrixWorld(true); rig.solve(dt, moving && !def.air, cadence); if (soleCal > 0 && boardFeet && !moving) { soleCal--; if (fixSoles()) rig.solve(0, false); } (globalThis as any).__roadRig = { mode, lean: rig.lean(), reach: rig.reach(), z: rider.position.z, probe: rig.probe(), limbs: rig.limbs.map((l) => `${l.e.name}:${l.err.toFixed(3)}`) }; } catch (e) { console.warn('rig', e); rig = null; } }
-      const fl = boost; for (const f of flames) { const always = mode === 'rocket' || mode === 'spaceplane' ? 0.75 : 0; const k = Math.max(fl, always); (f.material as THREE.SpriteMaterial).opacity = k * (0.7 + 0.3 * (0.5 + 0.5 * Math.sin(t * 38 * cadence + f.id))); /* exhaust flicker speeds up with Power */ if (mode !== 'rocket' && mode !== 'spaceplane') { const s = 0.4 + fl * 0.8 * (0.8 + Math.random() * 0.4); f.scale.set(s, s, 1); } }
-      for (const tr of trails) (tr.material as THREE.MeshBasicMaterial).opacity = inFlight ? 0.13 + 0.04 * Math.sin(t * 7) : 0;
+      if (rig && rider) { try { vehicle?.updateMatrixWorld(true); rig.solve(dt, moving && !def.air, cadence); if (soleCal > 0 && boardFeet && !moving) { soleCal--; if (fixSoles()) rig.solve(0, false); } if (QA_ON) (globalThis as any).__roadRig = { mode, lean: rig.lean(), reach: rig.reach(), z: rider.position.z, probe: rig.probe(), limbs: rig.limbs.map((l) => `${l.e.name}:${l.err.toFixed(3)}`) }; } catch (e) { console.warn('rig', e); rig = null; } }
+      for (const bl of blinkers) bl.m.emissiveIntensity = ((t * 1.1 + bl.ph) % 1) < 0.07 ? bl.k : bl.k * 0.04; // strobes / beacons flash
+      const fl = Math.max(boost, fxB); for (const f of flames) { const always = mode === 'rocket' ? 0.4 : mode === 'spaceplane' ? 0.75 : 0; const k = Math.max(fl, always); (f.material as THREE.SpriteMaterial).opacity = k * (0.7 + 0.3 * (0.5 + 0.5 * Math.sin(t * 38 * cadence + f.id))); /* exhaust flicker speeds up with Power */ if (mode !== 'rocket' && mode !== 'spaceplane') { const s = 0.4 + fl * 0.8 * (0.8 + Math.random() * 0.4); f.scale.set(s, s, 1); } }
+      for (const tr of trails) (tr.material as THREE.MeshBasicMaterial).opacity = inFlight && coinPhase ? 0.13 + 0.04 * Math.sin(t * 7) : 0;
     }
     magenta.position.set(-3, 1.4 + alt, 0); cyan.position.set(3, 1.4 + alt, 0);
     // gold glow (in the ride's own space, so it follows lean, bank and altitude)
@@ -1110,21 +1603,69 @@ diffuseColor.rgb = mix(diffuseColor.rgb * vec3(1.12, 1.06, 1.0), (jacket * jk + 
       const size = Math.max(dim.h, dim.w, dim.len * 0.6); const pulse = 0.85 + 0.15 * Math.sin(t * 3.1);
       const sc = 1 / Math.max(1e-6, vehicle!.scale.x);
       goldAura.position.set(0, dim.h * 0.5, dim.len * 0.35); goldAura.scale.set(size * 2.3 * sc, size * 2.0 * sc, 1); (goldAura.material as THREE.SpriteMaterial).opacity = (0.16 + 0.34 * gp.glow) * pulse;
-      const onGround = !def.air || view === 'garage'; goldPool.visible = onGround; goldPool.position.set(0, 0.03, 0); goldPool.scale.set(Math.max(dim.w, 0.8) * 3.2, 1, Math.max(dim.len, 0.8) * 1.9); (goldPool.material as THREE.MeshBasicMaterial).opacity = (0.25 + 0.5 * gp.glow) * pulse;
+      const onGround = !thumb && (!def.air || view === 'garage'); goldPool.visible = onGround; goldPool.position.set(0, 0.03, 0); goldPool.scale.set(Math.max(dim.w, 0.8) * 3.2, 1, Math.max(dim.len, 0.8) * 1.9); (goldPool.material as THREE.MeshBasicMaterial).opacity = (0.25 + 0.5 * gp.glow) * pulse;
       goldLight.intensity = 6 * gp.glow * pulse * Math.max(1, size * size * 0.5); goldLight.distance = Math.max(6, size * 4); goldLight.position.set(0, dim.h + 0.6, -(dim.len * 0.5 + 1.2));
       sparkles.forEach((sp, i) => { sp.visible = i < gp.sparkles; if (!sp.visible) return; const a = sp.userData.a + t * (0.9 + (i % 3) * 0.2); const r = Math.max(dim.w, dim.len * 0.7) * 0.65 + 0.15;
         sp.position.set(Math.cos(a) * r, dim.h * (0.15 + 0.85 * ((sp.userData.h + t * 0.15) % 1)), Math.sin(a) * r); const k = size * 0.07 * (0.6 + 0.4 * Math.sin(t * 7 + i)); sp.scale.set(k, k, 1); });
     }
     // BOOST you can see: a field-of-view kick and speed lines while it lasts (plus the ride's own flames / squat)
-    { const fov = 44 + 9 * boost + 8 * rushK; if (Math.abs(camera.fov - fov) > 0.01) { camera.fov += (fov - camera.fov) * Math.min(1, dt * 4); camera.updateProjectionMatrix(); } }
+    coinPunch = Math.max(0, coinPunch - dt * 3.5);
+    { const fov = 44 + 9 * Math.max(boost, fxB * 0.8) + 8 * rushK + 4 * bdK + 2.2 * coinPunch + (coinPhase && !coinReduced ? 4 : 0); /* a subtle speed push while you drive */ if (Math.abs(camera.fov - fov) > 0.01) { camera.fov += (fov - camera.fov) * Math.min(1, dt * (coinPunch > 0.01 ? 9 : 4)); camera.updateProjectionMatrix(); } }
+    // warp lines + boost light pool + boost sparks off the back of the ride (ground and air, never in the garage / menu)
+    { const want = view !== 'garage' && view !== 'menu' && !coinReduced ? Math.max(boost, fxB, rushK * 0.8, bdK * 0.75) : 0; boostVis += (want - boostVis) * Math.min(1, dt * 5);
+      const wOn = boostVis > 0.02 && fxQ > 0.5; warp.visible = wOn;
+      if (wOn) {
+        const v = Math.max(20, ground * boostSpeedMul(boost) * rush * dbMul) * 1.6, by = def.air && view !== 'garage' ? alt : 0; (warp.material as THREE.MeshBasicMaterial).opacity = Math.min(1, boostVis * (0.95 + 0.25 * fxB));
+        const wN = Math.round(WARP * Math.min(1, 0.55 + 0.45 * (fxB * 1.2 + rushK * 0.4))), vv = v * (1 + 0.45 * fxB); // a Boost burst: more, faster, longer lines
+        for (let i = 0; i < WARP; i++) { const d = warpD[i]; if (i >= wN) { warp.setMatrixAt(i, ZERO_M); continue; } d.z += vv * dt; if (d.z > -1) { d.z = -60 - Math.random() * 25; }
+          const len = Math.min(7 + 3 * fxB, d.l * (2 + vv * 0.06)) * boostVis * Math.min(1, -d.z / 6); /* never longer than 7 m; they shrink before reaching the camera */ warpM.compose(warpP.set(d.x * Math.max(1, dim.w * 0.6), by + d.y * Math.max(1, dim.h * 0.5), d.z), warpQ, warpS.set(1, 1, len)); warp.setMatrixAt(i, warpM); }
+        warp.instanceMatrix.needsUpdate = true;
+      }
+      const onRoad = groundWorld && !def.air; boostPool.visible = onRoad && boostVis > 0.02;
+      if (boostPool.visible) { const pulse = 0.8 + 0.2 * Math.sin(t * 18); boostPool.position.set(root.position.x + (coinPhase ? coinSteerX : 0), 0.04, -dim.len * 0.1); boostPool.scale.set(Math.max(dim.w, 0.8) * 3.4, 1, Math.max(dim.len, 0.8) * 2.6); (boostPool.material as THREE.MeshBasicMaterial).opacity = boostVis * 0.7 * pulse; }
+      if (boostVis > 0.15 && fxQ > 0.5 && !coinReduced && view !== 'garage' && view !== 'menu') {
+        sparkAcc += dt * 70 * boostVis * fxQ; const bx = root.position.x + (coinPhase ? coinSteerX : 0), by = (def.air ? alt : 0.12) + (def.air ? dim.h * 0.4 : 0), bz = dim.len * 0.5;
+        while (sparkAcc >= 1) { sparkAcc -= 1; const side = Math.random() < 0.5 ? -1 : 1; spark(bx + side * Math.max(0.25, dim.w * 0.35) * Math.random(), by + Math.random() * 0.2, bz, (Math.random() - 0.5) * 1.5, onRoad ? 0.5 + Math.random() * 1.5 : (Math.random() - 0.5), 1 + Math.random() * 2, 0.16 + Math.random() * 0.12, Math.random() < 0.5 ? 0.6 : 2.2, 1.8, 2.6); }
+      } else sparkAcc = 0;
+    }
+    // nitro flame (Boost burst only; engine rides with no flames of their own) + gold multiplier glow (Boost / Rush / Cash Boost)
+    { const live = view !== 'garage' && view !== 'menu' && !coinReduced && !!vehicle;
+      const nOn = live && fxB > 0.03 && !NITRO_OFF.has(mode) && flames.length === 0 && mode !== 'rocket' && mode !== 'spaceplane'; nitro.visible = nOn;
+      if (nOn) {
+        const nx = root.position.x + (coinPhase ? coinSteerX : 0), ny = def.air ? alt + dim.h * 0.35 : Math.max(0.26, dim.h * 0.2), nz = dim.len * 0.5 + 0.05, off = Math.max(0.3, dim.w * 0.28);
+        for (let i = 0; i < 4; i++) { const inner = i >= 2, side = i % 2 ? 1 : -1; const fl = 0.8 + 0.2 * Math.sin(t * 55 + i * 2.1) + 0.12 * Math.random();
+          const L = (inner ? 0.55 : 1) * (1.6 + 2.2 * fxB) * fl * Math.max(0.8, dim.len * 0.3), Wd = (inner ? 0.14 : 0.3) * (0.7 + 0.5 * fxB) * Math.max(0.8, dim.w * 0.6);
+          nitroM.compose(nitroP.set(nx + side * off, ny, nz), nitroQ, nitroS.set(Wd, 1, L)); nitro.setMatrixAt(i, nitroM); }
+        nitro.instanceMatrix.needsUpdate = true;
+      }
+      const wantM = live ? Math.max(cashGlow * (coinPhase ? 1 : 0), rushK * 0.85, fxB * 0.7) : 0; multVis += (wantM - multVis) * Math.min(1, dt * 4);
+      const mOn = multVis > 0.02; multAura.visible = mOn;
+      if (mOn) {
+        const size = Math.max(dim.h, dim.w, dim.len * 0.6), pulse = 0.85 + 0.15 * Math.sin(t * 6.5), mx = root.position.x + (coinPhase ? coinSteerX : 0), my = (def.air ? alt : 0) + dim.h * 0.5;
+        multAura.position.set(mx, my, dim.len * 0.2); multAura.scale.set(size * 3, size * 2.4, 1); (multAura.material as THREE.SpriteMaterial).opacity = Math.min(0.55, multVis * 0.55) * pulse;
+        const mp = groundWorld && !def.air; multPool.visible = mp;
+        if (mp) { multPool.position.set(mx, 0.045, 0); multPool.scale.set(Math.max(dim.w, 0.8) * 3.6, 1, Math.max(dim.len, 0.8) * 2.4); (multPool.material as THREE.MeshBasicMaterial).opacity = Math.min(0.6, multVis * 0.6) * pulse; }
+      } else multPool.visible = false;
+    }
     // contact shadow stays on the road (under an aircraft it's a faint far shadow that shows how high it flies)
     const sw = Math.max(dim.w, 0.8) * (def.air ? 0.7 : 1.5), sl = Math.max(dim.len, 0.8) * (def.air ? 0.7 : 1.25);
     shadow.scale.set(sw, sl, 1); (shadow.material as THREE.MeshBasicMaterial).opacity = def.air && view !== 'garage' ? 0.22 : 0.85;
     const flying = !!def.air && view !== 'garage';
-    shadow.position.set(root.position.x, 0.01, 0); shadow.visible = !flying;
+    // low flight: a ground shadow under the aircraft that tightens and darkens as it skims (fades out by ~130 ft)
+    const lowShadow = flying && lowAir() && aglNow < 40; const gy = lowShadow ? world.groundAt(root.position.x + (coinPhase ? coinSteerX : 0), 0) : 0;
+    shadow.position.set(root.position.x + (coinPhase ? coinSteerX : 0), gy + 0.01, 0); shadow.visible = !thumb && (!flying || lowShadow);
+    if (lowShadow) { const k = 1 - aglNow / 40; shadow.scale.set(sw * (1.9 - k * 0.5), sl * (1.9 - k * 0.5), 1); (shadow.material as THREE.MeshBasicMaterial).opacity = 0.62 * k; }
+    { const real = shadowOn && (!flying || lowShadow) && !!vehicle; catcher.visible = real; shadowReal = real; /* castShadow stays constant: toggling it recompiles every lit material */
+      if (real) { const sx = root.position.x + (coinPhase ? coinSteerX : 0);
+        if (flying) shadowLight.position.set(sx - 2.5, alt + 16, -1.2); else shadowLight.position.set(sx - 8, 7, -1.5);
+        shadowLight.target.position.set(sx, gy, 0); shadowLight.target.updateMatrixWorld(); catcher.position.set(sx, gy + 0.02, 0);
+        (shadow.material as THREE.MeshBasicMaterial).opacity = flying ? 0.3 * (1 - aglNow / 40) : 0.4; } } // the soft blob stays as contact darkening under the real shadow
+    updateDust(dt);
+    headPool.visible = !flying && !!def.wheelR && mode !== 'walk' && view !== 'garage' && view !== 'menu';
+    if (headPool.visible) { const hl = Math.max(dim.len, 0.8); onPath(hl * 0.5 + 3.2, root.position.x + (coinPhase ? coinSteerX : 0), 0.035); headPool.position.set(pp.x, pp.y, pp.z); headPool.rotation.y = -pathHeading(world.path.tab, pathD, hl * 0.5 + 3.2); headPool.scale.set(Math.max(dim.w, 0.7) * 2.4, 1, 6.5); (headPool.material as THREE.MeshBasicMaterial).opacity = 0.26 + 0.04 * Math.sin(t * 0.9); }
     // streaks: lane dashes on the road surface at exactly the ground speed
     streakGroup.visible = !flying && ground > 3 && view !== 'garage' && view !== 'menu';
-    if (streakGroup.visible) for (const m of streaks) { m.userData.z += dt * ground * (1 + boost) * rush; if (m.userData.z > camera.position.z + 2) m.userData.z = -90 - Math.random() * 20; m.position.set(m.userData.lane * 1.6, 0.02, m.userData.z); (m.material as THREE.MeshBasicMaterial).opacity = Math.min(1, ground / 25) * 0.8; }
+    if (streakGroup.visible) for (const m of streaks) { m.userData.z += dt * ground * (1 + boost + 0.5 * fxB) * rush; if (m.userData.z > camera.position.z + 2) m.userData.z = -90 - Math.random() * 20; m.position.set(m.userData.lane * 1.6, 0.02, m.userData.z); (m.material as THREE.MeshBasicMaterial).opacity = Math.min(1, ground / 25) * 0.8; }
     // street lamps (painted-plate views only)
     ambient.visible = view !== 'garage' && !flying;
     if (ambient.visible) {
@@ -1132,7 +1673,7 @@ diffuseColor.rgb = mix(diffuseColor.rgb * vec3(1.12, 1.06, 1.0), (jacket * jk + 
       lamps.forEach((l) => { l.visible = zoneFx.lamps; if (!l.visible) return; l.userData.z += ground * dt; if (l.userData.z > camZ + 6) l.userData.z -= 130; l.position.z = l.userData.z; });
     }
     // clouds stream past aircraft
-    skyGroup.visible = flying && mode !== 'rocket';
+    skyGroup.visible = flying && !worldOn; // no cloud wisps at 25 ft
     if (skyGroup.visible) skyClouds.forEach((s) => {
       // wisps at flight level only, streaming past on either side; they fade in from the distance so no haze wall forms
       s.userData.z += dt * Math.min(80, 20 + speed * 1.5);
@@ -1144,20 +1685,20 @@ diffuseColor.rgb = mix(diffuseColor.rgb * vec3(1.12, 1.06, 1.0), (jacket * jk + 
     });
     const dbg = (globalThis as any).__roadCam as number[] | undefined; // dev harness only: inspect a ride from any angle
     // the sprite lamps / road streaks are only for the painted-plate views now (the world has its own lamps)
-    if (worldOn) { ambient.visible = false; streakGroup.visible = groundWorld && (boost > 0.05 || rushK > 0.05 || !!coinPhase) && view !== 'menu' && !coinReduced; }
+    if (worldOn) { ambient.visible = false; streakGroup.visible = groundWorld && (boost > 0.05 || fxB > 0.05 || rushK > 0.05 || !!coinPhase) && view !== 'menu' && !coinReduced; }
     if (dbg) { camera.position.set(dbg[0], dbg[1] + alt, dbg[2]); camera.lookAt(0, dbg[3] + alt, 0); }
     // the 3D world: on the ground you travel down it at your real speed; in the air it streams below at flight speed
-    world.group.visible = worldOn && (groundWorld || flyC.k > 0.5); scene.fog = world.group.visible ? fog : null;
+    world.group.visible = !thumb && worldOn && (groundWorld || flyC.k > 0.5); scene.fog = world.group.visible ? fog : null;
     // the HD painting is the far layer behind the 3D world in every zone, ground and air (David 6:50 PM); the procedural
     // sky dome only stands in if the painting is not loaded yet
     const bgNow = world.group.visible && !!layers[0].uniforms.map.value && !o.noPlateBg;
     if (bgNow !== bgOn) { bgOn = bgNow; syncEnv(); }
-    sky.mesh.visible = world.group.visible && !bgOn; world.setBgFade(bgOn ? 1 : 0);
+    sky.mesh.visible = !thumb && world.group.visible && !bgOn; world.setBgFade(bgOn ? 1 : 0);
     if (world.group.visible) {
       world.setGround(groundWorld);
       // flight: the ride's cruise speed (Power upgrades raise it) scales how fast the world streams below
       // flight: the ladder's stream speed (road.ts AIR_STREAM) times Power (speed / stock cruise); stalled = hanging still
-      const baseV = (groundWorld ? ground : (FLY[mode]?.v ?? 60) * (speed / Math.max(0.1, cruiseMps(mode, 0)))) * boostSpeedMul(boost);
+      const baseV = (groundWorld ? ground : speed) * boostSpeedMul(boost); // aircraft: speed is already how fast the world streams below (RoadScreen sets streamMps / driveMps)
       // a right answer's trip: lay the markers out ahead (the goal ~ k x cruise for the reward time), burst toward the
       // goal and ease off so you sail past it a touch above cruise, then settle back (setRush easing) — David 6:42 / 6:43 PM
       if (tripReq && baseV > 0.05) {
@@ -1170,61 +1711,133 @@ diffuseColor.rgb = mix(diffuseColor.rgb * vec3(1.12, 1.06, 1.0), (jacket * jk + 
         if (rem <= 0) { const d = trip.done; trip = null; rushT = 1; d(); }
         else rushT = Math.max(1.3, Math.min(trip.k, (baseV + Math.sqrt(2 * trip.acc * rem)) / Math.max(0.1, baseV)));
       }
-      const dist = baseV * rush * dt;
+      const dist = baseV * rush * dbMul * dt; lastDist = dist;
       roadDist += dist; world.update(dt, dist, t);
       markers.update(world.travel(), !groundWorld, groundWorld ? 0 : alt, 11.6, Math.max(dim.w, dim.h, dim.len));
-      // the road ahead curves and rolls over hills (a slow schedule along the distance travelled); flat under aircraft
-      if (groundWorld) { bendX = 0.00022 * Math.sin(roadDist / 700 + 0.6) + 0.00008 * Math.sin(roadDist / 260); bendY = 0.00007 * Math.sin(roadDist / 430 + 1); } else { bendX *= 0.95; bendY *= 0.95; }
-      world.setBend(bendX, bendY);
+      // the road is a fixed path along the distance travelled (path.ts): real turns and hills you drive through, one
+      // drive's worth (L) per path unit so every ride sweeps a turn and a hill in its 8 s; aircraft: banked turns and a
+      // climbing / diving route over a flat world. Rockets / spaceplanes fly straight (space).
+      { const space = false; const fly = !groundWorld;
+        const key = `${mode}:${power}:${fly}`;
+        if (key !== pathKey) { pathKey = key; const v = driveMps(mode, power) * DRIVE_RUSH;
+          // David 12:41 PM: slow rides were squeezed into a tiny radius. Every ride gets highway curves: the path's wavelength is
+          // never under PATH_MIN_L (peak curvature 1 / 154 m on the ground, 1 / 195 m in the air) and the grade never over
+          // ~5.5 % (vertical radius > 900 m), so a walker sees a gentle part of a curve in 10 s, a fast ride a whole turn.
+          pathS.L = Math.max(PATH_MIN_L, v * (DRIVE_PHASE_MS / 1000)); pathS.fly = fly; pathHead0 = fly ? 0.3 : 0.38; pathGrade0 = fly ? 0 : 0.055; /* level flight: coins and the ride share one height */ }
+        // idle / home / garage: the road is straight and natural; it eases into its curves once you drive
+        pathAmp += ((view === 'menu' || view === 'garage' || !moving ? 0 : 1) - pathAmp) * (dt > 0 ? Math.min(1, dt * 1.7) : 1); if (pathAmp < 1e-3) pathAmp = 0;
+        pathS.head = pathHead0 * pathAmp; pathS.grade = pathGrade0 * pathAmp;
+        pathU += dist / pathS.L; pathD = fillPath(world.path.tab, pathU, pathS);
+        if (fly) { const y0 = -elevAt(pathU, pathS.grade, pathS.L); for (let k = 1; k < world.path.tab.length; k += 4) world.path.tab[k] = y0; } // the world drops away as the route climbs
+        world.setPath(pathD);
+        pathGrade = gradeAt(pathU, pathS.grade); routeV = dt > 0 ? dist / dt : 0; pathTurn = headingRate(pathU, pathS.head) * Math.min(1, (routeV * DRIVE_PHASE_MS / 1000) / pathS.L); /* yaw per 10 s: lean follows how fast you turn, not the path's wavelength */
+        pathLook = pathHeading(world.path.tab, pathD, Math.max(18, Math.min(90, routeV * 1.3))); }
+      // ---- fixed-timestep gameplay sim (60 Hz, accumulator): climb, steer, coin pickup / spawns and the drive clock advance
+      // in identical steps whatever the frame rate (30 / 60 / 90 / 120 Hz or a hitch), and the visuals interpolate between
+      // the last two steps. Same speeds, coins, pickup radius and drive lengths as before; only the stepping is fixed.
+      simV = dt > 0 ? dist / dt : 0; simAcc += dt;
+      while (simAcc >= SIM_H) { simAcc -= SIM_H; simStep(); }
+      simAlpha = simAcc / SIM_H; coinSteerX = simSteerP + (simSteer - simSteerP) * simAlpha;
+      if (vehicle && coinPhase) vehicle.position.x = coinSteerX; // the ride is drawn at this frame's steer (it was placed above with last frame's: a frame behind the coins)
+      if (lowAir()) {
+        // terrain following: hold the chosen height above the floor (looking a quarter / half second ahead so a gantry is
+        // cleared before it arrives), never below the hard clearance; smooth, no raycasts (analytic ground + gantry list)
+        const sx = root.position.x + (coinPhase ? coinSteerX : 0), look = Math.max(6, routeV * 0.5); gantryW = 12 + routeV * 0.7; // look ahead 0.5 s / 1 s at any speed, so arches are eased over early, never snapped
+        flyAgl = simAglP + (simAgl - simAglP) * simAlpha; // fixed-step climb (simStep), interpolated to this frame // question / idle cruise: the default height (~25 ft), whatever the last drive's climb input was
+        const raw = floorFor(sx, 0, flyAgl), fl = Math.max(raw, floorFor(sx, -look, flyAgl), floorFor(sx, -look * 2, flyAgl));
+        floorSm += (fl - floorSm) * (dt > 0 ? 1 - Math.exp(-dt * (fl > floorSm ? 5 : 1.6)) : 1); // frame-rate independent, gentler rise over arches / hills
+        alt = Math.max(floorSm + flyAgl, raw + AIR_AGL.min); root.position.y = alt;
+        flyY = alt - raw; flyLift = flyY - flyAgl; aglNow = alt - world.groundAt(sx, 0); aglSm = aglSm < 0 || dt <= 0 ? aglNow : aglSm + (aglNow - aglSm) * (1 - Math.exp(-dt * 2.5)); // the AGL readout shows a smoothed height
+      }
       if (coinPhase) {
-        coinSteerX += (steerToX(coinSteer) - coinSteerX) * Math.min(1, dt * 8);
-        const actual = dt > 0 ? dist / dt : 0;
-        const step = stepPhase(coinPhase, dt * 1000, actual, coinSteerX, { paused: coinPaused });
-        for (const c of step.collected) {
-          const vis = coinPool.find((v) => v.spot && v.spot.id === c.id);
-          if (vis) { burstAt(vis.root.position.x, vis.root.position.y, vis.root.position.z); vis.collecting = 0.4; vis.spot = null; }
-          else burstAt(c.x, groundWorld ? 1 : alt + 0.8, 0);
-        }
-        if (step.cash && onCoinCollect) onCoinCollect(step.cash, step.collected.length);
-        syncCoinVisuals(coinPhase.travel);
-        if (step.ended) { const done = onCoinEnd; coinPhase = null; hideCoins(); onCoinEnd = null; onCoinCollect = null; done?.(); }
+        // gameplay runs in the fixed 60 Hz steps above (simStep: steer filter, swept coin pickup, spawns, drive clock); the
+        // visuals follow the interpolated steer, and the coins are drawn at the travel the world shows this frame
+        // failsafe: on a slow device the capped sim step runs slower than real time; the drive still ends on the wall clock (drive + grace + 2.5 s) so the next question always comes
+        // (wall time from the first frame of the drive, minus pauses / stalls; due only after drive length incl. boost + grace + 2.5 s)
+        tickDriveWall(coinWall, performance.now(), coinPaused); if (!coinPhase.ended && driveWallDue(coinWall, coinPhase.phaseMs)) { coinPhase.ended = true; coinPhase.spawning = false; }
+        if (coinPhase.ended) { const done = onCoinEnd; const passed = coinsPassed(coinPhase, coinRand ?? undefined), got = coinsTaken(coinPhase); coinPhase = null; coinRand = null; hideCoins(); onCoinEnd = null; onCoinCollect = null; done?.(passed, got); }
+        else syncCoinVisuals(coinPhase.travel - (coinPaused ? 0 : simV * (SIM_H - simAcc))); // the travel the interpolated steer shows (one step behind the sim, like the ride), so a coin is drawn where the pickup sees it (was a step ahead: 3.6 m at 215 m/s)
       } else if (coinGroup.children.length) { /* keep bursts decaying after the phase */ }
-      updateBursts(dt); updateCollecting(dt);
-    } else { updateBursts(dt); updateCollecting(dt); }
+      updateBursts(dt);
+    } else { lastDist = 0; updateBursts(dt); }
 
     // chase camera: lags behind speed changes, sways, rolls and looks into the curve ahead; the menu drifts slowly
+    // 3D upgrade: the camera follows the steer on a critically damped spring (it used to be bolted to the ride), so a lane
+    // change reads as the ride moving across the frame and the camera catching up; it banks a touch with the sideways
+    // speed and the lag is tighter the faster you go. The ride never leaves its spot by more than ~40% of its width.
     if (!dbg) {
+      { const tx = coinPhase ? coinSteerX : 0; if (!(dt > 0) || view === 'menu' || view === 'garage') { camSx = tx; camSxV = 0; }
+        else { const wv = 5.5 + Math.min(4, (dt > 0 ? lastDist / dt : 0) / 25); // rad/s: snappier at speed
+          let left = Math.min(dt, 0.1); while (left > 1e-6) { const d = Math.min(left, 1 / 120); left -= d; camSxV += (wv * wv * (tx - camSx) - 2 * wv * camSxV) * d; camSx += camSxV * d; }
+          const lim = Math.max(0.25, dim.w * 0.4); if (camSx < tx - lim) camSx = tx - lim; else if (camSx > tx + lim) camSx = tx + lim; }
+        camBank += ((Math.max(-1, Math.min(1, camSxV / 8)) * 0.022) - camBank) * (dt > 0 ? 1 - Math.exp(-dt * 6) : 1); }
       camera.position.copy(camBaseP); camera.rotation.copy(camBaseR);
+      if (!groundWorld && worldOn && def.air && vehicle && view !== 'menu' && view !== 'garage') {
+        // aircraft: the same steady chase as the ground rides (no pitch lag, no bounce): the camera follows the ride sideways, looks a
+        // little into the turn, and swings so the ride stays dead centre and the coins ahead come straight at it
+        const look = Math.tan(Math.max(-0.5, Math.min(0.5, pathLook))) * 0.55; const yaw = -Math.atan(look) * 0.55; const D = camBaseP.z;
+        camera.rotation.y = yaw; camera.rotation.z = -look * 0.35;
+        // low flight: the chase camera follows the climb / descent smoothly (a touch behind, so a climb reads as one)
+        if (camAlt < 0 || dt <= 0) camAlt = alt; else camAlt += (alt - camAlt) * (1 - Math.exp(-dt * 4.5));
+        camera.position.y += camAlt - flyBase; camera.rotation.x += Math.max(-0.08, Math.min(0.08, (camAlt - alt) * 0.02));
+        camera.position.x += camSx + Math.tan(yaw) * D; camera.rotation.z -= camBank; // the line of sight passes through the ride (spring-followed)
+        if (vehicle) vehicle.rotation.y -= Math.atan(look) * 0.12;
+        // no clipping into a hill behind you in low flight: the camera keeps 2 m over the analytic ground under it
+        if (lowAir()) { const gc = world.groundAt(camera.position.x, camera.position.z) + 2; if (camera.position.y < gc) camera.position.y = gc; }
+      }
       if (groundWorld && vehicle) {
-        lagV += (ground - lagV) * Math.min(1, dt * 1.6); const lag = Math.max(-0.6, Math.min(1.2, (ground - lagV) * 0.12));
-        const look = bendX * 2 * 60; // road heading 60 m ahead
+        lagV += (ground - lagV) * (dt > 0 ? 1 - Math.exp(-dt * 1.6) : 1); const lag = Math.max(-0.6, Math.min(1.2, (ground - lagV) * 0.12));
+        const look = Math.tan(Math.max(-0.5, Math.min(0.5, pathLook))) * 0.55; // the road's heading a second or so ahead: the camera looks into the turn
         if (view === 'menu') { const a = Math.sin(t * 0.11) * 0.32; const r0 = Math.hypot(camBaseP.x, camBaseP.z); camera.position.x = Math.sin(a) * r0; camera.position.z = Math.cos(a) * r0; camera.rotation.y = a; camera.position.y += Math.sin(t * 0.17) * 0.05 * r0; }
         else {
-          camera.position.z += lag * (dim.len + 1); camera.position.x += (coinPhase ? coinSteerX : 0) + Math.sin(t * 0.7) * 0.06 * camBaseP.z * (moving ? 1 : 0.2) - look * 1.5;
+          camera.position.z += lag * (dim.len + 1); camera.position.x += camSx + Math.sin(t * 0.7) * 0.06 * camBaseP.z * (moving ? 1 : 0.2) - look * 1.5;
           camera.position.y += (mode === 'walk' && moving ? Math.abs(Math.sin(t * Math.PI * 2 * (speed / Math.max(1, runCycleM)))) * 0.03 : 0);
-          camera.rotation.y = -Math.atan(look) * 0.55; camera.rotation.z = -look * 0.6;
-          if (vehicle) vehicle.rotation.y -= Math.atan(look) * 0.35;
+          camera.rotation.y = -Math.atan(look) * 0.55; camera.rotation.z = -look * 0.6 - camBank; camera.position.y -= camera.position.z * pathGrade; camera.rotation.x += Math.atan(pathGrade) * 0.9; // the chase camera rides the grade behind you
+          // boost: the camera eases back and low, with a fine high-frequency rumble; a coin pickup gives a tiny kick
+          if (!coinReduced) { const bk = boostVis; camera.position.z += bk * 0.3 * (dim.len + 1); camera.position.y -= bk * 0.06 * (dim.h + 1);
+            const sh = shakeOn ? (bk * 0.012 + coinPunch * 0.01) * (camBaseP.z * 0.15 + 0.3) : 0; camera.position.x += sh * Math.sin(t * 61.7); camera.position.y += sh * Math.sin(t * 47.3 + 1.1); camera.rotation.z += sh * 0.04 * Math.sin(t * 39.1); }
+          if (vehicle) vehicle.rotation.y -= Math.atan(look) * 0.12;
         }
       }
     }
     sky.update(camera, t, flyC.k > 0.5 ? Math.min(0.04, alt / 20000) : 0);
-    dimC += (dimTarget - dimC) * Math.min(1, dt > 0 ? dt * 4 : 1); dimMat.opacity = world.group.visible ? 1 - dimC : 0;
+    dimC += ((zonePending ? 0 : dimTarget) - dimC) * Math.min(1, dt > 0 ? dt * (zonePending || dimFast > 0 ? 8 : 4) : 1); dimFast = Math.max(0, dimFast - dt);
+    if (zonePending && dimC < 0.1) { const zn = zonePending; zonePending = null; world.setZone(zn, true); sky.setZone(zn); syncEnv(); dimFast = 0.9; }
+    dimMat.opacity = world.group.visible ? 1 - dimC : 0;
     if (bgOn) {
       // line the painting's horizon up with the 3D horizon on screen, pan it as the road curves / the camera yaws
       hzV.set(camera.position.x, camera.position.y, camera.position.z - 1e5).project(camera);
       // flying: only the painting's sky band (its top third: stars, clouds, sunset glow) sits above the real horizon; the
       // painted scenery below it would be the wrong scale from the air
-      const air = !groundWorld; const ph = air ? 0.3 : PLATE_HORIZON;
+      const air = !groundWorld || world.farOn(); const ph = air ? 0.3 : PLATE_HORIZON; // round 2: once the 3D skyline / ridges are up, the ground uses the sky band too (3D horizon, not painted scenery)
       const hz = Math.max(0.05, Math.min(0.95, (1 - hzV.y) / 2)); const sc = Math.max(1, hz / ph) * 1.14;
       const hfov = 2 * Math.atan(Math.tan((camera.fov * Math.PI) / 360) * camera.aspect);
       const pan = Math.max(-0.06, Math.min(0.06, (-camera.rotation.y / Math.max(0.2, hfov)) * 0.5));
       for (const L of layers) { const u = L.uniforms; u.bgMode.value = 1; (u.bgFog.value as THREE.Color).copy(fog.color); u.ph.value = ph; u.hzU.value = hz; u.scaleU.value = sc; u.panX.value = pan; u.dim.value = 1; u.flyK.value = air ? 1 : 0; }
     } else for (const L of layers) { L.uniforms.bgMode.value = 0; L.uniforms.ph.value = PLATE_HORIZON; }
+    if (carClipL && tilt) { tilt.updateWorldMatrix(true, false); carClipW.copy(carClipL).applyMatrix4(tilt.matrixWorld); }
+    const r0 = perf ? performance.now() : 0; perfSimEnd = r0;
+    if (postWanted()) { const p = ensurePost(); if (p) { p.render(); if (perf) perfRenMs = performance.now() - r0; return; } }
+    drawLayers(); if (perf) perfRenMs = performance.now() - r0;
+  }
+  function drawLayers() {
     renderer.clear();
-    if (!sky.mesh.visible) { renderer.render(plateScene, plateCam); renderer.clearDepth(); }
+    if (!thumb && !sky.mesh.visible) { renderer.render(plateScene, plateCam); renderer.clearDepth(); }
     camera.layers.set(0); renderer.render(scene, camera);
-    if (dimMat.opacity > 0.002) renderer.render(dimScene, plateCam);
-    renderer.clearDepth(); camera.layers.set(RIDE_LAYER); renderer.render(scene, camera); camera.layers.set(0);
+    if (!thumb && dimMat.opacity > 0.002) renderer.render(dimScene, plateCam);
+    renderer.clearDepth(); camera.layers.set(RIDE_LAYER); if (shadowOn && shadowReal && (tier === 'ultra' || (frames & 1) === 0 || shadowDirty)) { renderer.shadowMap.needsUpdate = true; shadowDirty = false; } /* High: the ride's shadow map is redrawn every other frame (3D upgrade perf); Ultra every frame */ renderer.render(scene, camera); camera.layers.set(0);
+  }
+  // ---- post-processing (post.ts): full-effects tier only; the direct path above is the low-tier / fallback look.
+  // QA can pin it with globalThis.__roadFx = 'high' | 'low'.
+  function postWanted() { if (thumb) return false; const f = (globalThis as any).__roadFx; return f === 'high' || (f !== 'low' && !lowTier && fxQ >= 1); }
+  function ensurePost() {
+    if (post || postFailed) return post;
+    try {
+      post = createPost(renderer, drawLayers, { msaa: tcfg.msaa, bloomDiv: tcfg.bloomDiv });
+      post.setSize(canvas.clientWidth || 390, canvas.clientHeight || 844, dpr);
+      if ((globalThis as any).__roadFx) (globalThis as any).__roadPost = post; // QA hook only when QA pinned the tier
+    } catch (e) { postFailed = true; post = null; console.warn('road post off', e); }
+    return post;
   }
   function loop(now: number) {
     raf = requestAnimationFrame(loop);
@@ -1232,17 +1845,57 @@ diffuseColor.rgb = mix(diffuseColor.rgb * vec3(1.12, 1.06, 1.0), (jacket * jk + 
     const el = now - last; if (el < minInterval) return;
     // QA frame stepping (qa/power-shots.mjs): with __roadStepDt set, advance exactly one fixed step per granted frame
     const QA = globalThis as any; if (QA.__roadStepDt) { if (!(QA.__roadSteps > 0)) { last = now; return; } QA.__roadSteps--; }
-    const dt = QA.__roadStepDt || Math.min(0.1, el / 1000); last = now;
+    let dt = QA.__roadStepDt; if (!dt) { rawDtS = Math.min(0.5, el / 1000); const raw = Math.min(coinPhase ? 0.25 : 0.1, rawDtS); /* in a drive a slow device (< 10 fps) still gets the drive in real time: the 60 Hz sim substeps up to 0.25 s a frame */ dtSm = dtSm <= 0 || raw > dtSm * 1.9 || raw < dtSm * 0.5 ? raw : dtSm + (raw - dtSm) * 0.4; dt = dtSm; } last = now;
     const f0 = performance.now(); frame(dt); const work = performance.now() - f0;
+    if (!readyMarked && vehicle && plateName) { readyMarked = true; loadMark('ready'); world.loadProps(); void loadHdr(); for (const n of platesLater.splice(0)) void loadPlate(n); }
+    if (perf) perf.record(now, el, Math.max(0, perfSimEnd - f0), perfRenMs);
     frameMsAvg = frameMsAvg * 0.9 + work * 0.1; frames++; statFrames++;
+    if (!QA.__roadStepDt) { winFrames++; if (el > (1000 / effCap) * 1.45) winMiss++; if (el > winMax) winMax = el; }
     if (now - statT0 >= 1000) {
       lastFps = (statFrames * 1000) / (now - statT0); statFrames = 0; statT0 = now;
-      // adaptive resolution (30 fps always wins): only if the frame rate falls below 30 for 2 one-second windows in a
-      // row is the pixel ratio dropped a step (not below 1); when frames are cheap again (work < 40% of the 30 fps
-      // budget for 5 windows) it climbs back toward the device's full ratio.
-      const floor = Math.min(cap, 30) - 1.5;
-      if (lastFps < floor && dpr > 1) { fastWindows = 0; if (++slowWindows >= 2) { dpr = Math.max(1, dpr - 0.25); resize(); slowWindows = 0; } }
-      else { slowWindows = 0; if (dpr < maxDpr && frameMsAvg < 13 && ++fastWindows >= 5) { dpr = Math.min(maxDpr, dpr + 0.25); resize(); fastWindows = 0; } }
+      govern();
+      winFrames = 0; winMiss = 0; winMax = 0;
+    }
+    if (pendingDpr && !coinPhase) { dpr = pendingDpr; pendingDpr = 0; resize(); }
+  }
+  // ---- frame-time governor (perf audit): steady frame pacing beats a higher average. Judged on missed frames (a frame
+  // that took > 1.45x the target interval, i.e. a skipped vsync = the judder you see), not on the CPU time of the JS
+  // (a phone is usually GPU-bound with idle JS, which made the old governor climb to full resolution at 40 fps and only
+  // react below 28 fps). Two struggling 1 s windows step quality down one notch; 8 clean windows try one notch back up,
+  // and a notch that fails right after a step up is held off (backoff doubles). Resolution steps wait for the next
+  // question (a resize is a reallocation), so nothing changes size mid-drive; no notch recompiles a shader.
+  let winFrames = 0, winMiss = 0, winMax = 0, okWindows = 0, effCap = cap, pendingDpr = 0, lastUpAt = -1e9, upHold = 30000, sinceUp = 99;
+  let worldLite = !!lowTier;
+  const dprFloor = Math.min(maxDpr, tier === 'low' ? 1 : tier === 'medium' ? 1 : 1.25);
+  const setCap = (c: number) => { effCap = c; minInterval = 1000 / c - Math.min(4, 250 / c); };
+  const curDpr = () => pendingDpr || dpr;
+  function stepDown(): boolean {
+    if (curDpr() > dprFloor + 1e-3) { pendingDpr = Math.max(dprFloor, curDpr() - 0.25); return true; }
+    if (shadowOn) { shadowOn = false; catcher.visible = false; shadow.visible = true; return true; } // castShadow stays: no recompiles
+    if (effCap > 30) { setCap(30); return true; } // a steady 30 reads smoother than a 40-55 fps judder
+    if (fxQ > 0.5) { fxQ = 0.5; return true; }
+    if (!worldLite) { worldLite = true; world.setLite(true); for (const d of rotorDiscs) d.visible = false; return true; } // last notch: no traffic, one mountain ring, no rotor blur
+    return false;
+  }
+  function stepUp(): boolean {
+    if (fxQ < 1 && fxQ0 >= 1) { fxQ = 1; return true; }
+    if (effCap < cap) { setCap(cap); return true; }
+    if (curDpr() < maxDpr - 1e-3) { pendingDpr = Math.min(maxDpr, curDpr() + 0.25); return true; }
+    return false;
+  }
+  function govern() {
+    const QA = globalThis as any; if (QA.__roadStepDt || QA.__roadQA || (typeof document !== 'undefined' && document.hidden)) return;
+    if (winFrames < 5 || winMax > 400) { okWindows = 0; return; } // a paused / backgrounded tab or a load stall is not a frame-rate verdict
+    sinceUp++;
+    const miss = winMiss / winFrames, fps = lastFps;
+    const struggling = miss > 0.1 || fps < effCap * 0.85;
+    if (struggling) {
+      okWindows = 0;
+      if (sinceUp <= 3 && performance.now() - lastUpAt < 6000) { upHold = Math.min(upHold * 2, 8 * 60000); slowWindows = 0; stepDown(); lastUpAt = performance.now(); return; } // the last step up was too much
+      if (++slowWindows >= 2) { slowWindows = 0; stepDown(); }
+    } else {
+      slowWindows = 0;
+      if (miss < 0.02 && ++okWindows >= 8 && performance.now() - lastUpAt > upHold) { okWindows = 0; if (stepUp()) { lastUpAt = performance.now(); sinceUp = 0; } }
     }
   }
   const onResize = () => resize(); window.addEventListener('resize', onResize);
@@ -1250,19 +1903,27 @@ diffuseColor.rgb = mix(diffuseColor.rgb * vec3(1.12, 1.06, 1.0), (jacket * jk + 
   if (!o.still) raf = requestAnimationFrame(loop);
 
   return {
-    setZone, setVehicle, worldStats: () => world.stats(),
-    setView(v: RoadView) { view = v; streakGroup.visible = false; dimTarget = v === 'question' ? 0.55 : v === 'garage' ? 0.35 : 1; resize(); },
+    setZone, setVehicle, worldStats: () => world.stats(), mergeStats: () => lastMerge,
+    setView(v: RoadView) { view = v; streakGroup.visible = false; dimTarget = thumb ? 1 : v === 'question' ? 0.55 : v === 'garage' ? 0.35 : 1; resize(); },
     /** the clear screen band (fractions of the height) the UI leaves for the ride in the current screen state */
     setBand(top: number, bottom: number) { if (Math.abs(top - bandT) + Math.abs(bottom - bandB) < 0.002) return; bandT = top; bandB = bottom; frameCamera(); },
     setSpeed(mps: number) { targetSpeed = mps; if (mps > 0) cruiseRef = mps; },
     /** live ground speed as a multiple of the ride's set cruise speed (1 = cruising; >1 rush; 0 stopped), for the gauge */
-    speedFactor(): number { if (cruiseRef <= 0) return 0; const f = (Math.max(0, speed) * boostSpeedMul(boost) * rush) / cruiseRef; return Math.abs(f - 1) < 0.015 ? 1 : f < 0.01 ? 0 : f; },
+    speedFactor(): number { if (cruiseRef <= 0) return 0; const f = (Math.max(0, speed) * boostSpeedMul(boost) * rush * dbMul) / cruiseRef; return Math.abs(f - 1) < 0.015 ? 1 : f < 0.01 ? 0 : f; },
     /** the ride's Power level: speeds up every cadence-type animation (road.ts animRate) */
     /** QA: soles vs deck for board rides (gap above the grip tape, inside the deck outline) */
     soleCheck: () => soleCheck(),
     setPower(level: number) { power = Math.max(0, level); },
     setSpeedNow(mps: number) { targetSpeed = mps; speed = mps; },
     setBoost(b: number) { boost = Math.max(0, Math.min(1, b)); },
+    /** visual-only Boost burst (a Rare+ answer, strength scaled by Cash Boost / turbo, 0..1) for ms: flame, speed lines, FOV kick, gold glow. Speed and coins are untouched. */
+    fxBurst(k: number, ms: number) { fxBK = Math.max(0, Math.min(1, k || 0)); fxBMs = fxBK > 0 ? Math.max(600, ms || 0) : 0; fxBAge = 0; },
+    /** gold glow strength for an owned Cash Boost (0..1), shown while the coin drive runs */
+    setCashGlow(k: number) { cashGlow = Math.max(0, Math.min(1, k || 0)); },
+    /** effects tier: 1 full (warp lines, all sparks), 0.5 reduced; the scene also drops to 0.5 by itself if it can't hold the frame rate */
+    /** Settings > Camera shake: off removes the boost rumble and the coin-pickup kick shake (the slow chase sway stays) */
+    setShake(on: boolean) { shakeOn = on; },
+    setFxQuality(q: number) { fxQ = fxQ0 = q >= 0.75 ? 1 : 0.5; },
     /** after a right answer: the world rushes past at k x the ride's speed (RUSH per tier, road.ts); 0 / 1 = normal */
     setRush(k: number) { rushT = Math.max(1, k || 1); },
     /**
@@ -1280,21 +1941,30 @@ diffuseColor.rgb = mix(diffuseColor.rgb * vec3(1.12, 1.06, 1.0), (jacket * jk + 
     /** render n frames synchronously (stills for screenshots) */
     step(n = 1, dt = 1 / 30) { for (let i = 0; i < n; i++) frame(dt); },
     stats(): RoadStats { return { fps: Math.round(lastFps * 10) / 10, frameMs: Math.round(frameMsAvg * 100) / 100, dpr, frames, drawCalls: renderer.info.render.calls, triangles: renderer.info.render.triangles, dim: { ...dim }, alt: Math.round(alt * 10) / 10, foot: mode === 'walk' && bones.foot_L ? (() => { const v = new THREE.Vector3().setFromMatrixPosition(bones.foot_L.matrixWorld); const w = new THREE.Vector3().setFromMatrixPosition(bones.foot_R.matrixWorld); return [v.y, v.z, w.y, w.z].map((x) => Math.round(x * 1000) / 1000); })() : undefined, runHz: mode === 'walk' && speed > 0.3 ? Math.round((speed / runCycleM) * 100) / 100 : 0, slip } as RoadStats; },
-    preload(names: string[]) { names.forEach((n) => void loadPlate(n)); },
-    startCoinPhase(opts: { spacing: number; value: number; speedMps?: number; reducedMotion?: boolean; onCollect?: (cash: number, n: number) => void; onEnd?: () => void }) {
-      hideCoins();
+    preload(names: string[]) { names.forEach((n) => { if (readyMarked || n === plateName) void loadPlate(n); else if (!platesLater.includes(n)) platesLater.push(n); }); }, // the next zone's plate waits for the first frame
+    startCoinPhase(opts: { spacing: number; value: number; speedMps?: number; boost?: boolean; reducedMotion?: boolean; onCollect?: (cash: number, n: number) => void; onEnd?: (passed: number, got: number) => void; /** seeded layout (friend challenges) */ rand?: () => number }): string {
+      hideCoins(); coinWall = newDriveWall(); /* stamped on the drive's first frame */
       coinReduced = !!opts.reducedMotion;
       onCoinCollect = opts.onCollect ?? null;
       onCoinEnd = opts.onEnd ?? null;
       coinSteer = 0; coinSteerX = 0; coinPaused = false;
-      coinPhase = createPhase({ travel: roadDist, spacing: opts.spacing, value: opts.value, speedMps: opts.speedMps });
+      coinRand = opts.rand ?? null;
+      coinPhase = createPhase({ rand: opts.rand, travel: roadDist, spacing: opts.spacing, value: opts.value, speedMps: opts.speedMps, boost: opts.boost, bands: def.air && FLY[mode]?.alt ? AIR_BANDS : undefined, ride: def.air ? mode : undefined }); // aircraft: coins in height bands (David 7:09 PM); pickup uses this ride's wing reach
       syncCoinVisuals(coinPhase.travel);
+      return coinLayoutKey(coinPhase);
     },
+    /** QA: the path under the ride (u in drives), its grade and turn rate at u; setPathU jumps along the path */
+    pathAt: (u?: number) => { const q = u ?? pathU; return { u: q, L: pathS.L, grade: gradeAt(q, pathS.grade), turn: headingRate(q, pathS.head), d: pathD }; },
+    setPathU(u: number) { pathU = u; },
     stopCoinPhase() { coinPhase = null; onCoinEnd = null; onCoinCollect = null; hideCoins(); },
     setSteer(v: number) { coinSteer = Math.max(-1, Math.min(1, v)); },
+    /** aircraft: climb input (-1 skim the deck … 0 cruise ~25 ft … 1 full climb); the height holds when you let go */
+    setClimb(v: number) { climbC = Math.max(-1, Math.min(1, v)); },
+    /** aircraft in low flight: the live height above the ground under it (m), else null */
+    agl(): number | null { return lowAir() ? (aglSm < 0 ? aglNow : aglSm) : null; },
     setCoinPaused(on: boolean) { coinPaused = !!on; },
-    coinPhase: () => (coinPhase ? { active: true, t: coinPhase.elapsedMs, collected: coinPhase.collectedIds.length, cash: coinPhase.collectedValue, spawning: coinPhase.spawning } : { active: false, t: 0, collected: 0, cash: 0, spawning: false }),
-    dispose() { cancelAnimationFrame(raf); window.removeEventListener('resize', onResize); renderer.dispose(); ktx2.dispose(); },
+    coinPhase: () => (coinPhase ? { active: true, t: coinPhase.elapsedMs, collected: coinPhase.collectedIds.length, cash: coinPhase.collectedValue, spawning: coinPhase.spawning, rideX: coinPhase.x, next: coinPhase.coins.slice(0, 3).map((c) => [Math.round(c.travel - coinPhase!.travel), +c.x.toFixed(2)]), coins: coinPhase.coins.map((c) => [Math.round(c.travel - coinPhase!.travel), +c.x.toFixed(1), c.y ?? null, c.boost ? 1 : 0]), rideY: coinPhase.y ?? null, phaseMs: coinPhase.phaseMs, hasBoost: coinPhase.hasBoost, boosted: coinPhase.boosted } : { active: false, t: 0, collected: 0, cash: 0, spawning: false }),
+    dispose() { disposed = true; perf?.dispose(); cancelAnimationFrame(raf); window.removeEventListener('resize', onResize); post?.dispose(); renderer.dispose(); ktx2.dispose(); },
   };
 }
 export type RoadScene = Awaited<ReturnType<typeof createRoadScene>>;

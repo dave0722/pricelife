@@ -6,7 +6,8 @@
  */
 import { PRICE_PROMPT } from '../game/prompt';
 import React, { useEffect, useRef, useState } from 'react';
-import { View, Image, Text, Pressable, useWindowDimensions } from 'react-native';
+import { View, Image, Text, Pressable } from 'react-native';
+import { useWindowDimensions } from '../ui/frame';
 import Svg, { Defs, RadialGradient, LinearGradient as SvgLinear, Stop, Ellipse, Path } from 'react-native-svg';
 import { useStore, actions } from '../store/game';
 import { currentItem, runPoints, runCombo, currentChoices, timeLeftMs } from '../game/state';

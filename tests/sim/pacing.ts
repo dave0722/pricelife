@@ -19,6 +19,18 @@ import { outfitForWealth, OUTFIT_WEALTH } from '../../src/ui/neon/player';
  * strong ~ median 9% off (about 55% of guesses within 10%, 3% more than 50% off); average ~ 20% off; grinder ~ 6% off.
  */
 // fastMs: answer time per question. 10 s clock since Nov 21 8:19 PM, so everyone answers inside it; `timeout` models the misses.
+import { coinsInPhase, coinValue } from '../../src/road/coins';
+/**
+ * Road coins (drive phase after each Road answer): ~9 drives a run, each laying ~1.91x coinsInPhase coins on average (10 s drives, 4 in 10
+ * with the boost coin; measured over every ride, qa/econ), all collected, worth coinValue(fortune) each. Off: SIM_COINS.on = false.
+ */
+export const SIM_COINS = { on: true, k: 1.91, drives: 9 };
+export function creditRoadCoins(s: G.SaveState): G.SaveState {
+  if (!SIM_COINS.on) return s;
+  const ride = TRAVEL_MODES[travelIndexFor(s.fortune)].mode as any;
+  const n = Math.round(SIM_COINS.drives * coinsInPhase(ride, 0) * SIM_COINS.k);
+  return G.applyFortuneGain(s, n * coinValue(s.fortune)).state;
+}
 export interface Player { name: string; errMed: number; errSigma: number; fastMs: [number, number]; timeout: number; practice: number; playEvery?: number; /** plays only every Nth day (2 = every other day) */ everyNth?: number;
   /** Higher or Lower (Nov 21 10:37 PM: it pays now): solo runs and 1v1 HOL matches a play day, chance each guess is right. */
   hol: number; hol1v1: number; holAcc: number;
@@ -34,6 +46,9 @@ export const PLAYERS: Player[] = [
   // David, Nov 23 2:27 PM: the hashtag-road pacing targets
   { name: '5-min every other day (median 20% off, Daily Ladder only)', errMed: 20, errSigma: 0.9, fastMs: [4000, 9500], timeout: 0.05, practice: 0, hol: 0, hol1v1: 0, holAcc: 0.72, everyNth: 2 },
   { name: '15-min daily (median 20% off, Daily Ladder + 2 Guess Game + 1 High/Low)', errMed: 20, errSigma: 0.9, fastMs: [4000, 9500], timeout: 0.05, practice: 2, hol: 1, hol1v1: 0, holAcc: 0.72 },
+  // David, Nov 29 1:33 AM: "Need to make strong player 60 days" (to the rocket, $1T). His pace: Daily + 3 Road + 1 Higher or Lower, most days no challenge set.
+  { name: 'david strong (median 9% off, daily + 3 Road + 1 High/Low, no challenge set)', errMed: 9, errSigma: 0.9, fastMs: [3000, 9000], timeout: 0.02, practice: 3, hol: 1, hol1v1: 0, holAcc: 0.8, challenges: false },
+  { name: 'david average (median 20% off, same mix)', errMed: 20, errSigma: 0.9, fastMs: [4000, 9500], timeout: 0.05, practice: 3, hol: 1, hol1v1: 0, holAcc: 0.72, challenges: false },
 ];
 function gauss(r: () => number) { let u = 0; while (u === 0) u = r(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * r()); }
 function sig2(x: number) { if (x <= 0) return 0.01; const e = Math.pow(10, Math.floor(Math.log10(x)) - 1); return Math.max(0.01, Math.round(x / e) * e); }
@@ -43,7 +58,7 @@ export function typedGuess(price: number, pl: Player, r: () => number) {
   return Math.round(sig2(g) * 100) / 100;
 }
 
-const NOON = (day: number) => Date.UTC(2026, 10, 20, 17) + day * 86_400_000; // NY noon, from the first v2 daily
+export const NOON = (day: number) => Date.UTC(2026, 10, 20, 17) + day * 86_400_000; // NY noon, from the first v2 daily
 
 /**
  * The Daily Price Ladder (from LADDER_START), with the same player model as the price rounds: each submit the player
@@ -61,7 +76,7 @@ function playLadder(s: G.SaveState, t: number, r: () => number, pl: Player, mode
   return G.clearFinishedRun({ ...s, pendingUpgrade: null });
 }
 
-function playRun(s: G.SaveState, mode: 'daily' | 'practice', t: number, r: () => number, pl: Player, modes?: Set<number>) {
+export function playRun(s: G.SaveState, mode: 'daily' | 'practice', t: number, r: () => number, pl: Player, modes?: Set<number>) {
   s = G.startRun(s, mode, t, r);
   if (s.run?.ladder) return playLadder(s, t, r, pl, modes);
   for (let q = 0, n = s.run!.itemIds.length; q < n; q++) {
@@ -91,7 +106,7 @@ function holGame(r: () => number, pl: Player, onRight: (streak: number) => void)
   return right;
 }
 let matchSeq = 0;
-function playHol(s: G.SaveState, t: number, r: () => number, pl: Player, modes?: Set<number>) {
+export function playHol(s: G.SaveState, t: number, r: () => number, pl: Player, modes?: Set<number>) {
   for (let k = 0; k < pl.hol; k++) { let cash = 0; const right = holGame(r, pl, (streak) => { const c = G.creditHolRight(s, streak, t + k * 60_000); s = c.state; cash += c.earned; modes?.add(travelIndexFor(s.fortune)); }); s = G.applyRightBonus(s, cash, right, t + k * 60_000).state; modes?.add(travelIndexFor(s.fortune)); }
   // 1v1: the server's count of my right answers (opponent not modeled: the payout never reads it)
   for (let k = 0; k < pl.hol1v1; k++) { const right = holGame(r, pl, () => {}); s = creditShowdownPayout(s, { matchId: `sim-${++matchSeq}`, status: 'done', points: hol1v1Points(right), correct: right }, t + 3_600_000 + k * 60_000).state; modes?.add(travelIndexFor(s.fortune)); }
@@ -122,7 +137,7 @@ export function simulate(pl: Player, seed = 1, maxDays = 1100): SimResult {
     const t = NOON(d - 1);
     if ((pl.everyNth == null || (d - 1) % pl.everyNth === 0) && (pl.playEvery == null || r() < pl.playEvery)) {
       s = playRun(s, 'daily', t, r, pl, modes);
-      for (let k = 0; k < pl.practice; k++) s = playRun(s, 'practice', t + 600_000 * (k + 1), r, pl, modes);
+      for (let k = 0; k < pl.practice; k++) { s = playRun(s, 'practice', t + 600_000 * (k + 1), r, pl, modes); s = creditRoadCoins(s); }
       s = playHol(s, t + 1_200_000, r, pl, modes);
       if (pl.challenges !== false) {
         s = completeTodaysChallenges(s, t + 9_000_000);

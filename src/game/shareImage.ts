@@ -2,6 +2,8 @@
  * Neon PNG card for a finished 1v1 Showdown. Drawn on a Canvas (web); returns null when Canvas is unavailable
  * (native, or Node tests). The card itself never includes item names or prices.
  */
+import { renderCardPng, renderCardDataUrl } from './shareCard';
+import { ladderCardSpec, h2hCardSpec } from './cardSpecs';
 import { SITE_URL, showdownShareCard, ShowdownShareInput, LadderShareInput, formatLadderTime, LadderRungMark } from './share';
 
 export const SHOWDOWN_CARD_W = 1080;
@@ -176,13 +178,10 @@ export function paintShowdownCard(ctx: CanvasRenderingContext2D, w: number, h: n
 }
 
 /** Render the neon Showdown card as a PNG blob, or null if Canvas is not available. */
+/** 1v1 card in the clean-but-punchy style (Nov 29 2026): WIN / LOSE / TIE, score vs score. */
 export async function renderShowdownCardPng(x: ShowdownCardInput): Promise<Blob | null> {
-  const got = getCtx(SHOWDOWN_CARD_W, SHOWDOWN_CARD_H);
-  if (!got) return null;
-  paintShowdownCard(got.ctx, SHOWDOWN_CARD_W, SHOWDOWN_CARD_H, x);
-  return await new Promise((resolve) => {
-    got.canvas.toBlob((b) => resolve(b), 'image/png');
-  });
+  const tag = x.mode === 'hol' ? 'Higher or Lower 1v1' : x.mode === 'ride' ? 'Road to Riches 1v1' : 'Showdown 1v1';
+  return renderCardPng(h2hCardSpec({ tag, outcome: x.outcome, me: x.myPoints, them: x.theirPoints, opponent: x.opponent }));
 }
 
 
@@ -318,18 +317,12 @@ export function paintLadderCard(ctx: CanvasRenderingContext2D, w: number, h: num
   ctx.fillText('Put 6 prices in order. One ladder a day.', cx, 1256);
 }
 
+const ladderSpec = (x: LadderCardInput) => ladderCardSpec({ number: x.number, right: x.marks.filter((m) => m === 'right').length, total: x.marks.length || 6, timeMs: x.timeMs });
+/** Ladder card in the clean-but-punchy style (Nov 29 2026). The older busy painter above stays for reference only. */
 export async function renderLadderCardPng(x: LadderCardInput): Promise<Blob | null> {
-  const got = getCtx(LADDER_CARD_W, LADDER_CARD_H);
-  if (!got) return null;
-  paintLadderCard(got.ctx, LADDER_CARD_W, LADDER_CARD_H, x);
-  return await new Promise((resolve) => {
-    got.canvas.toBlob((b) => resolve(b), 'image/png');
-  });
+  return renderCardPng(ladderSpec(x));
 }
 
 export function renderLadderCardDataUrl(x: LadderCardInput): string | null {
-  const got = getCtx(LADDER_CARD_W, LADDER_CARD_H);
-  if (!got) return null;
-  paintLadderCard(got.ctx, LADDER_CARD_W, LADDER_CARD_H, x);
-  return got.canvas.toDataURL('image/png');
+  return renderCardDataUrl(ladderSpec(x));
 }

@@ -21,7 +21,7 @@ import { percentileText } from '../leaderboard/percentile';
 import { C, F } from '../ui/theme';
 import { NeonCard, NeonProgress, Icon, hexA, boxGlow, textGlow } from '../ui/neon/kit';
 import { useGid } from '../ui/neon/icons';
-import { MODE_IMG, MODE_ASPECT } from '../ui/neon/assets';
+import { JOURNEY_THUMB, JOURNEY_ASPECT } from '../ui/neon/journeyThumbs';
 import { Rise, Pop } from '../ui/neon/motion';
 import { t as tx } from '../i18n';
 
@@ -73,7 +73,7 @@ export function JourneyScreen() {
                   <Text style={{ fontFamily: F.hud, fontSize: 13.5, color: cur ? col : '#fff' }}>{x.name} <Text style={{ fontFamily: F.bold, fontSize: 11.5, color: C.textDim }}>{formatShort(x.threshold)}</Text></Text>
                   <Text numberOfLines={1} style={{ fontFamily: F.body, fontSize: 11, color: C.textDim }}>{[modesInTier(x.index).map((m) => TRAVEL_LABEL[m]).join(' → '), x.home].filter(Boolean).join(' · ')}</Text>
                 </View>
-                <View style={{ flexDirection: 'row' }}>{modesInTier(x.index).map((m) => <Image key={m} source={MODE_IMG[m]} style={{ height: 20, width: 20 * MODE_ASPECT[m], marginLeft: 3 }} resizeMode="contain" />)}</View>
+                <View style={{ flexDirection: 'row' }}>{modesInTier(x.index).map((m) => <Image key={m} source={JOURNEY_THUMB[m]} style={{ height: 20, width: 20 * JOURNEY_ASPECT[m], marginLeft: 3 }} resizeMode="contain" />)}</View>
                 {cur ? <View style={{ marginLeft: 8, borderRadius: 999, backgroundColor: C.glowB, paddingHorizontal: 7, paddingVertical: 2 }}><Text style={{ fontFamily: F.hud, fontSize: 10, color: '#fff' }}>{tx('YOU')}</Text></View> : null}
               </View>
             );

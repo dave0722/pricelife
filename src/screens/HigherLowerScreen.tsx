@@ -6,9 +6,10 @@
  * up to become the known one. Every step collapses to an instant change with Reduced motion.
  */
 import React, { useEffect, useRef, useState } from 'react';
-import { View, Text, Image, useWindowDimensions, LayoutChangeEvent } from 'react-native';
+import { View, Text, Image, LayoutChangeEvent } from 'react-native';
+import { useWindowDimensions } from '../ui/frame';
 import { ITEM_IMG } from '../ui/itemImages';
-import { useStore, actions, newRunId, setHolVisibilityHooks, flushSave } from '../store/game';
+import { useStore, actions, newRunId, setHolVisibilityHooks, flushSave, getStore, setUi } from '../store/game';
 import { IS_E2E, now } from '../store/clock';
 import { TimerBar } from '../ui/neon/TimerBar';
 import { C, F } from '../ui/theme';
@@ -19,7 +20,10 @@ import { kf, SPRING, Pop } from '../ui/neon/motion';
 import { CountUp } from '../ui/fx';
 import { useBottomInset, BOTTOM_MARGIN } from '../ui/bottomInset';
 import { HolItemCard, HolVs, HolArrows, HolLives, HolStreak, HolMilestone, useHolReduced, CardVerdict } from '../ui/hol/HolKit';
-import { HOL_LIVES, HOL_GUESS_MS, HolDir, HolRun, newHolRun, holAnswer, livesLeft, isMilestone } from '../game/holRules';
+import { HOL_LIVES, HOL_GUESS_MS, HolDir, HolRun, newHolRunSeeded, newHolSeed, holNextRng, holAnswer, livesLeft, isMilestone } from '../game/holRules';
+import { HeadToHead } from './HeadToHead';
+import { challengeDone, markChallengeDone, holDoneKey } from '../game/roadChallenge';
+import { h2hOutcome, type HolChallenge } from '../game/share';
 import { holSession, holPauseSnapshot, type HolPending } from '../game/resume';
 import { nyDateKey } from '../game/time';
 import { formatShort, formatMoney } from '../game/format';
@@ -38,9 +42,16 @@ export function HigherLowerScreen() {
   const reduced = useHolReduced();
   const hol = useStore((s) => s.game.hol);
   const best = hol?.best ?? 0;
-  const parked = holSession(useStore((s) => s.game));
+  // friend challenge (?h=seed): same item chain as the friend's run, their score to beat (read once, then cleared)
+  const ch = useRef<HolChallenge | null>(getStore().ui.holStart ?? null);
+  useEffect(() => { if (getStore().ui.holStart) setUi({ holStart: null }); }, []);
+  const [h2hDone, setH2hDone] = useState(false);
+  // a challenge link this device already finished pays no wealth (local list only); a first play pays as usual
+  const unpaid = useRef(!!ch.current && challengeDone(holDoneKey(ch.current.seed)));
+  const parked0 = holSession(useStore((s) => s.game));
+  const parked = ch.current ? null : parked0;
   const restored = useRef(!!(parked && !parked.run.over));
-  const [run, setRun] = useState<HolRun>(() => (parked && !parked.run.over ? parked.run : newHolRun(HOL_POOL, Math.random)));
+  const [run, setRun] = useState<HolRun>(() => (ch.current ? newHolRunSeeded(HOL_POOL, ch.current.seed) : parked && !parked.run.over ? parked.run : newHolRunSeeded(HOL_POOL, newHolSeed())));
   const [shown, setShown] = useState(() => (parked && !parked.run.over ? parked.shown : 0)); // pair on screen (lags run.idx during the reveal)
   const [phase, setPhase] = useState<Phase>('ask');
   const [picked, setPicked] = useState<HolDir | null>(null);
@@ -51,7 +62,7 @@ export function HigherLowerScreen() {
   const [runCash, setRunCash] = useState(() => (parked && !parked.run.over ? parked.runCash : 0)); // wealth this game earned (payouts.ts)
   // the server wealth ledger re-scores the run from its chain + picks (wealthSync.ts)
   const rid = useRef(parked && !parked.run.over && parked.rid ? parked.rid : newRunId()); const dirs = useRef<(HolDir | null)[]>(parked && !parked.run.over ? [...parked.dirs] : []);
-  useEffect(() => { if (!restored.current) actions.holStart(rid.current); }, []);
+  useEffect(() => { if (!restored.current && !unpaid.current) actions.holStart(rid.current); }, []);
   const [milestone, setMilestone] = useState(0);
   const [moved, setMoved] = useState(false); // the current top card arrived by sliding up
   const [newBest, setNewBest] = useState(false);
@@ -75,12 +86,12 @@ export function HigherLowerScreen() {
     if (!pending.current && run.over) { actions.clearHolPause(); return; }
     const left = remaining != null ? remaining : Math.max(0, HOL_GUESS_MS - (now() - askAt));
     const snap = holPauseSnapshot({ date: nyDateKey(now()), run, shown, askLeftMs: (held ?? clockHeld) || phase === 'ask' ? left : null, runCash: cashRef.current, rid: rid.current, dirs: dirs.current, pending: pending.current });
-    if (snap.creditStreak != null && pending.current) { pending.current.credited = true; const cash = actions.holRight(snap.creditStreak); if (cash > 0) { cashRef.current += cash; setRunCash((c) => c + cash); } }
+    if (snap.creditStreak != null && pending.current) { pending.current.credited = true; const cash = unpaid.current ? 0 : actions.holRight(snap.creditStreak); if (cash > 0) { cashRef.current += cash; setRunCash((c) => c + cash); } }
     if (snap.finished) { // the answer that ended the game was still revealing: book the game as over (no pause)
       ended.current = true; pending.current = null;
-      actions.holRightBonus(cashRef.current, snap.run.score);
+      if (!unpaid.current) actions.holRightBonus(cashRef.current, snap.run.score);
       actions.clearHolPause();
-      actions.holFinish(snap.run.score, snap.run.bestStreak, { rid: rid.current, ids: snap.run.ids, dirs: [...dirs.current] });
+      actions.holFinish(snap.run.score, snap.run.bestStreak, unpaid.current ? undefined : { rid: rid.current, ids: snap.run.ids, dirs: [...dirs.current] });
       return;
     }
     actions.saveHolPause({ ...snap.pause!, runCash: cashRef.current });
@@ -131,21 +142,24 @@ export function HigherLowerScreen() {
     else setTimedOut(true);
     setPhase('zoom');
     dirs.current.push(dir);
-    const step = holAnswer(run, dir, holItem, HOL_POOL, Math.random);
+    const step = holAnswer(run, dir, holItem, HOL_POOL, holNextRng(run));
+    if (!unpaid.current && rid.current) actions.holProgress({ rid: rid.current, ids: step.run.ids, dirs: [...dirs.current] });
+    actions.noteGuestPlayed();
     pending.current = { run: step.run, right: step.right, credited: false };
     later(t.zoom, () => {
       setRun(step.run); setPhase('count');
       later(t.count, () => {
         setVerdict(step.right ? 'right' : 'wrong'); setPhase('verdict');
-        if (step.right) { if (pending.current && !pending.current.credited) { pending.current.credited = true; const cash = actions.holRight(step.run.streak); if (cash > 0) { cashRef.current += cash; setRunCash((c) => c + cash); } } sfx(isMilestone(step.run.streak) ? 'great' : 'good'); haptic('success'); if (isMilestone(step.run.streak)) setMilestone(step.run.streak); }
+        if (step.right) { if (pending.current && !pending.current.credited) { pending.current.credited = true; const cash = unpaid.current ? 0 : actions.holRight(step.run.streak); if (cash > 0) { cashRef.current += cash; setRunCash((c) => c + cash); } } sfx(isMilestone(step.run.streak) ? 'great' : 'good'); haptic('success'); if (isMilestone(step.run.streak)) setMilestone(step.run.streak); }
         else { sfx('miss'); haptic('warning'); }
         later(t.verdict + (isMilestone(step.run.streak) && step.right ? 450 : 0), () => {
           setMilestone(0);
           if (step.run.over) {
-            { const rb = actions.holRightBonus(cashRef.current, step.run.score); setRightBonus(rb); if (rb.earned > 0) setRunCash((c) => c + rb.earned); }
+            if (!unpaid.current) { const rb = actions.holRightBonus(cashRef.current, step.run.score); setRightBonus(rb); if (rb.earned > 0) setRunCash((c) => c + rb.earned); }
+            if (step.run.seed != null) markChallengeDone(holDoneKey(step.run.seed));
             pending.current = null; ended.current = true;
             actions.clearHolPause();
-            setNewBest(actions.holFinish(step.run.score, step.run.bestStreak, { rid: rid.current, ids: step.run.ids, dirs: [...dirs.current] }));
+            setNewBest(actions.holFinish(step.run.score, step.run.bestStreak, unpaid.current ? undefined : { rid: rid.current, ids: step.run.ids, dirs: [...dirs.current] }));
             setPhase('over'); sfx(step.run.score > 0 ? 'fanfare' : 'miss');
             return;
           }
@@ -157,7 +171,7 @@ export function HigherLowerScreen() {
   };
   const restart = () => {
     timers.current.forEach(clearTimeout); timers.current = [];
-    setRun(newHolRun(HOL_POOL, Math.random)); setShown(0); setPhase('ask'); setPicked(null); setVerdict(null); setMilestone(0); setMoved(false); setNewBest(false); setShareText(null); setTimedOut(false); setAskAt(now()); cashRef.current = 0; setRunCash(0);
+    ch.current = null; unpaid.current = false; setH2hDone(false); setRun(newHolRunSeeded(HOL_POOL, newHolSeed())); setShown(0); setPhase('ask'); setPicked(null); setVerdict(null); setMilestone(0); setMoved(false); setNewBest(false); setShareText(null); setTimedOut(false); setAskAt(now()); cashRef.current = 0; setRunCash(0);
     pending.current = null; ended.current = false;
     rid.current = newRunId(); dirs.current = []; actions.clearHolPause(); actions.holStart(rid.current);
   };
@@ -184,6 +198,7 @@ export function HigherLowerScreen() {
       <View style={{ flex: 1, paddingHorizontal: 18, paddingBottom: bottom + BOTTOM_MARGIN + 4 }}>
         <View style={{ alignItems: 'center', marginTop: -4 }}>
           <NeonText size={tiny ? 18 : 22} color={C.glowB} font="display" upper testID="screen-title">{tx('Higher or Lower')}</NeonText>
+          {ch.current && ch.current.points != null ? <Text testID="hol-to-beat" style={{ fontFamily: F.hud, fontSize: 11, letterSpacing: 1.2, color: C.gold, marginTop: 2 }}>{tx('{name} TO BEAT: {n}', { name: (ch.current.name || tx('Your friend')).toUpperCase(), n: ch.current.points })}</Text> : null}
         </View>
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 8, marginBottom: small ? 6 : 10 }}>
           <HolLives left={lives} total={HOL_LIVES} />
@@ -206,8 +221,13 @@ export function HigherLowerScreen() {
         </View>}
       </View>
       {milestone ? <HolMilestone streak={milestone} /> : null}
-      {phase === 'over' ? <GameOver earned={runCash} score={run.score} bestStreak={run.bestStreak} newBest={newBest}
-        onShare={() => { void actions.holShare(run.score, run.bestStreak); }} /> : null}
+      {phase === 'over' && ch.current && ch.current.points != null && !h2hDone ? (
+        <View style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, backgroundColor: '#05060F' }}>
+          <HeadToHead testID="hol-h2h" outcome={h2hOutcome(run.score, ch.current.points)} me={run.score} them={ch.current.points} opponent={ch.current.name} tag={tx('Higher or Lower')}
+            onChallengeBack={() => actions.holChallengeFriend(run.score, run.bestStreak, run.seed, { name: ch.current?.name ?? null, points: ch.current?.points ?? 0 })} onContinue={() => setH2hDone(true)} />
+        </View>
+      ) : phase === 'over' ? <GameOver earned={runCash} score={run.score} bestStreak={run.bestStreak} newBest={newBest}
+        onShare={() => { void actions.holChallengeFriend(run.score, run.bestStreak, run.seed, ch.current && ch.current.points != null ? { name: ch.current.name, points: ch.current.points } : null); }} /> : null}
     </View>
   );
 }
@@ -228,7 +248,7 @@ function GameOver({ earned, score, bestStreak, newBest, onShare }: { earned: num
     <View testID="hol-over" style={[{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, backgroundColor: 'rgba(5,6,22,0.92)', justifyContent: 'center', paddingHorizontal: 16 },
       reduced ? null : kf({ '0%': { opacity: 0 }, '100%': { opacity: 1 } }, 260, { ease: 'ease-out' })]}>
       <Pop from={0.85} ms={560} style={{ alignSelf: 'stretch' }}>
-        <GameResultCard color={C.glowB} compact={compact} namePercentile={null} onShare={onShare} onHome={() => { actions.clearHolPause(); actions.holHome(); }} fortune={fortune} earned={earned} potEmpty={earned <= 0 && score > 0} barDelay={WEALTH_BAR_HOL_DELAY_MS} shareTestID="hol-share" homeTestID="hol-home" showShared={false} testID="hol-over-card" cardStyle={{ backgroundColor: 'rgba(10,12,36,0.98)' }}>
+        <GameResultCard color={C.glowB} compact={compact} namePercentile={null} onShare={onShare} onHome={() => { actions.clearHolPause(); actions.holHome(); }} fortune={fortune} earned={earned} potEmpty={earned <= 0 && score > 0} barDelay={WEALTH_BAR_HOL_DELAY_MS} shareTestID="hol-share" shareTitle={tx('Challenge a friend')} homeTestID="hol-home" showShared={false} testID="hol-over-card" cardStyle={{ backgroundColor: 'rgba(10,12,36,0.98)' }}>
           <NeonText size={compact ? 28 : 34} color={C.glowB} font="display" upper style={{ marginTop: 2 }}>{tx('Game Over')}</NeonText>
           <Text style={{ fontFamily: F.bodyHeavy, fontSize: compact ? 12 : 13, color: C.textDim, marginTop: compact ? 6 : 10 }}>{tx('Right answers')}</Text>
           <CountUp to={score} from={0} duration={reduced ? 0 : 700} format={(v) => String(Math.round(v))} testID="hol-final-score" style={[{ fontFamily: F.display, fontSize: compact ? 52 : 64, lineHeight: compact ? 58 : 72, color: '#fff' }, textGlow(C.glowA, 14, 0.9)]} />

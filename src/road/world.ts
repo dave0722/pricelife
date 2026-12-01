@@ -10,6 +10,7 @@
  */
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { BEND_GLSL, PATH_BEHIND, PATH_N } from './path';
 
 type Water = 'none' | 'coast' | 'islands' | 'lakes';
 interface ZoneWorld {
@@ -17,33 +18,33 @@ interface ZoneWorld {
   olive: number; pine: number; palm: number; houses: number; mansions: number; towers: number; towerH: [number, number]; boats: number; lamps: boolean;
   /** roadside life (David, Nov 25 6:44 PM): what lines the road in this zone */
   life?: Life;
+  /** 3D upgrade: a meandering river (crosses under the road on bridges) and a parallel highway with traffic */
+  river?: boolean; highway?: boolean;
 }
 type Life = 'farm' | 'town' | 'suburb' | 'beach' | 'city' | 'estate';
 /** what grows and stands in each zone (per 150 m chunk, across ±420 m) */
 export const WORLD_ZONES: Record<string, ZoneWorld> = {
-  backroads: { life: 'farm', poles: true, fences: true, docks: 0, ground: [0x16120e, 0x1d1a10], water: 'none', town: 0.12, lights: 0.35, olive: 8, pine: 16, palm: 0, houses: 3, mansions: 0, towers: 0, towerH: [0, 0], boats: 0, lamps: false },
-  'road-town': { life: 'town', poles: true, fences: false, docks: 0, ground: [0x121417, 0x1a1720], water: 'none', town: 0.45, lights: 0.7, olive: 12, pine: 12, palm: 0, houses: 22, mansions: 0, towers: 2, towerH: [14, 30], boats: 0, lamps: true },
-  suburbs: { life: 'suburb', poles: true, fences: false, docks: 0, ground: [0x101611, 0x181c18], water: 'none', town: 0.55, lights: 0.8, olive: 18, pine: 6, palm: 2, houses: 34, mansions: 1, towers: 0, towerH: [0, 0], boats: 0, lamps: true },
-  coast: { life: 'beach', poles: false, fences: false, docks: 3, ground: [0x1c1714, 0x2a2219], water: 'coast', town: 0.45, lights: 0.8, olive: 4, pine: 0, palm: 20, houses: 18, mansions: 2, towers: 3, towerH: [20, 45], boats: 8, lamps: true },
-  uptown: { life: 'city', poles: false, fences: false, docks: 0, ground: [0x15131c, 0x1d1a26], water: 'none', town: 0.7, lights: 1, olive: 6, pine: 0, palm: 12, houses: 14, mansions: 0, towers: 14, towerH: [24, 80], boats: 0, lamps: true },
-  'road-city': { life: 'city', poles: false, fences: false, docks: 0, ground: [0x14121c, 0x1c1826], water: 'none', town: 0.9, lights: 1.2, olive: 2, pine: 0, palm: 6, houses: 0, mansions: 0, towers: 30, towerH: [40, 190], boats: 0, lamps: true },
-  checkpoint: { life: 'city', poles: false, fences: false, docks: 0, ground: [0x17131c, 0x211a26], water: 'none', town: 0.8, lights: 1.1, olive: 4, pine: 0, palm: 16, houses: 0, mansions: 6, towers: 16, towerH: [40, 150], boats: 0, lamps: true },
+  backroads: { river: true, highway: true, life: 'farm', poles: true, fences: true, docks: 0, ground: [0x16120e, 0x1d1a10], water: 'none', town: 0.12, lights: 0.35, olive: 8, pine: 16, palm: 0, houses: 3, mansions: 0, towers: 0, towerH: [0, 0], boats: 0, lamps: false },
+  'road-town': { river: true, highway: true, life: 'town', poles: true, fences: false, docks: 0, ground: [0x121417, 0x1a1720], water: 'none', town: 0.45, lights: 0.7, olive: 12, pine: 12, palm: 0, houses: 22, mansions: 0, towers: 2, towerH: [14, 30], boats: 0, lamps: true },
+  suburbs: { river: true, highway: true, life: 'suburb', poles: true, fences: false, docks: 0, ground: [0x101611, 0x181c18], water: 'none', town: 0.55, lights: 0.8, olive: 18, pine: 6, palm: 2, houses: 34, mansions: 1, towers: 0, towerH: [0, 0], boats: 0, lamps: true },
+  coast: { highway: true, life: 'beach', poles: false, fences: false, docks: 3, ground: [0x1c1714, 0x2a2219], water: 'coast', town: 0.45, lights: 0.8, olive: 4, pine: 0, palm: 20, houses: 18, mansions: 2, towers: 3, towerH: [20, 45], boats: 8, lamps: true },
+  uptown: { highway: true, life: 'city', poles: false, fences: false, docks: 0, ground: [0x15131c, 0x1d1a26], water: 'none', town: 0.7, lights: 1, olive: 6, pine: 0, palm: 12, houses: 14, mansions: 0, towers: 14, towerH: [24, 80], boats: 0, lamps: true },
+  'road-city': { highway: true, life: 'city', poles: false, fences: false, docks: 0, ground: [0x14121c, 0x1c1826], water: 'none', town: 0.9, lights: 1.2, olive: 2, pine: 0, palm: 6, houses: 0, mansions: 0, towers: 30, towerH: [40, 190], boats: 0, lamps: true },
+  checkpoint: { highway: true, life: 'city', poles: false, fences: false, docks: 0, ground: [0x17131c, 0x211a26], water: 'none', town: 0.8, lights: 1.1, olive: 4, pine: 0, palm: 16, houses: 0, mansions: 6, towers: 16, towerH: [40, 150], boats: 0, lamps: true },
   'mansion-menu': { life: 'estate', poles: false, fences: true, docks: 2, ground: [0x0f1710, 0x172116], water: 'lakes', town: 0.3, lights: 0.8, olive: 10, pine: 8, palm: 14, houses: 0, mansions: 10, towers: 0, towerH: [0, 0], boats: 3, lamps: true },
   island: { life: 'estate', poles: false, fences: false, docks: 4, ground: [0x1d1912, 0x26301c], water: 'islands', town: 0.3, lights: 0.9, olive: 0, pine: 0, palm: 30, houses: 10, mansions: 7, towers: 0, towerH: [0, 0], boats: 9, lamps: true },
   riches: { life: 'estate', poles: false, fences: false, docks: 3, ground: [0x1b1710, 0x262012], water: 'lakes', town: 0.4, lights: 1.2, olive: 6, pine: 0, palm: 20, houses: 0, mansions: 12, towers: 2, towerH: [60, 120], boats: 4, lamps: true },
 };
-const CHUNK = 150, SLOTS = 12, SPREAD = 420, PERIOD = 30000, ROAD_HALF = 15, BEND_MAX = 700;
-/** bend offset (m) at world z, the same formula as the GLSL bend() */
-export function bendAt(z: number, k: { x: number; y: number }): [number, number] { const a = Math.min(BEND_MAX, Math.max(0, -z)); return [k.x * a * a, k.y * a * a]; }
+const CHUNK = 150, SLOTS = 12, SPREAD = 420, PERIOD = 30000, ROAD_HALF = 15;
+/** river: x = RIV_A sin(2 pi z / RIV_L), RIV_W m wide (crosses the road every RIV_L / 2 m, on a bridge); highway centre x */
+const RIV_A = 230, RIV_L = 2500, RIV_W = 24, HWY_X = -78, HWY_HALF = 9;
 
 // ---- the same small-number hash in JS and GLSL (exact enough in float32: no sin of big numbers)
 const fract = (v: number) => v - Math.floor(v);
 function hash12(x: number, y: number): number { let px = fract(x * 0.1031), py = fract(y * 0.103); const d = px * (py + 33.33) + py * (px + 33.33); px += d; py += d; return fract((px + py) * px); }
 const GLSL_COMMON = `
-// the curved road (David, Nov 25 4:06 PM): everything ahead of you bends sideways (curves) and up / down (hills) with the
-// square of its distance, capped far ahead; you are always at the bend's start so the ride never leaves the road
-uniform vec2 bendK;
-vec3 bend(vec3 w){ float a = clamp(-w.z, 0.0, ${BEND_MAX}.0); return w + vec3(bendK.x * a * a, bendK.y * a * a, 0.0); }
+// the road is a fixed world-space path (path.ts, Nov 28): bend() maps flat road space onto it around the ride
+${BEND_GLSL}
 float hash12(vec2 c){ vec2 p = fract(c * vec2(0.1031, 0.103)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }
 // islands: signed distance to the nearest island shore (m, negative on land) and the raised terrain on it
 float islandD(vec2 q){
@@ -57,10 +58,12 @@ float islandD(vec2 q){
   }
   return dm;
 }
+float riverD(vec2 q){ return abs(q.x - ${RIV_A}.0 * sin(q.y * 6.2831853 / ${RIV_L}.0)) - ${RIV_W / 2}.0; }
 // water: 0 land, 1 water (pattern coords: x across, z along the road, z already wrapped to the period)
 float waterAt(vec2 q, float mode){
-  if (mode < 0.5) return 0.0;
+  if (mode < -0.5) return abs(q.x) < ${ROAD_HALF + 0.5} ? 0.0 : step(riverD(q), 0.0); // river zones (waterMode -1): runs right up to the bridge fascia
   if (abs(q.x) < ${ROAD_HALF + 3}.0) return 0.0; // the road always has land (a causeway over water)
+  if (mode < 0.5) return 0.0;
   if (mode < 1.5) return step(110.0 + 60.0 * sin(q.y * 0.0021), q.x); // coast: sea on the right
   if (mode < 2.5) return step(0.0, islandD(q));
   float cs = mode < 2.5 ? 520.0 : 640.0; vec2 cell = floor(q / cs);
@@ -74,14 +77,25 @@ float waterAt(vec2 q, float mode){
   }
   return mode < 2.5 ? 1.0 - land : lake;
 }
+uniform float hillAmp;
+// rolling hills away from the road in the country (round 2, Dec 1): flat under the road, the highway and the river
+float hillsH(vec2 q, float mode){
+  if (hillAmp <= 0.0 || mode > 0.5) return 0.0;
+  float k = smoothstep(42.0, 160.0, abs(q.x)) * smoothstep(${HWY_HALF + 8}.0, ${HWY_HALF + 40}.0, abs(q.x - (${HWY_X}.0)));
+  if (mode < -0.5) k *= smoothstep(8.0, 60.0, riverD(q));
+  return hillAmp * k * (0.55 + 0.45 * sin(q.x * 0.011 + 1.3) * sin(q.y * 0.0083 + 0.4)) * (0.6 + 0.4 * sin(q.x * 0.027 + q.y * 0.019));
+}
 float terrainH(vec2 q, float mode){
+  if (mode < 0.5) return hillsH(q, mode);
   if (mode < 1.5 || mode > 2.5) return 0.0;
   float d = islandD(q); if (d > 0.0) return 0.0;
   float hill = smoothstep(0.0, 90.0, -d); float bumps = 0.6 + 0.4 * sin(q.x * 0.021 + 1.3) * sin(q.y * 0.017 + 0.4);
   return (1.2 * smoothstep(0.0, 14.0, -d) + 16.0 * hill * hill * bumps) * smoothstep(${ROAD_HALF + 5}.0, ${ROAD_HALF + 30}.0, abs(q.x));
 }`;
 function waterAtJS(x: number, z: number, mode: number): number {
-  if (mode < 0.5 || Math.abs(x) < ROAD_HALF + 3) return 0;
+  if (mode < -0.5) return Math.abs(x) < ROAD_HALF + 0.5 ? 0 : Math.abs(x - RIV_A * Math.sin((z * 2 * Math.PI) / RIV_L)) - RIV_W / 2 <= 0 ? 1 : 0;
+  if (Math.abs(x) < ROAD_HALF + 3) return 0;
+  if (mode < 0.5) return 0;
   if (mode < 1.5) return x >= 110 + 60 * Math.sin(z * 0.0021) ? 1 : 0;
   if (mode < 2.5) return islandDJS(x, z) > 0 ? 1 : 0;
   const cs = mode < 2.5 ? 520 : 640; const cx = Math.floor(x / cs), cz = Math.floor(z / cs); let land = 0, lake = 0;
@@ -104,48 +118,71 @@ function islandDJS(x: number, z: number): number {
   return dm;
 }
 const sstep = (a: number, b: number, v: number) => { const t = Math.max(0, Math.min(1, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
+let HILL = 0; // hill height (m) of the current zone (round 2): set with setZone, mirrors the hillAmp uniform
+function hillsHJS(x: number, z: number, mode: number): number {
+  if (HILL <= 0 || mode > 0.5) return 0;
+  let k = sstep(42, 160, Math.abs(x)) * sstep(HWY_HALF + 8, HWY_HALF + 40, Math.abs(x - HWY_X));
+  if (mode < -0.5) k *= sstep(8, 60, Math.abs(x - RIV_A * Math.sin((z * 2 * Math.PI) / RIV_L)) - RIV_W / 2);
+  return HILL * k * (0.55 + 0.45 * Math.sin(x * 0.011 + 1.3) * Math.sin(z * 0.0083 + 0.4)) * (0.6 + 0.4 * Math.sin(x * 0.027 + z * 0.019));
+}
 function terrainHJS(x: number, z: number, mode: number): number {
+  if (mode < 0.5) return hillsHJS(x, z, mode);
   if (mode < 1.5 || mode > 2.5) return 0;
   const d = islandDJS(x, z); if (d > 0) return 0;
   const hill = sstep(0, 90, -d); const bumps = 0.6 + 0.4 * Math.sin(x * 0.021 + 1.3) * Math.sin(z * 0.017 + 0.4);
   return (1.2 * sstep(0, 14, -d) + 16 * hill * hill * bumps) * sstep(ROAD_HALF + 5, ROAD_HALF + 30, Math.abs(x));
 }
+const HILLS: Record<string, number> = { farm: 34, town: 16, suburb: 12, beach: 8, city: 0, estate: 22 };
 const WATER_MODE: Record<Water, number> = { none: 0, coast: 1, islands: 2, lakes: 3 };
 const modP = (v: number) => ((v % PERIOD) + PERIOD) % PERIOD;
 
 const FOG_PARS_V = '#include <fog_pars_vertex>'; const FOG_PARS_F = '#include <fog_pars_fragment>';
 
-export function createWorld(load: (url: string) => Promise<any>, base: string, maxAniso: number) {
+/** `lite` (Low tier, or the frame-rate governor's last notch): no highway traffic, one mountain ring instead of two */
+export function createWorld(load: (url: string) => Promise<any>, base: string, maxAniso: number, detail = 1000, lite = false) {
+  // the CC0 glTF props download only once the scene asks (loadProps: after the first frame with the ride on screen),
+  // so on a slow link they never compete with the ride, the light map and the backdrop (load-time fix, Nov 29 2026)
+  let openProps: () => void = () => {}; const propsGate = new Promise<void>((r) => { openProps = r; });
+  const loadProp = (u: string) => propsGate.then(() => load(u));
   const group = new THREE.Group(); group.visible = false;
   const props = new THREE.Group(); group.add(props);
   const travelU = { value: 0 }; const timeU = { value: 0 };
   /** the curve / hill amount (see bend()), shared by every world material */
-  const bendU = { value: new THREE.Vector2() };
+  const pathTab = new Float32Array(PATH_N * 4); for (let i = 0; i < PATH_N; i++) pathTab[i * 4 + 2] = -(i - PATH_BEHIND) * 10; // straight until the first setPath
+  const pathTex = new THREE.DataTexture(pathTab, PATH_N, 1, THREE.RGBAFormat, THREE.FloatType); pathTex.minFilter = pathTex.magFilter = THREE.NearestFilter; pathTex.needsUpdate = true;
+  const bendTexU = { value: pathTex }; const bendDU = { value: 10 };
   /** the group's offset (ground mode puts your lane under you): pattern coords are world - off */
   const offU = { value: new THREE.Vector3() };
   /** the sky the water reflects (copied from sky.ts per zone) */
   const envU = { sunDir: { value: new THREE.Vector3(0, 0.05, -1) }, sunCol: { value: new THREE.Color(0xffa060) }, skyHaze: { value: new THREE.Color(0x904870) }, skyMid: { value: new THREE.Color(0x3a1c5e) } };
   /** bend a stock (Standard / Basic) material too: patch its vertex projection, give it its own program */
-  const bendMat = <T extends THREE.Material>(m: T, extra?: (sh: any) => void): T => {
+  const bendMat = <T extends THREE.Material>(m: T, extra?: (sh: any) => void, rigid = true): T => {
     m.onBeforeCompile = (sh: any) => {
-      sh.uniforms.bendK = bendU;
-      sh.vertexShader = `uniform vec2 bendK;\nvec3 bend(vec3 w){ float a = clamp(-w.z, 0.0, ${BEND_MAX}.0); return w + vec3(bendK.x * a * a, bendK.y * a * a, 0.0); }\n` + sh.vertexShader.replace('#include <project_vertex>', `vec4 mvPosition = vec4( transformed, 1.0 );
+      sh.uniforms.bendTex = bendTexU; sh.uniforms.bendD = bendDU;
+      sh.vertexShader = BEND_GLSL + sh.vertexShader.replace('#include <project_vertex>', `vec4 mvPosition = vec4( transformed, 1.0 );
 #ifdef USE_INSTANCING
 mvPosition = instanceMatrix * mvPosition;
 #endif
-vec4 bwp = modelMatrix * mvPosition; bwp.xyz = bend(bwp.xyz); mvPosition = viewMatrix * bwp; gl_Position = projectionMatrix * mvPosition;`);
+vec4 bwp = modelMatrix * mvPosition;
+${rigid ? `#ifdef USE_INSTANCING
+vec3 bctr = (modelMatrix * vec4(instanceMatrix[3].xyz, 1.0)).xyz;
+#else
+vec3 bctr = modelMatrix[3].xyz;
+#endif
+bwp.xyz = bendRigid(bwp.xyz, bctr);` : 'bwp.xyz = bend(bwp.xyz);'}
+mvPosition = viewMatrix * bwp; gl_Position = projectionMatrix * mvPosition;`);
       extra?.(sh);
     };
-    m.customProgramCacheKey = () => 'bend' + (extra ? m.name : ''); return m;
+    m.customProgramCacheKey = () => 'bend' + (rigid ? 'R' : 'V') + (extra ? m.name : ''); return m;
   };
   let zone = WORLD_ZONES['road-town']; let zoneName = 'road-town';
-  const zoneU = { ground0: { value: new THREE.Color() }, ground1: { value: new THREE.Color() }, waterMode: { value: 0 }, town: { value: 0.5 }, lights: { value: 1 } };
+  const zoneU = { hillAmp: { value: 0 }, hwy: { value: 0 }, ground0: { value: new THREE.Color() }, ground1: { value: new THREE.Color() }, waterMode: { value: 0 }, town: { value: 0.5 }, lights: { value: 1 } };
 
   // ---- ground: fields / lots / sea, lit blocks in town areas, all in pattern space so it scrolls with the road
   const groundMat = new THREE.ShaderMaterial({
     fog: true, uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, {}]),
     vertexShader: `${FOG_PARS_V}\nuniform float travel; uniform float waterMode; uniform vec3 off; varying vec3 vW;\n${GLSL_COMMON}\nvoid main(){ vec4 w = modelMatrix * vec4(position, 1.0); vec2 q = vec2(w.x - off.x, mod(w.z - travel, ${PERIOD}.0)); w.y += terrainH(q, waterMode); vW = w.xyz; w.xyz = bend(w.xyz); vec4 mvPosition = viewMatrix * w; gl_Position = projectionMatrix * mvPosition;\n#include <fog_vertex>\n}`,
-    fragmentShader: `${FOG_PARS_F}\nuniform vec3 off; uniform vec3 sunDir; uniform vec3 sunCol; uniform vec3 skyHaze; uniform vec3 skyMid; uniform vec3 ground0; uniform vec3 ground1; uniform float waterMode; uniform float town; uniform float lights; uniform float travel; uniform float time; uniform float bgFade; varying vec3 vW;
+    fragmentShader: `${FOG_PARS_F}\nuniform vec3 off; uniform vec3 sunDir; uniform vec3 sunCol; uniform vec3 skyHaze; uniform vec3 skyMid; uniform vec3 ground0; uniform vec3 ground1; uniform float waterMode; uniform float town; uniform float lights; uniform float travel; uniform float time; uniform float bgFade; uniform float hwy; varying vec3 vW;
 ${GLSL_COMMON}
 float vnoise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(hash12(i), hash12(i + vec2(1.0, 0.0)), f.x), mix(hash12(i + vec2(0.0, 1.0)), hash12(i + vec2(1.0, 1.0)), f.x), f.y); }
 void main(){
@@ -155,9 +192,39 @@ void main(){
   float wtr = waterAt(q, waterMode);
   // fields and lots: patchwork of plots, darker hedges between them
   vec2 lot = floor(q / 60.0); float lh = hash12(lot + 40.0); vec2 lf = fract(q / 60.0);
-  vec3 col = mix(ground0, ground1, lh) * (0.8 + 0.4 * vnoise(q * 0.02));
+  // premium ground (Dec 1): grass and fields in the country, city blocks (streets, sidewalks, parks, plazas, parking) in
+  // town, instead of the old flat brown lots; all analytic, one pass, no textures
+  float gn = vnoise(q * 0.045), gn2 = vnoise(q * 0.37 + 3.0), fineK = 1.0 - smoothstep(0.5, 3.0, px);
+  vec3 grass = mix(vec3(0.03, 0.058, 0.022), vec3(0.058, 0.085, 0.03), gn) * (0.82 + 0.36 * mix(0.5, gn2, fineK));
+  vec3 col = grass;
+  { float crop = step(0.6, lh) * (1.0 - town); vec3 rows = mix(vec3(0.07, 0.07, 0.03), vec3(0.045, 0.07, 0.025), mix(0.5, step(0.5, fract(q.x * 0.6 + lh * 7.0)), fineK));
+    col = mix(col, rows, crop); col = mix(col, vec3(0.07, 0.055, 0.035) * (0.8 + 0.4 * gn2), step(0.93, lh) * (1.0 - town)); }
   float hedge = 1.0 - smoothstep(0.0, 0.02 + px / 60.0, min(min(lf.x, 1.0 - lf.x), min(lf.y, 1.0 - lf.y)));
-  col *= 1.0 - 0.35 * hedge;
+  col = mix(col, vec3(0.015, 0.03, 0.012), 0.6 * hedge * (1.0 - town));
+  float cityK = smoothstep(0.38, 0.6, town);
+  if (cityK > 0.0) {
+    float BW = 72.0; vec2 bcl = floor(q / BW); vec2 bm = fract(q / BW) * BW; float e = min(min(bm.x, BW - bm.x), min(bm.y, BW - bm.y));
+    float bh2 = hash12(bcl + 11.0), parkP = mix(0.6, 0.22, smoothstep(0.5, 0.9, town));
+    vec3 asph = vec3(0.04, 0.04, 0.046) * (0.85 + 0.3 * gn2);
+    float ex = min(bm.x, BW - bm.x), ez = min(bm.y, BW - bm.y);
+    float xing = step(ex, 5.0) * step(ez, 5.0) * fineK; // intersection: zebra crossings
+    asph = mix(asph, vec3(0.32, 0.32, 0.3), xing * step(0.5, fract((ex < ez ? bm.y : bm.x) * 0.9)) * 0.0 + step(ex, 5.0) * step(4.0, ez) * step(ez, 6.5) * step(0.5, fract(bm.x * 0.8)) * fineK * 0.6 + step(ez, 5.0) * step(4.0, ex) * step(ex, 6.5) * step(0.5, fract(bm.y * 0.8)) * fineK * 0.6);
+    asph += vec3(0.5, 0.42, 0.2) * (1.0 - smoothstep(0.08, 0.16 + px, abs(ex - 0.0))) * step(6.5, ez) * step(0.5, fract(bm.y / 6.0)) * fineK * 0.4;
+    vec2 tq = fract(bm / 1.6) - 0.5; float joint = (1.0 - smoothstep(0.42, 0.5, max(abs(tq.x), abs(tq.y)))) ;
+    vec3 walk = vec3(0.15, 0.145, 0.135) * (0.88 + 0.16 * gn2) * mix(1.0, 0.82 + 0.18 * joint, fineK);
+    vec3 inner;
+    if (bh2 < parkP) { // park: lawn, a path loop, tree clumps
+      vec2 pc = bm - BW * 0.5; float path = 1.0 - smoothstep(1.0, 1.4 + px, abs(length(pc) - 18.0 - 3.0 * sin(atan(pc.y, pc.x) * 3.0 + bh2 * 9.0)));
+      inner = mix(vec3(0.04, 0.085, 0.03), vec3(0.07, 0.11, 0.04), vnoise(q * 0.12)) * (0.85 + 0.3 * gn2);
+      inner *= 1.0 - 0.45 * smoothstep(0.62, 0.8, vnoise(q * 0.09 + 17.0));
+      inner = mix(inner, vec3(0.13, 0.11, 0.085), path);
+    } else if (bh2 < parkP + 0.18) { inner = vec3(0.17, 0.155, 0.13) * (0.85 + 0.2 * gn2) * mix(1.0, 0.85 + 0.15 * smoothstep(0.4, 0.5, max(abs(fract(bm.x / 4.0) - 0.5), abs(fract(bm.y / 4.0) - 0.5)) ), fineK); } // plaza paving
+    else { inner = vec3(0.07, 0.068, 0.07) * (0.85 + 0.3 * gn2); inner += vec3(0.4) * step(0.9, fract(bm.y / 2.8)) * step(14.0, e) * step(fract(bm.x / 18.0), 0.3) * fineK * 0.5; } // parking / building lots
+    vec3 cc = e < 5.0 ? asph : e < 8.5 ? walk : inner;
+    cc = mix(cc, vec3(0.2, 0.19, 0.18), (1.0 - smoothstep(0.0, 0.12 + px, abs(e - 5.0))) * 0.6); // kerb edge
+    col = mix(col, cc, cityK);
+    col += vec3(1.0, 0.62, 0.32) * 0.05 * lights * cityK * exp(-pow(ex - 6.0, 2.0) / 30.0 - pow(fract(bm.y / 24.0) * 24.0 - 12.0, 2.0) / 40.0) * step(e, 9.0); // streetlight pools
+  }
   // towns: lit windows / porch lights in blocks, street grid glow
   float tn = smoothstep(1.0 - town, 1.0 - town + 0.3, vnoise(q * 0.004 + 9.0)) * (1.0 - wtr);
   vec2 b = fract(q / 30.0) - 0.5; vec2 bc = floor(q / 30.0); float bh = hash12(bc + 2.0);
@@ -194,6 +261,15 @@ void main(){
     sea += vec3(0.8, 0.85, 0.9) * foam * 0.35;
     col = mix(col, sea, wtr);
   }
+  // 3D upgrade: the parallel highway (traffic runs on it): asphalt, shoulders, white dashes, warm sodium glow
+  if (hwy > 0.5) { float hx = abs(q.x - (${HWY_X}.0)); float on = 1.0 - smoothstep(${HWY_HALF}.0, ${HWY_HALF}.0 + 0.6 + px, hx);
+    vec3 asph = vec3(0.045, 0.045, 0.055) * (0.9 + 0.2 * vnoise(q * 0.7));
+    float dsh = step(0.55, fract(q.y / 12.0)) * (1.0 - smoothstep(0.0, 0.15 + px, abs(hx - 4.5))) * (1.0 - smoothstep(2.0, 8.0, px));
+    float shl = (1.0 - smoothstep(0.0, 0.15 + px, abs(hx - ${HWY_HALF - 0.6}))) * (1.0 - smoothstep(2.0, 8.0, px));
+    float med = 1.0 - smoothstep(0.0, 0.25 + px, hx - 0.4);
+    asph += vec3(0.7, 0.7, 0.72) * (dsh * 0.35 + shl * 0.45) + vec3(0.5, 0.42, 0.3) * med * 0.25;
+    asph += vec3(1.0, 0.6, 0.3) * 0.05 * exp(-pow((fract(q.y / 45.0) - 0.5) * 45.0, 2.0) / 60.0) * (1.0 - smoothstep(4.0, 14.0, px));
+    col = mix(col, asph, on); }
   gl_FragColor = vec4(col, 1.0);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
@@ -205,7 +281,7 @@ void main(){
 }` });
   groundMat.extensions = { derivatives: true } as any;
   const bgFadeU = { value: 0 };
-  Object.assign(groundMat.uniforms, zoneU, envU, { travel: travelU, time: timeU, bendK: bendU, off: offU, bgFade: bgFadeU }); groundMat.transparent = true;
+  Object.assign(groundMat.uniforms, zoneU, envU, { travel: travelU, time: timeU, bendTex: bendTexU, bendD: bendDU, off: offU, bgFade: bgFadeU }); groundMat.transparent = true;
   // a geometric grid: ~0.5 m cells under you growing to km-wide cells at the horizon, so terrain and the bend have
   // vertices where they are seen (30 km across, 160 x 160 cells, one draw call)
   const groundGeo = (() => {
@@ -219,16 +295,24 @@ void main(){
   // ---- the neon road ribbon (asphalt, magenta / cyan edge lines, dashes, moving headlights + tail lights)
   const roadMat = new THREE.ShaderMaterial({
     fog: true, uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, {}]),
-    vertexShader: `${FOG_PARS_V}\nuniform vec2 bendK; varying vec3 vW; vec3 bend(vec3 w){ float a = clamp(-w.z, 0.0, ${BEND_MAX}.0); return w + vec3(bendK.x * a * a, bendK.y * a * a, 0.0); }\nvoid main(){ vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; w.xyz = bend(w.xyz); vec4 mvPosition = viewMatrix * w; gl_Position = projectionMatrix * mvPosition;\n#include <fog_vertex>\n}`,
-    fragmentShader: `${FOG_PARS_F}\nuniform float travel; uniform float time; uniform float lampsOn; uniform vec3 off; varying vec3 vW;
+    vertexShader: `${FOG_PARS_V}\n${BEND_GLSL}varying vec3 vW; void main(){ vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; w.xyz = bend(w.xyz); vec4 mvPosition = viewMatrix * w; gl_Position = projectionMatrix * mvPosition;\n#include <fog_vertex>\n}`,
+    fragmentShader: `${FOG_PARS_F}\nuniform float travel; uniform float time; uniform float lampsOn; uniform vec3 off; uniform vec3 skyHaze; varying vec3 vW;
+float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); float a = fract(sin(dot(i, vec2(127.1, 311.7))) * 43758.5453), b = fract(sin(dot(i + vec2(1.0, 0.0), vec2(127.1, 311.7))) * 43758.5453), c = fract(sin(dot(i + vec2(0.0, 1.0), vec2(127.1, 311.7))) * 43758.5453), d = fract(sin(dot(i + vec2(1.0, 1.0), vec2(127.1, 311.7))) * 43758.5453); return mix(mix(a, b, f.x), mix(c, d, f.x), f.y); }
 float hash11(float n){ return fract(fract(n * 0.1031) * (fract(n * 0.1031) + 33.33) * 1.7); }
 void main(){
   float x = vW.x - off.x; float z = mod(vW.z - travel, 3000.0); float px = fwidth(x);
-  vec3 col = vec3(0.05, 0.04, 0.08);
-  float edge = abs(abs(x) - 12.5); vec3 neon = x < 0.0 ? vec3(1.0, 0.25, 0.8) : vec3(0.15, 0.9, 1.0);
-  col += neon * (1.0 - smoothstep(0.0, 0.35 + px, edge)) * 2.2;
-  float dash = step(0.5, fract(z / 12.0)) * (1.0 - smoothstep(0.0, 0.18 + px, abs(x)));
-  col += vec3(1.0, 0.78, 0.3) * dash * 0.9;
+  // premium asphalt (Dec 1): aggregate grain, repair patches, hairline cracks, a lighter shoulder with rumble strips
+  vec3 col = vec3(0.052, 0.05, 0.056) * (0.86 + 0.28 * vn(vec2(x * 1.7, z * 1.7)));
+  { float far = 1.0 - smoothstep(0.02, 0.25, length(vec2(fwidth(z), px)));
+    col *= 1.0 - 0.18 * smoothstep(0.55, 0.62, vn(vec2(x * 0.09, z * 0.03) + 4.0));
+    col = mix(col, col * 1.25, smoothstep(0.7, 0.75, vn(vec2(x * 0.05, z * 0.011) + 9.0)) * step(abs(x), 11.5));
+    float ck = 1.0 - smoothstep(0.0, 0.012, abs(vn(vec2(x * 2.4, z * 0.9)) - 0.5)); col *= 1.0 - 0.12 * ck * far * step(0.6, vn(vec2(x * 0.2, z * 0.05) + 2.0));
+    float sh = smoothstep(12.75, 12.85, abs(x)); col = mix(col, vec3(0.085, 0.082, 0.08) * (0.9 + 0.2 * vn(vec2(x, z) * 2.0)), sh);
+    col *= 1.0 - 0.25 * sh * step(0.5, fract(z / 0.7)) * step(abs(x), 13.6) * far; }
+  float edge = abs(abs(x) - 12.5); vec3 neon = x < 0.0 ? vec3(1.0, 0.9, 0.78) : vec3(0.88, 0.92, 1.0); // 3D upgrade: painted white edge lines, not neon tubes
+  col += neon * (1.0 - smoothstep(0.0, 0.22 + px, edge)) * 0.75;
+  float dash = (1.0 - smoothstep(0.0, 0.07 + px, abs(abs(x) - 0.2))); // double solid yellow centre line
+  col += vec3(1.0, 0.72, 0.18) * dash * 0.75;
   // white lane dashes between the two lanes each way, asphalt grain and wheel-worn tracks
   float ldash = step(0.62, fract(z / 9.0)) * (1.0 - smoothstep(0.0, 0.1 + px, abs(abs(x) - 6.0)));
   col += vec3(0.75, 0.75, 0.85) * ldash * 0.55;
@@ -236,43 +320,117 @@ void main(){
   { float lz = (fract((z - 18.75) / 37.5 + 0.5) - 0.5) * 37.5; float dx = 12.0 - abs(x); col += lampsOn * vec3(1.0, 0.62, 0.32) * 0.22 * exp(-lz * lz / 40.0 - dx * dx / 30.0); }
   col *= 0.93 + 0.1 * smoothstep(0.0, 1.0, fract(sin(dot(vec2(floor(z * 4.0), floor(x * 4.0)), vec2(12.9898, 78.233))) * 43758.5453)) * (1.0 - smoothstep(0.02, 0.2, length(vec2(fwidth(z), px))));
   col *= 1.0 - 0.18 * (1.0 - smoothstep(0.3, 1.2, abs(abs(fract((x + 12.0) / 6.0) - 0.5) * 6.0 - 1.0))); // worn wheel tracks
+  // WET NEON ASPHALT: the edge neon spills soft light across the road, puddles mirror the neon and the sky, and the
+  // whole surface turns glossy toward the horizon (Fresnel), with a slow shimmer; analytic, one texture-free pass
+  { float spill = exp(-edge * 0.7) * 0.02; col += neon * spill; // output is linear: small numbers read strong after sRGB encoding
+    vec2 pq = vec2(x * 0.16, z * 0.045); float pud = smoothstep(0.6, 0.72, vn(pq) * 0.7 + vn(pq * 2.7 + 5.3) * 0.3) * (1.0 - smoothstep(10.5, 12.0, abs(x)));
+    vec3 V = normalize(cameraPosition - vW); float fres = pow(1.0 - clamp(abs(V.y), 0.0, 1.0), 4.0);
+    float shim = 0.85 + 0.15 * sin(z * 0.9 + time * 2.3 + vn(vec2(x, z) * 0.5) * 6.0);
+    vec3 refl = vec3(1.0, 0.75, 0.5) * 0.025 + skyHaze * 0.07; // wet asphalt mirrors the sky and the warm lamps
+    col = mix(col, col * 0.55, pud * 0.6); // puddles: darker, mirror-smooth
+    col += refl * shim * (pud * (0.25 + 0.75 * fres) + fres * 0.12);
+    // wet-road light streaks: every street lamp (x = +-12 m, every 37.5 m) mirrors as a long warm streak running from
+    // the lamp toward the camera, broken up by ripples; strongest in puddles and at grazing angles (paid-game look)
+    float sz = (fract((z - 18.75) / 37.5 + 0.5) - 0.5) * 37.5;
+    float along = sz > 0.0 ? exp(-sz / 9.0) : exp(-sz * sz / 2.0);
+    float sx = abs(x) - 11.3; float across = exp(-sx * sx / (0.18 + 0.02 * abs(sz)));
+    float rip = 0.55 + 0.45 * vn(vec2(x * 2.5, z * 0.9 + time * 0.6));
+    col += lampsOn * vec3(1.0, 0.6, 0.3) * along * across * rip * (0.35 + 0.65 * fres) * (0.6 + 0.8 * pud) * 0.9; }
   gl_FragColor = vec4(col, 1.0);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
   ${'#include <fog_fragment>'}
 }` });
   const lampsU = { value: 1 };
-  Object.assign(roadMat.uniforms, { travel: travelU, time: timeU, bendK: bendU, lampsOn: lampsU, off: offU });
-  const road = new THREE.Mesh(new THREE.PlaneGeometry(28, 12000, 1, 600).rotateX(-Math.PI / 2).translate(0, 0.15, -5900), roadMat); road.frustumCulled = false; group.add(road);
+  Object.assign(roadMat.uniforms, { travel: travelU, time: timeU, bendTex: bendTexU, bendD: bendDU, lampsOn: lampsU, off: offU, skyHaze: envU.skyHaze });
+  const roadGeo = (() => { // rows 1.5 m apart for the first 150 m, growing to ~150 m at the horizon: a curve is smooth where you see it, and fewer rows overall (~330) than the old uniform 600
+    const zs: number[] = []; let z = 100; while (z > -12000) { zs.push(z); const a = Math.max(0, -z); z -= Math.max(1.5, Math.min(150, 1.5 + a * 0.045)); } zs.push(-12000);
+    const pos: number[] = [], uv: number[] = [], idx: number[] = []; zs.forEach((zz, i) => { pos.push(-14, 0.15, zz, 14, 0.15, zz); uv.push(0, i, 1, i); if (i) { const a = (i - 1) * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); } });
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('normal', new THREE.Float32BufferAttribute(zs.flatMap(() => [0, 1, 0, 0, 1, 0]), 3)); g.setIndex(idx); return g; })();
+  const road = new THREE.Mesh(roadGeo, roadMat); road.frustumCulled = false; group.add(road);
 
   // ---- instanced props
   interface Kind { meshes: THREE.InstancedMesh[]; per: number; parts: THREE.Matrix4[] }
   const kinds: Record<string, Kind> = {};
-  const facade = (roofCol: number, pool = false) => {
+  const facade = (roofCol: number, pool = false, neon = false) => {
     const m = new THREE.ShaderMaterial({
       fog: true, uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, { roofCol: { value: new THREE.Color(roofCol) }, lit: { value: 1 } }]),
-      vertexShader: `${FOG_PARS_V}\nuniform vec2 bendK; vec3 bend(vec3 w){ float a = clamp(-w.z, 0.0, ${BEND_MAX}.0); return w + vec3(bendK.x * a * a, bendK.y * a * a, 0.0); }\nvarying vec3 vW; varying vec3 vN; varying float vId; void main(){ vec4 w = modelMatrix * instanceMatrix * vec4(position, 1.0); vW = w.xyz; vN = normalize(mat3(modelMatrix * instanceMatrix) * normal); vId = float(gl_InstanceID); w.xyz = bend(w.xyz); vec4 mvPosition = viewMatrix * w; gl_Position = projectionMatrix * mvPosition;\n#include <fog_vertex>\n}`,
-      fragmentShader: `${FOG_PARS_F}\nuniform vec3 roofCol; uniform float lit; uniform float travel; varying vec3 vW; varying vec3 vN; varying float vId;
+      vertexShader: `${FOG_PARS_V}\n${BEND_GLSL}varying vec3 vW; varying vec3 vN; varying float vId; varying vec3 vL; varying vec3 vS; varying vec2 vC; void main(){ vec4 w = modelMatrix * instanceMatrix * vec4(position, 1.0); vW = w.xyz; vL = position; vC = instanceMatrix[3].xz; vS = vec3(length(instanceMatrix[0].xyz), length(instanceMatrix[1].xyz), length(instanceMatrix[2].xyz)); vN = normalize(mat3(modelMatrix * instanceMatrix) * normal); vId = float(gl_InstanceID); w.xyz = bendRigid(w.xyz, (modelMatrix * vec4(instanceMatrix[3].xyz, 1.0)).xyz); vec4 mvPosition = viewMatrix * w; gl_Position = projectionMatrix * mvPosition;\n#include <fog_vertex>\n}`,
+      fragmentShader: `${FOG_PARS_F}\nuniform vec3 roofCol; uniform float lit; uniform float travel; uniform float time; varying vec3 vW; varying vec3 vN; varying float vId; varying vec3 vL; varying vec3 vS; varying vec2 vC;
 float h2(vec2 c){ vec2 p = fract(c * vec2(0.1031, 0.103)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }
 void main(){
   vec3 n = normalize(vN); float up = n.y;
   float shade = 0.55 + 0.45 * max(0.0, dot(n, normalize(vec3(-0.4, 0.8, 0.45))));
-  vec3 col = vec3(0.07, 0.06, 0.1) * shade;
-  if (up > 0.5) { col = roofCol * shade; ${pool ? 'col += vec3(0.1, 0.8, 1.0) * 0.6 * step(abs(fract(vW.x * 0.02 + vId * 0.37) - 0.5), 0.18) * step(abs(fract((vW.z - travel) * 0.02) - 0.5), 0.12);' : ''} }
-  else {
-    float u = abs(n.x) > 0.5 ? vW.z - travel : vW.x;
-    vec2 cell = vec2(floor(u / 3.2), floor(vW.y / 3.4)); vec2 f = vec2(fract(u / 3.2), fract(vW.y / 3.4));
-    float win = step(0.25, f.x) * step(f.x, 0.75) * step(0.3, f.y) * step(f.y, 0.8) * step(1.2, vW.y);
-    float on = step(0.42, h2(cell + vId * 1.7));
-    vec3 wc = mix(vec3(1.0, 0.75, 0.42), vec3(0.6, 0.75, 1.0), step(0.72, h2(cell * 1.3 + vId)));
-    col += win * on * wc * 1.3 * lit + win * (1.0 - on) * vec3(0.05, 0.05, 0.09);
+  // premium facades (Dec 1): each building picks a style from its position (glass / concrete / brick / stone, tinted),
+  // its own window grid in metres (local, so it never swims), lit interiors with warm / cool / neutral rooms, floor slabs,
+  // corner piers, a lit shop / lobby floor at street level and an aviation light on the tall ones
+  float sH = h2(vC * 0.173 + 3.1), sH2 = h2(vC * 0.291 + 7.7), sH3 = h2(vC * 0.07 + 1.9);
+  float yM = vL.y * vS.y; // metres above the building's base
+  // round 2 (Dec 1): six brighter styles (teal / bronze glass, white concrete, sandstone, red brick, slate) and a warm
+  // street-light wash up the lower floors so the city reads rich at night
+  vec3 base = sH < 0.17 ? vec3(0.05, 0.1, 0.13) : sH < 0.3 ? vec3(0.13, 0.09, 0.05) : sH < 0.5 ? vec3(0.24, 0.235, 0.225) : sH < 0.66 ? vec3(0.27, 0.21, 0.14) : sH < 0.84 ? vec3(0.22, 0.09, 0.06) : vec3(0.11, 0.12, 0.14);
+  base *= 0.8 + 0.45 * sH2; bool glass = sH < 0.3;
+  vec3 col = base * shade + vec3(1.0, 0.66, 0.36) * (glass ? 0.05 : 0.16) * exp(-yM / 14.0);
+  if (up > 0.5) { col = mix(vec3(0.06, 0.06, 0.065), roofCol, 0.35) * shade; float ru = step(0.82, h2(floor(vL.xz * vS.xz / 3.0) + vC)); col += ru * vec3(0.05); ${pool ? 'col += vec3(0.1, 0.8, 1.0) * 0.6 * step(abs(fract(vW.x * 0.02 + vId * 0.37) - 0.5), 0.18) * step(abs(fract((vW.z - travel) * 0.02) - 0.5), 0.12);' : ''}
+    col += vec3(1.0, 0.1, 0.08) * (1.0 - smoothstep(0.4, 0.9, length(vL.xz * vS.xz))) * step(55.0, vS.y) * step(0.99, vL.y) * step(0.5, fract(time * 0.8 + sH)) * 3.0; }
+  else if (up > -0.5) {
+    float u = abs(n.x) > 0.5 ? vL.z * vS.z : vL.x * vS.x; float wdt = abs(n.x) > 0.5 ? vS.z : vS.x;
+    float cw = glass ? mix(1.8, 2.6, sH2) : mix(2.8, 4.2, sH2), fh = mix(3.2, 3.9, sH3);
+    vec2 cell = vec2(floor(u / cw), floor(yM / fh)); vec2 f = vec2(fract(u / cw), fract(yM / fh));
+    float wx = glass ? 0.04 : 0.24, wy0 = glass ? 0.12 : 0.3, wy1 = glass ? 0.95 : 0.82;
+    float win = step(wx, f.x) * step(f.x, 1.0 - wx) * step(wy0, f.y) * step(f.y, wy1) * step(4.2, yM);
+    float edge = min(u + wdt * 0.5, wdt * 0.5 - u); float pier = 1.0 - step(0.9, edge); win *= 1.0 - pier;
+    float litF = mix(0.4, 0.78, h2(vC * 0.53)) * lit;
+    float on = step(1.0 - litF, h2(cell + vC * 0.37));
+    float hue = h2(cell * 1.3 + vC);
+    vec3 wc = hue < 0.55 ? vec3(1.0, 0.72, 0.42) : hue < 0.8 ? vec3(1.0, 0.9, 0.75) : vec3(0.62, 0.78, 1.0);
+    vec3 room = wc * (0.55 + 0.7 * h2(cell * 2.1 + vC)) * (0.7 + 0.5 * f.y); // ceiling-lit rooms
+    vec3 dark = glass ? mix(vec3(0.03, 0.05, 0.08), vec3(0.1, 0.14, 0.2), f.y) + base * 0.4 : vec3(0.035, 0.04, 0.055);
+    col = mix(col, mix(dark, room * 1.6, on), win);
+    col *= 1.0 - (glass ? 0.0 : 0.3 * (1.0 - smoothstep(0.0, 0.08, abs(f.y - 0.04)))) * step(4.2, yM); // floor slabs
+    col = mix(col, base * 1.4 * shade, pier * 0.6);
+    // street level: a lit shop front / lobby with a coloured awning band on buildings with room for one
+    float shop = step(yM, 4.0) * step(0.8, yM) * step(1.2, edge) * step(6.0, vS.y);
+    vec3 sc = h2(vC * 0.9) < 0.5 ? vec3(1.0, 0.82, 0.55) : vec3(0.85, 0.92, 1.0);
+    col = mix(col, sc * (0.7 + 0.3 * step(0.5, fract(u / 2.2))) * 0.9, shop);
+    float aw = step(4.0, yM) * step(yM, 4.6) * step(6.0, vS.y); vec3 awc = sH3 < 0.33 ? vec3(0.35, 0.05, 0.04) : sH3 < 0.66 ? vec3(0.04, 0.16, 0.1) : vec3(0.05, 0.07, 0.2);
+    col = mix(col, awc * (0.8 + 0.4 * step(0.5, fract(u / 1.2))), aw);
+    // a lit crown band under the roof on about half the mid / high rises (warm or cool white)
+    float topM = vS.y - yM; float crown = step(0.5, sH3) * step(24.0, vS.y) * (1.0 - smoothstep(0.5, 1.4, abs(topM - 1.6)));
+    col += (sH2 < 0.5 ? vec3(1.0, 0.8, 0.55) : vec3(0.7, 0.85, 1.0)) * crown * 0.75;
   }
+  ${neon ? `// futuristic neon city: glowing corner strips, a lit crown, floor bands, a scrolling LED ticker and a blinking
+  // aviation light, per tower colour (magenta / cyan / violet / gold); all analytic, no textures, no extra draw calls
+  float hI = h2(vec2(vId * 0.73, 5.1)), hJ = h2(vec2(vId * 1.31, 2.7));
+  vec3 nc = hI < 0.34 ? vec3(1.0, 0.22, 0.85) : hI < 0.68 ? vec3(0.15, 0.88, 1.0) : hI < 0.88 ? vec3(0.62, 0.32, 1.0) : vec3(1.0, 0.74, 0.25);
+  float pulse = 0.85 + 0.15 * sin(time * 1.7 + vId * 2.3);
+  float mainB = step(vL.y, 1.0);
+  if (up < 0.5 && up > -0.5) {
+    float ac = abs(n.x) > 0.5 ? (0.5 - abs(vL.z)) * vS.z : (0.5 - abs(vL.x)) * vS.x;
+    float corner = (1.0 - smoothstep(0.12, 0.5, ac)) * mainB;
+    float topD = (1.0 - vL.y) * vS.y;
+    float crown = (1.0 - smoothstep(0.15, 0.6, abs(topD - 1.4))) * mainB;
+    float dB = abs(fract(vW.y / 21.0 + 0.5) - 0.5) * 21.0;
+    float band = step(0.55, hJ) * (1.0 - smoothstep(0.06, 0.28, dB)) * step(8.0, vW.y) * step(1.8, topD) * mainB;
+    float u = abs(n.x) > 0.5 ? vW.z - travel : vW.x;
+    float tk = step(0.7, hJ) * mainB * (1.0 - smoothstep(0.9, 1.3, abs(vL.y * vS.y - vS.y * 0.62)));
+    float led = tk * step(0.45, fract(u * 0.35 - time * 1.6)) * (0.6 + 0.4 * step(0.5, fract(u * 0.07 + time * 0.2)));
+    col = mix(col, col * 0.4, tk * 0.8);
+    nc = mix(nc, vec3(1.0, 0.86, 0.66), 0.55); col += nc * (corner * 0.45 + crown * 0.7 + band * 0.35) * pulse + vec3(1.0, 0.85, 0.55) * led * 0.45; // 3D upgrade: lit trims, not neon
+  } else if (up > 0.5) {
+    float re = min((0.5 - abs(vL.x)) * vS.x, (0.5 - abs(vL.z)) * vS.z);
+    col += nc * (1.0 - smoothstep(0.2, 0.7, re)) * 0.4 * mainB * pulse;
+    col += vec3(1.0, 0.1, 0.08) * (1.0 - smoothstep(0.5, 1.0, length(vL.xz * vS.xz))) * step(1.0, vL.y) * step(60.0, vS.y) * step(0.5, fract(time * 0.8 + hI)) * 3.0;
+  }` : ''}
   gl_FragColor = vec4(col, 1.0);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
-  ${'#include <fog_fragment>'}
+  ${neon ? `#ifdef USE_FOG
+  // towers: a lighter, darker haze so the far skyline keeps its neon instead of washing out pink
+  float fogF = smoothstep(fogNear, fogFar, vFogDepth) * 0.62; gl_FragColor.rgb = mix(gl_FragColor.rgb, fogColor * 0.7, fogF);
+  #endif` : '#include <fog_fragment>'}
 }` });
-    m.uniforms.travel = travelU; m.uniforms.bendK = bendU; return m;
+    m.uniforms.travel = travelU; m.uniforms.bendTex = bendTexU; m.uniforms.bendD = bendDU; m.uniforms.time = timeU; return m;
   };
   const box = () => new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0);
   const gable = () => { const g = new THREE.CylinderGeometry(0.72, 0.72, 1, 3, 1).rotateZ(Math.PI / 2).rotateX(Math.PI / 2); g.scale(1.0, 0.55, 1.0); g.translate(0, 1.1, 0); return g; };
@@ -284,6 +442,15 @@ void main(){
     for (let i = 0; i < 7; i++) { const f = new THREE.ConeGeometry(0.55, 4.2, 3, 1).rotateZ(Math.PI / 2 + 0.55).translate(2.0, 8.6, 0).rotateY((i / 7) * Math.PI * 2); f.scale(1, 1, 1); parts.push(f.toNonIndexed()); }
     return mergeGeometries(parts);
   })();
+  // far trees (3D upgrade, Nov 30): past the detail distance the CC0 glTF pine / olive (1-2k triangles each) give way
+  // to procedural stand-ins of the same size and colour (~30 triangles, vertex-coloured, one draw call each), so the
+  // forests reach the fog instead of stopping at the detail line, for ~1/50 of the triangles
+  const vcol = (g: THREE.BufferGeometry, hex: number) => { const c = new THREE.Color(hex); const n = g.attributes.position.count; const a = new Float32Array(n * 3); for (let i = 0; i < n; i++) { a[i * 3] = c.r; a[i * 3 + 1] = c.g; a[i * 3 + 2] = c.b; } g.setAttribute('color', new THREE.BufferAttribute(a, 3)); g.deleteAttribute('uv'); return g; };
+  const pineLoGeo = mergeGeometries([vcol(new THREE.CylinderGeometry(0.28, 0.42, 11, 4, 1, true).translate(0, 5.5, 0).toNonIndexed(), 0x3a2a1e),
+    vcol(new THREE.ConeGeometry(5.0, 8.5, 6, 1).translate(0, 13.2, 0).toNonIndexed(), 0x1b2e1c), vcol(new THREE.ConeGeometry(3.6, 7.5, 6, 1).translate(0, 18.0, 0).toNonIndexed(), 0x203722)]);
+  const oliveLoGeo = mergeGeometries([vcol(new THREE.CylinderGeometry(0.2, 0.3, 2.4, 4, 1, true).translate(0, 1.2, 0).toNonIndexed(), 0x3a2e24),
+    vcol(new THREE.IcosahedronGeometry(1, 0).scale(3.2, 2.4, 3.2).translate(0, 3.6, 0).toNonIndexed(), 0x2c3a24)]);
+  const loTreeMat = bendMat(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92, flatShading: true }));
   const palmMat = bendMat(new THREE.MeshStandardMaterial({ color: 0x1f3a1c, roughness: 0.8, emissive: 0x06120a }));
   // utility poles with a cross-arm, split-rail fences and wooden docks (back roads / towns / shores)
   const poleGeo = mergeGeometries([new THREE.CylinderGeometry(0.13, 0.18, 10, 5).translate(0, 5, 0).toNonIndexed(), new THREE.BoxGeometry(2.6, 0.16, 0.16).translate(0, 9.2, 0).toNonIndexed(), new THREE.BoxGeometry(1.6, 0.12, 0.12).translate(0, 8.4, 0).toNonIndexed()]);
@@ -299,23 +466,143 @@ void main(){
   add('house', [[houseGeo, facade(0x3a2230)]], 40);
   add('mansion', [[mansionGeo, facade(0x2b2440, true)]], 14);
   add('tower', [[towerGeo, facade(0x161424)]], 32);
+  // premium city (Dec 1): more building shapes so no two blocks look cloned — setback skyscrapers, slim towers with a
+  // crown, mid-rise apartments with balconies and rooftop plant, low shop strips; all share the facade program
+  const bx = (w: number, h: number, d: number, y: number, x = 0, z = 0) => new THREE.BoxGeometry(w, h, d).translate(x, y + h / 2, z).toNonIndexed();
+  const towerTGeo = mergeGeometries([bx(1, 0.5, 1, 0), bx(0.8, 0.3, 0.8, 0.5), bx(0.56, 0.17, 0.56, 0.8), bx(0.3, 0.03, 0.3, 0.97), new THREE.CylinderGeometry(0.012, 0.02, 0.1, 4).translate(0, 1.05, 0).toNonIndexed()]);
+  const towerSGeo = mergeGeometries([bx(1, 0.9, 1, 0), bx(0.86, 0.05, 0.86, 0.9), new THREE.ConeGeometry(0.5, 0.12, 4, 1).rotateY(Math.PI / 4).translate(0, 1.01, 0).toNonIndexed()]);
+  const midGeo = (floors: number) => { const H = floors * 3.4 + 1.2, W = 20, D = 14; const parts = [bx(W, H, D, 0), bx(5, 3, 4, H, -4, 1), new THREE.CylinderGeometry(1.4, 1.4, 2.6, 8).translate(5, H + 1.3, -2).toNonIndexed()];
+    for (let f = 1; f < floors; f++) for (let c = 0; c < 5; c++) for (const sd of [-1, 1]) if ((f + c) % 2 === 0 || c === 2) parts.push(bx(2.6, 0.18, 1.3, f * 3.4 + 1.0, -8 + c * 4, sd * (D / 2 + 0.65)));
+    return mergeGeometries(parts); };
+  const stripGeo = mergeGeometries([bx(1, 1, 1, 0), bx(1.02, 0.08, 1.02, 1.0)]);
+  add('towerT', [[towerTGeo, facade(0x1c1a22)]], 14); add('towerS', [[towerSGeo, facade(0x22202a)]], 12);
+  add('mid6', [[midGeo(6), facade(0x24222a)]], 10); add('mid10', [[midGeo(10), facade(0x24222a)]], 8);
+  add('strip', [[stripGeo, facade(0x2a262c)]], 16);
   add('palm', [[palmGeo, palmMat]], 30);
+  add('pineLo', [[pineLoGeo, loTreeMat]], 24); add('oliveLo', [[oliveLoGeo, loTreeMat]], 24);
+  add('stree', [[oliveLoGeo, loTreeMat]], 24); // street / park trees in town (Dec 1)
+  // two more street-tree types / shades (David, Dec 1 12:20 AM "trees are all in a row"): a tall oval lime / plane tree
+  // and a dark columnar cypress, mixed at random with the round one
+  const streeBGeo = mergeGeometries([vcol(new THREE.CylinderGeometry(0.18, 0.28, 3.2, 4, 1, true).translate(0, 1.6, 0).toNonIndexed(), 0x40342a),
+    vcol(new THREE.IcosahedronGeometry(1, 0).scale(2.6, 3.4, 2.6).translate(0, 5.2, 0).toNonIndexed(), 0x3f5a2a), vcol(new THREE.IcosahedronGeometry(1, 0).scale(1.9, 2.2, 1.9).translate(0.6, 7.6, 0.3).toNonIndexed(), 0x4a6630)]);
+  const streeCGeo = mergeGeometries([vcol(new THREE.CylinderGeometry(0.14, 0.2, 1.4, 4, 1, true).translate(0, 0.7, 0).toNonIndexed(), 0x3a2e24),
+    vcol(new THREE.ConeGeometry(1.25, 7.5, 6, 1).translate(0, 4.9, 0).toNonIndexed(), 0x1f3420)]);
+  add('streeB', [[streeBGeo, loTreeMat]], 20); add('streeC', [[streeCGeo, loTreeMat]], 14);
   add('lamp', [[lampGeo, bendMat(new THREE.MeshStandardMaterial({ color: 0x202030, roughness: 0.6 }))], [lampHead, bendMat(new THREE.MeshBasicMaterial({ color: 0xffc777, toneMapped: false }))]], 10);
   add('fronthouse', [[houseGeo, facade(0x3a2a34)]], 8); add('fencelot', [[fenceGeo, woodMat]], 8);
   add('pole', [[poleGeo, woodMat]], 8); add('fence', [[fenceGeo, woodMat]], 16); add('dock', [[dockGeo, woodMat]], 2);
   // CC0 glTF props (tevy.dev, LOD2): one InstancedMesh per sub-mesh, its node transform folded in
   const glbKind = async (name: string, file: string, per: number, scale = 1) => {
-    const g = await load(`${base}world/${file}`); const geos: [THREE.BufferGeometry, THREE.Material, THREE.Matrix4][] = [];
+    const g = await loadProp(`${base}world/${file}`); const geos: [THREE.BufferGeometry, THREE.Material, THREE.Matrix4][] = [];
     g.scene.updateMatrixWorld(true);
     g.scene.traverse((n: any) => { if (!n.isMesh || /furled|_tilt/.test(n.name) || /furled|_tilt/.test(n.parent?.name ?? '')) return; const m = (n.material as THREE.MeshStandardMaterial).clone(); for (const k of ['map', 'normalMap', 'roughnessMap']) { const t = (m as any)[k]; if (t) t.anisotropy = maxAniso; } (m as any).fog = true; bendMat(m); geos.push([n.geometry, m, n.matrixWorld.clone().premultiply(new THREE.Matrix4().makeScale(scale, scale, scale))]); });
     add(name, geos, per);
   };
   // ---- roadside life (David, Nov 25 6:44 PM): grounded, aligned to the road, never in the lane (the road is |x| < 14)
   const concrete = bendMat(new THREE.MeshStandardMaterial({ color: 0x6d6a72, roughness: 0.92, emissive: 0x0b0a10 }));
-  add('walk', [[new THREE.BoxGeometry(4, 0.18, CHUNK).translate(0, 0.09, 0), concrete]], 2); // kerb + sidewalk strip, both sides
+  const concreteV = bendMat(new THREE.MeshStandardMaterial({ color: 0x6d6a72, roughness: 0.92, emissive: 0x0b0a10 }), undefined, false); // kerbs run a whole chunk: bent vertex by vertex
+  add('walk', [[new THREE.BoxGeometry(4, 0.18, CHUNK, 1, 1, 30).translate(0, 0.09, 0), concreteV]], 2); // kerb + sidewalk strip, both sides
   add('drive', [[new THREE.BoxGeometry(10, 0.06, 4.2).translate(0, 0.03, 0), concrete]], 8); // driveways, road to garage
   const poolMat = bendMat(new THREE.MeshStandardMaterial({ color: 0x1fb6e8, roughness: 0.08, metalness: 0.1, emissive: 0x0a6a9a, emissiveIntensity: 0.9 }));
   add('pool', [[new THREE.BoxGeometry(5, 0.08, 9).translate(0, 0.05, 0), poolMat], [new THREE.BoxGeometry(6.4, 0.06, 10.4).translate(0, 0.02, 0), concrete]], 6);
+  // ---- river bridge (3D upgrade, Nov 30): deck fascia down to the water, stone parapets and end piers on both sides
+  // (46 m: the river is 24 m wide and crosses the road at ~30 deg), bent vertex by vertex with the road
+  const bridgeGeo = mergeGeometries([-1, 1].flatMap((sd) => [
+    new THREE.BoxGeometry(1.2, 2.2, 46, 1, 1, 12).translate(sd * 15.1, -0.75, 0).toNonIndexed(),
+    new THREE.BoxGeometry(0.55, 1.0, 46, 1, 1, 12).translate(sd * 14.95, 0.85, 0).toNonIndexed(),
+    new THREE.BoxGeometry(0.75, 0.12, 46, 1, 1, 12).translate(sd * 14.95, 1.4, 0).toNonIndexed(),
+    ...[-23, 23].map((z) => new THREE.BoxGeometry(1.1, 1.9, 1.1).translate(sd * 14.95, 0.8, z).toNonIndexed()),
+    ...[-8, 8].map((z) => new THREE.BoxGeometry(1.6, 4.5, 3.2).translate(sd * 15.1, -2.6, z).toNonIndexed()),
+  ]));
+  add('bridge', [[bridgeGeo, bendMat(new THREE.MeshStandardMaterial({ color: 0x7a746c, roughness: 0.88, emissive: 0x0c0a0a }), undefined, false)]], 1);
+  // ---- round 2 (Dec 1): overpasses (a cross-street bridge over the road on pillars, 7.8 m clear, ground rides only: the
+  // flying rides would clip it) and country rocks (deformed low-poly boulders, vertex-coloured, the far trees' program)
+  const glowMatEarly = (c: THREE.Color) => bendMat(new THREE.MeshBasicMaterial({ color: c, toneMapped: false, fog: true }));
+  const OVP_W = 100;
+  const ovpGeo = mergeGeometries([
+    new THREE.BoxGeometry(OVP_W, 1.4, 13).translate(0, 8.5, 0).toNonIndexed(),
+    ...[-6.3, 6.3].map((z) => new THREE.BoxGeometry(OVP_W, 1.1, 0.35).translate(0, 9.75, z).toNonIndexed()),
+    ...[-18, 18, -44, 44].flatMap((x) => [-3.5, 3.5].map((z) => new THREE.BoxGeometry(1.6, 7.9, 1.6).translate(x, 3.9, z).toNonIndexed())),
+    ...[-18, 18, -44, 44].map((x) => new THREE.BoxGeometry(2.2, 0.8, 9.5).translate(x, 7.5, 0).toNonIndexed()),
+  ]);
+  const ovpLight = mergeGeometries([-6.56, 6.56].map((z) => new THREE.BoxGeometry(OVP_W, 0.14, 0.08).translate(0, 8.05, z).toNonIndexed()));
+  add('overpass', [[ovpGeo, bendMat(new THREE.MeshStandardMaterial({ color: 0x8d8880, roughness: 0.9, emissive: 0x15120e }))], [ovpLight, glowMatEarly(new THREE.Color(2.4, 1.7, 0.9))]], 1);
+  const rockGeo = (() => { const g = new THREE.IcosahedronGeometry(1, 1).toNonIndexed(); const p = g.attributes.position as THREE.BufferAttribute; const key = (x: number, y: number, z: number) => `${x.toFixed(3)},${y.toFixed(3)},${z.toFixed(3)}`; const j = new Map<string, number>();
+    for (let i = 0; i < p.count; i++) { const k = key(p.getX(i), p.getY(i), p.getZ(i)); if (!j.has(k)) j.set(k, 0.72 + hash12(i * 0.91, 4.4) * 0.5); const f = j.get(k)!; p.setXYZ(i, p.getX(i) * f, p.getY(i) * f * (p.getY(i) < 0 ? 0.6 : 1), p.getZ(i) * f); }
+    g.computeVertexNormals(); return vcol(g, 0x6b665e); })();
+  add('rock', [[rockGeo, loTreeMat]], 22);
+  // ---- highway traffic (3D upgrade): low-poly cars on the parallel highway (never on your road: David, Nov 25 4:35 PM),
+  // two lanes each way, head / tail lights that bloom at night; three paint kinds, one draw call per part each
+  const carGeo = (paint: number) => mergeGeometries([
+    vcol(new THREE.BoxGeometry(1.95, 0.32, 3.7).translate(0, 0.26, 0).toNonIndexed(), 0x0b0b0e),
+    vcol(new THREE.BoxGeometry(1.9, 0.62, 4.4).translate(0, 0.68, 0).toNonIndexed(), paint),
+    vcol(new THREE.BoxGeometry(1.6, 0.55, 2.3).translate(0, 1.26, 0.25).toNonIndexed(), 0x14171e),
+  ]);
+  const carLights = (() => { const g = mergeGeometries([
+    ...[-0.62, 0.62].map((x) => vcol(new THREE.BoxGeometry(0.42, 0.16, 0.06).translate(x, 0.78, -2.22).toNonIndexed(), 0xffffff)),
+    ...[-0.66, 0.66].map((x) => vcol(new THREE.BoxGeometry(0.4, 0.14, 0.06).translate(x, 0.8, 2.22).toNonIndexed(), 0xff0000))]);
+    const c = g.attributes.color as THREE.BufferAttribute; for (let i = 0; i < c.count; i++) { const head = c.getY(i) > 0.5; c.setXYZ(i, head ? 3.2 : 2.6, head ? 2.8 : 0.12, head ? 2.2 : 0.08); } return g; })();
+  const carLightMat = bendMat(new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false, fog: true }));
+  const CAR_KINDS = ['carA', 'carB', 'carC'];
+  if (!lite) [0x8a1c1c, 0xb9babf, 0x1d2f52].forEach((c, i) => add(CAR_KINDS[i], [[carGeo(c), loTreeMat], [carLights, carLightMat]], 3)); // Low never builds them (load perf, Nov 30): cars share the far trees' program
+  // ---- futuristic neon city dressing (procedural, own art): neon gantries arching over the road, glowing guard rails
+  // and holographic billboards. Each is one InstancedMesh per part (a handful of draw calls in all), emissive only
+  // (no lights), so phones pay almost nothing for them
+  const glowMat = (c: THREE.Color, rigid = true) => bendMat(new THREE.MeshBasicMaterial({ color: c, toneMapped: false, fog: true }), undefined, rigid);
+  const steelMat = () => new THREE.MeshStandardMaterial({ color: 0x1c1a26, roughness: 0.35, metalness: 0.85, emissive: 0x05040a });
+  const steel = bendMat(steelMat()); const steelV = bendMat(steelMat(), undefined, false);
+  const GW = 15.3, GH = 10.5;
+  const gantryFrame = mergeGeometries([new THREE.BoxGeometry(0.7, GH, 0.7).translate(-GW, GH / 2, 0).toNonIndexed(), new THREE.BoxGeometry(0.7, GH, 0.7).translate(GW, GH / 2, 0).toNonIndexed(), new THREE.BoxGeometry(GW * 2 + 0.7, 0.9, 0.8).translate(0, GH + 0.45, 0).toNonIndexed()]);
+  const gantryCyan = mergeGeometries([new THREE.BoxGeometry(GW * 2 - 0.6, 0.12, 0.12).translate(0, GH - 0.02, 0.3).toNonIndexed(), new THREE.BoxGeometry(0.12, GH - 0.4, 0.12).translate(GW - 0.36, GH / 2, 0.3).toNonIndexed()]);
+  const gantryPink = mergeGeometries([new THREE.BoxGeometry(GW * 2 - 0.6, 0.12, 0.12).translate(0, GH - 0.02, -0.3).toNonIndexed(), new THREE.BoxGeometry(0.12, GH - 0.4, 0.12).translate(-GW + 0.36, GH / 2, 0.3).toNonIndexed(), new THREE.BoxGeometry(GW * 2 + 0.5, 0.1, 0.1).translate(0, GH + 0.95, 0.42).toNonIndexed()]);
+  add('gantry', [[gantryFrame, steel], [gantryCyan, glowMat(new THREE.Color(0.35, 2.2, 2.6))], [gantryPink, glowMat(new THREE.Color(2.5, 0.35, 2.0))]], 1);
+  // guard rails: posts + a rail along each road edge (30 segments along the chunk so the rail bends with the road's curves), with a neon strip on the road side (one chunk long)
+  const railPosts = mergeGeometries(Array.from({ length: 10 }, (_, i) => new THREE.BoxGeometry(0.14, 0.75, 0.14).translate(0, 0.375, -CHUNK / 2 + (i + 0.5) * (CHUNK / 10)).toNonIndexed()).concat([new THREE.BoxGeometry(0.1, 0.22, CHUNK, 1, 1, 30).translate(0, 0.72, 0).toNonIndexed()]));
+  const railStrip = new THREE.BoxGeometry(0.04, 0.06, CHUNK, 1, 1, 30).translate(0.07, 0.72, 0); // on the road side (+x for the left rail; the right rail is turned round)
+  add('railL', [[railPosts, steelV], [railStrip, glowMat(new THREE.Color(2.4, 0.3, 1.9), false)]], 1);
+  add('railR', [[railPosts, steelV], [railStrip, glowMat(new THREE.Color(0.3, 2.1, 2.6), false)]], 1);
+  // concrete Jersey barrier along the road edge with a steel W-beam on top (premium road, Dec 1), bent with the road
+  const jerseyGeo = (() => { const sh = new THREE.Shape(); sh.moveTo(-0.32, 0); sh.lineTo(0.32, 0); sh.lineTo(0.2, 0.25); sh.lineTo(0.1, 0.85); sh.lineTo(-0.1, 0.85); sh.lineTo(-0.2, 0.25); sh.lineTo(-0.32, 0);
+    const g = new THREE.ExtrudeGeometry(sh, { depth: CHUNK, steps: 30, bevelEnabled: false }).translate(0, 0, -CHUNK / 2); g.deleteAttribute('uv'); return g.toNonIndexed(); })();
+  const jerseyMat = bendMat(new THREE.MeshStandardMaterial({ color: 0x8a8682, roughness: 0.9, emissive: 0x0d0c0b }), undefined, false);
+  add('jersey', [[jerseyGeo, jerseyMat]], 2);
+  // holographic billboards: a pylon and frame with a live neon screen (brand + money glyphs: no words to translate)
+  const boardTex = (() => {
+    if (typeof document === 'undefined') return null;
+    const c = document.createElement('canvas'); c.width = 512; c.height = 256; const g = c.getContext('2d'); if (!g) return null;
+    g.fillStyle = '#000'; g.fillRect(0, 0, 512, 256);
+    const cells: [string, string, string, number][] = [['PRICELIFE', '#ff3fd0', '#22e6ff', 46], ['$ $ $', '#ffd24a', '#ff8a1f', 78], ['$1,000,000', '#22e6ff', '#7b5cff', 44], ['★ $ ★', '#ffd24a', '#ff3fd0', 74]];
+    cells.forEach(([txt, a, b, size], i) => {
+      const x = (i % 2) * 256, y = Math.floor(i / 2) * 128; g.save(); g.beginPath(); g.rect(x, y, 256, 128); g.clip();
+      const gr = g.createLinearGradient(x, y, x + 256, y + 128); gr.addColorStop(0, '#12051f'); gr.addColorStop(1, '#05121f'); g.fillStyle = gr; g.fillRect(x, y, 256, 128);
+      g.strokeStyle = a; g.lineWidth = 5; g.shadowColor = a; g.shadowBlur = 14; g.strokeRect(x + 7, y + 7, 242, 114);
+      g.font = `900 ${size}px "Lilita One", "Arial Black", Impact, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
+      const tg = g.createLinearGradient(x, y + 30, x, y + 100); tg.addColorStop(0, '#ffffff'); tg.addColorStop(0.45, a); tg.addColorStop(1, b);
+      g.shadowColor = a; g.shadowBlur = 18; g.fillStyle = tg; g.fillText(txt, x + 128, y + 66); g.shadowBlur = 0; g.fillText(txt, x + 128, y + 66); g.restore();
+    });
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = Math.min(4, maxAniso); return t;
+  })();
+  const screenMat = new THREE.ShaderMaterial({
+    fog: true, side: THREE.DoubleSide, uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, {}]),
+    vertexShader: `${FOG_PARS_V}\n${BEND_GLSL}varying vec2 vUv; varying float vId; void main(){ vUv = uv; vId = float(gl_InstanceID); vec4 w = modelMatrix * instanceMatrix * vec4(position, 1.0); w.xyz = bendRigid(w.xyz, (modelMatrix * vec4(instanceMatrix[3].xyz, 1.0)).xyz); vec4 mvPosition = viewMatrix * w; gl_Position = projectionMatrix * mvPosition;\n#include <fog_vertex>\n}`,
+    fragmentShader: `${FOG_PARS_F}\nuniform sampler2D map; uniform float time; uniform float hasMap; varying vec2 vUv; varying float vId;
+void main(){
+  float slot = mod(floor(vId * 1.7 + floor(time / 6.0 + vId * 0.37)), 4.0);
+  vec2 cell = vec2(mod(slot, 2.0), 1.0 - floor(slot / 2.0)) * 0.5;
+  vec3 c = hasMap > 0.5 ? texture2D(map, cell + vUv * 0.5).rgb : vec3(0.6, 0.2, 0.8) * (0.5 + 0.5 * sin(vUv.x * 20.0 + time));
+  float scan = 0.88 + 0.12 * sin(vUv.y * 140.0 - time * 6.0);
+  float sweep = smoothstep(0.08, 0.0, abs(fract(time * 0.25 + vId * 0.21) * 1.6 - 0.3 - vUv.x - vUv.y * 0.3)) * 0.35;
+  float flick = 0.92 + 0.08 * step(0.97, fract(sin(floor(time * 12.0) + vId) * 43758.5));
+  gl_FragColor = vec4((c * 1.5 * scan + vec3(0.6, 0.9, 1.0) * sweep) * flick, 1.0);
+  #include <colorspace_fragment>
+  ${'#include <fog_fragment>'}
+}`,
+  });
+  Object.assign(screenMat.uniforms, { bendTex: bendTexU, bendD: bendDU, time: timeU, map: { value: boardTex }, hasMap: { value: boardTex ? 1 : 0 } }); screenMat.toneMapped = false;
+  const boardFrame = mergeGeometries([new THREE.CylinderGeometry(0.35, 0.45, 11, 6).translate(0, 5.5, -0.4).toNonIndexed(), new THREE.BoxGeometry(10.6, 5.6, 0.4).translate(0, 13.6, -0.3).toNonIndexed()]);
+  const boardScreen = new THREE.PlaneGeometry(10, 5).translate(0, 13.6, -0.08);
+  const boardTrim = mergeGeometries([new THREE.BoxGeometry(10.6, 0.12, 0.12).translate(0, 16.45, -0.05).toNonIndexed(), new THREE.BoxGeometry(10.6, 0.12, 0.12).translate(0, 10.75, -0.05).toNonIndexed()]);
+  add('billboard', [[boardFrame, steel], [boardScreen, screenMat], [boardTrim, glowMat(new THREE.Color(0.4, 2.0, 2.6))]], 2);
   // CC0 tevy.dev LOD2 glTFs (public/road/LICENSES.md): placed per zone below, only in the near chunks
   const LIFE: [string, string, number][] = [
     ['mailbox', 'mailbox.glb', 8], ['busstop', 'bus-stop.glb', 2], ['bench', 'oak-plank-bench.glb', 4], ['shop', 'storefront-module.glb', 24], ['vshop', 'village-shop.glb', 2],
@@ -328,7 +615,7 @@ void main(){
   // cost); each walker steps through the poses as it strolls along the sidewalk
   const PED_FRAMES = 4, PEDS = ['casual-walker', 'hiker', 'dog-walker'];
   const pedKind = async (file: string, pi: number) => {
-    const g = await load(`${base}world/${file}.glb`); const clip = (g.animations as THREE.AnimationClip[]).find((c) => /walk/i.test(c.name)); if (!clip) return;
+    const g = await loadProp(`${base}world/${file}.glb`); const clip = (g.animations as THREE.AnimationClip[]).find((c) => /walk/i.test(c.name)); if (!clip) return;
     const mixer = new THREE.AnimationMixer(g.scene); mixer.clipAction(clip).play();
     for (let f = 0; f < PED_FRAMES; f++) {
       mixer.setTime((clip.duration * f) / PED_FRAMES); g.scene.updateMatrixWorld(true); const geos: [THREE.BufferGeometry, THREE.Material, THREE.Matrix4][] = [];
@@ -344,45 +631,158 @@ void main(){
   const pedReady = Promise.all(PEDS.map((f, i) => pedKind(f, i).catch((e) => console.warn('pedestrian', f, e))));
   /** walkers per slot: [x, pz0, dir (+1 with the road / -1 toward you), model, phase] */
   const peds: (number[] | null)[] = new Array(SLOTS * 6).fill(null); let pedT = 0;
+  // per-frame walkers: the kind names are built once and the counters reused (this ran every frame with 12 template
+  // strings, a fresh array and a full rebuild of all 12 ped buffers even with nobody on the sidewalks: perf audit)
+  const PED_KD: string[] = []; for (let k = 0; k < PEDS.length; k++) for (let f = 0; f < PED_FRAMES; f++) PED_KD.push(`ped${k}_${f}`);
+  const pedCnt = new Int32Array(PEDS.length * PED_FRAMES); let pedsShown = true;
   function placePeds() {
-    for (let k = 0; k < PEDS.length; k++) for (let f = 0; f < PED_FRAMES; f++) { const a = placed[`ped${k}_${f}`]; if (a) a.fill(0); dirty.add(`ped${k}_${f}`); }
-    const cnt = new Array(PEDS.length * PED_FRAMES).fill(0);
+    let any = false; for (const p of peds) if (p) { any = true; break; }
+    if (!any && !pedsShown) return; // nobody walking and the buffers are already empty: nothing to rewrite
+    pedsShown = any;
+    for (const kd of PED_KD) { const a = placed[kd]; if (a) a.fill(0); dirty.add(kd); }
+    const cnt = pedCnt; cnt.fill(0);
     for (const p of peds) {
-      if (!p) continue; const [x, pz0, dir, mdl, ph] = p; const pz = pz0 - dir * 1.35 * pedT; // ahead is -z
-      const f = Math.floor(((pedT / 1.03 + ph) % 1) * PED_FRAMES) % PED_FRAMES; const kd = `ped${mdl}_${f}`; const k = kinds[kd]; if (!k) continue;
+      if (!p) continue; const x = p[0], pz0 = p[1], dir = p[2], mdl = p[3], ph = p[4]; const pz = pz0 - dir * 1.35 * pedT; // ahead is -z
+      const f = Math.floor(((pedT / 1.03 + ph) % 1) * PED_FRAMES) % PED_FRAMES; const kd = PED_KD[mdl * PED_FRAMES + f]; const k = kinds[kd]; if (!k) continue;
       const i = cnt[mdl * PED_FRAMES + f]++; if (i >= k.per * SLOTS) continue; put(kd, i, x, pz, dir > 0 ? Math.PI : 0, 1, 1, 1, 0.18);
     }
   }
+  /** traffic: N cars wrapped through the streamed window (behind the camera to the fog), 4 lanes, own speeds */
+  const CARS = 60, WIN0 = -1750, WIN = 1850; let carT = 0; let carsShown = false;
+  const carDef = Array.from({ length: CARS }, (_, i) => { const lane = i % 4; const dir = lane < 2 ? 1 : -1; return { x: HWY_X + (lane < 2 ? 2.4 + lane * 3.6 : -2.4 - (lane - 2) * 3.6), dir, v: (dir > 0 ? 24 : 27) + hash12(i * 1.7, 3.3) * 9 - lane % 2 * 4, z0: hash12(i * 0.37, 9.1) * WIN, kind: i % 3 }; });
+  const carCnt = new Int32Array(3);
+  // round 2 (Dec 1): light side-street traffic in the city blocks: cars along the cross streets (never onto your road:
+  // they stop short of it) and up the parallel avenues one block out, slow city speeds
+  const SIDE = 30; const sideDef = Array.from({ length: SIDE }, (_, i) => ({ cross: i % 3 !== 2, k: 1 + (i * 7) % 11, side: i % 2 ? 1 : -1, lane: (i >> 1) % 2 ? 1 : -1, v: 8 + hash12(i * 2.3, 1.1) * 6, x0: hash12(i * 0.71, 5.5) * 360, kind: i % 3, ave: 1 + (i % 4 < 2 ? 0 : 1), z0: hash12(i * 0.53, 8.2) * 1000 }));
+  function placeCars(dt: number) {
+    carT += dt; const city = sstep(0.38, 0.6, zone.town) > 0.3; const on = (!!zone.highway || city) && group.visible && extrasOn && !liteNow;
+    if (!on && !carsShown) return; carsShown = on;
+    for (const kd of CAR_KINDS) { const a = placed[kd]; if (a) a.fill(0); dirty.add(kd); }
+    if (!on) return; carCnt.fill(0);
+    for (const c of carDef) {
+      const rel = c.z0 - c.dir * c.v * carT + travel; const rw = WIN0 + (((rel - WIN0) % WIN) + WIN) % WIN; // wrap at the far fog / behind the camera (both unseen)
+      const k = kinds[CAR_KINDS[c.kind]]; if (!k) continue; const i = carCnt[c.kind]++; if (i >= k.per * SLOTS) continue;
+      put(CAR_KINDS[c.kind], i, c.x, rw - travel, c.dir > 0 ? 0 : Math.PI, 1, 1, 1, 0.05);
+    }
+    if (!city) return; const wm = zone.river ? -1 : WATER_MODE[zone.water]; const BW = 72;
+    const m = modP(-travel); const zs0 = -travel - (m % BW); // the cross street at / just behind the camera (pattern z ≡ 0 mod 72)
+    for (const c of sideDef) {
+      const k = kinds[CAR_KINDS[c.kind]]; if (!k) continue; let x: number, pz: number, rot: number;
+      if (c.cross) { const d = (c.x0 + c.v * carT) % 360; x = c.side * (24 + (c.lane > 0 ? d : 360 - d)); pz = zs0 - BW * c.k + c.lane * 2.3; rot = (c.side * c.lane > 0) ? -Math.PI / 2 : Math.PI / 2; }
+      else { const rel = c.z0 - c.lane * c.v * carT; const rw = -900 + (((rel + 900) % 1000) + 1000) % 1000; x = c.side * BW * c.ave + c.lane * 2.3; pz = rw - travel; rot = c.lane > 0 ? 0 : Math.PI; }
+      if (waterAtJS(x, modP(pz), wm) >= 0.5) continue; const i = carCnt[c.kind]++; if (i >= k.per * SLOTS) continue;
+      put(CAR_KINDS[c.kind], i, x, pz, rot, 1, 1, 1, terrainHJS(x, modP(pz), wm) + 0.05);
+    }
+  }
+  // ---- mountain silhouettes (3D upgrade): two jagged ridge rings around the camera (2.6 km and 3.8 km), hazed toward
+  // the fog colour with distance so they read as far ranges in front of the painted sky; one draw call, no textures
+  const ridgeGeo = (() => {
+    const pos: number[] = [], at: number[] = [], idx: number[] = []; const N = 160;
+    [[2600, 340, 0], [3800, 560, 1]].forEach(([R, H, L]) => {
+      const b = pos.length / 3;
+      for (let i = 0; i <= N; i++) {
+        const a = (i / N) * Math.PI * 2; let h = 0; for (let o = 1; o <= 5; o++) h += Math.pow(Math.abs(Math.sin(a * (2 + o * 2.3 + L) + o * 1.7 + L * 4.1)), 1.6) / o;
+        h = H * (0.18 + 0.5 * h * (0.55 + 0.45 * Math.sin(a * 3 + L)));
+        pos.push(Math.cos(a) * R, -60, Math.sin(a) * R, Math.cos(a) * R, h, Math.sin(a) * R); at.push(0, L, 1, L);
+        if (i) { const v = b + (i - 1) * 2; idx.push(v, v + 2, v + 1, v + 1, v + 2, v + 3); }
+      }
+    });
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('aT', new THREE.Float32BufferAttribute(at, 2)); g.setIndex(idx); return g;
+  })();
+  const ridgeU = { hScale: { value: 1 } };
+  const ridgeMat = new THREE.ShaderMaterial({
+    fog: true, side: THREE.DoubleSide, uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, {}]),
+    vertexShader: `attribute vec2 aT; uniform float hScale; varying vec2 vT; void main(){ vT = aT; vec3 p = position; if (p.y > 0.0) p.y *= hScale; p.xz += cameraPosition.xz; gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0); }`,
+    fragmentShader: `uniform vec3 fogColor; uniform vec3 skyMid; varying vec2 vT; void main(){
+  // round 2: dark night ranges (near ring darkest), a warm city-glow haze at their feet
+  vec3 dark = fogColor * (0.08 + 0.07 * vT.y) + skyMid * 0.04 + vec3(0.008, 0.008, 0.016);
+  vec3 glow = fogColor * 0.55 + vec3(0.06, 0.015, 0.05);
+  gl_FragColor = vec4(mix(glow, dark, smoothstep(0.0, 0.45, vT.x)), 1.0);
+  #include <colorspace_fragment>
+}` });
+  Object.assign(ridgeMat.uniforms, ridgeU, { skyMid: envU.skyMid });
+  const ridge = new THREE.Mesh(ridgeGeo, ridgeMat); ridge.frustumCulled = false; ridge.renderOrder = -1; group.add(ridge);
+  const RIDGE_H: Record<Life, number> = { farm: 1, town: 0.8, suburb: 0.7, beach: 0.45, city: 0.4, estate: 0.75 };
+  // ---- distant 3D skyline (round 2, Dec 1): ~260 far towers on two rings (1.5-2.4 km) around the camera with lit window
+  // speckle and red aviation lights, hazed into the fog; in front of the ridges, so the 3D world (not the painting's
+  // scenery) fills the horizon in the city / town zones. One draw call, no textures; height per zone
+  const skyGeo = (() => {
+    const pos: number[] = [], uv: number[] = [], sd: number[] = []; const N = 260;
+    const quad = (a: number[], b: number[], c: number[], d: number[], u0: number, u1: number, h: number, seed: number, L: number, top = 0) => {
+      pos.push(...a, ...b, ...c, ...a, ...c, ...d); uv.push(u0, 0, u1, 0, u1, h, u0, 0, u1, h, u0, h); for (let i = 0; i < 6; i++) sd.push(seed, L, top);
+    };
+    for (let i = 0; i < N; i++) {
+      const L = i % 2; const a = (i / N) * Math.PI * 2 + hash12(i * 0.3, 1.7) * 0.02; const R = (L ? 2250 : 1600) + hash12(i * 0.9, 2.2) * 260;
+      const cl = Math.pow(Math.max(0, Math.sin(a * 2 + 0.6) * Math.sin(a * 3 + 1.9)), 0.7); // downtown clusters
+      const h = 30 + hash12(i * 1.1, 3.4) * 70 + cl * (90 + hash12(i * 0.4, 6.1) * 170); const w = 28 + hash12(i * 2.7, 0.3) * 50, d = w * (0.7 + hash12(i, 9) * 0.5);
+      const cx = Math.cos(a) * R, cz = Math.sin(a) * R; const tx = -Math.sin(a), tz = Math.cos(a); const rx = Math.cos(a), rz = Math.sin(a);
+      const P = (sx: number, sz: number, y: number) => [cx + tx * sx * w / 2 + rx * sz * d / 2, y, cz + tz * sx * w / 2 + rz * sz * d / 2];
+      const seed = hash12(i * 0.77, 4.2);
+      quad(P(-1, -1, -40), P(1, -1, -40), P(1, -1, h), P(-1, -1, h), 0, w, h, seed, L); // the face toward the camera
+      quad(P(1, -1, -40), P(1, 1, -40), P(1, 1, h), P(1, -1, h), w, w + d, h, seed, L);
+      quad(P(-1, 1, -40), P(-1, -1, -40), P(-1, -1, h), P(-1, 1, h), -d, 0, h, seed, L);
+      quad(P(-1, -1, h), P(1, -1, h), P(1, 1, h), P(-1, 1, h), 0, w, h, seed, L, 1);
+    }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('aUv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('aSd', new THREE.Float32BufferAttribute(sd, 3)); return g;
+  })();
+  const skyU = { sScale: { value: 1 }, sTime: timeU };
+  const skyMat = new THREE.ShaderMaterial({
+    fog: true, side: THREE.DoubleSide, uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, {}]),
+    vertexShader: `attribute vec2 aUv; attribute vec3 aSd; uniform float sScale; varying vec2 vUv; varying vec3 vSd; void main(){ vSd = aSd; vec3 p = position;
+  if (p.y > 0.0) p.y *= sScale; vUv = vec2(aUv.x, aUv.y * sScale); p.xz += cameraPosition.xz; gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0); }`,
+    fragmentShader: `uniform vec3 fogColor; uniform vec3 skyMid; uniform float sTime; uniform float sScale; varying vec2 vUv; varying vec3 vSd;
+float h2(vec2 c){ vec2 p = fract(c * vec2(0.1031, 0.103)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }
+void main(){
+  vec3 dark = fogColor * 0.1 + skyMid * 0.05 + vec3(0.01, 0.012, 0.02);
+  vec3 col = dark;
+  if (vSd.z < 0.5) {
+    vec2 cell = floor(vec2(vUv.x / 6.0, vUv.y / 5.0)); vec2 f = fract(vec2(vUv.x / 6.0, vUv.y / 5.0));
+    float lit = step(1.0 - mix(0.22, 0.5, vSd.x), h2(cell + vSd.x * 91.0)) * step(0.2, f.x) * step(f.x, 0.8) * step(0.25, f.y) * step(f.y, 0.8) * step(4.0, vUv.y);
+    float hue = h2(cell * 1.7 + vSd.x * 13.0); vec3 wc = hue < 0.6 ? vec3(1.0, 0.74, 0.45) : hue < 0.85 ? vec3(1.0, 0.92, 0.8) : vec3(0.65, 0.8, 1.0);
+    col += wc * lit * (0.55 + 0.45 * h2(cell * 3.1));
+  }
+  col = mix(col, fogColor * 0.6, 0.1 + 0.15 * vSd.y);
+  gl_FragColor = vec4(col, 1.0);
+  #include <colorspace_fragment>
+}` });
+  Object.assign(skyMat.uniforms, skyU, { skyMid: envU.skyMid });
+  const skyline = new THREE.Mesh(skyGeo, skyMat); skyline.frustumCulled = false; skyline.renderOrder = -1; group.add(skyline);
+  const SKY_H: Record<Life, number> = { city: 1.15, town: 0.65, beach: 0.55, suburb: 0.55, estate: 0.25, farm: 0 };
+  // the extras (traffic, mountains) wait for loadProps (after the first frame with the ride: no startup cost); lite drops the far ring
+  let extrasOn = false, liteNow = lite; const ridgeNearIdx = ridgeGeo.index!.count / 2;
+  let bgOnNow = false; const ridgeVis = () => { const h = RIDGE_H[zone.life ?? 'town'] ?? 0.6; ridgeU.hScale.value = h; ridge.visible = extrasOn && h > 0; const sh = SKY_H[zone.life ?? 'town'] ?? 0.3; skyU.sScale.value = sh; skyline.visible = extrasOn && sh > 0; ridgeGeo.setDrawRange(0, liteNow ? ridgeNearIdx : Infinity); };
+  ridgeVis();
   const propsReady = Promise.all([glbKind('olive', 'tree-olive.glb', 18, 1.3), glbKind('pine', 'tree-pine.glb', 18, 1), glbKind('speedboat', 'speedboat.glb', 6, 1.6), glbKind('yacht', 'sailing-yacht.glb', 3, 1.4)])
     .then(() => Promise.all([lifeReady, pedReady])).then(() => { regenAll(); }).catch((e) => console.warn('world props', e));
 
   // ---- chunk streaming
   const slotK = new Array<number>(SLOTS).fill(Number.NaN); const slotNear = new Array<boolean>(SLOTS).fill(false);
-  let LOD_NEAR = 1000; // m ahead: the glTF trees and boats only exist this close (procedural props everywhere; 800 on the ground, under the fog)
+  let LOD_NEAR = detail; // m ahead: the glTF trees and boats only exist this close (procedural props everywhere; 800 on the ground, under the fog)
   let origin = 0; let travel = 0;
   const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), S = new THREE.Vector3(), P = new THREE.Vector3(), Y = new THREE.Vector3(0, 1, 0);
   // instance placement cache per slot so a floating-origin shift can rewrite the matrices
   // only placed instances are drawn: each kind's buffer is rebuilt (compacted) when one of its chunks changes
   const placed: Record<string, Float64Array> = {}; // per kind: [x, pz, rotY, sx, sy, sz, y] * cap (sx 0 = empty)
-  const dirty = new Set<string>(); const M2 = new THREE.Matrix4();
+  const dirty = new Set<string>(); const M2 = new THREE.Matrix4(); const CULL_BEHIND = 60;
   function put(kind: string, idx: number, x: number, pz: number, rot: number, sx: number, sy: number, sz: number, y = 0) {
-    const k = kinds[kind]; if (!k) return; const a = (placed[kind] ??= new Float64Array(k.per * SLOTS * 7)); a.set([x, pz, rot, sx, sy, sz, y], idx * 7); dirty.add(kind);
+    const k = kinds[kind]; if (!k) return; const a = (placed[kind] ??= new Float64Array(k.per * SLOTS * 7)); const o = idx * 7; a[o] = x; a[o + 1] = pz; a[o + 2] = rot; a[o + 3] = sx; a[o + 4] = sy; a[o + 5] = sz; a[o + 6] = y; dirty.add(kind); // no temp array per write
   }
   function rebuild(kind: string) {
     const k = kinds[kind]; const a = placed[kind]; if (!k || !a) return; let n = 0;
     for (let i = 0; i < a.length / 7; i++) {
       const o = i * 7; if (a[o + 3] === 0) continue;
+      if (a[o + 1] + travel > CULL_BEHIND) continue; // already behind the camera: never on screen, skip its vertices (perf audit: ~1 of 12 chunks)
       P.set(a[o], a[o + 6], a[o + 1] + origin); Q.setFromAxisAngle(Y, a[o + 2]); S.set(a[o + 3], a[o + 4], a[o + 5]); M.compose(P, Q, S);
-      k.meshes.forEach((im, j) => im.setMatrixAt(n, M2.multiplyMatrices(M, k.parts[j]))); n++;
+      for (let j = 0; j < k.meshes.length; j++) k.meshes[j].setMatrixAt(n, M2.multiplyMatrices(M, k.parts[j])); n++;
     }
     for (const im of k.meshes) { im.count = n; im.instanceMatrix.needsUpdate = true; }
   }
   const flush = () => { for (const kd of dirty) rebuild(kd); dirty.clear(); };
   function regen(slot: number, kIndex: number, near: boolean) {
-    slotK[slot] = kIndex; slotNear[slot] = near; const g = near ? 1 : 0; const wm = WATER_MODE[zone.water];
+    slotK[slot] = kIndex; slotNear[slot] = near; const g = near ? 1 : 0; const wm = zone.river ? -1 : WATER_MODE[zone.water];
     const z0 = -(kIndex + 1) * CHUNK; // pattern z range [z0, z0 + CHUNK)
     let seed = 0; const R = () => hash12(kIndex * 1.37 + (seed += 1.618), slot * 0.7 + seed * 0.31 + zoneName.length);
-    const land = (x: number, z: number) => waterAtJS(x, modP(z), wm) < 0.5;
+    const hw = !!zone.highway; const land = (x: number, z: number) => waterAtJS(x, modP(z), wm) < 0.5 && !(hw && Math.abs(x - HWY_X) < HWY_HALF + 4);
     const fill = (kind: string, n: number, f: (i: number) => [number, number, number, number, number, number] | null) => {
       const k = kinds[kind]; if (!k) return; const per = k.per; const m = Math.min(n, per);
       const wet = kind === 'speedboat' || kind === 'yacht';
@@ -390,18 +790,62 @@ void main(){
     };
     const life = zone.life;
     const xs = (near: number) => { const s = R() < 0.5 ? -1 : 1; return s * (near + Math.pow(R(), 0.8) * (SPREAD - near)); };
-    fill('tower', zone.towers, () => { const x = xs(30), z = z0 + R() * CHUNK; if (!land(x, z)) return null; const h = zone.towerH[0] + R() * (zone.towerH[1] - zone.towerH[0]); return [x, z, Math.round(R() * 4) * Math.PI / 2, 18 + R() * 24, h, 16 + R() * 20]; });
-    fill('house', zone.houses, () => { const x = xs(life === 'suburb' || life === 'town' ? 48 : 24), z = z0 + R() * CHUNK; if (!land(x, z)) return null; const w = 9 + R() * 6; return [x, z, (R() < 0.5 ? 0 : Math.PI / 2), w, 5 + R() * 4, w * 0.8]; });
+    // premium city (Dec 1): buildings sit inside the ground's 72 m street blocks (never on a street, sidewalk or park)
+    const cityK = sstep(0.38, 0.6, zone.town), BW = 72, parkP = 0.6 + (0.22 - 0.6) * sstep(0.5, 0.9, zone.town);
+    const isPark = (x: number, z: number) => hash12(Math.floor(x / BW) + 11, Math.floor(modP(z) / BW) + 11) < parkP;
+    const cityAt = (x: number, z: number, hw: number): [number, number] | null => {
+      if (cityK < 0.3) return land(x, z) ? [x, z] : null;
+      hw = Math.min(hw, 26); const zm = modP(z); const bxm = ((x % BW) + BW) % BW, bzm = zm % BW;
+      const cx = x - bxm + Math.min(Math.max(bxm, 9 + hw), BW - 9 - hw), cz = z - bzm + Math.min(Math.max(bzm, 9 + hw), BW - 9 - hw);
+      if (Math.abs(cx) - hw < 19 || isPark(cx, cz) || !land(cx, cz)) return null; return [cx, cz]; };
+    const bld = (kind: string, n: number, near: number, size: () => [number, number, number]) => fill(kind, n, () => { const [w, h, d] = size(); const p = cityAt(xs(near), z0 + R() * CHUNK, Math.max(w, d) / 2); return p ? [p[0], p[1], Math.round(R() * 4) * Math.PI / 2, w, h, d] : null; });
+    const tH = () => zone.towerH[0] + R() * (zone.towerH[1] - zone.towerH[0]);
+    bld('towerT', Math.round(zone.towers * 0.35), 34, () => { const w = 22 + R() * 18; return [w, tH() * 1.1, w * (0.8 + R() * 0.3)]; });
+    bld('towerS', Math.round(zone.towers * 0.3), 34, () => { const w = 14 + R() * 10; return [w, tH() * 1.15, w]; });
+    bld('mid6', Math.round(cityK * 8), 26, () => [1, 1, 1]); bld('mid10', Math.round(cityK * (zone.town > 0.65 ? 6 : 2)), 30, () => [1, 1, 1]);
+    bld('strip', Math.round(cityK * 14), 22, () => { const w = 10 + R() * 10; return [w, 4.8 + R() * 3.5, 12 + R() * 6]; });
+    // street + park trees (David, Dec 1 12:20 AM "trees are all in a row"): kerb trees at random spots with random gaps
+    // (a third of the spots skipped, never on a cross street), park trees in loose clusters plus a few loners; every tree
+    // gets its own scale (0.7-1.4), turn and one of three types / shades. Still three instanced draws in all
+    const trees: [number, number, number, number, number][] = []; // x, z, rot, scale, type
+    const tType = () => { const r = R(); return r < 0.45 ? 0 : r < 0.8 ? 1 : 2; };
+    if (zone.town > 0.3) {
+      const offStreet = (z: number) => cityK < 0.3 || Math.min(modP(z) % BW, BW - modP(z) % BW) > 10;
+      for (let t = 0; t < 12; t++) { if (R() < 0.33) continue; const side = R() < 0.5 ? -1 : 1; const x = side * ((life === 'city' ? 17.7 : 18.4) + R() * 1.5), z = z0 + R() * CHUNK;
+        if (land(x, z) && offStreet(z)) trees.push([x, z, R() * 6.28, 0.7 + R() * 0.7, tType()]); }
+      if (cityK > 0.3) for (let c = 0; c < 4; c++) { const cx = xs(30), cz = z0 + R() * CHUNK; if (!isPark(cx, cz)) continue; const n = 2 + Math.floor(R() * 6), rad = 5 + R() * 12;
+        for (let t = 0; t < n; t++) { const a = R() * 6.28, r = rad * Math.sqrt(R()); const x = cx + Math.cos(a) * r, z = cz + Math.sin(a) * r; if (isPark(x, z) && land(x, z) && Math.abs(x) > 24) trees.push([x, z, R() * 6.28, 0.7 + R() * 0.7, tType()]); } }
+    }
+    (['stree', 'streeB', 'streeC'] as const).forEach((kd, ty) => { const mine = trees.filter((q) => q[4] === ty); fill(kd, mine.length, (i) => { const q = mine[i]; return [q[0], q[1], q[2], q[3], q[3] * (0.85 + R() * 0.3), q[3]]; }); });
+    fill('tower', Math.round(zone.towers * (cityK > 0.3 ? 0.45 : 1)), () => { const w = 18 + R() * 24; const p = cityAt(xs(30), z0 + R() * CHUNK, w / 2 + 4); if (!p) return null; const x = p[0], z = p[1]; const h = zone.towerH[0] + R() * (zone.towerH[1] - zone.towerH[0]); return [x, z, Math.round(R() * 4) * Math.PI / 2, w, h, 16 + R() * 20]; });
+    fill('house', zone.houses, () => { const w = 9 + R() * 6; const p = cityAt(xs(life === 'suburb' || life === 'town' ? 48 : 24), z0 + R() * CHUNK, w / 2); if (!p) return null; return [p[0], p[1], (R() < 0.5 ? 0 : Math.PI / 2), w, 5 + R() * 4, w * 0.8]; });
     fill('mansion', zone.mansions, () => { const x = xs(40), z = z0 + R() * CHUNK; if (!land(x, z)) return null; const w = 34 + R() * 26; return [x, z, R() * Math.PI * 2, w, w * 0.4, w]; });
     fill('palm', zone.palm, () => { const x = xs(16), z = z0 + R() * CHUNK; if (!land(x, z)) return null; const s = 0.8 + R() * 0.6; return [x, z, R() * 6.28, s, s, s]; });
-    fill('olive', zone.olive * g, () => { const x = xs(18), z = z0 + R() * CHUNK; if (!land(x, z)) return null; const s = 0.8 + R() * 0.7; return [x, z, R() * 6.28, s, s, s]; });
-    fill('pine', zone.pine * g, () => { const x = xs(18), z = z0 + R() * CHUNK; if (!land(x, z)) return null; const s = 0.7 + R() * 0.6; return [x, z, R() * 6.28, s, s, s]; });
+    // countryside trees in loose natural clumps (2-6 around a centre) plus a quarter scattered loners, never a grid
+    let cc: [number, number] | null = null, left = 0;
+    const cl = (near: number): [number, number] => {
+      if (R() < 0.25) return [xs(near), z0 + R() * CHUNK];
+      if (left-- <= 0 || !cc) { cc = [xs(near + 6), z0 + R() * CHUNK]; left = 1 + Math.floor(R() * 6); }
+      const a = R() * 6.28, r = 3 + R() * 15; let x = cc[0] + Math.cos(a) * r; if (Math.abs(x) < near) x = (x < 0 ? -1 : 1) * (near + R() * 5); return [x, cc[1] + Math.sin(a) * r * 1.3];
+    };
+    fill('olive', zone.olive * g, () => { const [x, z] = cl(18); if (!land(x, z)) return null; const s = 0.7 + R() * 0.7; return [x, z, R() * 6.28, s, s * (0.85 + R() * 0.3), s]; });
+    fill('oliveLo', Math.round(zone.olive * 1.3) * (1 - g), () => { const [x, z] = cl(18); if (!land(x, z)) return null; const s = (0.8 + R() * 0.7) * 1.3; return [x, z, R() * 6.28, s, s, s]; });
+    fill('pineLo', Math.round(zone.pine * 1.4) * (1 - g), () => { const [x, z] = cl(18); if (!land(x, z)) return null; const s = 0.7 + R() * 0.7; return [x, z, R() * 6.28, s, s * (0.85 + R() * 0.3), s]; });
+    fill('pine', zone.pine * g, () => { const [x, z] = cl(18); if (!land(x, z)) return null; const s = 0.7 + R() * 0.7; return [x, z, R() * 6.28, s, s * (0.85 + R() * 0.3), s]; });
     const boat = () => { for (let t = 0; t < 6; t++) { const x = xs(40), z = z0 + R() * CHUNK; if (!land(x, z)) return [x, z, R() * 6.28, 1, 1, 1] as [number, number, number, number, number, number]; } return null; };
     fill('speedboat', wm ? Math.ceil(zone.boats * 0.6) * g : 0, boat); fill('yacht', wm ? Math.floor(zone.boats * 0.3) * g : 0, boat);
     fill('pole', zone.poles ? 6 : 0, (i) => { const x = 18.5, z = z0 + (i + 0.5) * (CHUNK / 6); return land(x, z) ? [x, z, 0, 1, 1, 1] : null; });
     fill('fence', zone.fences ? 16 : 0, (i) => { const side = i % 2 ? 1 : -1; const x = side * (22 + (i % 4 < 2 ? 0 : 26)); const z = z0 + (Math.floor(i / 4) + 0.5) * (CHUNK / 4) + (i % 4 < 2 ? 0 : 6); return land(x, z) && land(x, z - 6) && land(x, z + 6) ? [x, z, 0, 1, 1, 1] : null; });
     fill('dock', zone.docks ? 2 : 0, (i) => { if (!wm || R() * 4 > zone.docks) return null; for (let t = 0; t < 24; t++) { const sx = (i % 2 ? 1 : -1); const x = sx * (40 + R() * (SPREAD - 40)), z = z0 + R() * CHUNK; if (land(x, z) && !land(x + sx * 10, z) && !land(x + sx * 34, z)) return [x - sx * 4, z, sx > 0 ? 0 : Math.PI, 1, 1, 1]; } return null; });
-    fill('lamp', zone.lamps ? 8 : 0, (i) => { const side = i % 2 ? 1 : -1; return [side * (life === 'farm' ? 14 : 14.6), z0 + (Math.floor(i / 2) + 0.5) * (CHUNK / 4), side > 0 ? Math.PI : 0, 1, 1, 1]; });
+    fill('lamp', zone.lamps ? 8 : 0, (i) => { const side = i % 2 ? 1 : -1; return [side * (life === 'farm' ? 14 : 16.0), z0 + (Math.floor(i / 2) + 0.5) * (CHUNK / 4), side > 0 ? Math.PI : 0, 1, 1, 1]; }); /* 16 m: jet wingtips at full steer (x≈12.4) clear the inward lamp head (~1.8 m) */
+    // river crossings: a stone bridge with parapets carries the road over (every RIV_L / 2 m, where the river meets x = 0)
+    fill('bridge', zone.river ? 1 : 0, () => { const zc = Math.ceil(modP(z0) / (RIV_L / 2)) * (RIV_L / 2); const dz = zc - modP(z0); return dz < CHUNK ? [0, z0 + dz, 0, 1, 1, 1] : null; });
+    // round 2: boulders in the country, an overpass over the road on a cross-street line (clear of the lamps / gantry)
+    fill('rock', ({ farm: 18, estate: 12, town: 6, suburb: 5, beach: 4, city: 0 } as Record<string, number>)[life ?? 'town'] ?? 0, () => { const x = xs(22), z = z0 + R() * CHUNK; if (!land(x, z) || (cityK > 0.3 && !isPark(x, z))) return null; const s2 = 0.9 + Math.pow(R(), 2) * 3.8; return [x, z, R() * 6.28, s2 * (0.8 + R() * 0.5), s2 * (0.55 + R() * 0.4), s2]; });
+    fill('overpass', zone.town > 0.3 || zone.highway ? 1 : 0, () => {
+      if (R() > (cityK > 0.3 ? 0.6 : 0.3)) return null; const m0 = modP(z0);
+      for (let k = Math.ceil(m0 / BW); k * BW < m0 + CHUNK; k++) { const dz = k * BW - m0; if (Math.abs(dz - CHUNK / 2) < 14 || [0, 1, 2, 3].some((j) => Math.abs(dz - (j + 0.5) * (CHUNK / 4)) < 7) || dz < 8 || dz > CHUNK - 8) continue; return [0, z0 + dz, 0, 1, 1, 1]; }
+      return null; });
     lifeRegen(slot, z0, g, R, land);
   }
   /**
@@ -418,6 +862,12 @@ void main(){
     const town = life === 'town' || life === 'city' || life === 'suburb' || life === 'beach';
     const near = g > 0; // the glTF life only exists in the near chunks (triangle budget)
     one('walk', town ? 2 : 0, (i) => [i ? 16.6 : -16.6, z0 + CHUNK / 2, 0, 1, 1, 1]);
+    // neon city dressing: gantries over the road in the city zones, guard rails along the city / estate roads, and
+    // holographic billboards wherever there are shops or towers (near chunks only for the billboards)
+    const neonCity = life === 'city';
+    one('gantry', neonCity ? 1 : 0, () => [0, z0 + CHUNK / 2, 0, 1, 1, 1]);
+    one('jersey', neonCity || life === 'estate' || life === 'beach' ? 2 : 0, (i) => [i ? 14.45 : -14.45, z0 + CHUNK / 2, 0, 1, 1, 1]); // premium road: concrete barriers, not neon rails
+    one('billboard', near && (neonCity || life === 'town' || life === 'beach') ? 2 : 0, (i) => { const side = i % 2 ? 1 : -1; if (life !== 'city' && R() < 0.5) return null; return [side * (26 + R() * 6), z0 + 25 + i * 70 + R() * 20, face(side), 1, 1, 1]; });
     // town / city: a row of shop fronts behind the sidewalk, a hydrant and parked bikes on the kerb, a bus stop with a bench
     const shops = near && (life === 'town' || life === 'city') ? 24 : 0;
     one('shop', shops, (i) => { const side = i % 2 ? 1 : -1; const j = Math.floor(i / 2); if (R() < 0.18) return null; return [side * 20.2, z0 + 6 + j * 12, face(side), 1, 1, 1]; });
@@ -454,38 +904,64 @@ void main(){
     // pedestrians on the sidewalks (town zones), near chunks only
     for (let i = 0; i < 6; i++) { const idx = slot * 6 + i; peds[idx] = near && town && R() < (life === 'suburb' ? 0.4 : 0.7) ? [(i % 2 ? 1 : -1) * (15.6 + R() * 1.8), z0 + R() * CHUNK + 0 * pedT, R() < 0.5 ? 1 : -1, Math.floor(R() * PEDS.length), R()] : null; if (peds[idx]) peds[idx]![1] += -peds[idx]![2] * -1.35 * pedT; }
   }
-  function regenAll() { slotK.fill(Number.NaN); stream(); flush(); }
-  function stream() {
+  // staged: a zone switch re-lays at most REGEN_PER_FRAME chunks a frame (nearest first), so no single frame pays for all 12 chunks
+  let staging = false; const REGEN_PER_FRAME = 3;
+  function regenAll(staged = false) { slotK.fill(Number.NaN); if (staged) { staging = true; return; } staging = false; stream(Infinity); flush(); }
+  function stream(budget = Infinity) {
     // chunks from just behind the camera to SLOTS * CHUNK ahead (pattern z = world z - travel)
     const k0 = Math.floor((travel - 2 * CHUNK) / CHUNK);
-    for (let k = k0; k < k0 + SLOTS; k++) { const s = ((k % SLOTS) + SLOTS) % SLOTS; const near = k * CHUNK - travel < LOD_NEAR; if (slotK[s] !== k || slotNear[s] !== near) regen(s, k, near); }
+    for (let k = k0; k < k0 + SLOTS; k++) { const s = ((k % SLOTS) + SLOTS) % SLOTS; const near = k * CHUNK - travel < LOD_NEAR; if (slotK[s] !== k || slotNear[s] !== near) { if (budget-- <= 0) return; regen(s, k, near); } }
   }
   function rebase() { // floating origin: keep instance coordinates small
     origin = Math.round(travel / CHUNK) * CHUNK; props.position.z = travel - origin;
     for (const name of Object.keys(kinds)) dirty.add(name);
   }
-  function setZone(name: string) {
+  function setZone(name: string, staged = false) {
     const z = WORLD_ZONES[name]; if (!z || name === zoneName) return; zone = z; zoneName = name;
-    zoneU.ground0.value.setHex(z.ground[0]); zoneU.ground1.value.setHex(z.ground[1]); zoneU.waterMode.value = WATER_MODE[z.water]; zoneU.town.value = z.town; zoneU.lights.value = z.lights;
-    regenAll(); lampsU.value = z.lamps ? 1 : 0;
+    HILL = zoneU.hillAmp.value = HILLS[z.life ?? 'town'] ?? 0;
+    zoneU.ground0.value.setHex(z.ground[0]); zoneU.ground1.value.setHex(z.ground[1]); zoneU.waterMode.value = z.river ? -1 : WATER_MODE[z.water]; zoneU.hwy.value = z.highway ? 1 : 0; zoneU.town.value = z.town; zoneU.lights.value = z.lights;
+    regenAll(staged); lampsU.value = z.lamps ? 1 : 0; ridgeVis();
   }
-  zoneU.ground0.value.setHex(zone.ground[0]); zoneU.ground1.value.setHex(zone.ground[1]); zoneU.town.value = zone.town;
+  HILL = zoneU.hillAmp.value = HILLS[zone.life ?? 'town'] ?? 0;
+  zoneU.ground0.value.setHex(zone.ground[0]); zoneU.ground1.value.setHex(zone.ground[1]); zoneU.town.value = zone.town; zoneU.waterMode.value = zone.river ? -1 : WATER_MODE[zone.water]; zoneU.hwy.value = zone.highway ? 1 : 0;
   const ready: Promise<unknown> = propsReady;
   return {
     group, ready, setZone, env: envU, bendMat, travel: () => travel,
+    /** start the props' downloads (once; later calls do nothing) */
+    loadProps() { openProps(); if (!extrasOn) { extrasOn = true; ridgeVis(); } },
+    /** the governor's last notch (or Low): no traffic, one mountain ring; no recompiles */
+    setLite(on: boolean) { liteNow = on || lite; ridgeVis(); },
     /** 1 = the far ground fades out into the painted backdrop behind it */
-    setBgFade(v: number) { bgFadeU.value = v; },
-    /** curves / hills ahead (m per m^2, see bend()) */
-    setBend(x: number, y: number) { bendU.value.set(x, y); },
-    /** ground mode: your lane under you (no traffic anywhere: David, Nov 25 4:35 PM "get rid of traffic") */
-    setGround(on: boolean) { LOD_NEAR = on ? 800 : 1000; group.position.set(on ? -3 : 0, on ? -0.15 : 0, 0); offU.value.copy(group.position); },
+    setBgFade(v: number) { bgFadeU.value = v; bgOnNow = v > 0.5; ridgeVis(); },
+    /** low flight (Nov 28 7:08 PM): the terrain height (m) under a flat road-space point (x lateral, z ahead negative) — the
+     *  same analytic height the ground shader draws, no raycasts */
+    groundAt(x: number, z: number) { return terrainHJS(x - offU.value.x, modP(z - travel), zoneU.waterMode.value); },
+    /** low flight: 1 under a neon gantry over the road at road-space z, easing to 0 by `w` m away (0 where there are none) */
+    gantryK(z: number, w: number, plateau = 0) {
+      const a = placed.gantry; if (!a) return 0; let k = 0;
+      // a run of gantries closer than `plateau` m is one level stretch: whatever must hop them holds the clearance between
+      // them instead of rising and sinking at each arch (the aircraft "bob" at speed: David 11:38 PM)
+      if (plateau > 0) { let ahead = Infinity, behind = Infinity; for (let o = 0; o < a.length; o += 7) { if (a[o + 3] === 0) continue; const d = (a[o + 1] + travel) - z; if (d <= 0) ahead = Math.min(ahead, -d); else behind = Math.min(behind, d); } if (ahead + behind <= plateau) return 1; }
+      for (let o = 0; o < a.length; o += 7) { if (a[o + 3] === 0) continue; const d = Math.abs(z - (a[o + 1] + travel)); if (d < w) k = Math.max(k, d < 5 ? 1 : 1 - sstep(5, w, d)); }
+      return k;
+    },
+    /** the gantry's clear height under its beam and the top of its beam (m) */
+    GANTRY: { under: GH, top: GH + 0.95 },
+    /** the road / sky path around the ride (path.ts fillPath fills `path.tab` in place; call after with its spacing) */
+    path: { tab: pathTab, d: () => bendDU.value },
+    setPath(d: number) { bendDU.value = d; pathTex.needsUpdate = true; },
+    /** ground mode: your lane under you (no traffic on your road: David, Nov 25 4:35 PM "get rid of traffic"; highway traffic runs on its own road off to the side) */
+    farOn() { return extrasOn && group.visible; },
+    setGround(on: boolean) { const ov = kinds.overpass; if (ov) for (const m of ov.meshes) m.visible = on; LOD_NEAR = on ? detail * 0.8 : detail; group.position.set(on ? -3 : 0, on ? -0.15 : 0, 0); offU.value.copy(group.position); },
     /** advance the world by `dist` metres along the road (it streams in ahead and recycles behind) */
     update(dt: number, dist: number, t: number) {
-      travel += dist; timeU.value = t; travelU.value = modP(travel); pedT += dt; placePeds();
-      props.position.z = travel - origin; if (Math.abs(travel - origin) > 1500) rebase();
-      stream(); flush();
+      travel += dist; timeU.value = t; travelU.value = modP(travel); pedT += dt; placePeds(); placeCars(dt);
+      props.position.z = travel - origin; if (Math.abs(travel - origin) > 12000) rebase(); /* the all-kinds rebuild (a one-frame spike): every 12 km (~3.5 min at the 4x4 pace) instead of every 3 km; float32 instance coords stay ~1 mm precise */
+      stream(staging ? REGEN_PER_FRAME : Math.abs(dist) > CHUNK * 0.4 ? Infinity : 1); /* at the 4x4 pace a chunk turns over every ~2.7 s (twice: far lay, near lay): at most one re-lay per frame so none lands with another */ if (staging && slotK.every((k) => !Number.isNaN(k))) staging = false; flush();
     },
-    stats() { return { travel: Math.round(travel), slots: SLOTS, used: Object.fromEntries(Object.entries(kinds).map(([n, k]) => [n, [k.meshes[0].count, k.meshes.reduce((t, im) => t + (im.geometry.index ? im.geometry.index.count : im.geometry.attributes.position.count) / 3, 0)]])), instances: Object.values(kinds).reduce((n, k) => n + k.per * SLOTS * k.meshes.length, 0), drawCalls: Object.values(kinds).reduce((n, k) => n + k.meshes.length, 0) + 2 }; },
+    /** true while a staged zone switch is still re-laying chunks */
+    staging: () => staging,
+    stats() { return { travel: Math.round(travel), slots: SLOTS, used: Object.fromEntries(Object.entries(kinds).map(([n, k]) => [n, [k.meshes[0].count, k.meshes.reduce((t, im) => t + (im.geometry.index ? im.geometry.index.count : im.geometry.attributes.position.count) / 3, 0)]])), instances: Object.values(kinds).reduce((n, k) => n + k.per * SLOTS * k.meshes.length, 0), drawCalls: Object.values(kinds).reduce((n, k) => n + k.meshes.length, 0) + 3 }; },
   };
 }
 export type RoadWorld = ReturnType<typeof createWorld>;

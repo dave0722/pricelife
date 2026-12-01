@@ -4,11 +4,12 @@
  * answer (same items, points, pay and server ledger), and the metres shown are what that real fortune gain moved you.
  * Look: painted night plates + a live three.js PBR ride (src/road/scene.ts), home-style neon glass UI (v2 mockups).
  */
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 /** a layout mark for the ride's clear band: 't' = UI above the ride (its bottom edge counts), 'b' = UI below it (its top edge) */
 export type BandMark = (kind: 't' | 'b', key: string) => { ref: (node: any) => void; onLayout: () => void };
-import { View, Text, Pressable, Image, Platform, useWindowDimensions, StyleSheet, ScrollView } from 'react-native';
+import { View, Text, Pressable, Image, Platform, StyleSheet, ScrollView, Animated, Easing } from 'react-native';
+import { useWindowDimensions, useFrame } from '../ui/frame';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import Svg, { Circle, Path, Defs, LinearGradient as SvgLinear, Stop } from 'react-native-svg';
@@ -34,13 +35,21 @@ import { SAVE_SCORE_BUTTON, shouldShowSaveScoreButton } from '../game/firstVisit
 import { roadShareText, ROAD_TIER_EMOJI, SITE_URL } from '../game/share';
 import { Slam } from '../ui/neon/motion';
 import { sfx, haptic } from '../ui/feedback';
+import { roadConfigFor } from '../road/quality';
+import { stopRoadPrefetch } from '../road/preload';
 import {
   ZONES, roadSpot, rarityFor, revealSubtitle, RARITY_INFO, pctOffLabel, RARITY, kmGained, formatDistance, STAT_IDS, STAT_NAMES, MPH_RANGE, MAX_LEVEL, upgradeCost, levelOf,
-  topMph, lookFor, newRoadSave, ROAD_LIVES, ROAD_QUESTIONS, isWayOff, roadLivesLeft, travelStyle, TRAVEL_COPY, CRUISE_ALT_FT, type RarityTier, type StatId, type RealRarity, zoneFor, RIDES, RIDE, activeRide, reachedRide, ridesUnlocked, cruiseMps, type RideId,
+  topMph, lookFor, newRoadSave, ROAD_LIVES, ROAD_QUESTIONS, isWayOff, roadLivesLeft, travelStyle, TRAVEL_COPY, CRUISE_ALT_FT, type RarityTier, type StatId, type RealRarity, zoneFor, RIDES, RIDE, activeRide, reachedRide, ridesUnlocked, cruiseMps, streamMps, type RideId,
   RUSH, RUSH_MS, priceHint, roadKm, MI_PER_KM, markerMi, isStalled, ridePerks, boostPct, timeBonusMs, BOOST_PCT_PER_LEVEL, TIME_S_PER_LEVEL,
 } from '../road/road';
-import { DRIVE_PHASE_MS, coinSpacing, coinValue, driveMps } from '../road/coins';
+import { IS_PREVIEW } from '../config/preview';
+import { roadDriveRng, roadChallengeScore, roadScoreLine, markChallengeDone, roadDoneKey } from '../game/roadChallenge';
+import { HeadToHead } from './HeadToHead';
+import { fitLabel } from './GameResultCard';
+import { h2hOutcome } from '../game/share';
+import { BOOST_TIME_MUL, DRIVE_PHASE_MS, DRIVE_RUSH, mulberry32, rollBoostDrive, coinApproachMps, coinSpacing, coinValue, driveMps, CLIMB_STOPS } from '../road/coins';
 import { realRarity } from '../road/server';
+import { boostFor } from '../road/upgrades';
 import { RIDE_THUMB } from '../road/thumbs';
 import { NeonIcon, type NeonIconName } from '../ui/neon/NeonIcons';
 import type { RoadScene, RoadView } from '../road/scene';
@@ -54,7 +63,7 @@ const whole = (v: number) => formatMoney(wholePrice(v), { cents: false });
 const money = (v: number) => (v >= 1_000_000 ? formatShort(v) : formatMoney(v));
 
 // ---------------------------------------------------------------- 3D canvas host
-function useRoadScene(quality: string) {
+function useRoadScene(quality: string, shakeRef: { current: boolean }, ride: RideId) {
   const [scene, setScene] = useState<RoadScene | null>(null);
   const [failed, setFailed] = useState(false);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -62,13 +71,14 @@ function useRoadScene(quality: string) {
     if (!web || !canvasRef.current) { setFailed(true); return; }
     let alive = true; let made: RoadScene | null = null;
     const qs = typeof location !== 'undefined' ? new URLSearchParams(location.search) : null;
-    const cap = Number(qs?.get('roadfps')) || (quality === 'high' ? 60 : 30); // 30 fps cap by default: smooth + cool on phones
-    // HD: 2x plates + up to 3x device pixel ratio (adaptive resolution keeps 30 fps); low quality / low-memory / Save-Data
-    // devices get the 900x1600 plates and 1.25x
-    const nav: any = typeof navigator !== 'undefined' ? navigator : {};
-    const lowEnd = quality === 'low' || (typeof nav.deviceMemory === 'number' && nav.deviceMemory < 4) || !!nav.connection?.saveData;
-    const maxDpr = Number(qs?.get('roaddpr')) || (lowEnd ? 1.25 : quality === 'high' ? 3 : 2.5);
-    import('../road/scene').then(({ createRoadScene }) => createRoadScene({ canvas: canvasRef.current!, base: '/road/', fpsCap: cap, maxDpr, hd: !lowEnd }))
+    // graphics tier (road/quality.ts): the Effects quality setting (Auto detects the device; Ultra is opt-in), 30 fps on
+    // Low / Medium, a 60 fps cap on High / Ultra; adaptive resolution + the scene's governor still keep it smooth
+    const cfg = roadConfigFor(quality, qs?.get('roadtier')); // ?roadtier= is QA / preview only
+    const cap = Number(qs?.get('roadfps')) || cfg.fps;
+    const maxDpr = Number(qs?.get('roaddpr')) || cfg.maxDpr;
+    try { performance.mark('road:mount'); } catch { /* old browsers */ }
+    stopRoadPrefetch(); // the Map's idle prefetch (road/preload.ts) hands over: what is in flight finishes, the scene loads the rest in its own order
+    import('../road/scene').then(({ createRoadScene }) => createRoadScene({ canvas: canvasRef.current!, base: '/road/', fpsCap: cap, maxDpr, hd: cfg.hd, tier: cfg.tier, shake: shakeRef.current, ride }))
       .then((s) => { if (!alive) { s.dispose(); return; } made = s; setScene(s); if (web) { (globalThis as any).__roadStats = () => s.stats(); (globalThis as any).__roadMarkers = () => s.markerStops(); (globalThis as any).__roadSoles = () => s.soleCheck(); } })
       .catch(() => { if (alive) setFailed(true); });
     return () => { alive = false; made?.dispose(); if (web) delete (globalThis as any).__roadStats; };
@@ -113,17 +123,33 @@ function Pill({ icon, label, value, color = CYAN, testID }: { icon?: any; label?
     </View>
   );
 }
+/** Premium phase hand-off: a block fades + slides in (300 ms) and out (240 ms, ease-in-out) instead of popping; the last frame is held while it leaves. */
+const TOUCH_NONE = { touchAction: 'none' } as any; // web: the browser never scrolls / zooms / gestures on the steer pad (no touch-delay, no pointercancel)
+function Fade({ show, render }: { show: boolean; render: () => React.ReactElement }) {
+  const v = useRef(new Animated.Value(show ? 1 : 0)).current; const held = useRef<React.ReactElement | null>(null); const [mounted, setMounted] = useState(show);
+  if (show) held.current = render();
+  useEffect(() => {
+    if (show) setMounted(true);
+    const a = Animated.timing(v, { toValue: show ? 1 : 0, duration: show ? 300 : 240, easing: Easing.inOut(Easing.cubic), useNativeDriver: Platform.OS !== 'web' });
+    a.start(({ finished }) => { if (finished && !show) { setMounted(false); held.current = null; } });
+    return () => a.stop();
+  }, [show]);
+  if (!show && !mounted) return null;
+  return <Animated.View pointerEvents={show ? 'box-none' : 'none'} style={[StyleSheet.absoluteFill, { opacity: v, transform: [{ translateY: v.interpolate({ inputRange: [0, 1], outputRange: [14, 0] }) }] }]}>{held.current}</Animated.View>;
+}
 function BigButton({ title, onPress, color = MAG, testID, small, gold }: { title: string; onPress: () => void; color?: string; testID?: string; small?: boolean; gold?: boolean }) {
+  const fit = title.length > 22 ? 0.62 : title.length > 17 ? 0.78 : title.length > 13 ? 0.9 : 1; // long labels (other languages) shrink to stay on one line, centered
+  const lineP = { numberOfLines: 1, adjustsFontSizeToFit: true, minimumFontScale: 0.6 } as const;
   return (
     <Pressable testID={testID} accessibilityRole="button" accessibilityLabel={title} onPress={() => { sfx('tap'); haptic('tap'); onPress(); }}
       style={({ pressed }) => [{ transform: [{ scale: pressed ? 0.97 : 1 }] }]}>
       {gold ? (
         <LinearGradient colors={['#FFE27A', '#FFB800', '#F08A00']} style={[{ height: small ? 50 : 60, borderRadius: 16, alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: '#FFF1B0' }, boxGlow('#FFB800', 18, 0.8)]}>
-          <Text style={{ fontFamily: F.black, fontSize: small ? 20 : 24, color: '#3A1600', letterSpacing: 1 }}>{title}</Text>
+          <Text {...lineP} style={{ fontFamily: F.black, fontSize: (small ? 20 : 24) * fit, color: '#3A1600', letterSpacing: 1, textAlign: 'center', maxWidth: '100%', paddingHorizontal: 12 }}>{title}</Text>
         </LinearGradient>
       ) : (
         <View style={[{ height: small ? 52 : 66, borderRadius: 999, borderWidth: 3, borderColor: color, backgroundColor: 'rgba(30,8,44,0.92)', alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 10 }, boxGlow(color, 20, 0.85)]}>
-          <Text style={[{ fontFamily: F.black, fontSize: small ? 20 : 30, color: '#fff', letterSpacing: 1 }, textGlow('#fff', 8, 0.5)]}>{title}</Text>
+          <Text {...lineP} style={[{ fontFamily: F.black, fontSize: (small ? 20 : 30) * fit, color: '#fff', letterSpacing: 1, textAlign: 'center', maxWidth: '100%', paddingHorizontal: 14 }, textGlow('#fff', 8, 0.5)]}>{title}</Text>
         </View>
       )}
     </Pressable>
@@ -151,7 +177,7 @@ function ProgressRoad({ fortune, compact, onPress }: { fortune: number; compact?
     </AnchorPress>
   );
 }
-function Speedo({ mph, pct, alt }: { mph: number; pct: number; alt?: number }) {
+function Speedo({ mph, pct, alt, agl }: { mph: number; pct: number; alt?: number; agl?: boolean }) {
   const R = 54, a0 = 150, a1 = 390, ang = a0 + (a1 - a0) * Math.max(0, Math.min(1, pct));
   const P = (a: number, r: number) => [70 + r * Math.cos((a * Math.PI) / 180), 70 + r * Math.sin((a * Math.PI) / 180)];
   const arc = (from: number, to: number, r: number) => { const [x0, y0] = P(from, r), [x1, y1] = P(to, r); return `M${x0} ${y0} A${r} ${r} 0 ${to - from > 180 ? 1 : 0} 1 ${x1} ${y1}`; };
@@ -167,17 +193,30 @@ function Speedo({ mph, pct, alt }: { mph: number; pct: number; alt?: number }) {
         <Circle cx={70} cy={70} r={5} fill="#fff" />
       </Svg>
       {/* MPH for every ride (David, Nov 25 1:11 PM); flying rides add a small altitude line */}
-      {alt != null ? <Text testID="road-alt" style={{ position: 'absolute', left: 0, right: 0, top: 52, textAlign: 'center', fontFamily: F.hud, fontSize: 8, letterSpacing: 1, color: GOLD }}>ALT {alt >= 100_000 ? `${Math.round(alt / 5280).toLocaleString('en-US')} MI` : alt >= 10_000 ? `${Math.round(alt / 1000)}K FT` : `${alt.toLocaleString('en-US')} FT`}</Text> : null}
+      {alt != null ? <Text testID="road-alt" style={{ position: 'absolute', left: 0, right: 0, top: 52, textAlign: 'center', fontFamily: F.hud, fontSize: 8, letterSpacing: 1, color: GOLD }}>{agl ? 'AGL' : 'ALT'} {alt >= 100_000 ? `${Math.round(alt / 5280).toLocaleString('en-US')} MI` : alt >= 10_000 ? `${Math.round(alt / 1000)}K FT` : `${alt.toLocaleString('en-US')} FT`}</Text> : null}
       <Text testID="road-mph" style={{ position: 'absolute', left: 0, right: 0, top: 68, textAlign: 'center', fontFamily: F.black, fontSize: fit(mph.toLocaleString('en-US'), 74, 24, 14), color: '#fff' }}>{mph.toLocaleString('en-US')}</Text>
       <Text style={{ position: 'absolute', left: 0, right: 0, top: 98, textAlign: 'center', fontFamily: F.hud, fontSize: 8, letterSpacing: 2, color: CYAN }}>{tx('MPH')}</Text>
     </View>
   );
 }
 /** the gauge follows the scene's real ground speed: steady at the ride's set cruise mph, up in a rush, down to 0 in a stall */
-function LiveSpeedo({ scene, mph, alt }: { scene: { speedFactor?: () => number } | null; mph: number; alt?: number }) {
-  const [f, setF] = useState(1);
-  useEffect(() => { if (!scene?.speedFactor) return; const id = setInterval(() => { const v = Math.round(scene.speedFactor!() * 100) / 100; setF((o) => (o === v ? o : v)); }, 120); return () => clearInterval(id); }, [scene]);
-  return <Speedo mph={Math.round(mph * f)} pct={Math.min(1, 0.8 * f)} alt={alt} />;
+function LiveSpeedo({ scene, mph, alt }: { scene: { speedFactor?: () => number; agl?: () => number | null } | null; mph: number; alt?: number }) {
+  const [f, setF] = useState(1); const [agl, setAgl] = useState<number | null>(null);
+  useEffect(() => { if (!scene?.speedFactor) return; const id = setInterval(() => { const v = Math.round(scene.speedFactor!() * 100) / 100; setF((o) => (o === v ? o : v));
+    if (alt != null && scene.agl) { const m = scene.agl(); const ft = m == null ? null : Math.max(1, Math.round(m * 3.28084)); setAgl((o) => (o != null && ft != null && Math.abs(o - ft) < 2 ? o : o === ft ? o : ft)); /* 1 ft steps (cruise reads 18 FT, the mid coin band), 2 ft hysteresis: no flicker */ } }, 120); return () => clearInterval(id); }, [scene, alt]);
+  // low flight: the live height above the ground under the aircraft, in feet (AGL)
+  return <Speedo mph={Math.round(mph * f)} pct={Math.min(1, 0.8 * f)} alt={alt != null ? agl ?? alt : undefined} agl={alt != null} />;
+}
+/**
+ * The question countdown, ticking on its own (3D upgrade perf, Nov 30): the 200 ms clock used to re-render the whole
+ * RoadScreen 5x a second while the 3D road kept drawing under it; now only this ring re-renders.
+ */
+function QuestionTimer({ active, leftAt, totalMs, onTimeout }: { active: boolean; leftAt: () => number; totalMs: number; onTimeout: () => void }) {
+  const [, tick] = useState(0); const fired = useRef(false); const cb = useRef(onTimeout); cb.current = onTimeout;
+  useEffect(() => { fired.current = false; if (!active) return; const t = setInterval(() => tick((x) => x + 1), 200); return () => clearInterval(t); }, [active, leftAt]);
+  const leftMs = active ? leftAt() : totalMs;
+  useEffect(() => { if (active && leftMs <= 0 && !fired.current) { fired.current = true; cb.current(); } }, [active, leftMs <= 0]);
+  return <TimerRing leftMs={leftMs} totalMs={totalMs} />;
 }
 function TimerRing({ leftMs, totalMs = ROAD_QUESTION_MS, size = 46 }: { leftMs: number; totalMs?: number; size?: number }) {
   const f = Math.max(0, Math.min(1, leftMs / totalMs)); const r = size / 2 - 4; const c = 2 * Math.PI * r;
@@ -198,16 +237,21 @@ function Headline({ children, size = 34, color = CYAN, testID }: { children: Rea
 export function RoadScreen() {
   const ins = useSafeAreaInsets();
   const { width: W, height: H } = useWindowDimensions();
+  const frame = useFrame(); // iPad: the 3D view fills the window, every panel sits in the centred column
   const g = useStore((s) => s.game);
   const quality = g.settings.quality;
+  const shakeRef = useRef(g.settings.cameraShake !== false);
   const road = g.road ?? newRoadSave();
   const st = playerStatus(g);
   const levelMode = st.mode;
-  const mode: RideId = activeRide(road, g.fortune, levelMode); // the ride picked in the garage (any unlocked one), else your level's ride
   const run = g.run && g.run.mode === 'practice' ? g.run : null;
+  // friend challenge: the challenger's ride + Power / Time levels, lent for this run only (same speed, coins and clock)
+  const lend = run && !run.finished && run.roadLend && (MPH_RANGE as any)[run.roadLend.ride] ? run.roadLend : null;
+  const mode: RideId = lend ? (lend.ride as RideId) : activeRide(road, g.fortune, levelMode); // the ride picked in the garage (any unlocked one), else your level's ride
+  const lvOf = (m: RideId, stat: StatId) => (lend && m === lend.ride ? (stat === 'turbo' ? 0 : lend[stat as 'engine' | 'time']) : levelOf(road, m, stat));
   // a run saved by leaving (back to Home) waits in pausedModes: the menu still offers RESUME for it
   const resumable = (!!run && !run.finished) || (!run && !!g.pausedModes?.practice && !g.pausedModes.practice.finished && !!g.pausedModes.practice.road);
-  const { scene, failed, host } = useRoadScene(quality);
+  const { scene, failed, host } = useRoadScene(quality, shakeRef, mode);
   const [phase, setPhase] = useState<Phase>(() => (run?.finished ? 'summary' : 'menu')); // arriving (back from Games, Home tile, history) never drops you into a live question: the menu's RESUME does (David, Nov 26 12:45 AM)
   const [typed, setTyped] = useState('');
   const [last, setLast] = useState<{ rec: G.GuessRecord; before: number; after: number; km: number; tier: RarityTier; real: RealRarity | null } | null>(null);
@@ -218,14 +262,28 @@ export function RoadScreen() {
   const [unlockToast, setUnlockToast] = useState<string | null>(null);
   const [lifeFlash, setLifeFlash] = useState(false);
   const [coinCash, setCoinCash] = useState(0);
+  const coinBatch = useRef<{ cash: number; n: number; timer: ReturnType<typeof setTimeout> | null }>({ cash: 0, n: 0, timer: null });
+  const flushCoins = () => { const b = coinBatch.current; if (b.timer) { clearTimeout(b.timer); b.timer = null; } if (b.cash || b.n) { const { cash, n } = b; b.cash = 0; b.n = 0; actions.roadCreditCoins(cash, n); } };
+  useEffect(() => { // leaving the screen, or the app going to the background, mid-drive never drops a pending batch (capture: before the store's own save)
+    if (typeof window === 'undefined' || !window.addEventListener) return () => flushCoins();
+    const onHide = () => flushCoins(); const onVis = () => { if (document.visibilityState === 'hidden') flushCoins(); };
+    window.addEventListener('pagehide', onHide, true); document.addEventListener('visibilitychange', onVis, true);
+    return () => { window.removeEventListener('pagehide', onHide, true); document.removeEventListener('visibilitychange', onVis, true); flushCoins(); };
+  }, []);
   const [driveLeft, setDriveLeft] = useState(DRIVE_PHASE_MS);
+  // BOOST COIN (David, Nov 28 8:52 PM): about 1 drive in 10 carries one; taking it speeds the ride up and doubles THIS drive's coin time
+  const [boostDrive, setBoostDrive] = useState<'none' | 'coin' | 'taken'>('none');
+  const boostRng = useRef<(() => number) | null>(null);
+  const driveCoins = useRef(0);
+  const boostSeed = () => { try { const q = typeof location !== 'undefined' && IS_PREVIEW ? new URLSearchParams(location.search).get('boostseed') : null; return q ? Number(q) >>> 0 : Math.floor(Math.random() * 4294967296); } catch { return Math.floor(Math.random() * 4294967296); } };
+  const boostForced = () => { try { return IS_PREVIEW && typeof location !== 'undefined' && new URLSearchParams(location.search).get('boostcoin') === '1'; } catch { return false; } }; // QA hook (preview builds only)
   const steerRef = useRef(0);
+  const climbRef = useRef(0); const climbDrag = useRef<{ y: number; c: number } | null>(null); // aircraft climb input (-1 skim … 1 climb)
   // in-run pause (David, Nov 25 6:26 PM: a back function during gameplay): freezes the clock and the phase timers
   const [paused, setPaused] = useState<null | 'menu' | 'confirm'>(null); const pausedRef = useRef(paused); pausedRef.current = paused;
   // the destinations list (David 11:05 PM): opens from the next-stop bar between questions; the run holds while it is open
   const [dest, setDest] = useState(false); const destRef = useRef(dest); destRef.current = dest; const [destAt, setDestAt] = useState<Anchor | null>(null);
   const openDest = (a?: Anchor | null) => { haptic('tap'); setDestAt(a ?? null); setDest(true); }; // grows from the card / bar you tapped (11:47 PM)
-  const [, tick] = useState(0);
   const timers = useRef<any[]>([]);
   // E2E capture hook only: while __roadHold is set, phase timers wait (slow software-GL screenshots must not skip a phase)
   const later = (ms: number, f: () => void) => { const go = () => { if ((IS_E2E && (globalThis as any).__roadHold) || pausedRef.current || destRef.current) timers.current.push(setTimeout(go, 200)); else f(); }; timers.current.push(setTimeout(go, ms)); };
@@ -236,12 +294,13 @@ export function RoadScreen() {
   const zone = zoneFor(g.fortune);
   // lazy per-zone precache: only this zone's plate and the next one are fetched (the service worker caches each on first use)
   useEffect(() => { const i = ZONES.findIndex((z) => z.plate === zone.plate); scene?.preload(ZONES.slice(Math.max(0, i), i + 2).map((z) => z.plate)); }, [scene, zone.plate]);
+  useEffect(() => { shakeRef.current = g.settings.cameraShake !== false; scene?.setShake(shakeRef.current); }, [scene, g.settings.cameraShake]);
   useEffect(() => { scene?.setLive(!g.settings.reducedMotion); }, [scene, g.settings.reducedMotion]); // reduced motion: still plates
   useEffect(() => { void scene?.setZone(zone.plate, phase === 'menu'); }, [scene, zone.plate]);
   const showMode = phase === 'garage' ? garageMode : mode;
   const stalled = !!run && !run.finished && isStalled(run) && phase !== 'menu' && phase !== 'garage';
   // the ride's run perks onto the run: Time Boost on every question's clock, Cash Boost at the end (David, 6:31 PM)
-  const perks = ridePerks(road, mode);
+  const perks = lend ? { boostPct: 0, timeMs: timeBonusMs(lend.time), ride: mode } : ridePerks(road, mode);
   useEffect(() => { if (run && !run.finished) actions.roadSetPerks(perks); }, [run?.startedAt, run?.finished, perks.boostPct, perks.timeMs, perks.ride]);
   // the newest ride applies automatically (all upgrades reset on it) with a notification (David, 6:26 / 6:31 PM)
   const autoRide = () => { const nr = actions.roadAutoRide(levelMode); if (nr) { setUnlockToast(tx('New ride unlocked: {ride}', { ride: nr.label })); later(3000, () => setUnlockToast(null)); sfx('great'); } return nr; };
@@ -253,8 +312,8 @@ export function RoadScreen() {
     const view: RoadView = phase === 'menu' ? 'menu' : phase === 'garage' ? 'garage' : phase === 'question' || phase === 'locked' || phase === 'reveal' ? 'question' : phase === 'summary' && !st.next ? 'finale' : 'chase';
     scene.setView(view);
     // real travel speed for the ride (m/s): feet / wheels in the scene are synced to it; slower while you think
-    const engine = levelOf(road, mode, 'engine');
-    const cruise = cruiseMps(mode, engine);
+    const engine = lvOf(mode, 'engine');
+    const cruise = streamMps(mode, engine); // ground: the cruise pace; aircraft: how fast the world streams below (heli pace for the jet / rocket)
     // a way-off answer stops you dead until you get one right (David, Nov 25 6:26 PM); paused = stopped too
     const stop = stalled || !!paused || dest;
     // correct-answer driving phase: engine Power sets forward speed (no boost button)
@@ -263,9 +322,10 @@ export function RoadScreen() {
     scene.setPower(engine); // every Power level animates faster too (David 10:23 PM)
     scene.setSpeed(v);
     scene.setBoost(0);
-    scene.setRush(!stop && driving ? 1.2 : 1);
+    scene.setCashGlow?.(driving ? boostPct(lvOf(mode, 'turbo')) > 0 ? Math.min(1, 0.35 + lvOf(mode, 'turbo') * 0.13) : 0 : 0); // gold glow for an owned Cash Boost while the coin drive runs (visual only)
+    scene.setRush(!stop && driving ? DRIVE_RUSH : 1);
     scene.setCoinPaused?.(!!paused || dest);
-  }, [scene, phase, stalled, paused, dest, mode, levelOf(road, mode, 'engine'), last?.tier.id, last?.rec.pctOff]);
+  }, [scene, phase, stalled, paused, dest, mode, lvOf(mode, 'engine'), lvOf(mode, 'turbo'), last?.tier.id, last?.rec.pctOff]);
 
   // ---- keep the ride centred in the band the UI leaves clear (David, Nov 25 1:11 PM: nothing blocking / overlapping it):
   // every screen state marks what sits above and below the ride, we measure it on screen and hand the band to the scene
@@ -289,15 +349,15 @@ export function RoadScreen() {
 
   // ---- question clock
   const item = run && !run.finished ? G.currentItem(g) : null;
+  const itemQ = item as NonNullable<typeof item>; const lastQ = last as NonNullable<typeof last>; // used only inside <Fade render> while the block is shown
   useEffect(() => {
     if (phase !== 'question' || !run || run.finished || G.awaitingNext(g)) return;
     if (run.qStartedAt == null) actions.startQuestion();
-    const t = setInterval(() => tick((x) => x + 1), 200);
-    return () => clearInterval(t);
   }, [phase, run?.index]);
   const qTotalMs = questionMsFor(run);
-  const leftMs = phase === 'question' && run ? G.timeLeftMs(g, now()) : qTotalMs;
-  useEffect(() => { if (phase === 'question' && run && run.qStartedAt != null && leftMs <= 0) submit(true); }, [leftMs <= 0, phase]);
+  const qClockOn = phase === 'question' && !!run && run.qStartedAt != null;
+  const gRef = useRef(g); gRef.current = g;
+  const qLeftAt = useCallback(() => G.timeLeftMs(gRef.current, now()), [run?.index, run?.qStartedAt]);
 
   // keyboard on web
   useEffect(() => {
@@ -314,8 +374,13 @@ export function RoadScreen() {
     const onKey = (e: KeyboardEvent) => {
       if (pausedRef.current) return;
       const k = e.key;
-      if (k === 'ArrowLeft' || k === 'a' || k === 'A') { steerRef.current = Math.max(-1, steerRef.current - 0.35); scene?.setSteer?.(steerRef.current); e.preventDefault(); }
-      if (k === 'ArrowRight' || k === 'd' || k === 'D') { steerRef.current = Math.min(1, steerRef.current + 0.35); scene?.setSteer?.(steerRef.current); e.preventDefault(); }
+      if (k === 'ArrowLeft' || k === 'a' || k === 'A') { steerRef.current = Math.max(-1, steerRef.current - 0.5); scene?.setSteer?.(steerRef.current); e.preventDefault(); }
+      if (k === 'ArrowRight' || k === 'd' || k === 'D') { steerRef.current = Math.min(1, steerRef.current + 0.5); scene?.setSteer?.(steerRef.current); e.preventDefault(); }
+      // aircraft: climb / descend one stop per press (skim 5 ft … cruise 25 ft … climb ~100 ft); the height holds on release
+      const up = k === 'ArrowUp' || k === 'w' || k === 'W', down = k === 'ArrowDown' || k === 's' || k === 'S';
+      if ((up || down) && travelStyle(mode) === 'fly') { const c = climbRef.current; const stops = CLIMB_STOPS; const i = stops.findIndex((v) => v >= c - 1e-6);
+        const at = i < 0 ? stops.length - 1 : Math.abs(stops[i] - c) < 1e-6 ? i : up ? i - 1 : i; const j = Math.max(0, Math.min(stops.length - 1, at + (up ? 1 : -1)));
+        climbRef.current = stops[j]; scene?.setClimb?.(climbRef.current); e.preventDefault(); }
     };
     window.addEventListener('keydown', onKey); return () => window.removeEventListener('keydown', onKey);
   }, [phase, last, scene]);
@@ -323,11 +388,15 @@ export function RoadScreen() {
     if (phase !== 'reward' || !last || isWayOff(last.rec) || paused) return;
     const id = setInterval(() => {
       const c = scene?.coinPhase?.();
-      if (c?.active) setDriveLeft(Math.max(0, DRIVE_PHASE_MS - c.t));
-    }, 100);
+      // 4 Hz, and only when the shown value moves: each update re-renders this whole screen, which used to land 10x a
+      // second in the middle of the drive (perf audit); the bar is a 10 / 20 s countdown, 250 ms steps read as smooth
+      if (c?.active) { const left = Math.max(0, (c.phaseMs ?? DRIVE_PHASE_MS) - c.t); const q = Math.ceil(left / 250) * 250; setDriveLeft((o) => (o === q ? o : q)); setBoostDrive((b) => (c.boosted ? 'taken' : b === 'taken' ? b : c.hasBoost ? 'coin' : 'none')); }
+    }, 250);
     return () => clearInterval(id);
   }, [phase, last, scene, paused]);
 
+  // the drag pad follows the finger: the whole width, and for aircraft full steer is reached at 80% of the width (easy to reach the sides)
+  const padSteer = (pageX: number) => { const u = (pageX / Math.max(1, W)) * 2 - 1; return Math.max(-1, Math.min(1, u * 1.15)); };
   const press = (k: string) => {
     haptic('tap');
     setTyped((t) => {
@@ -373,18 +442,31 @@ export function RoadScreen() {
     setPhase('reward'); sfx('whoosh');
     // a miss: existing life-loss already applied, show feedback, no driving reward (David, Nov 26 10:38 PM)
     if (isWayOff(last.rec)) { later(900, () => proceed()); return; }
-    // correct: keep the reveal's reward on screen, then a 6s interactive drive with coins; next question waits for it
-    setCoinCash(0); setDriveLeft(DRIVE_PHASE_MS); steerRef.current = 0; scene?.setSteer?.(0);
-    const engine = levelOf(road, mode, 'engine');
+    // correct: keep the reveal's reward on screen, then an 10s (20s with a boost coin) interactive drive with coins; next question waits for it
+    const seedNow = getStore().game.run?.roadSeed; const driveIdx = getStore().game.run?.guesses.length ?? 0;
+    // seeded road (every run since Nov 29 2026): drive k's boost roll and coin layout follow from the run seed, so a friend challenge gets the same road
+    const boost = boostForced() || rollBoostDrive(seedNow != null ? roadDriveRng(seedNow, 1000 + driveIdx) : (boostRng.current ??= mulberry32(boostSeed()))); // one roll per drive: 4 in 10
+    setBoostDrive(boost ? 'coin' : 'none');
+    setCoinCash(0); setDriveLeft(DRIVE_PHASE_MS); steerRef.current = 0; scene?.setSteer?.(0); climbRef.current = 0; scene?.setClimb?.(0); /* each drive starts at cruise height, ~25 ft */
+    const engine = lvOf(mode, 'engine');
     const value = coinValue(getStore().game.fortune);
-    scene?.startCoinPhase?.({
+    driveCoins.current = 0;
+    const layout = scene?.startCoinPhase?.({
+      rand: seedNow != null ? roadDriveRng(seedNow, driveIdx) : undefined,
       spacing: coinSpacing(mode, engine),
+      boost,
       value,
-      speedMps: driveMps(mode, engine),
+      speedMps: coinApproachMps(mode, engine),
       reducedMotion: getStore().game.settings.reducedMotion,
-      onCollect: (cash, n) => { actions.roadCreditCoins(cash, n); setCoinCash((v) => v + cash); sfx('coin'); },
-      onEnd: () => { actions.roadCreditCoins(0, 0, true); later(200, () => proceed()); },
+      // coins are credited to the store in batches (at most once a second, and everything at the end): each credit is a
+      // store update (every subscriber re-renders) plus a save, which used to land on every coin mid-drive (perf audit).
+      // Same totals, same economy; the drive HUD's coin counter still ticks per coin.
+      onCollect: (cash, n) => { const b = coinBatch.current; b.cash += cash; b.n += n; if (!b.timer) b.timer = setTimeout(flushCoins, 1000); setCoinCash((v) => v + cash); driveCoins.current += n; sfx('coin'); haptic('tap'); },
+      onEnd: (passed: number, got: number) => { actions.roadNoteDrive(got, passed); if (IS_PREVIEW && typeof window !== 'undefined') { const L = (window as any).__roadLayouts; const e = L?.[L.length - 1]; if (e) { e.passed = passed; e.got = got; } } flushCoins(); actions.roadCreditCoins(0, 0, true); later(200, () => proceed()); },
     });
+    if (IS_PREVIEW && typeof window !== 'undefined') ((window as any).__roadLayouts ??= []).push({ q: driveIdx, item: getStore().game.run?.itemIds[driveIdx], boost, layout, ride: mode, sceneRide: (scene as any)?.mode?.() ?? null }); // QA: same link = same road
+    // Boost: a visual speed burst on Rare+ answers, scaled by the ride's turbo level (none without it); effects only
+    if (['legendary', 'epic', 'rare'].includes(last.tier.id)) scene?.fxBurst?.(boostFor(lvOf(mode, 'turbo')), RUSH_MS[last.tier.id as keyof typeof RUSH_MS] ?? 2600);
   };
   const proceed = () => {
     const fBefore = last?.before ?? g.fortune;
@@ -413,14 +495,14 @@ export function RoadScreen() {
     const s = getStore();
     if (s.ui.screen !== 'road') return; // milestone celebration first; it comes back here
     setLast(null); setRunStart(null);
-    scene?.clearMarkers(); scene?.stopCoinPhase?.();
+    scene?.clearMarkers(); flushCoins(); scene?.stopCoinPhase?.();
     if (next === 'again') startRun(); else if (next === 'garage') { setGarageMode(mode); setPhase('garage'); } else setPhase('menu');
   };
 
   const pauseRun = () => { actions.pauseClockIfPlaying(); setPaused('menu'); haptic('tap'); };
   const resumeRun = () => { actions.resumeClockIfPlaying(); setPaused(null); };
   // leave to the Road menu: the run stays saved and the menu's RESUME picks it up exactly where you left off
-  const exitRun = () => { timers.current.forEach(clearTimeout); timers.current = []; scene?.clearMarkers(); scene?.stopCoinPhase?.(); setPaused(null); setTyped(''); setPhase('menu'); };
+  const exitRun = () => { timers.current.forEach(clearTimeout); timers.current = []; scene?.clearMarkers(); flushCoins(); scene?.stopCoinPhase?.(); setPaused(null); setTyped(''); setPhase('menu'); };
   // one back step inside Price Ride (edge swipe, browser / OS back): popover -> closed, garage -> menu, a run or its pause sheet -> menu (run saved), summary -> menu; on the menu back leaves to Home
   const backRef = useRef<() => boolean>(() => false);
   backRef.current = () => {
@@ -434,7 +516,7 @@ export function RoadScreen() {
   // a saved run waits on the menu with its clock frozen (RESUME restarts it)
   useEffect(() => { if (run && !run.finished) actions.pauseClockIfPlaying(); }, []);
   // e2e / screenshot hooks (never in production builds)
-  if (IS_E2E) (globalThis as any).__roadDebug = { phase, setPhase, setPaused, price: item ? wholePrice(item.price) : null, setTyped, stats: () => scene?.stats(), coins: () => scene?.coinPhase?.(), steer: (v: number) => scene?.setSteer?.(v) };
+  if (IS_E2E) (globalThis as any).__roadDebug = { phase, setPhase, setPaused, price: item ? wholePrice(item.price) : null, setTyped, stats: () => scene?.stats(), coins: () => scene?.coinPhase?.(), steer: (v: number) => scene?.setSteer?.(v), scene: () => scene, rideNums: (m: RideId) => ({ drive: driveMps(m, 0), stream: streamMps(m, 0), spacing: coinSpacing(m, 0), approach: coinApproachMps(m, 0), rush: DRIVE_RUSH }) };
 
   const top = ins.top + 10;
   const fortune = g.fortune;
@@ -448,7 +530,7 @@ export function RoadScreen() {
     <View style={{ position: 'absolute', top, left: 12, right: 12, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }} pointerEvents="box-none">
       <Pill testID="road-cash" icon={UI.coin} value={money(fortune)} color={GOLD} />
       {inRun ? <Hearts lives={lives} flash={lifeFlash} /> : phase === 'menu' || phase === 'garage' ? <View /> : <AnchorPress testID="road-next-btn" accessibilityRole="button" accessibilityLabel={tx('Show all destinations')} onOpen={openDest}><Pill testID="road-next" label={tx('NEXT')} value={spot.next ? money(Math.max(0, spot.next.threshold - fortune)) : tx('REACHED')} color={CYAN} /></AnchorPress>}
-      {phase === 'question' ? <TimerRing leftMs={leftMs} totalMs={qTotalMs} /> : phase === 'menu' || phase === 'garage' ? <Pill testID="road-ridepill" icon={UI.fire} label={tx('RIDE')} value={`${RIDE[mode].order + 1}/${RIDES.length}`} color={PURPLE} /> :
+      {phase === 'question' ? <QuestionTimer active={qClockOn} leftAt={qLeftAt} totalMs={qTotalMs} onTimeout={() => submit(true)} /> : phase === 'menu' || phase === 'garage' ? <Pill testID="road-ridepill" icon={UI.fire} label={tx('RIDE')} value={`${RIDE[mode].order + 1}/${RIDES.length}`} color={PURPLE} /> :
         <Pill testID="road-q" icon={UI.fire} label="Q" value={`${qIndex}/10`} color={'#FFB800'} />}
     </View>
   );
@@ -456,6 +538,7 @@ export function RoadScreen() {
   return (
     <View testID="screen-road" style={{ flex: 1, backgroundColor: '#05020F' }}>
       {failed ? <Sky style={StyleSheet.absoluteFill} /> : host}
+      <View testID="road-ui" pointerEvents="box-none" style={frame.tablet ? { position: 'absolute', top: 0, bottom: 0, left: Math.round((frame.width - frame.col) / 2), width: frame.col } : StyleSheet.absoluteFill}>
       <LinearGradient pointerEvents="none" colors={['rgba(5,2,15,0.55)', 'rgba(5,2,15,0)']} style={{ position: 'absolute', left: 0, right: 0, top: 0, height: 140 }} />
       {hud}
       {inRun && phase !== 'checkpoint' ? (
@@ -510,7 +593,7 @@ export function RoadScreen() {
         </View>
       )}
 
-      {phase === 'drive' && (
+      <Fade show={phase === 'drive'} render={() => (
         <View style={StyleSheet.absoluteFill} pointerEvents="box-none">
           <View style={{ position: 'absolute', top: top + 88, left: 16, right: 16 }}><ProgressRoad fortune={fortune} compact onPress={openDest} /></View>
           <View {...bandMark('t', 'drive-title')} style={{ position: 'absolute', top: top + 124, left: 0, right: 0, alignItems: 'center' }}>
@@ -523,9 +606,9 @@ export function RoadScreen() {
           </View>
           <View {...bandMark('b', 'drive-speedo')} style={{ position: 'absolute', right: 14, bottom: ins.bottom + 18 }}><LiveSpeedo scene={scene} mph={topMph(road, mode)} alt={alt} /></View>
         </View>
-      )}
+      )} />
 
-      {(phase === 'question' || phase === 'locked') && item && (
+      <Fade show={(phase === 'question' || phase === 'locked') && !!item} render={() => (
         <View style={StyleSheet.absoluteFill} pointerEvents="box-none">
           <View {...bandMark('t', 'q-card')} style={{ position: 'absolute', top: top + 46, left: 0, right: 0, alignItems: 'center' }} pointerEvents="none">
             <Text style={{ fontFamily: F.hud, fontSize: 11, letterSpacing: 2, color: '#E6DCFF' }}>{tx('QUESTION {n} OF {total}', { n: qIndex, total: 10 })}</Text>
@@ -535,9 +618,9 @@ export function RoadScreen() {
               ))}
             </View>
             <View style={{ marginTop: small ? 4 : 10, alignItems: 'center' }}>
-              <Image testID="road-item-img" source={ITEM_IMG[item.image]} style={{ width: small ? 104 : 132, height: small ? 104 : 132 }} resizeMode="contain" />
+              <Image testID="road-itemQ-img" source={ITEM_IMG[itemQ.image]} style={{ width: small ? 104 : 132, height: small ? 104 : 132 }} resizeMode="contain" />
             </View>
-            <Text testID="road-item-name" style={[{ fontFamily: F.display, fontSize: fit(item.name, W - 40, 19, 15, 0.55), color: CYAN, marginTop: 6, textAlign: 'center', paddingHorizontal: 20 }, textGlow(CYAN, 8, 0.8)]}>{item.name}</Text>
+            <Text testID="road-itemQ-name" style={[{ fontFamily: F.display, fontSize: fit(itemQ.name, W - 40, 19, 15, 0.55), color: CYAN, marginTop: 6, textAlign: 'center', paddingHorizontal: 20 }, textGlow(CYAN, 8, 0.8)]}>{itemQ.name}</Text>
             <Text style={{ fontFamily: F.bodyHeavy, fontSize: 13, color: '#fff', marginTop: 2 }}>{PRICE_PROMPT}</Text>
           </View>
           {phase === 'question' ? (
@@ -547,7 +630,7 @@ export function RoadScreen() {
                 <View style={{ width: 2, height: 30, backgroundColor: CYAN, marginLeft: 2 }} />
                 <View style={{ flex: 1 }} />
                 {/* input help (David 6:38 PM): a range that always holds the real price (nudge buttons removed 8:58 PM) */}
-                {(() => { const [lo, hi] = priceHint(wholePrice(item.price), item.id); return <Text testID="road-hint" style={{ fontFamily: F.hud, fontSize: 9.5, letterSpacing: 1, color: '#CFC4F2', textAlign: 'right' }} numberOfLines={2}>{tx('RANGE') + '\n'}{whole(lo)}–{whole(hi)}</Text>; })()}
+                {(() => { const [lo, hi] = priceHint(wholePrice(itemQ.price), itemQ.id); return <Text testID="road-hint" style={{ fontFamily: F.hud, fontSize: 9.5, letterSpacing: 1, color: '#CFC4F2', textAlign: 'right' }} numberOfLines={2}>{tx('RANGE') + '\n'}{whole(lo)}–{whole(hi)}</Text>; })()}
               </Glass>
               {[['1', '2', '3'], ['4', '5', '6'], ['7', '8', '9'], ['000', '0', '⌫']].map((row, ri) => (
                 <View key={ri} style={{ flexDirection: 'row', gap: 8, marginBottom: 7 }}>
@@ -573,55 +656,60 @@ export function RoadScreen() {
             </View>
           )}
         </View>
-      )}
+      )} />
 
       {phase === 'reveal' && last && (
         <RevealCard last={last} item={G.currentItem(g) ?? null} price={G.currentItem(g)?.price ?? 0} onDrive={drive} bottom={ins.bottom} top={top} small={small} lives={lives} go={copy.go} mark={bandMark} onLanded={revealLanded} />
       )}
 
-      {phase === 'reward' && last && (
+      <Fade show={phase === 'reward' && !!last} render={() => (
         <View style={StyleSheet.absoluteFill} pointerEvents="box-none">
           <View style={{ position: 'absolute', top: top + 88, left: 16, right: 16 }}><ProgressRoad fortune={fortune} compact onPress={openDest} /></View>
           {/* per-question result (David 8:58 PM): one headline, one line under it, the cash only when there is some */}
           <View {...bandMark('t', 'reward-text')} style={{ position: 'absolute', top: top + 136, left: 20, right: 20, alignItems: 'center' }} pointerEvents="none">
-            {last.rec.earned > 0 ? (<>
-              <Text testID="road-reward-cash" numberOfLines={1} adjustsFontSizeToFit style={[{ fontFamily: F.black, fontSize: 36, color: GOLD }, textGlow('#FFB800', 16, 1)]}>+{money(last.rec.earned)}</Text>
-              <Text numberOfLines={1} adjustsFontSizeToFit style={[{ fontFamily: F.black, fontSize: 16, letterSpacing: 1, color: last.tier.color, marginTop: 2 }, textGlow(last.tier.color, 10, 0.9)]}>{tx('{tier} RUSH!', { tier: last.tier.label })}</Text>
+            {lastQ.rec.earned > 0 ? (<>
+              <Text testID="road-reward-cash" numberOfLines={1} adjustsFontSizeToFit style={[{ fontFamily: F.black, fontSize: 36, color: GOLD }, textGlow('#FFB800', 16, 1)]}>+{money(lastQ.rec.earned)}</Text>
+              <Text numberOfLines={1} adjustsFontSizeToFit style={[{ fontFamily: F.black, fontSize: 16, letterSpacing: 1, color: lastQ.tier.color, marginTop: 2 }, textGlow(lastQ.tier.color, 10, 0.9)]}>{tx('{tier} RUSH!', { tier: lastQ.tier.label })}</Text>
             </>) : (
-              <Text testID="road-reward-stopped" numberOfLines={2} style={[{ fontFamily: F.black, fontSize: 28, color: last.tier.id === 'miss' ? '#FF6B9A' : GOLD, textAlign: 'center' }, textGlow(last.tier.id === 'miss' ? '#FF3F8A' : '#FFB800', 12, 0.9)]}>{last.tier.id === 'miss' ? tx('STOPPED · GET ONE RIGHT TO MOVE') : `${last.tier.label}!`}</Text>
+              <Text testID="road-reward-stopped" numberOfLines={2} style={[{ fontFamily: F.black, fontSize: 28, color: lastQ.tier.id === 'miss' ? '#FF6B9A' : GOLD, textAlign: 'center' }, textGlow(lastQ.tier.id === 'miss' ? '#FF3F8A' : '#FFB800', 12, 0.9)]}>{lastQ.tier.id === 'miss' ? tx('STOPPED · GET ONE RIGHT TO MOVE') : `${lastQ.tier.label}!`}</Text>
             )}
-            {!isWayOff(last.rec) ? (
+            {!isWayOff(lastQ.rec) ? (
               <>
                 <Text testID="road-collect-title" style={[{ fontFamily: F.hud, fontSize: 11, letterSpacing: 2, color: GOLD, marginTop: 8 }, textGlow('#FFB800', 6, 0.8)]}>{tx('COLLECT COINS')}</Text>
                 {coinCash > 0 ? <Text testID="road-coin-cash" style={[{ fontFamily: F.black, fontSize: 22, color: GOLD }, textGlow('#FFB800', 10, 1)]}>+{money(coinCash)}</Text> : <Text style={{ fontFamily: F.body, fontSize: 12, color: '#E6DCFF', marginTop: 2 }}>{tx('Steer to grab the coins')}</Text>}
-                <View testID="road-drive-timer" style={{ marginTop: 8, width: 180, height: 8, borderRadius: 4, overflow: 'hidden', backgroundColor: 'rgba(20,10,40,0.7)', borderWidth: 1, borderColor: 'rgba(255,210,63,0.5)' }}>
-                  <View style={{ height: '100%', width: `${Math.max(0, Math.min(100, (driveLeft / DRIVE_PHASE_MS) * 100))}%`, backgroundColor: GOLD }} />
+                {boostDrive === 'taken' ? <Text testID="road-boost-2x" style={[{ fontFamily: F.black, fontSize: 18, letterSpacing: 1.5, color: '#7FD6FF', marginTop: 6 }, textGlow('#2E9BFF', 12, 1)]}>⚡ {tx('2X TIME')} · {Math.ceil(driveLeft / 1000)}s</Text>
+                  : boostDrive === 'coin' ? <Text testID="road-boost-hint" style={[{ fontFamily: F.hud, fontSize: 11, letterSpacing: 2, color: '#7FD6FF', marginTop: 6 }, textGlow('#2E9BFF', 8, 0.9)]}>⚡ {tx('GRAB THE BOOST COIN')}</Text> : null}
+                <View testID="road-drive-timer" style={{ marginTop: 8, width: 180, height: 8, borderRadius: 4, overflow: 'hidden', backgroundColor: 'rgba(20,10,40,0.7)', borderWidth: 1, borderColor: boostDrive === 'taken' ? 'rgba(80,190,255,0.8)' : 'rgba(255,210,63,0.5)' }}>
+                  <View style={{ height: '100%', width: `${Math.max(0, Math.min(100, (driveLeft / (DRIVE_PHASE_MS * (boostDrive === 'taken' ? BOOST_TIME_MUL : 1))) * 100))}%`, backgroundColor: boostDrive === 'taken' ? '#3FA9FF' : GOLD }} />
                 </View>
               </>
             ) : null}
           </View>
-          {!isWayOff(last.rec) && !paused ? (
+          {!isWayOff(lastQ.rec) && !paused ? (
             <View
               testID="road-steer"
-              style={{ position: 'absolute', left: 0, right: 0, top: top + 210, bottom: ins.bottom + 90 }}
+              style={[{ position: 'absolute', left: 0, right: 0, top: top + 210, bottom: ins.bottom + 90 }, TOUCH_NONE]}
               onStartShouldSetResponder={() => true}
               onMoveShouldSetResponder={() => true}
               onResponderGrant={(e) => {
                 const x = e.nativeEvent.locationX;
                 const w = e.nativeEvent.target ? (W || 390) : W;
                 // tap / drag: left half steers left, right half right; drag updates continuously
-                const v = Math.max(-1, Math.min(1, (e.nativeEvent.pageX / Math.max(1, W)) * 2 - 1));
+                const v = padSteer(e.nativeEvent.pageX);
                 steerRef.current = v; scene?.setSteer?.(v); void x; void w;
+                climbDrag.current = { y: e.nativeEvent.pageY, c: climbRef.current };
               }}
               onResponderMove={(e) => {
-                const v = Math.max(-1, Math.min(1, (e.nativeEvent.pageX / Math.max(1, W)) * 2 - 1));
+                const v = padSteer(e.nativeEvent.pageX);
                 steerRef.current = v; scene?.setSteer?.(v);
+                // aircraft: drag up to climb, down to skim (relative to where the finger landed, so a tap never changes height)
+                if (style === 'fly' && climbDrag.current) { const dy = climbDrag.current.y - e.nativeEvent.pageY, dz = Math.sign(dy) * Math.max(0, Math.abs(dy) - 14); /* 14 px dead zone: a sideways steer with a little wobble never changes height */ const c = Math.max(-1, Math.min(1, climbDrag.current.c + dz / 110)); if (c !== climbRef.current) { climbRef.current = c; scene?.setClimb?.(c); } }
               }}
             />
           ) : null}
           <View {...bandMark('b', 'reward-speedo')} style={{ position: 'absolute', right: 14, bottom: ins.bottom + 18 }} pointerEvents="none"><LiveSpeedo scene={scene} mph={topMph(road, mode)} alt={alt} /></View>
         </View>
-      )}
+      )} />
 
       {phase === 'checkpoint' && checkpoint && (
         <View style={StyleSheet.absoluteFill} pointerEvents="box-none">
@@ -655,7 +743,7 @@ export function RoadScreen() {
           </Text>
           {paused === 'confirm' ? (
             <View style={{ alignSelf: 'stretch', gap: 10 }}>
-              <BigButton testID="road-exit-yes" title={tx('YES, BACK TO THE ROAD MENU')} small color={MAG} onPress={exitRun} />
+              <BigButton testID="road-exit-yes" title={tx('YES, LEAVE')} small color={MAG} onPress={exitRun} />
               <BigButton testID="road-exit-no" title={tx('KEEP PLAYING')} small gold onPress={resumeRun} />
             </View>
           ) : (
@@ -674,6 +762,7 @@ export function RoadScreen() {
       {phase === 'garage' && (
         <Garage road={road} current={mode} selected={garageMode} onSelect={setGarageMode} unlocked={ridesUnlocked(g.fortune, levelMode, reachedRide(road)).map((r) => r.id)} fortune={g.fortune} bottom={ins.bottom} top={top} onBack={() => setPhase('menu')} />
       )}
+      </View>
     </View>
   );
 }
@@ -823,8 +912,21 @@ function SummaryCard({ g, did, runStart, bottom, top, onAgain, onGarage, onMenu 
   const profile = g.profile;
   const canSave = shouldShowSaveScoreButton({ onboarded: profile.onboarded, nickname: profile.nickname });
   const [saveOpen, setSaveOpen] = useState(false);
-  const share = () => actions.roadShare(roadShareText({ answered: guesses.length, total: ids.length || 10, lives, maxLives: ROAD_LIVES, earned: money(totalEarned), tiers: tiers.map((t) => t.id), best: best && best.id !== 'miss' ? best.label : null, link: SITE_URL }));
+  const share = () => actions.roadShare(roadShareText({ answered: guesses.length, total: ids.length || 10, lives, maxLives: ROAD_LIVES, earned: money(totalEarned), tiers: tiers.map((t) => t.id), best: best && best.id !== 'miss' ? best.label : null, link: SITE_URL }), { earned: money(totalEarned), answered: guesses.length, total: ids.length || 10, best: best && best.id !== 'miss' ? best.label : null });
   const lbl = { fontFamily: F.hud, fontSize: 8.5, letterSpacing: 1.4, color: '#CFC4F2' } as const;
+  // challenge score (out of 1000): price accuracy + coin share, independent of wealth, ride and tier (game/roadChallenge.ts)
+  const sc = roadChallengeScore(guesses, ids.length || 10, run?.roadDrive?.coins ?? 0, run?.roadDrive?.passed ?? 0);
+  const scLine = roadScoreLine(sc, tx);
+  const [h2hDone, setH2hDone] = useState(false);
+  useEffect(() => { if (run?.finished && run.roadSeed != null) markChallengeDone(roadDoneKey(run.roadSeed)); }, [run?.finished, run?.roadSeed]); // a replay of this road pays nothing
+  if (run?.roadVs && run.roadVs.points != null && !h2hDone) {
+    return (
+      <View style={[StyleSheet.absoluteFill, { backgroundColor: '#05060F', paddingTop: top, paddingBottom: bottom }]} testID="road-h2h-wrap">
+        <HeadToHead testID="road-h2h" outcome={h2hOutcome(sc.score, run.roadVs.points)} me={sc.score} them={run.roadVs.points} opponent={run.roadVs.name} tag={tx('Road to Riches · score')} detail={scLine}
+          onChallengeBack={() => actions.roadChallengeFriend()} onContinue={() => setH2hDone(true)} />
+      </View>
+    );
+  }
   return (
     <View style={StyleSheet.absoluteFill} pointerEvents="box-none">
       <LinearGradient pointerEvents="none" colors={['rgba(5,2,15,0.15)', 'rgba(5,2,15,0.82)', 'rgba(5,2,15,0.94)']} locations={[0, 0.28, 1]} style={StyleSheet.absoluteFill} />
@@ -910,7 +1012,8 @@ function SummaryCard({ g, did, runStart, bottom, top, onAgain, onGarage, onMenu 
             {canSave && !saveOpen ? (
               <NeonButton testID="btn-save-score" title={SAVE_SCORE_BUTTON} variant="gold" size="md" style={{ alignSelf: 'stretch' }} onPress={() => { sfx('tap'); setSaveOpen(true); }} />
             ) : null}
-            <NeonButton testID="road-share" title={tx('Share')} variant="green" size="md" style={{ alignSelf: 'stretch', marginTop: 10 }} onPress={() => { void share(); }} />
+            <Text testID="road-challenge-score" style={{ fontFamily: F.bodyHeavy, fontSize: 12, color: '#E6DCFF', textAlign: 'center', marginTop: 8 }}>{tx('Challenge score {n}', { n: sc.score })} · {scLine}</Text>
+            <NeonButton testID="road-share" title={tx('Challenge a friend')} icon="bolt" variant="green" size="md" fontSize={fitLabel(tx('Challenge a friend'), W - 28, 16)} style={{ alignSelf: 'stretch', marginTop: 8 }} onPress={() => { void share(); }} />
           </ScrollView>
         )}
         <View style={{ marginTop: 8 }}>

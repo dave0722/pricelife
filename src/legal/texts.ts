@@ -3,7 +3,7 @@ export const LAST_UPDATED = 'November 22, 2026';
 export const CONTACT = 'daviddpatchen@gmail.com';
 export const PRIVACY_STATS_NOTE = 'Anonymous play stats help improve PriceLife';
 
-export const PRIVACY = `PriceLife Privacy Policy (DRAFT)
+export const PRIVACY = `PriceLife Privacy Policy
 Last updated: ${LAST_UPDATED}
 
 Short version: You can play without an account. Game progress stays on your device, and an optional save code can move it to another device; Daily Run scores go to the public leaderboard with your profile name and avatar. Anonymous play counts (no names) help us understand how many people play. If you turn on reminders, we store a push subscription so we can send them. When ads are enabled on pricelife.app, Google AdSense may show ads and use cookies as described below.
@@ -55,7 +55,7 @@ Short version: You can play without an account. Game progress stays on your devi
 • Questions about this policy or about ads: ${CONTACT}
 `;
 
-export const TERMS = `PriceLife Terms of Use (DRAFT)
+export const TERMS = `PriceLife Terms of Use
 Last updated: ${LAST_UPDATED}
 
 1. The game

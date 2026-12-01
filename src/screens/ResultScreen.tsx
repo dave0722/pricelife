@@ -4,7 +4,8 @@
  * Layout B is the default (David, t413u).
  */
 import React, { useEffect, useState } from 'react';
-import { View, Text, useWindowDimensions } from 'react-native';
+import { View, Text } from 'react-native';
+import { useWindowDimensions } from '../ui/frame';
 import { useStore, actions, go } from '../store/game';
 import { ITEM_BY_ID } from '../game/items';
 import { gradeFor, gradeTone } from '../game/scoring';

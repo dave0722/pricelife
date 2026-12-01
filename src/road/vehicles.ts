@@ -25,6 +25,8 @@ export interface VehicleDef {
   /** extra model rotation (rocket flies nose first) */
   rot?: [number, number, number];
   scale?: number;
+  /** drive / chase camera only: stand this much further back (the Chinook's tall boxy tail read bigger than the other aircraft from behind) */
+  chaseFit?: number;
   /** tail-light / exhaust anchor in model space (+Z is the front in the file) */
   tail?: [number, number, number][];
   /** wheel radius (m): wheels spin at exactly speed / radius so they roll without skidding */
@@ -53,11 +55,12 @@ export const VEHICLES: Record<RideId, VehicleDef> = {
   suv: { mode: 'suv', file: 'suv.glb', w: 2.14, h: 1.7, len: 4.65, paint: ['paint', 'paint_body'], spin: WHEELS4, wheelR: 0.37, tail: [[-0.72, 0.98, -2.3], [0.72, 0.98, -2.3]] },
   sports: { mode: 'sports', file: 'supercar.glb', w: 2.32, h: 1.16, len: 4.6, paint: ['paint'], spin: WHEELS4, wheelR: 0.35, tail: [[-0.7, 0.78, -2.25], [0.7, 0.78, -2.25]] },
   limo: { mode: 'limo', file: 'family-sedan.glb', w: 2.1, h: 1.45, len: 7.4, paint: ['paint', 'paint_body'], spin: WHEELS4, wheelR: 0.33, stretch: 1.55, tail: [[-0.68, 0.86, -3.7], [0.68, 0.86, -3.7]] },
-  heli: { mode: 'heli', file: 'light-helicopter.glb', w: 3.2, h: 3.17, len: 9.89, air: 26, paint: ['paint_navy', 'skin'], pitch: 0.12, bank: 0.06,
-    spin: [{ name: 'main_rotor', axis: 'y', rate: 9 }, { name: 'tail_rotor', axis: 'x', rate: 14 }] },
+  // CH-47 Chinook (David, Nov 28 11:40 PM): procedural (chinook.ts), tandem rotors turning opposite ways; same ride id / stats
+  heli: { mode: 'heli', file: 'proc:chinook', w: 6.9, h: 3.5, len: 13.2, air: 26, paint: ['paint_navy'], chaseFit: 1.35, pitch: 0.06, bank: 0.06, scale: 0.8,
+    spin: [{ name: 'rotor_front', axis: 'y', rate: 8 }, { name: 'rotor_rear', axis: 'y', rate: -8 }] },
   jet: { mode: 'jet', file: 'business-jet.glb', w: 18.43, h: 5.59, len: 20.67, air: 60, paint: ['paint_white', 'paint_white_2s'], hide: GEAR, bank: 0.1, contrail: [[-2.1, 2.4, -6], [2.1, 2.4, -6]],
     spin: [{ name: 'fan_L', axis: 'z', rate: 14 }, { name: 'fan_R', axis: 'z', rate: 14 }], tail: [[-2.1, 2.4, -6], [2.1, 2.4, -6]] },
-  rocket: { mode: 'rocket', file: 'launch-rocket.glb', w: 8.96, h: 4.6, len: 59.9, air: 70, paint: ['white_paint'], goldOnly: ['skin', 'fairing_inner'], scale: 0.4, tail: [[0, 0, -4.9]] },
+  rocket: { mode: 'rocket', file: 'launch-rocket.glb', w: 8.96, h: 4.6, len: 59.9, air: 70, paint: ['white_paint'], goldOnly: ['skin', 'fairing_inner'], scale: 0.2, rot: [Math.PI / 2, 0, 0] /* nose forward like a missile (the file stands it on end) */, bank: 0.08, tail: [[0, 0, -4.9]] },
   // ---- one extra ride per wealth level (David, Nov 25 9:47 AM); all CC0 tevy.dev models, see public/road/LICENSES.md
   kick: { mode: 'kick', file: 'electric-kick-scooter.glb', w: 0.45, h: 1.17, len: 1.11, paint: ['electric-kick-scooter_body1'], rider: 'stand', wheelR: 0.1, lean: true,
     spin: [{ name: 'wheel_F', axis: 'x', rate: 1 }, { name: 'wheel_R', axis: 'x', rate: 1 }], tail: [[0, 0.25, -0.5]] },
@@ -76,3 +79,28 @@ export const VEHICLES: Record<RideId, VehicleDef> = {
   fighter: { mode: 'fighter', file: 'stealth-fighter.glb', w: 11.7, h: 3.95, len: 17.72, air: 66, paint: ['skin', 'skin_plain'], hide: GEAR, bank: 0.14, contrail: [[-0.75, 1.86, -8.4], [0.75, 1.86, -8.4]], tail: [[-0.75, 1.86, -8.4], [0.75, 1.86, -8.4]] },
   spaceplane: { mode: 'spaceplane', file: 'spaceplane.glb', w: 6.88, h: 3.44, len: 9.76, air: 75, paint: ['skin'], hide: GEAR, bank: 0.12, tail: [[0, 1.4, -4.9]] },
 };
+
+/**
+ * Visible half-span (m) of an aircraft after its model scale: the wingtip, or the Chinook's rotor tip.
+ * Ground rides return 0. Used so air pickup reaches what you see, not a one-size radius.
+ */
+export function airHalfSpan(ride: RideId): number {
+  const d = VEHICLES[ride];
+  if (!d.air) return 0;
+  const s = d.scale ?? 1;
+  // Chinook: the rotor disc is the visible reach (chinook.ts ROTOR_R 4.3 + cyan tip box at ROTOR_R+0.08, length 0.35), not fuselage `w`.
+  if (ride === 'heli') return (4.3 + 0.08 + 0.35 / 2) * s;
+  return (d.w * s) / 2;
+}
+
+/** Rides drawn with the detailed character at the controls (scene.ts CREW: a driver / pilot; keep the two lists in step). */
+export const CREW_RIDES: ReadonlySet<RideId> = new Set<RideId>(['suv', 'sports', 'limo', 'muscle', 'egt', 'gwagon', 'propplane', 'jet', 'fighter']);
+/** The character's files (public/road/models/runner/): the walker itself and every rider, driver and pilot. */
+export const RUNNER_FILES = ['body.gltf', 'body.bin', 'body-color.webp', 'body-normal.webp', 'body-orm.webp', 'eye-color.webp', 'eye-normal.webp', 'hair.gltf', 'hair.bin', 'hair-color.webp', 'hair-normal.webp', 'anims.glb'].map((f) => 'runner/' + f);
+/** Every file under models/ a ride needs before it can be shown (load order: the character first, then the ride). */
+export function rideModelFiles(ride: RideId): string[] {
+  const d = VEHICLES[ride] ?? VEHICLES.walk;
+  const runner = ride === 'walk' || !!d.rider || CREW_RIDES.has(ride);
+  const own = ride === 'walk' || d.file.startsWith('proc:') ? [] : [d.file];
+  return [...(runner ? RUNNER_FILES : []), ...own];
+}
