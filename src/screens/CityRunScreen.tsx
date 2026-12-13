@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { View, Text, Pressable, StyleSheet, Platform, useWindowDimensions } from 'react-native';
-import { go } from '../store/game';
+import { actions, go, useStore } from '../store/game';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
@@ -48,10 +48,10 @@ function createCityRunScene(canvas: HTMLCanvasElement, onHit: () => void, onCoin
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; renderer.shadowMap.autoUpdate = true;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure=1.18;
-  const scene = new THREE.Scene(); scene.background = new THREE.Color(0x080d20); scene.fog = new THREE.FogExp2(0x111a2c, .0125);
-  const camera = new THREE.PerspectiveCamera(62, 1, .1, 220); camera.position.set(0,5.0,10.8); camera.lookAt(0,1.2,-5);
-  scene.add(new THREE.HemisphereLight(0xb9c9ff,0x25202b,1.8));
-  const moon = new THREE.DirectionalLight(0xc4d2ff,1.65); moon.position.set(-7,15,7); moon.castShadow=true; moon.shadow.mapSize.set(2048,2048); moon.shadow.camera.left=-22; moon.shadow.camera.right=22; moon.shadow.camera.top=24; moon.shadow.camera.bottom=-18; moon.shadow.bias=-0.00018; moon.shadow.normalBias=0.025; scene.add(moon);
+  const scene = new THREE.Scene(); scene.background = new THREE.Color(0x11172b); scene.fog = new THREE.FogExp2(0x18213a, .009);
+  const camera = new THREE.PerspectiveCamera(57, 1, .1, 260); camera.position.set(0,4.15,11.6); camera.lookAt(0,1.35,-8);
+  scene.add(new THREE.HemisphereLight(0xc6d8ff,0x292332,2.15));
+  const moon = new THREE.DirectionalLight(0xc4d2ff,2.0); moon.position.set(-7,15,7); moon.castShadow=true; moon.shadow.mapSize.set(2048,2048); moon.shadow.camera.left=-22; moon.shadow.camera.right=22; moon.shadow.camera.top=24; moon.shadow.camera.bottom=-18; moon.shadow.bias=-0.00018; moon.shadow.normalBias=0.025; scene.add(moon);
   const goldLight = new THREE.PointLight(0xffb52e,28,32,2); goldLight.position.set(0,5,-12); scene.add(goldLight);
   const purpleLight = new THREE.PointLight(0x8d43ff,22,34,2); purpleLight.position.set(5,4,-23); scene.add(purpleLight);
   const cyanLight = new THREE.PointLight(0x32c9ff,15,26,2); cyanLight.position.set(-6,3,-33); scene.add(cyanLight);
@@ -80,6 +80,34 @@ function createCityRunScene(canvas: HTMLCanvasElement, onHit: () => void, onCoin
   const puddleMat=new THREE.MeshPhysicalMaterial({color:0x536276,roughness:.12,metalness:.58,transparent:true,opacity:.36,clearcoat:1,clearcoatRoughness:.04});
   for(let i=0;i<42;i++){const w=.35+Math.random()*1.25,h=.5+Math.random()*2.6;const puddle=new THREE.Mesh(new THREE.CircleGeometry(1,28),puddleMat);puddle.rotation.x=-Math.PI/2;puddle.scale.set(w,h,1);puddle.position.set((Math.random()-.5)*8.7,-.052,-Math.random()*170);scene.add(puddle);}
   const world = new THREE.Group(); scene.add(world);
+  // The authored HD city plate supplies a rich, coherent skyline behind the realtime 3D street.
+  // The foreground road, traffic, runner and obstacles remain fully 3D and interactive.
+  const skylineTexture = new THREE.TextureLoader().load('/road/plates-hd/road-city.webp');
+  skylineTexture.colorSpace = THREE.SRGBColorSpace;
+  const skyline = new THREE.Mesh(
+    new THREE.PlaneGeometry(86, 145),
+    new THREE.MeshBasicMaterial({ map: skylineTexture, color: 0xffffff, transparent: false, fog: false })
+  );
+  skyline.position.set(0, 45, -188);
+  skyline.renderOrder = -2;
+  scene.add(skyline);
+  const makeBrandTexture = (label: string, accent: string) => {
+    const c = document.createElement('canvas'); c.width = 1024; c.height = 256;
+    const ctx = c.getContext('2d')!;
+    const grad = ctx.createLinearGradient(0,0,1024,256);
+    grad.addColorStop(0,'#090d20'); grad.addColorStop(.55,'#17102f'); grad.addColorStop(1,'#080d1d');
+    ctx.fillStyle=grad; ctx.fillRect(0,0,1024,256);
+    ctx.strokeStyle=accent; ctx.lineWidth=12; ctx.strokeRect(12,12,1000,232);
+    ctx.shadowColor=accent; ctx.shadowBlur=28; ctx.fillStyle='#ffd45b';
+    ctx.font='bold 126px Arial'; ctx.fillText('♛',54,171);
+    ctx.shadowColor=accent; ctx.shadowBlur=24; ctx.fillStyle='#ffffff';
+    ctx.font='bold 112px Arial'; ctx.fillText(label,218,166);
+    const tex=new THREE.CanvasTexture(c); tex.colorSpace=THREE.SRGBColorSpace; tex.anisotropy=renderer.capabilities.getMaxAnisotropy();
+    return tex;
+  };
+  const priceSign = makeBrandTexture('PriceLife', '#b34cff');
+  const runnerBrand = makeBrandTexture('PriceLife', '#b34cff');
+  const cyanSign = makeBrandTexture('PRICE LIFE', '#25cfff');
   // Tall city blocks with lit window grids and rooftop silhouettes.
   for(let side of [-1,1]) for(let i=0;i<11;i++){
     const z=-8-i*16, x=side*(10.2+Math.random()*2.2), w=4.5+Math.random()*3.5, h=10+Math.random()*17, d=8+Math.random()*5;
@@ -94,6 +122,10 @@ function createCityRunScene(canvas: HTMLCanvasElement, onHit: () => void, onCoin
     const awning=new THREE.Mesh(new THREE.BoxGeometry(3.9,.28,7.4),side===1?purple:cyan);awning.position.set(side*8.25,4.25,z);world.add(awning);
     const sign=new THREE.Mesh(new THREE.BoxGeometry(.12,1.1,4.5),side===1?purple:cyan);sign.position.set(side*6.35,3.25,z);world.add(sign);
     const signFace=new THREE.Mesh(new THREE.BoxGeometry(.08,.78,3.9),new THREE.MeshBasicMaterial({color:0x100d25}));signFace.position.set(side*6.29,3.25,z);world.add(signFace);
+    if (Math.abs(z % 48) < 1) {
+      const brand = new THREE.Mesh(new THREE.PlaneGeometry(3.5,.88), new THREE.MeshBasicMaterial({map:side===1?priceSign:cyanSign, transparent:false, toneMapped:false}));
+      brand.position.set(side*6.18,3.25,z+.15); brand.rotation.y=side===1?Math.PI/2:-Math.PI/2; world.add(brand);
+    }
     const signGlow=new THREE.Mesh(new THREE.BoxGeometry(.035,.06,3.55),side===1?purple:cyan);signGlow.position.set(side*6.23,3.64,z);world.add(signGlow);
     const shopGlass=new THREE.Mesh(new THREE.BoxGeometry(.045,2.55,6.4),new THREE.MeshPhysicalMaterial({color:0x263b52,roughness:.12,metalness:.45,transparent:true,opacity:.52,clearcoat:1}));shopGlass.position.set(side*6.36,1.9,z);world.add(shopGlass);
     const pole=new THREE.Mesh(new THREE.CylinderGeometry(.055,.08,5.6,8),mat(0x252c37,.45,.7));pole.position.set(side*5.85,2.8,z-6);world.add(pole);
@@ -102,6 +134,9 @@ function createCityRunScene(canvas: HTMLCanvasElement, onHit: () => void, onCoin
     const trunk=new THREE.Mesh(new THREE.CylinderGeometry(.16,.23,2.8,8),mat(0x49372b));trunk.position.set(side*8.8,1.3,z-9);world.add(trunk);
     for(let j=0;j<5;j++){const frond=new THREE.Mesh(new THREE.ConeGeometry(.22,2.2,5),mat(0x185a4a));frond.position.set(side*8.8+Math.cos(j*1.25)*.8,3.1,z-9+Math.sin(j*1.25)*.8);frond.rotation.z=Math.cos(j*1.25)*.8;frond.rotation.x=Math.sin(j*1.25)*.8;world.add(frond);}
     if(Math.random()>.45){const car=new THREE.Mesh(new THREE.BoxGeometry(1.8,.9,3.5),mat(Math.random()>.5?0x252b39:0x6b2736,.35,.55));car.position.set(side*4.15,.48,z-12);world.add(car);const roofCar=new THREE.Mesh(new THREE.BoxGeometry(1.45,.55,1.7),glass);roofCar.position.set(side*4.15,1.12,z-12);world.add(roofCar);}
+    const planter = new THREE.Mesh(new THREE.BoxGeometry(1.05,.62,1.15),mat(0x454b56,.82,.08)); planter.position.set(side*7.0,.34,z-3); world.add(planter);
+    for(let n=0;n<4;n++){const leaf=new THREE.Mesh(new THREE.SphereGeometry(.34,8,7),mat(0x23634a,.9));leaf.scale.set(.8,1.5,.8);leaf.position.set(side*7.0+(Math.random()-.5)*.45,.82+Math.random()*.35,z-3+(Math.random()-.5)*.45);world.add(leaf);}
+    for(let n=0;n<3;n++){const bollard=new THREE.Mesh(new THREE.CylinderGeometry(.09,.12,.72,10),mat(0x68717e,.35,.65));bollard.position.set(side*(5.25+n*.42),.36,z-2.4);world.add(bollard);}
   }
   let disposed = false;
   // Detailed parked vehicles use the project's authored GLB assets rather than box stand-ins.
@@ -139,6 +174,13 @@ function createCityRunScene(canvas: HTMLCanvasElement, onHit: () => void, onCoin
       model.scale.setScalar(2.05 / height);
       model.position.y = -bounds.min.y * model.scale.y;
       model.rotation.y = Math.PI;
+      const backMark = new THREE.Mesh(
+        new THREE.PlaneGeometry(.58,.15),
+        new THREE.MeshBasicMaterial({map:runnerBrand, transparent:true, toneMapped:false, depthWrite:false})
+      );
+      backMark.position.set(0,1.23,.145);
+      backMark.rotation.y=Math.PI;
+      model.add(backMark);
       model.position.z = 3.6;
       const clip = anims.animations.find(c => /sprint|jog|run/i.test(c.name)) || anims.animations[0];
       if (clip) { runnerMixer = new THREE.AnimationMixer(model); runnerMixer.clipAction(clip).reset().play(); }
@@ -153,13 +195,15 @@ function createCityRunScene(canvas: HTMLCanvasElement, onHit: () => void, onCoin
   const coinGeo=new THREE.TorusGeometry(.34,.105,10,22);
   const addEntity=(kind:Kind,lane:number,z:number)=>{
     const group=new THREE.Group(); group.position.set(LANES[lane],0,z);
-    if(kind==='coin'){const coin=new THREE.Mesh(coinGeo,goldMat);coin.rotation.y=Math.PI/2;coin.position.y=1.15;coin.castShadow=true;group.add(coin);const glow=new THREE.PointLight(GOLD,2.2,3);glow.position.y=1.15;group.add(glow);}
+    if(kind==='coin'){const coin=new THREE.Mesh(coinGeo,goldMat);coin.rotation.x=Math.PI/2;coin.position.y=1.15;coin.castShadow=true;group.add(coin);
+      const crown=new THREE.Mesh(crownGeo,new THREE.MeshBasicMaterial({color:0xfff0a6,side:THREE.DoubleSide}));crown.position.set(.071,1.15,0);crown.rotation.set(0,0,0);crown.scale.set(.72,.72,1);group.add(crown);
+      const glow=new THREE.PointLight(GOLD,2.2,3);glow.position.y=1.15;group.add(glow);}
     if(kind==='crate'){const box=new THREE.Mesh(new THREE.BoxGeometry(1.15,1.05,1),mat(0xb97832,.72,.08,0x281006));box.position.y=.58;box.castShadow=true;group.add(box);for(let y of [.2,.9]){const band=new THREE.Mesh(new THREE.BoxGeometry(1.2,.09,1.05),goldMat);band.position.y=y;group.add(band);}}
     if(kind==='gate'){const beam=new THREE.Mesh(new THREE.BoxGeometry(2.15,.32,.42),red);beam.position.y=1.55;group.add(beam);for(let x of [-.96,.96]){const post=new THREE.Mesh(new THREE.BoxGeometry(.18,1.8,.22),concrete);post.position.set(x,.9,0);group.add(post);}for(let x=-.7;x<.8;x+=.48){const stripe=new THREE.Mesh(new THREE.BoxGeometry(.2,.35,.45),windowOn);stripe.position.set(x,1.55,.02);group.add(stripe);}}
     if(kind==='pit'){const hole=new THREE.Mesh(new THREE.BoxGeometry(1.95,.05,3.3),new THREE.MeshBasicMaterial({color:0x070b12}));hole.position.y=-.09;group.add(hole);for(let x of [-.96,.96]){const edge=new THREE.Mesh(new THREE.BoxGeometry(.12,.12,3.45),red);edge.position.set(x,-.02,0);group.add(edge);}}
     scene.add(group);entities.push({mesh:group,kind,lane,z,hit:false});
   };
-  let lane=1, jump=0, slide=0, speed=17, spawn=0, distance=0, dead=false, last=performance.now(), raf=0, hitCooldown=0, progressTick=0;
+  let lane=1, jump=0, slide=0, speed=17, spawn=0, distance=0, dead=false, last=performance.now(), raf=0, hitCooldown=0, progressTick=0, hitFlash=0, cameraShake=0;
   const resize=()=>{const w=canvas.clientWidth||window.innerWidth,h=canvas.clientHeight||window.innerHeight;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();};
   const resizeObs = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(resize) : null;
   resizeObs?.observe(canvas);
@@ -168,7 +212,23 @@ function createCityRunScene(canvas: HTMLCanvasElement, onHit: () => void, onCoin
     raf=requestAnimationFrame(animate);const dt=Math.min((now-last)/1000,.04);last=now;if(dead){renderer.render(scene,camera);return;}
     distance+=speed*dt;speed=Math.min(27,17+distance*.0025);progressTick+=dt;if(progressTick>=.25){progressTick=0;onProgress(Math.floor(distance));}
     spawn-=dt;
-    if(spawn<=0){const l=Math.floor(Math.random()*3);const r=Math.random();const kind:Kind=r<.52?'coin':r<.76?'crate':r<.9?'gate':'pit';addEntity(kind,l,-82);if(kind==='coin'&&Math.random()>.45){addEntity('coin',(l+1)%3,-88);}spawn=Math.max(.43,.9-distance*.0005);}
+    if(spawn<=0){
+      // Every obstacle wave leaves at least one clear lane and places a readable coin trail.
+      const obstacleLane=Math.floor(Math.random()*3);
+      const roll=Math.random();
+      const kind:Kind=roll<.43?'coin':roll<.66?'crate':roll<.84?'gate':'pit';
+      if(kind==='coin'){
+        const trailLane=Math.floor(Math.random()*3);
+        for(let k=0;k<5;k++) addEntity('coin',trailLane,-78-k*2.45);
+        if(Math.random()>.45){const second=(trailLane+1+Math.floor(Math.random()*2))%3;for(let k=0;k<3;k++)addEntity('coin',second,-81-k*2.45);}
+      } else {
+        addEntity(kind,obstacleLane,-82);
+        const safeLane=(obstacleLane+1+Math.floor(Math.random()*2))%3;
+        for(let k=0;k<4;k++) addEntity('coin',safeLane,-88-k*2.1);
+        if(Math.random()>.62){const other=(obstacleLane+2)%3;addEntity('coin',other,-91);}
+      }
+      spawn=Math.max(.58,1.12-distance*.00042);
+    }
     const p=runner.position; p.x=THREE.MathUtils.damp(p.x,LANES[lane],12,dt);
     if (runnerMixer) runnerMixer.update(dt);
     if (!runnerModelReady) {
@@ -182,54 +242,72 @@ function createCityRunScene(canvas: HTMLCanvasElement, onHit: () => void, onCoin
     runner.scale.y=slide>0?.62:1;runner.rotation.z=THREE.MathUtils.damp(runner.rotation.z,(LANES[lane]-p.x)*-.08,8,dt);
     shadow.position.x=p.x;shadow.material.opacity=jump>0?.22:.55;
     for(let i=entities.length-1;i>=0;i--){const e=entities[i];e.z+=speed*dt;e.mesh.position.z=e.z;if(e.kind==='coin'){e.mesh.rotation.y+=dt*3.4;e.mesh.rotation.z=Math.sin(now*.006)*.12;}
-      if(!e.hit&&Math.abs(e.z-3.6)<.85&&e.lane===lane){
+      if(!e.hit&&Math.abs(e.z-3.6)<1.05&&e.lane===lane){
         e.hit=true;
         if(e.kind==='coin'){onCoin();scene.remove(e.mesh);entities.splice(i,1);continue;}
-        const safe=e.kind==='gate'?slide>0:e.kind==='pit'?jump>0:false;
-        if(!safe&&hitCooldown<=0){hitCooldown=1.05;onHit();runner.traverse(o=>{if(o instanceof THREE.Mesh && o.material instanceof THREE.MeshStandardMaterial){o.material.emissive.setHex(0x8b092c);o.material.emissiveIntensity=.8;}});}
+        const safe=e.kind==='gate'?slide>0:(e.kind==='pit'||e.kind==='crate')?jump>0:false;
+        if(!safe&&hitCooldown<=0){hitCooldown=1.05;hitFlash=.34;cameraShake=.28;onHit();runner.traverse(o=>{if(o instanceof THREE.Mesh && o.material instanceof THREE.MeshStandardMaterial){o.material.emissive.setHex(0x8b092c);o.material.emissiveIntensity=.8;}});}
       }
       if(e.z>9){scene.remove(e.mesh);entities.splice(i,1);}
     }
     hitCooldown=Math.max(0,hitCooldown-dt);
+    hitFlash=Math.max(0,hitFlash-dt);cameraShake=Math.max(0,cameraShake-dt);
+    if(hitFlash===0){runner.traverse((o:any)=>{if(o instanceof THREE.Mesh && o.material instanceof THREE.MeshStandardMaterial){o.material.emissive.setHex(0x000000);o.material.emissiveIntensity=0;}});}
     world.position.z=(distance%11);
-    camera.position.x=THREE.MathUtils.damp(camera.position.x,p.x*.18,2,dt);camera.lookAt(p.x*.12,1.1,-7);
+    camera.position.x=THREE.MathUtils.damp(camera.position.x,p.x*.18,2,dt)+(cameraShake>0?(Math.random()-.5)*cameraShake*.8:0);camera.position.y=4.15+(cameraShake>0?(Math.random()-.5)*cameraShake*.45:0);camera.lookAt(p.x*.12,1.25,-8.5);
     renderer.render(scene,camera);
   };
   raf=requestAnimationFrame(animate);
-  return {setLane:(n:number)=>{lane=Math.max(0,Math.min(2,n));},jump:()=>{if(jump<=0&&slide<=0)jump=.72;},slide:()=>{if(jump<=0)slide=.72;},dispose:()=>{disposed=true;dead=true;cancelAnimationFrame(raf);resizeObs?.disconnect();window.removeEventListener('resize',resize);runnerMixer?.stopAllAction();renderer.dispose();roadMaps.color.dispose();roadMaps.normal.dispose();scene.traverse(o=>{if(o instanceof THREE.Mesh){o.geometry.dispose();if(Array.isArray(o.material))o.material.forEach(m=>m.dispose());else o.material.dispose();}});},stop:()=>{dead=true;},resume:()=>{dead=false;last=performance.now();}};
+  return {
+    setLane:(n:number)=>{lane=Math.max(0,Math.min(2,n));},
+    jump:()=>{if(jump<=0&&slide<=0)jump=.78;},
+    slide:()=>{if(jump<=0)slide=.78;},
+    reset:()=>{distance=0;speed=17;spawn=.75;jump=0;slide=0;lane=1;hitCooldown=0;progressTick=0;hitFlash=0;cameraShake=0;for(const e of entities){scene.remove(e.mesh);}entities.length=0;runner.position.set(0,0,3.6);runner.scale.set(1,1,1);runner.rotation.set(0,0,0);shadow.position.x=0;},
+    dispose:()=>{disposed=true;dead=true;cancelAnimationFrame(raf);resizeObs?.disconnect();window.removeEventListener('resize',resize);runnerMixer?.stopAllAction();renderer.dispose();roadMaps.color.dispose();roadMaps.normal.dispose();skylineTexture.dispose();priceSign.dispose();runnerBrand.dispose();cyanSign.dispose();scene.traverse(o=>{if(o instanceof THREE.Mesh){o.geometry.dispose();if(Array.isArray(o.material))o.material.forEach(m=>m.dispose());else o.material.dispose();}});},
+    stop:()=>{dead=true;},
+    resume:()=>{dead=false;last=performance.now();}
+  };
 }
 function CylinderGeometrySafe(top:number,bottom:number,height:number,radial:number){return new THREE.CylinderGeometry(top,bottom,height,radial);}
 
 export function CityRunScreen(){
-  const insets=useSafeAreaInsets();const canvasRef=useRef<HTMLCanvasElement|null>(null);const gameRef=useRef<ReturnType<typeof createCityRunScene>|null>(null);
+  const insets=useSafeAreaInsets();const fortune=useStore(s=>s.game.fortune);const canvasRef=useRef<HTMLCanvasElement|null>(null);const gameRef=useRef<ReturnType<typeof createCityRunScene>|null>(null);
   const [started,setStarted]=useState(false),[paused,setPaused]=useState(false),[over,setOver]=useState(false),[score,setScore]=useState(0),[coins,setCoins]=useState(0),[lives,setLives]=useState(3),[distance,setDistance]=useState(0);
-  const [lane,setLane]=useState(1);const touch=useRef({x:0,y:0});
+  const [lane,setLane]=useState(1);const touch=useRef({x:0,y:0});const banked=useRef(false);
+  const bankRewards=useCallback(()=>{if(banked.current)return;banked.current=true;actions.roadCreditCoins(coins,coins,true);},[coins]);
   const hit=useCallback(()=>{void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error).catch(()=>{});setLives(v=>{const n=Math.max(0,v-1);if(n===0){setOver(true);setStarted(false);gameRef.current?.stop();}return n;});},[]);
   const coin=useCallback(()=>{void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(()=>{});setCoins(v=>v+1);setScore(v=>v+125);},[]);
   useEffect(()=>{if(Platform.OS!=='web'||!canvasRef.current)return;let alive=true;const start=()=>{if(!alive||!canvasRef.current)return;try{gameRef.current?.dispose();gameRef.current=createCityRunScene(canvasRef.current,hit,coin,(meters)=>{setDistance(meters);setScore(v=>Math.max(v,Math.floor(meters*2)));});if(!started||paused)gameRef.current.stop();}catch(e){console.warn('City Run 3D initialization failed',e);}};start();return()=>{alive=false;gameRef.current?.dispose();gameRef.current=null;};},[hit,coin]);
-  useEffect(()=>{if(started&&!paused&&!over){gameRef.current?.resume();}else{gameRef.current?.stop();}},[started,paused,over]);
-  const start=()=>{setScore(0);setCoins(0);setLives(3);setDistance(0);setLane(1);setOver(false);setPaused(false);setStarted(true);gameRef.current?.resume();};
+  useEffect(()=>{if(started&&!paused&&!over){gameRef.current?.resume();}else{gameRef.current?.stop();}if(over)bankRewards();},[started,paused,over,bankRewards]);
+  const start=()=>{banked.current=false;setScore(0);setCoins(0);setLives(3);setDistance(0);setLane(1);setOver(false);setPaused(false);gameRef.current?.reset();gameRef.current?.resume();setStarted(true);};
   const move=(d:number)=>{const n=Math.max(0,Math.min(2,lane+d));setLane(n);gameRef.current?.setLane(n);};
   const jump=()=>gameRef.current?.jump();const slide=()=>gameRef.current?.slide();
   const onStart=(e:any)=>{touch.current={x:e.nativeEvent.pageX,y:e.nativeEvent.pageY};};
-  const onEnd=(e:any)=>{const dx=e.nativeEvent.pageX-touch.current.x,dy=e.nativeEvent.pageY-touch.current.y;if(Math.abs(dx)>Math.abs(dy)&&Math.abs(dx)>25)move(dx>0?1:-1);else if(dy<-25)jump();else if(dy>25)slide();};
+  const onEnd=(e:any)=>{const dx=e.nativeEvent.pageX-touch.current.x,dy=e.nativeEvent.pageY-touch.current.y;if(Math.abs(dx)>Math.abs(dy)&&Math.abs(dx)>38)move(dx>0?1:-1);else if(dy<-38)jump();else if(dy>38)slide();};
   useEffect(()=>{if(Platform.OS!=='web')return;const key=(e:KeyboardEvent)=>{if(e.key==='ArrowLeft'||e.key==='a')move(-1);else if(e.key==='ArrowRight'||e.key==='d')move(1);else if(e.key==='ArrowUp'||e.key===' ')jump();else if(e.key==='ArrowDown'||e.key==='s')slide();else if(e.key==='Escape'&&started)setPaused(v=>!v);};window.addEventListener('keydown',key);return()=>window.removeEventListener('keydown',key);},[lane,started]);
   const btn=(label:string,fn:()=>void)=><Pressable onPress={fn} style={styles.btn}><Text style={styles.btnText}>{label}</Text></Pressable>;
   const canvas=Platform.OS==='web'?React.createElement('canvas',{ref:canvasRef,'data-testid':'pricelife-city-run-canvas',style:{position:'absolute',left:0,top:0,width:'100%',height:'100%',display:'block',touchAction:'none'}}):null;
   return <View style={styles.root} onTouchStart={onStart} onTouchEnd={onEnd}>
     {canvas}
     <View style={[styles.hud,{paddingTop:insets.top+8}]}>
-      <Pressable onPress={()=>{gameRef.current?.stop();go('road');}} style={styles.back}><Text style={styles.white}>‹ ROAD TO RICHES</Text></Pressable>
-      <Text style={styles.logo}>PRICELIFE <Text style={{color:'#FFD34E'}}>RUN</Text></Text>
-      <View style={styles.stats}><Text style={styles.stat}>SCORE {score.toLocaleString()}</Text><Text style={styles.stat}>🪙 {coins}</Text><Text style={styles.stat}>❤️ {lives}</Text><Text style={styles.stat}>{distance}m</Text></View>
+      <Pressable onPress={()=>{gameRef.current?.stop();bankRewards();go('road');}} style={styles.back}><Text style={styles.white}>‹ ROAD TO RICHES</Text></Pressable>
+      <View style={styles.brandRow}>
+        <Text style={styles.logo}>♛ PriceLife <Text style={{color:'#FFD34E'}}>RUN</Text></Text>
+        <View style={[styles.pill,{borderColor:'#ffc84a'}]}><Text style={styles.stat}>🪙 ${Math.round(fortune).toLocaleString()}</Text></View>
+        <View style={[styles.pill,{borderColor:'#ec4e9b'}]}><Text style={styles.stat}>{'♥ '.repeat(lives).trim() || '♡ ♡ ♡'}</Text></View>
+      </View>
+      <View style={styles.stats}><Text style={styles.stat}>{distance.toLocaleString()} m</Text><Text style={styles.stat}>SCORE {score.toLocaleString()}</Text><Text style={styles.stat}>🪙 +{coins}</Text></View>
     </View>
     {!started&&!over&&<View style={styles.panel}><Text style={styles.title}>CITY RUN</Text><Text style={styles.subtitle}>RUN THE NIGHT CITY</Text><Text style={styles.copy}>Sprint through a neon-lit PriceLife city. Dodge traffic barriers, jump road gaps, slide under construction beams and collect gold crowns.</Text>{btn('▶  START RUN',start)}<Text style={styles.hint}>SWIPE TO STEER  •  UP TO JUMP  •  DOWN TO SLIDE</Text></View>}
     {paused&&<View style={styles.panel}><Text style={styles.title}>PAUSED</Text>{btn('▶  RESUME',()=>setPaused(false))}{btn('↻  RESTART',start)}</View>}
     {over&&<View style={styles.panel}><Text style={styles.title}>RUN OVER</Text><Text style={styles.subtitle}>{distance} METERS  •  {coins} COINS</Text><Text style={styles.copy}>Final score: {score.toLocaleString()}</Text>{btn('↻  RUN AGAIN',start)}{btn('⌂  ROAD TO RICHES',()=>go('road'))}</View>}
+    {started&&!over&&!paused&&<Pressable style={[styles.pauseTop,{top:insets.top+66}]} onPress={()=>setPaused(true)}><Text style={styles.white}>Ⅱ</Text></Pressable>}
     {started&&!over&&!paused&&<View style={[styles.controls,{bottom:insets.bottom+14}]}><View style={styles.row}>{btn('◀',()=>move(-1))}{btn('JUMP ▲',jump)}{btn('SLIDE ▼',slide)}{btn('▶',()=>move(1))}</View><Pressable style={styles.pause} onPress={()=>setPaused(true)}><Text style={styles.white}>Ⅱ PAUSE</Text></Pressable></View>}
     {Platform.OS!=='web'&&<View style={styles.nativeNotice}><Text style={styles.copy}>3D runner mode currently requires the web build. Native WebGL support is not wired in this screen yet.</Text></View>}
   </View>;
 }
 const styles=StyleSheet.create({
- root:{flex:1,backgroundColor:'#080d20',overflow:'hidden'},hud:{position:'absolute',top:0,left:0,right:0,zIndex:5,alignItems:'center',paddingHorizontal:12},back:{position:'absolute',left:10,top:10,padding:8},white:{color:'#fff',fontWeight:'900',fontSize:12},logo:{fontSize:19,fontWeight:'900',letterSpacing:2,color:'#fff',textShadowColor:'#9b45ff',textShadowRadius:12},stats:{marginTop:9,flexDirection:'row',gap:12,paddingHorizontal:13,paddingVertical:8,borderRadius:20,backgroundColor:'rgba(17,10,38,.86)',borderColor:'#8e4bdb',borderWidth:1},stat:{color:'#fff',fontWeight:'900',fontSize:11},panel:{position:'absolute',zIndex:8,left:22,right:22,top:'34%',alignItems:'center',padding:22,borderRadius:24,borderWidth:1.5,borderColor:'#7b62a9',backgroundColor:'rgba(8,14,27,.94)'},title:{color:'#fff',fontSize:31,fontWeight:'900',letterSpacing:2,textShadowColor:'#a855f7',textShadowRadius:14},subtitle:{color:'#ffd34e',fontWeight:'900',letterSpacing:1.5,marginTop:8,fontSize:11},copy:{color:'#e7ddf7',textAlign:'center',lineHeight:21,marginVertical:14,fontSize:13},hint:{color:'#b6c4d9',fontSize:9,letterSpacing:1.2,marginTop:12,textAlign:'center'},btn:{backgroundColor:'#252e43',borderWidth:1,borderColor:'#a7b8d8',borderRadius:13,paddingHorizontal:17,paddingVertical:12,margin:4,minWidth:82,alignItems:'center'},btnText:{color:'#fff',fontWeight:'900',fontSize:12},controls:{position:'absolute',left:6,right:6,zIndex:6,alignItems:'center'},row:{flexDirection:'row',justifyContent:'center',flexWrap:'wrap'},pause:{marginTop:5,padding:9,borderRadius:12,borderWidth:1,borderColor:'#9964cb',backgroundColor:'#17263a'},nativeNotice:{position:'absolute',bottom:90,left:18,right:18,backgroundColor:'#20132e',padding:12,borderRadius:12}
+ root:{flex:1,backgroundColor:'#080d20',overflow:'hidden'},hud:{position:'absolute',top:0,left:0,right:0,zIndex:5,alignItems:'center',paddingHorizontal:12},back:{position:'absolute',left:10,top:10,padding:8},white:{color:'#fff',fontWeight:'900',fontSize:12},logo:{fontSize:20,fontWeight:'900',letterSpacing:1.6,color:'#fff',textShadowColor:'#9b45ff',textShadowRadius:14},brandRow:{width:'100%',flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:6},
+ pill:{paddingHorizontal:10,paddingVertical:7,borderRadius:20,backgroundColor:'rgba(8,10,24,.9)',borderWidth:1.4,shadowColor:'#9d4dff',shadowOpacity:.35,shadowRadius:10},
+ stats:{alignSelf:'flex-end',marginTop:7,flexDirection:'row',gap:10,paddingHorizontal:13,paddingVertical:8,borderRadius:18,backgroundColor:'rgba(8,10,24,.88)',borderColor:'#a64fff',borderWidth:1.2,shadowColor:'#9d4dff',shadowOpacity:.3,shadowRadius:10},stat:{color:'#fff',fontWeight:'900',fontSize:12},panel:{position:'absolute',zIndex:8,left:22,right:22,top:'34%',alignItems:'center',padding:22,borderRadius:24,borderWidth:1.5,borderColor:'#7b62a9',backgroundColor:'rgba(8,14,27,.94)'},title:{color:'#fff',fontSize:31,fontWeight:'900',letterSpacing:2,textShadowColor:'#a855f7',textShadowRadius:14},subtitle:{color:'#ffd34e',fontWeight:'900',letterSpacing:1.5,marginTop:8,fontSize:11},copy:{color:'#e7ddf7',textAlign:'center',lineHeight:21,marginVertical:14,fontSize:13},hint:{color:'#b6c4d9',fontSize:9,letterSpacing:1.2,marginTop:12,textAlign:'center'},btn:{backgroundColor:'rgba(22,31,51,.94)',borderWidth:1.2,borderColor:'#9bb6df',borderRadius:15,paddingHorizontal:16,paddingVertical:14,margin:4,minWidth:76,alignItems:'center',shadowColor:'#000',shadowOpacity:.35,shadowRadius:8},btnText:{color:'#fff',fontWeight:'900',fontSize:12},pauseTop:{position:'absolute',left:12,zIndex:7,width:48,height:48,borderRadius:14,borderWidth:1.5,borderColor:'#31d5ff',backgroundColor:'rgba(7,16,32,.88)',alignItems:'center',justifyContent:'center'},controls:{position:'absolute',left:6,right:6,zIndex:6,alignItems:'center'},row:{flexDirection:'row',justifyContent:'center',flexWrap:'wrap'},pause:{marginTop:5,padding:9,borderRadius:12,borderWidth:1,borderColor:'#9964cb',backgroundColor:'#17263a'},nativeNotice:{position:'absolute',bottom:90,left:18,right:18,backgroundColor:'#20132e',padding:12,borderRadius:12}
 });
