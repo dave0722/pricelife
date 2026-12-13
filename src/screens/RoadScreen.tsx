@@ -567,6 +567,7 @@ export function RoadScreen() {
             <SideButton testID="road-btn-garage" icon="garage" color={CYAN} label={tx('GARAGE')} onPress={() => { setGarageMode(mode); setPhase('garage'); }} />
             <SideButton testID="road-btn-home" icon="home" color={MAG} label={tx('HOME')} onPress={() => go('map', { reset: true })} />
             <SideButton testID="road-btn-games" icon="games" color={GOLD} label={tx('GAMES')} onPress={() => go('minigames')} />
+            <SideButton testID="road-btn-cityrun" icon="games" color="#FF9D3D" label="CITY RUN" onPress={() => go('cityrun')} />
           </View>
           <AnchorPress testID="road-goal-btn" accessibilityRole="button" accessibilityLabel={tx('Next stop: show all destinations')} onOpen={openDest} style={{ position: 'absolute', right: 12, top: top + 150, width: 104 }}>
           <Glass color={GOLD} testID="road-goal" style={{ padding: 8, alignItems: 'center' }}>

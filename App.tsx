@@ -30,6 +30,7 @@ import { ProfileScreen } from './src/screens/ProfileScreen';
 import { HigherLowerScreen } from './src/screens/HigherLowerScreen';
 import { LadderDragScreen as LadderScreen } from './src/screens/LadderDragScreen';
 import { RoadScreen } from './src/screens/RoadScreen';
+import { CityRunScreen } from './src/screens/CityRunScreen';
 import { MiniGamesScreen } from './src/screens/MiniGamesScreen';
 import { ShowdownHubScreen, ShowdownInviteScreen, ShowdownLobbyScreen, ShowdownPlayScreen, ShowdownResultScreen } from './src/screens/ShowdownScreens';
 import { cssAnim } from './src/ui/cssAnim';
@@ -57,7 +58,7 @@ if (Platform.OS === 'web' && typeof document !== 'undefined' && !document.getEle
 const SCREENS = {
   title: TitleScreen, character: CharacterScreen, map: MapScreen, round: RoundScreen, result: ResultScreen, upgrade: UpgradeScreen,
   summary: SummaryScreen, challenges: ChallengesScreen, journey: JourneyScreen, leaderboard: LeaderboardScreen, settings: SettingsScreen, legal: LegalScreen, archive: ArchiveScreen, challenge: ChallengeScreen, profile: ProfileScreen,
-  showdown: ShowdownHubScreen, sdInvite: ShowdownInviteScreen, sdLobby: ShowdownLobbyScreen, sdPlay: ShowdownPlayScreen, sdResult: ShowdownResultScreen, hol: HigherLowerScreen, ladder: LadderScreen, road: RoadScreen, minigames: MiniGamesScreen,
+  showdown: ShowdownHubScreen, sdInvite: ShowdownInviteScreen, sdLobby: ShowdownLobbyScreen, sdPlay: ShowdownPlayScreen, sdResult: ShowdownResultScreen, hol: HigherLowerScreen, ladder: LadderScreen, road: RoadScreen, cityrun: CityRunScreen, minigames: MiniGamesScreen,
 };
 
 function Router() {

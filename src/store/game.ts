@@ -24,7 +24,7 @@ import { clearStalePaused, holSession, isFinishedResult, parkActiveRun, pauseRun
 export type Screen =
   | 'title' | 'character' | 'map' | 'round' | 'result' | 'upgrade' | 'summary'
   | 'challenges' | 'journey' | 'leaderboard' | 'settings' | 'legal' | 'archive' | 'challenge' | 'profile'
-  | 'showdown' | 'sdInvite' | 'sdLobby' | 'sdPlay' | 'sdResult' | 'hol' | 'ladder' | 'road' | 'minigames';
+  | 'showdown' | 'sdInvite' | 'sdLobby' | 'sdPlay' | 'sdResult' | 'hol' | 'ladder' | 'road' | 'templerun' | 'minigames';
 
 export interface UiState {
   ready: boolean;
