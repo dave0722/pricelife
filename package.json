@@ -58,7 +58,8 @@
     "deploy:netlify": "npm run build:web && npx netlify-cli deploy --prod --dir dist-web",
     "deploy:cloudflare": "npm run build:web && npx wrangler pages deploy dist-web --project-name pricelife",
     "smoke": "SMOKE=1 playwright test web-smoke --project=pixel-7 --project=iphone-14",
-    "sim": "SIM_SEEDS=9 jest tests/unit/pacing.test.ts"
+    "sim": "SIM_SEEDS=9 jest tests/unit/pacing.test.ts",
+    "validate:road": "node scripts/validate-road-milestones.cjs"
   },
   "private": true
 }

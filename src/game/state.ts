@@ -257,7 +257,7 @@ export function newSave(now: number): SaveState {
     rideFloor: 0,
     rideRev: RIDE_REV,
     pendingUpgrade: null,
-    settings: { sound: true, haptics: true, reducedMotion: false, quality: 'auto', theme: DEFAULT_THEME },
+    settings: { sound: true, haptics: true, reducedMotion: false, quality: 'ultra', theme: DEFAULT_THEME },
     archive: {},
     showdown: { records: [], paidDate: null, paidCount: 0 },
   };

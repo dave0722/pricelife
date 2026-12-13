@@ -439,7 +439,7 @@ export function RoadScreen() {
   };
   const drive = () => {
     if (!last) { proceed(); return; }
-    setPhase('reward'); sfx('whoosh');
+    setPhase('reward'); sfx('engine');
     // a miss: existing life-loss already applied, show feedback, no driving reward (David, Nov 26 10:38 PM)
     if (isWayOff(last.rec)) { later(900, () => proceed()); return; }
     // correct: keep the reveal's reward on screen, then an 10s (20s with a boost coin) interactive drive with coins; next question waits for it
@@ -466,7 +466,7 @@ export function RoadScreen() {
     });
     if (IS_PREVIEW && typeof window !== 'undefined') ((window as any).__roadLayouts ??= []).push({ q: driveIdx, item: getStore().game.run?.itemIds[driveIdx], boost, layout, ride: mode, sceneRide: (scene as any)?.mode?.() ?? null }); // QA: same link = same road
     // Boost: a visual speed burst on Rare+ answers, scaled by the ride's turbo level (none without it); effects only
-    if (['legendary', 'epic', 'rare'].includes(last.tier.id)) scene?.fxBurst?.(boostFor(lvOf(mode, 'turbo')), RUSH_MS[last.tier.id as keyof typeof RUSH_MS] ?? 2600);
+    if (['legendary', 'epic', 'rare'].includes(last.tier.id)) { sfx('turbo'); scene?.fxBurst?.(boostFor(lvOf(mode, 'turbo')), RUSH_MS[last.tier.id as keyof typeof RUSH_MS] ?? 2600); }
   };
   const proceed = () => {
     const fBefore = last?.before ?? g.fortune;
@@ -702,8 +702,28 @@ export function RoadScreen() {
               onResponderMove={(e) => {
                 const v = padSteer(e.nativeEvent.pageX);
                 steerRef.current = v; scene?.setSteer?.(v);
-                // aircraft: drag up to climb, down to skim (relative to where the finger landed, so a tap never changes height)
-                if (style === 'fly' && climbDrag.current) { const dy = climbDrag.current.y - e.nativeEvent.pageY, dz = Math.sign(dy) * Math.max(0, Math.abs(dy) - 14); /* 14 px dead zone: a sideways steer with a little wobble never changes height */ const c = Math.max(-1, Math.min(1, climbDrag.current.c + dz / 110)); if (c !== climbRef.current) { climbRef.current = c; scene?.setClimb?.(c); } }
+                // Aircraft use a separate vertical axis: drag up to climb, down to descend.
+                // The target is relative to the initial touch point, so sideways steering and finger jitter
+                // do not accidentally change altitude. The flight controller eases toward this target.
+                if (style === 'fly' && climbDrag.current) {
+                  const dy = climbDrag.current.y - e.nativeEvent.pageY;
+                  const dz = Math.sign(dy) * Math.max(0, Math.abs(dy) - 14);
+                  const c = Math.max(-1, Math.min(1, climbDrag.current.c + dz / 110));
+                  if (c !== climbRef.current) { climbRef.current = c; scene?.setClimb?.(c); }
+                }
+              }}
+              onResponderRelease={() => {
+                // Let go of steering and smoothly return to straight travel; flight altitude is a setpoint
+                // and intentionally remains where the pilot left it.
+                steerRef.current = 0;
+                scene?.setSteer?.(0);
+                climbDrag.current = null;
+              }}
+              onResponderTerminate={() => {
+                // OS gesture interruption (notification / app switch) must not leave the vehicle steering.
+                steerRef.current = 0;
+                scene?.setSteer?.(0);
+                climbDrag.current = null;
               }}
             />
           ) : null}

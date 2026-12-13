@@ -24,16 +24,18 @@ interface ZoneWorld {
 type Life = 'farm' | 'town' | 'suburb' | 'beach' | 'city' | 'estate';
 /** what grows and stands in each zone (per 150 m chunk, across ±420 m) */
 export const WORLD_ZONES: Record<string, ZoneWorld> = {
-  backroads: { river: true, highway: true, life: 'farm', poles: true, fences: true, docks: 0, ground: [0x16120e, 0x1d1a10], water: 'none', town: 0.12, lights: 0.35, olive: 8, pine: 16, palm: 0, houses: 3, mansions: 0, towers: 0, towerH: [0, 0], boats: 0, lamps: false },
-  'road-town': { river: true, highway: true, life: 'town', poles: true, fences: false, docks: 0, ground: [0x121417, 0x1a1720], water: 'none', town: 0.45, lights: 0.7, olive: 12, pine: 12, palm: 0, houses: 22, mansions: 0, towers: 2, towerH: [14, 30], boats: 0, lamps: true },
-  suburbs: { river: true, highway: true, life: 'suburb', poles: true, fences: false, docks: 0, ground: [0x101611, 0x181c18], water: 'none', town: 0.55, lights: 0.8, olive: 18, pine: 6, palm: 2, houses: 34, mansions: 1, towers: 0, towerH: [0, 0], boats: 0, lamps: true },
-  coast: { highway: true, life: 'beach', poles: false, fences: false, docks: 3, ground: [0x1c1714, 0x2a2219], water: 'coast', town: 0.45, lights: 0.8, olive: 4, pine: 0, palm: 20, houses: 18, mansions: 2, towers: 3, towerH: [20, 45], boats: 8, lamps: true },
-  uptown: { highway: true, life: 'city', poles: false, fences: false, docks: 0, ground: [0x15131c, 0x1d1a26], water: 'none', town: 0.7, lights: 1, olive: 6, pine: 0, palm: 12, houses: 14, mansions: 0, towers: 14, towerH: [24, 80], boats: 0, lamps: true },
-  'road-city': { highway: true, life: 'city', poles: false, fences: false, docks: 0, ground: [0x14121c, 0x1c1826], water: 'none', town: 0.9, lights: 1.2, olive: 2, pine: 0, palm: 6, houses: 0, mansions: 0, towers: 30, towerH: [40, 190], boats: 0, lamps: true },
-  checkpoint: { highway: true, life: 'city', poles: false, fences: false, docks: 0, ground: [0x17131c, 0x211a26], water: 'none', town: 0.8, lights: 1.1, olive: 4, pine: 0, palm: 16, houses: 0, mansions: 6, towers: 16, towerH: [40, 150], boats: 0, lamps: true },
-  'mansion-menu': { life: 'estate', poles: false, fences: true, docks: 2, ground: [0x0f1710, 0x172116], water: 'lakes', town: 0.3, lights: 0.8, olive: 10, pine: 8, palm: 14, houses: 0, mansions: 10, towers: 0, towerH: [0, 0], boats: 3, lamps: true },
-  island: { life: 'estate', poles: false, fences: false, docks: 4, ground: [0x1d1912, 0x26301c], water: 'islands', town: 0.3, lights: 0.9, olive: 0, pine: 0, palm: 30, houses: 10, mansions: 7, towers: 0, towerH: [0, 0], boats: 9, lamps: true },
-  riches: { life: 'estate', poles: false, fences: false, docks: 3, ground: [0x1b1710, 0x262012], water: 'lakes', town: 0.4, lights: 1.2, olive: 6, pine: 0, palm: 20, houses: 0, mansions: 12, towers: 2, towerH: [60, 120], boats: 4, lamps: true },
+  // Every district receives the same upgraded material, facade, lighting and world-detail pipeline, while retaining
+  // its own architectural language and landscape. Density is deliberately tiered rather than cloning Downtown.
+  backroads: { river: true, highway: true, life: 'farm', poles: true, fences: true, docks: 0, ground: [0x16120e, 0x1d1a10], water: 'none', town: 0.18, lights: 0.55, olive: 16, pine: 27, palm: 0, houses: 10, mansions: 0, towers: 0, towerH: [0, 0], boats: 0, lamps: true },
+  'road-town': { river: true, highway: true, life: 'town', poles: true, fences: false, docks: 0, ground: [0x121417, 0x1a1720], water: 'none', town: 0.62, lights: 0.95, olive: 17, pine: 13, palm: 0, houses: 36, mansions: 0, towers: 6, towerH: [18, 38], boats: 0, lamps: true },
+  suburbs: { river: true, highway: true, life: 'suburb', poles: true, fences: false, docks: 0, ground: [0x101611, 0x181c18], water: 'none', town: 0.68, lights: 1.0, olive: 24, pine: 11, palm: 8, houses: 46, mansions: 5, towers: 2, towerH: [18, 34], boats: 0, lamps: true },
+  coast: { highway: true, life: 'beach', poles: false, fences: false, docks: 5, ground: [0x1c1714, 0x2a2219], water: 'coast', town: 0.62, lights: 1.05, olive: 5, pine: 0, palm: 34, houses: 29, mansions: 6, towers: 9, towerH: [24, 58], boats: 12, lamps: true },
+  uptown: { highway: true, life: 'city', poles: false, fences: false, docks: 0, ground: [0x15131c, 0x1d1a26], water: 'none', town: 0.9, lights: 1.35, olive: 7, pine: 0, palm: 22, houses: 22, mansions: 0, towers: 34, towerH: [42, 140], boats: 0, lamps: true },
+  'road-city': { highway: true, life: 'city', poles: false, fences: false, docks: 0, ground: [0x14121c, 0x1c1826], water: 'none', town: 1.0, lights: 1.55, olive: 3, pine: 0, palm: 20, houses: 0, mansions: 0, towers: 60, towerH: [70, 280], boats: 0, lamps: true },
+  checkpoint: { highway: true, life: 'city', poles: false, fences: false, docks: 0, ground: [0x17131c, 0x211a26], water: 'none', town: 0.92, lights: 1.45, olive: 5, pine: 0, palm: 22, houses: 0, mansions: 12, towers: 29, towerH: [48, 180], boats: 0, lamps: true },
+  'mansion-menu': { life: 'estate', poles: false, fences: true, docks: 4, ground: [0x0f1710, 0x172116], water: 'lakes', town: 0.42, lights: 1.15, olive: 17, pine: 13, palm: 24, houses: 0, mansions: 18, towers: 0, towerH: [0, 0], boats: 5, lamps: true },
+  island: { life: 'estate', poles: false, fences: false, docks: 6, ground: [0x1d1912, 0x26301c], water: 'islands', town: 0.42, lights: 1.2, olive: 2, pine: 0, palm: 42, houses: 15, mansions: 13, towers: 0, towerH: [0, 0], boats: 12, lamps: true },
+  riches: { life: 'estate', poles: false, fences: false, docks: 5, ground: [0x1b1710, 0x262012], water: 'lakes', town: 0.5, lights: 1.5, olive: 8, pine: 0, palm: 29, houses: 0, mansions: 20, towers: 7, towerH: [70, 150], boats: 7, lamps: true },
 };
 const CHUNK = 150, SLOTS = 12, SPREAD = 420, PERIOD = 30000, ROAD_HALF = 15;
 /** river: x = RIV_A sin(2 pi z / RIV_L), RIV_W m wide (crosses the road every RIV_L / 2 m, on a bridge); highway centre x */
@@ -296,7 +298,7 @@ void main(){
   const roadMat = new THREE.ShaderMaterial({
     fog: true, uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, {}]),
     vertexShader: `${FOG_PARS_V}\n${BEND_GLSL}varying vec3 vW; void main(){ vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; w.xyz = bend(w.xyz); vec4 mvPosition = viewMatrix * w; gl_Position = projectionMatrix * mvPosition;\n#include <fog_vertex>\n}`,
-    fragmentShader: `${FOG_PARS_F}\nuniform float travel; uniform float time; uniform float lampsOn; uniform vec3 off; uniform vec3 skyHaze; varying vec3 vW;
+    fragmentShader: `${FOG_PARS_F}\nuniform float travel; uniform float time; uniform float lampsOn; uniform float wetness; uniform vec3 off; uniform vec3 skyHaze; varying vec3 vW;
 float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); float a = fract(sin(dot(i, vec2(127.1, 311.7))) * 43758.5453), b = fract(sin(dot(i + vec2(1.0, 0.0), vec2(127.1, 311.7))) * 43758.5453), c = fract(sin(dot(i + vec2(0.0, 1.0), vec2(127.1, 311.7))) * 43758.5453), d = fract(sin(dot(i + vec2(1.0, 1.0), vec2(127.1, 311.7))) * 43758.5453); return mix(mix(a, b, f.x), mix(c, d, f.x), f.y); }
 float hash11(float n){ return fract(fract(n * 0.1031) * (fract(n * 0.1031) + 33.33) * 1.7); }
 void main(){
@@ -307,6 +309,14 @@ void main(){
     col *= 1.0 - 0.18 * smoothstep(0.55, 0.62, vn(vec2(x * 0.09, z * 0.03) + 4.0));
     col = mix(col, col * 1.25, smoothstep(0.7, 0.75, vn(vec2(x * 0.05, z * 0.011) + 9.0)) * step(abs(x), 11.5));
     float ck = 1.0 - smoothstep(0.0, 0.012, abs(vn(vec2(x * 2.4, z * 0.9)) - 0.5)); col *= 1.0 - 0.12 * ck * far * step(0.6, vn(vec2(x * 0.2, z * 0.05) + 2.0));
+    // Subtle longitudinal tire-polish and aggregate variation: keeps the near road from reading as a flat shader
+    // while avoiding a high-frequency shimmer at distance. All detail is analytic and costs no texture memory.
+    float wheelWear = exp(-pow((abs(x) - 3.15) * 1.35, 2.0)) + exp(-pow((abs(x) - 8.85) * 1.25, 2.0));
+    float aggregate = vn(vec2(x * 8.0, z * 7.0));
+    col *= 0.94 + aggregate * 0.09;
+    col = mix(col, col * 0.78, wheelWear * (0.10 + 0.06 * vn(vec2(x * 0.7, z * 0.13))) * far);
+    float seam = 1.0 - smoothstep(0.0, 0.018 + px * 0.3, abs(fract(z / 23.0) - 0.5));
+    col *= 1.0 - seam * 0.055 * far;
     float sh = smoothstep(12.75, 12.85, abs(x)); col = mix(col, vec3(0.085, 0.082, 0.08) * (0.9 + 0.2 * vn(vec2(x, z) * 2.0)), sh);
     col *= 1.0 - 0.25 * sh * step(0.5, fract(z / 0.7)) * step(abs(x), 13.6) * far; }
   float edge = abs(abs(x) - 12.5); vec3 neon = x < 0.0 ? vec3(1.0, 0.9, 0.78) : vec3(0.88, 0.92, 1.0); // 3D upgrade: painted white edge lines, not neon tubes
@@ -320,29 +330,28 @@ void main(){
   { float lz = (fract((z - 18.75) / 37.5 + 0.5) - 0.5) * 37.5; float dx = 12.0 - abs(x); col += lampsOn * vec3(1.0, 0.62, 0.32) * 0.22 * exp(-lz * lz / 40.0 - dx * dx / 30.0); }
   col *= 0.93 + 0.1 * smoothstep(0.0, 1.0, fract(sin(dot(vec2(floor(z * 4.0), floor(x * 4.0)), vec2(12.9898, 78.233))) * 43758.5453)) * (1.0 - smoothstep(0.02, 0.2, length(vec2(fwidth(z), px))));
   col *= 1.0 - 0.18 * (1.0 - smoothstep(0.3, 1.2, abs(abs(fract((x + 12.0) / 6.0) - 0.5) * 6.0 - 1.0))); // worn wheel tracks
-  // WET NEON ASPHALT: the edge neon spills soft light across the road, puddles mirror the neon and the sky, and the
-  // whole surface turns glossy toward the horizon (Fresnel), with a slow shimmer; analytic, one texture-free pass
-  { float spill = exp(-edge * 0.7) * 0.02; col += neon * spill; // output is linear: small numbers read strong after sRGB encoding
-    vec2 pq = vec2(x * 0.16, z * 0.045); float pud = smoothstep(0.6, 0.72, vn(pq) * 0.7 + vn(pq * 2.7 + 5.3) * 0.3) * (1.0 - smoothstep(10.5, 12.0, abs(x)));
+  // WEATHER-RESPONSIVE ASPHALT: the road retains a faint polished-night sheen when dry, then progressively
+  // darkens and reflects the sky, puddles and lamp streaks as the existing rain cycle intensifies.
+  { float spill = exp(-edge * 0.7) * (0.012 + wetness * 0.018); col += neon * spill;
+    vec2 pq = vec2(x * 0.16, z * 0.045); float pud = smoothstep(0.6, 0.72, vn(pq) * 0.7 + vn(pq * 2.7 + 5.3)) * (1.0 - smoothstep(10.5, 12.0, abs(x)));
     vec3 V = normalize(cameraPosition - vW); float fres = pow(1.0 - clamp(abs(V.y), 0.0, 1.0), 4.0);
-    float shim = 0.85 + 0.15 * sin(z * 0.9 + time * 2.3 + vn(vec2(x, z) * 0.5) * 6.0);
-    vec3 refl = vec3(1.0, 0.75, 0.5) * 0.025 + skyHaze * 0.07; // wet asphalt mirrors the sky and the warm lamps
-    col = mix(col, col * 0.55, pud * 0.6); // puddles: darker, mirror-smooth
-    col += refl * shim * (pud * (0.25 + 0.75 * fres) + fres * 0.12);
-    // wet-road light streaks: every street lamp (x = +-12 m, every 37.5 m) mirrors as a long warm streak running from
-    // the lamp toward the camera, broken up by ripples; strongest in puddles and at grazing angles (paid-game look)
+    float shim = 0.88 + 0.12 * sin(z * 0.9 + time * (1.4 + wetness * 1.5) + vn(vec2(x, z) * 0.5) * 6.0);
+    vec3 refl = vec3(1.0, 0.75, 0.5) * 0.025 + skyHaze * 0.07;
+    col = mix(col, col * 0.55, pud * wetness * 0.6);
+    col += refl * shim * wetness * (pud * (0.25 + 0.75 * fres) + fres * 0.12);
     float sz = (fract((z - 18.75) / 37.5 + 0.5) - 0.5) * 37.5;
     float along = sz > 0.0 ? exp(-sz / 9.0) : exp(-sz * sz / 2.0);
     float sx = abs(x) - 11.3; float across = exp(-sx * sx / (0.18 + 0.02 * abs(sz)));
-    float rip = 0.55 + 0.45 * vn(vec2(x * 2.5, z * 0.9 + time * 0.6));
-    col += lampsOn * vec3(1.0, 0.6, 0.3) * along * across * rip * (0.35 + 0.65 * fres) * (0.6 + 0.8 * pud) * 0.9; }
+    float rip = 0.55 + 0.45 * vn(vec2(x * 2.5, z * 0.9 + time * (0.25 + wetness * 0.6)));
+    col += lampsOn * vec3(1.0, 0.6, 0.3) * along * across * rip * wetness * (0.35 + 0.65 * fres) * (0.6 + 0.8 * pud) * 0.9; }
   gl_FragColor = vec4(col, 1.0);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
   ${'#include <fog_fragment>'}
 }` });
   const lampsU = { value: 1 };
-  Object.assign(roadMat.uniforms, { travel: travelU, time: timeU, bendTex: bendTexU, bendD: bendDU, lampsOn: lampsU, off: offU, skyHaze: envU.skyHaze });
+  const wetnessU = { value: 0 };
+  Object.assign(roadMat.uniforms, { travel: travelU, time: timeU, bendTex: bendTexU, bendD: bendDU, lampsOn: lampsU, wetness: wetnessU, off: offU, skyHaze: envU.skyHaze });
   const roadGeo = (() => { // rows 1.5 m apart for the first 150 m, growing to ~150 m at the horizon: a curve is smooth where you see it, and fewer rows overall (~330) than the old uniform 600
     const zs: number[] = []; let z = 100; while (z > -12000) { zs.push(z); const a = Math.max(0, -z); z -= Math.max(1.5, Math.min(150, 1.5 + a * 0.045)); } zs.push(-12000);
     const pos: number[] = [], uv: number[] = [], idx: number[] = []; zs.forEach((zz, i) => { pos.push(-14, 0.15, zz, 14, 0.15, zz); uv.push(0, i, 1, i); if (i) { const a = (i - 1) * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); } });
@@ -387,7 +396,28 @@ void main(){
     vec3 room = wc * (0.55 + 0.7 * h2(cell * 2.1 + vC)) * (0.7 + 0.5 * f.y); // ceiling-lit rooms
     vec3 dark = glass ? mix(vec3(0.03, 0.05, 0.08), vec3(0.1, 0.14, 0.2), f.y) + base * 0.4 : vec3(0.035, 0.04, 0.055);
     col = mix(col, mix(dark, room * 1.6, on), win);
+    // Fine mullions, recessed window reveals and subtle vertical glass reflections add real facade depth
+    // without adding draw calls or texture memory. The reflections are strongest on the glass tower variants.
+    float mullion = max(1.0 - smoothstep(0.018, 0.045, min(f.x, 1.0 - f.x)), 1.0 - smoothstep(0.018, 0.05, min(f.y, 1.0 - f.y)));
+    col = mix(col, base * 0.42, win * mullion * (glass ? 0.72 : 0.42));
+    float reveal = (1.0 - smoothstep(0.0, 0.055, abs(f.x - 0.035))) + (1.0 - smoothstep(0.0, 0.055, abs(f.x - 0.965)));
+    col += vec3(0.12, 0.2, 0.28) * reveal * win * (glass ? 0.38 : 0.12);
+    float glassStreak = glass ? pow(max(0.0, sin(u * 0.17 + vC.x * 0.11)), 18.0) * (0.35 + 0.65 * f.y) : 0.0;
+    col += vec3(0.12, 0.24, 0.32) * glassStreak * 0.22;
     col *= 1.0 - (glass ? 0.0 : 0.3 * (1.0 - smoothstep(0.0, 0.08, abs(f.y - 0.04)))) * step(4.2, yM); // floor slabs
+    // Added facade micro-architecture: recessed spandrel bands, subtle weathering and varied floor lighting.
+    // These are stable in building-local coordinates and analytic, so they add no texture fetches or draw calls.
+    float floorLine = 1.0 - smoothstep(0.012, 0.045, abs(f.y - 0.018));
+    float spandrel = step(0.12, f.y) * (1.0 - smoothstep(0.12, 0.2, f.y));
+    col *= 1.0 - floorLine * (glass ? 0.12 : 0.22);
+    col = mix(col, base * (glass ? 0.62 : 0.76) * shade, spandrel * (glass ? 0.25 : 0.48));
+    float weather = smoothstep(0.62, 0.94, h2(vec2(floor(u * 0.22), floor(yM * 0.13)) + vC * 0.19));
+    float streak = pow(max(0.0, sin(u * 0.31 + vC.x * 1.7)), 14.0) * (1.0 - smoothstep(0.0, 0.8, f.y));
+    col *= 1.0 - weather * streak * (glass ? 0.035 : 0.075);
+    // Occasional balcony / ledge silhouettes on concrete and residential facades.
+    float balconyRow = 1.0 - smoothstep(0.015, 0.055, abs(f.y - 0.84));
+    float balcony = balconyRow * (1.0 - step(0.78, h2(vC * 0.41 + floor(cell.y)))) * (glass ? 0.0 : 1.0);
+    col = mix(col, base * 0.52, balcony * 0.38);
     col = mix(col, base * 1.4 * shade, pier * 0.6);
     // street level: a lit shop front / lobby with a coloured awning band on buildings with room for one
     float shop = step(yM, 4.0) * step(0.8, yM) * step(1.2, edge) * step(6.0, vS.y);
@@ -464,7 +494,7 @@ void main(){
     kinds[name] = { meshes, per, parts: geos.map(([, , mm]) => mm ?? new THREE.Matrix4()) };
   };
   add('house', [[houseGeo, facade(0x3a2230)]], 40);
-  add('mansion', [[mansionGeo, facade(0x2b2440, true)]], 14);
+  add('mansion', [[mansionGeo, facade(0x2b2440, true)]], 18);
   add('tower', [[towerGeo, facade(0x161424)]], 32);
   // premium city (Dec 1): more building shapes so no two blocks look cloned — setback skyscrapers, slim towers with a
   // crown, mid-rise apartments with balconies and rooftop plant, low shop strips; all share the facade program
@@ -475,10 +505,22 @@ void main(){
     for (let f = 1; f < floors; f++) for (let c = 0; c < 5; c++) for (const sd of [-1, 1]) if ((f + c) % 2 === 0 || c === 2) parts.push(bx(2.6, 0.18, 1.3, f * 3.4 + 1.0, -8 + c * 4, sd * (D / 2 + 0.65)));
     return mergeGeometries(parts); };
   const stripGeo = mergeGeometries([bx(1, 1, 1, 0), bx(1.02, 0.08, 1.02, 1.0)]);
-  add('towerT', [[towerTGeo, facade(0x1c1a22)]], 14); add('towerS', [[towerSGeo, facade(0x22202a)]], 12);
-  add('mid6', [[midGeo(6), facade(0x24222a)]], 10); add('mid10', [[midGeo(10), facade(0x24222a)]], 8);
-  add('strip', [[stripGeo, facade(0x2a262c)]], 16);
-  add('palm', [[palmGeo, palmMat]], 30);
+  add('towerT', [[towerTGeo, facade(0x1c1a22, false, true)]], 18); add('towerS', [[towerSGeo, facade(0x22202a, false, true)]], 16);
+  // City identity landmark: a compact illuminated gateway/sculpture placed in selected urban blocks.
+  // One instanced draw keeps it inexpensive while giving the skyline a recognizable focal point.
+  const beaconGeo = mergeGeometries([
+    bx(1, 0.09, 0.72, 0),
+    bx(0.09, 0.9, 0.09, 0.09, -0.42, -0.28), bx(0.09, 0.9, 0.09, 0.09, 0.42, -0.28),
+    bx(0.09, 0.9, 0.09, 0.09, -0.42, 0.28), bx(0.09, 0.9, 0.09, 0.09, 0.42, 0.28),
+    bx(0.96, 0.08, 0.08, 0.91), bx(0.08, 0.08, 0.64, 0.91),
+    new THREE.TorusGeometry(0.25, 0.025, 6, 20).translate(0, 0.73, 0).toNonIndexed(),
+    new THREE.SphereGeometry(0.075, 10, 8).translate(0, 0.73, 0).toNonIndexed(),
+  ]);
+  const beaconMat = bendMat(new THREE.MeshStandardMaterial({ color: 0x25354b, metalness: 0.72, roughness: 0.28, emissive: 0x087bba, emissiveIntensity: 1.8 }));
+  add('cityBeacon', [[beaconGeo, beaconMat]], 2);
+  add('mid6', [[midGeo(6), facade(0x24222a)]], 14); add('mid10', [[midGeo(10), facade(0x24222a)]], 10);
+  add('strip', [[stripGeo, facade(0x2a262c)]], 20);
+  add('palm', [[palmGeo, palmMat]], 36);
   add('pineLo', [[pineLoGeo, loTreeMat]], 24); add('oliveLo', [[oliveLoGeo, loTreeMat]], 24);
   add('stree', [[oliveLoGeo, loTreeMat]], 24); // street / park trees in town (Dec 1)
   // two more street-tree types / shades (David, Dec 1 12:20 AM "trees are all in a row"): a tall oval lime / plane tree
@@ -488,9 +530,36 @@ void main(){
   const streeCGeo = mergeGeometries([vcol(new THREE.CylinderGeometry(0.14, 0.2, 1.4, 4, 1, true).translate(0, 0.7, 0).toNonIndexed(), 0x3a2e24),
     vcol(new THREE.ConeGeometry(1.25, 7.5, 6, 1).translate(0, 4.9, 0).toNonIndexed(), 0x1f3420)]);
   add('streeB', [[streeBGeo, loTreeMat]], 20); add('streeC', [[streeCGeo, loTreeMat]], 14);
+  // Low roadside verge clumps add a soft transition from pavement to the wider landscape.
+  // Each clump is one compact merged mesh and all placements share a single instanced draw.
+  const vergeGeo = mergeGeometries([
+    new THREE.ConeGeometry(0.34, 0.72, 5, 1).translate(-0.22, 0.36, 0).toNonIndexed(),
+    new THREE.ConeGeometry(0.28, 0.56, 5, 1).translate(0.18, 0.28, 0.16).rotateY(0.8).toNonIndexed(),
+    new THREE.ConeGeometry(0.22, 0.48, 5, 1).translate(0.02, 0.24, -0.2).rotateY(1.7).toNonIndexed(),
+  ]);
+  const vergeMat = bendMat(new THREE.MeshStandardMaterial({ color: 0x526b38, roughness: 0.96, vertexColors: false, emissive: 0x080e05, flatShading: true }));
+  add('verge', [[vergeGeo, vergeMat]], 100);
+  // Roadside delineator posts: reflective markers add readable road edges at night and in rain.
+  // Two instanced parts share the same placements: a dark polymer post and a bright reflective band.
+  const delineatorPostGeo = mergeGeometries([
+    new THREE.CylinderGeometry(0.075, 0.11, 0.72, 6).translate(0, 0.36, 0).toNonIndexed(),
+    new THREE.CylinderGeometry(0.12, 0.12, 0.08, 6).translate(0, 0.08, 0).toNonIndexed(),
+  ]);
+  const delineatorBandGeo = new THREE.CylinderGeometry(0.083, 0.083, 0.14, 6).translate(0, 0.51, 0).toNonIndexed();
+  const delineatorPostMat = bendMat(new THREE.MeshStandardMaterial({ color: 0x20252a, roughness: 0.72, metalness: 0.12 }));
+  const delineatorBandMat = bendMat(new THREE.MeshBasicMaterial({ color: new THREE.Color(2.1, 1.85, 1.25), toneMapped: false, fog: true }));
+  add('delineator', [[delineatorPostGeo, delineatorPostMat], [delineatorBandGeo, delineatorBandMat]], 20);
   add('lamp', [[lampGeo, bendMat(new THREE.MeshStandardMaterial({ color: 0x202030, roughness: 0.6 }))], [lampHead, bendMat(new THREE.MeshBasicMaterial({ color: 0xffc777, toneMapped: false }))]], 10);
+  // Warm emissive glass at the lamp head makes each fixture read as an actual light source.
+  const lampGlowGeo = new THREE.SphereGeometry(0.22, 8, 6).scale(1.7, 0.42, 0.72).translate(1.25, 7.72, 0);
+  const lampGlowMat = bendMat(new THREE.MeshBasicMaterial({ color: new THREE.Color(2.4, 1.35, 0.55), toneMapped: false, fog: true }));
+  add('lampGlow', [[lampGlowGeo, lampGlowMat]], 10);
+  // Procedural illuminated fascia panels give existing storefronts a stronger street-level identity.
+  const shopSignGeo = mergeGeometries([new THREE.BoxGeometry(5.2, 0.92, 0.22).translate(0, 4.25, 0).toNonIndexed(), new THREE.BoxGeometry(5.45, 0.09, 0.3).translate(0, 4.78, 0).toNonIndexed(), new THREE.BoxGeometry(0.12, 1.08, 0.28).translate(-2.58, 4.28, 0).toNonIndexed(), new THREE.BoxGeometry(0.12, 1.08, 0.28).translate(2.58, 4.28, 0).toNonIndexed()]);
+  const shopSignMat = bendMat(new THREE.MeshStandardMaterial({ color: 0x273044, roughness: 0.48, metalness: 0.22, emissive: 0x18243c, emissiveIntensity: 0.9 }));
+  add('shopSign', [[shopSignGeo, shopSignMat]], 24);
   add('fronthouse', [[houseGeo, facade(0x3a2a34)]], 8); add('fencelot', [[fenceGeo, woodMat]], 8);
-  add('pole', [[poleGeo, woodMat]], 8); add('fence', [[fenceGeo, woodMat]], 16); add('dock', [[dockGeo, woodMat]], 2);
+  add('pole', [[poleGeo, woodMat]], 8); add('fence', [[fenceGeo, woodMat]], 16); add('dock', [[dockGeo, woodMat]], 6);
   // CC0 glTF props (tevy.dev, LOD2): one InstancedMesh per sub-mesh, its node transform folded in
   const glbKind = async (name: string, file: string, per: number, scale = 1) => {
     const g = await loadProp(`${base}world/${file}`); const geos: [THREE.BufferGeometry, THREE.Material, THREE.Matrix4][] = [];
@@ -501,7 +570,43 @@ void main(){
   // ---- roadside life (David, Nov 25 6:44 PM): grounded, aligned to the road, never in the lane (the road is |x| < 14)
   const concrete = bendMat(new THREE.MeshStandardMaterial({ color: 0x6d6a72, roughness: 0.92, emissive: 0x0b0a10 }));
   const concreteV = bendMat(new THREE.MeshStandardMaterial({ color: 0x6d6a72, roughness: 0.92, emissive: 0x0b0a10 }), undefined, false); // kerbs run a whole chunk: bent vertex by vertex
-  add('walk', [[new THREE.BoxGeometry(4, 0.18, CHUNK, 1, 1, 30).translate(0, 0.09, 0), concreteV]], 2); // kerb + sidewalk strip, both sides
+  add('walk', [[new THREE.BoxGeometry(4, 0.18, CHUNK, 1, 1, 30).translate(0, 0.09, 0), concreteV]], 2); // sidewalk strip, both sides
+  // Raised curb lips separate the sidewalk from the carriageway. Subdivided along Z so they
+  // follow the same curved road deformation as the sidewalk instead of cutting through it.
+  const curbMat = bendMat(new THREE.MeshStandardMaterial({ color: 0xaaa6a0, roughness: 0.86, metalness: 0.02, emissive: 0x08090d }));
+  const curbGeo = new THREE.BoxGeometry(0.24, 0.24, CHUNK, 1, 1, 30).translate(0, 0.12, 0);
+  add('curb', [[curbGeo, concreteV]], 2);
+  // High-contrast zebra crossings at both streamed town/city intersections. A single instanced
+  // stripe mesh keeps the markings crisp without creating dozens of independent scene objects.
+  const crosswalkMat = bendMat(new THREE.MeshStandardMaterial({ color: 0xe8e6df, roughness: 0.78, metalness: 0.0, emissive: 0x111116 }));
+  const crosswalkGeo = new THREE.BoxGeometry(1.28, 0.035, 0.82).translate(0, 0.035, 0);
+  add('crosswalk', [[crosswalkGeo, crosswalkMat]], 64);
+  // Tactile warning pads at the curb ramps help visually communicate pedestrian crossing points.
+  const tactileMat = bendMat(new THREE.MeshStandardMaterial({ color: 0xd4ad68, roughness: 0.9, metalness: 0.0, emissive: 0x100b04 }));
+  const tactileGeo = mergeGeometries([
+    new THREE.BoxGeometry(1.55, 0.045, 0.92).translate(0, 0.045, 0).toNonIndexed(),
+    ...Array.from({ length: 7 }, (_, i) => new THREE.CylinderGeometry(0.055, 0.055, 0.035, 6).translate(-0.62 + i * 0.207, 0.085, 0).toNonIndexed()),
+  ]);
+  add('tactile', [[tactileGeo, tactileMat]], 8);
+  // City intersections: compact three-aspect traffic signals. The lenses are separate instanced parts so
+  // their colors stay crisp without per-signal lights or extra scene objects.
+  const signalPost = mergeGeometries([
+    new THREE.CylinderGeometry(0.09, 0.13, 5.8, 6).translate(0, 2.9, 0).toNonIndexed(),
+    // Mast arm and deep backplate keep the signal readable against bright city facades.
+    new THREE.BoxGeometry(0.22, 0.18, 1.1).translate(0, 5.55, 0.42).toNonIndexed(),
+    new THREE.BoxGeometry(0.68, 1.72, 0.48).translate(0, 5.05, 0.98).toNonIndexed(),
+    // Individual rain/sun visors above each aspect: real hardware silhouette, not just three glowing dots.
+    ...[5.55, 5.05, 4.55].map((y) => new THREE.BoxGeometry(0.42, 0.10, 0.34).translate(0, y + 0.19, 1.22).toNonIndexed()),
+    // Compact pedestrian signal housing mounted beside the vehicle head.
+    new THREE.BoxGeometry(0.36, 0.52, 0.28).translate(0.72, 4.85, 0.88).toNonIndexed(),
+    new THREE.BoxGeometry(0.44, 0.08, 0.34).translate(0.72, 5.15, 0.88).toNonIndexed(),
+  ]);
+  const signalDark = bendMat(new THREE.MeshStandardMaterial({ color: 0x171b20, roughness: 0.58, metalness: 0.45 }));
+  const signalLens = (y: number) => new THREE.SphereGeometry(0.17, 8, 6).scale(1, 1, 0.38).translate(0, y, 1.205);
+  const signalRed = bendMat(new THREE.MeshBasicMaterial({ color: new THREE.Color(2.8, 0.12, 0.08), toneMapped: false, fog: true }));
+  const signalAmber = bendMat(new THREE.MeshBasicMaterial({ color: new THREE.Color(2.6, 1.0, 0.08), toneMapped: false, fog: true }));
+  const signalGreen = bendMat(new THREE.MeshBasicMaterial({ color: new THREE.Color(0.08, 2.2, 0.42), toneMapped: false, fog: true }));
+  add('signal', [[signalPost, signalDark], [signalLens(5.55), signalRed], [signalLens(5.05), signalAmber], [signalLens(4.55), signalGreen]], 4);
   add('drive', [[new THREE.BoxGeometry(10, 0.06, 4.2).translate(0, 0.03, 0), concrete]], 8); // driveways, road to garage
   const poolMat = bendMat(new THREE.MeshStandardMaterial({ color: 0x1fb6e8, roughness: 0.08, metalness: 0.1, emissive: 0x0a6a9a, emissiveIntensity: 0.9 }));
   add('pool', [[new THREE.BoxGeometry(5, 0.08, 9).translate(0, 0.05, 0), poolMat], [new THREE.BoxGeometry(6.4, 0.06, 10.4).translate(0, 0.02, 0), concrete]], 6);
@@ -534,9 +639,32 @@ void main(){
   // ---- highway traffic (3D upgrade): low-poly cars on the parallel highway (never on your road: David, Nov 25 4:35 PM),
   // two lanes each way, head / tail lights that bloom at night; three paint kinds, one draw call per part each
   const carGeo = (paint: number) => mergeGeometries([
-    vcol(new THREE.BoxGeometry(1.95, 0.32, 3.7).translate(0, 0.26, 0).toNonIndexed(), 0x0b0b0e),
+    // Lower chassis, painted body and cabin are separate forms so traffic reads as cars rather than moving boxes.
+    vcol(new THREE.BoxGeometry(1.95, 0.32, 3.7).translate(0, 0.26, 0).toNonIndexed(), 0x101114),
     vcol(new THREE.BoxGeometry(1.9, 0.62, 4.4).translate(0, 0.68, 0).toNonIndexed(), paint),
-    vcol(new THREE.BoxGeometry(1.6, 0.55, 2.3).translate(0, 1.26, 0.25).toNonIndexed(), 0x14171e),
+    vcol(new THREE.BoxGeometry(1.58, 0.52, 2.28).translate(0, 1.22, 0.22).toNonIndexed(), 0x17232d),
+    // Four rubber tires and metallic hubs; all geometry remains in the shared instanced vehicle mesh.
+    ...[-1, 1].flatMap((x) => [-1, 1].map((z) => vcol(
+      new THREE.CylinderGeometry(0.34, 0.34, 0.22, 10).rotateZ(Math.PI / 2).translate(x * 0.96, 0.34, z * 1.36).toNonIndexed(), 0x111216))),
+    ...[-1, 1].flatMap((x) => [-1, 1].map((z) => vcol(
+      new THREE.CylinderGeometry(0.16, 0.16, 0.235, 8).rotateZ(Math.PI / 2).translate(x * 1.075, 0.34, z * 1.36).toNonIndexed(), 0x8b929a))),
+    // Front/rear bumpers, hood and trunk planes, glazing, mirrors and trim break up the box silhouette.
+    vcol(new THREE.BoxGeometry(1.72, 0.13, 0.16).translate(0, 0.48, -2.22).toNonIndexed(), 0x34383e),
+    vcol(new THREE.BoxGeometry(1.72, 0.13, 0.16).translate(0, 0.48, 2.22).toNonIndexed(), 0x34383e),
+    vcol(new THREE.BoxGeometry(1.46, 0.055, 0.72).translate(0, 0.91, -1.55).toNonIndexed(), paint),
+    vcol(new THREE.BoxGeometry(1.46, 0.055, 0.62).translate(0, 0.91, 1.77).toNonIndexed(), paint),
+    // Windshields are dark inset planes; the side glazing is split by a narrow B-pillar.
+    vcol(new THREE.BoxGeometry(1.42, 0.36, 0.075).rotateX(-0.28).translate(0, 1.25, -0.91).toNonIndexed(), 0x243b4a),
+    vcol(new THREE.BoxGeometry(1.38, 0.32, 0.07).rotateX(0.24).translate(0, 1.24, 1.33).toNonIndexed(), 0x203544),
+    ...[-1, 1].flatMap((x) => [
+      vcol(new THREE.BoxGeometry(0.055, 0.29, 1.42).translate(x * 0.79, 1.24, 0.23).toNonIndexed(), 0x1b2933),
+      vcol(new THREE.BoxGeometry(0.055, 0.34, 0.055).translate(x * 0.79, 1.22, 0.22).toNonIndexed(), 0x101820),
+      // Side mirrors on short stalks, plus a subtle lower door sill.
+      vcol(new THREE.BoxGeometry(0.22, 0.13, 0.19).translate(x * 0.99, 1.18, -0.73).toNonIndexed(), 0x252a31),
+      vcol(new THREE.BoxGeometry(0.07, 0.06, 0.16).translate(x * 0.89, 1.09, 0.35).toNonIndexed(), 0x4b5159),
+      vcol(new THREE.BoxGeometry(0.045, 0.1, 2.55).translate(x * 0.956, 0.56, 0.0).toNonIndexed(), 0x202329),
+    ]),
+    vcol(new THREE.BoxGeometry(1.34, 0.045, 1.9).translate(0, 1.49, 0.2).toNonIndexed(), 0x252a31),
   ]);
   const carLights = (() => { const g = mergeGeometries([
     ...[-0.62, 0.62].map((x) => vcol(new THREE.BoxGeometry(0.42, 0.16, 0.06).translate(x, 0.78, -2.22).toNonIndexed(), 0xffffff)),
@@ -649,29 +777,36 @@ void main(){
   }
   /** traffic: N cars wrapped through the streamed window (behind the camera to the fog), 4 lanes, own speeds */
   const CARS = 60, WIN0 = -1750, WIN = 1850; let carT = 0; let carsShown = false;
-  const carDef = Array.from({ length: CARS }, (_, i) => { const lane = i % 4; const dir = lane < 2 ? 1 : -1; return { x: HWY_X + (lane < 2 ? 2.4 + lane * 3.6 : -2.4 - (lane - 2) * 3.6), dir, v: (dir > 0 ? 24 : 27) + hash12(i * 1.7, 3.3) * 9 - lane % 2 * 4, z0: hash12(i * 0.37, 9.1) * WIN, kind: i % 3 }; });
+  // Stagger cars evenly within each lane, with restrained deterministic jitter. Purely random
+  // spawn positions can bunch several cars together while leaving long empty stretches; this
+  // creates more believable following distances without runtime collision checks or extra meshes.
+  const CARS_PER_LANE = CARS / 4;
+  const carDef = Array.from({ length: CARS }, (_, i) => { const lane = i % 4; const laneSlot = Math.floor(i / 4); const dir = lane < 2 ? 1 : -1; const slot = (laneSlot + 0.16 + hash12(i * 0.37, 9.1) * 0.68) / CARS_PER_LANE; return { x: HWY_X + (lane < 2 ? 2.4 + lane * 3.6 : -2.4 - (lane - 2) * 3.6), dir, v: (dir > 0 ? 24 : 27) + hash12(i * 1.7, 3.3) * 9 - lane % 2 * 4, z0: slot * WIN, kind: i % 3, pace: 0.45 + hash12(i * 2.17, 7.1) * 0.9, phase: hash12(i * 0.91, 2.7) * Math.PI * 2, size: 0.96 + hash12(i * 1.31, 6.2) * 0.08 }; });
   const carCnt = new Int32Array(3);
   // round 2 (Dec 1): light side-street traffic in the city blocks: cars along the cross streets (never onto your road:
   // they stop short of it) and up the parallel avenues one block out, slow city speeds
-  const SIDE = 30; const sideDef = Array.from({ length: SIDE }, (_, i) => ({ cross: i % 3 !== 2, k: 1 + (i * 7) % 11, side: i % 2 ? 1 : -1, lane: (i >> 1) % 2 ? 1 : -1, v: 8 + hash12(i * 2.3, 1.1) * 6, x0: hash12(i * 0.71, 5.5) * 360, kind: i % 3, ave: 1 + (i % 4 < 2 ? 0 : 1), z0: hash12(i * 0.53, 8.2) * 1000 }));
+  const SIDE = 30; const sideDef = Array.from({ length: SIDE }, (_, i) => ({ cross: i % 3 !== 2, k: 1 + (i * 7) % 11, side: i % 2 ? 1 : -1, lane: (i >> 1) % 2 ? 1 : -1, v: 8 + hash12(i * 2.3, 1.1) * 6, x0: hash12(i * 0.71, 5.5) * 360, kind: i % 3, ave: 1 + (i % 4 < 2 ? 0 : 1), z0: hash12(i * 0.53, 8.2) * 1000, pace: 0.2 + hash12(i * 1.91, 4.3) * 0.55, phase: hash12(i * 0.61, 9.7) * Math.PI * 2, size: 0.96 + hash12(i * 1.13, 3.9) * 0.08 }));
+  // A low-amplitude integrated speed wave prevents the traffic from moving like a set of identical metronomes.
+  // The integral keeps position continuous even when the render frame rate changes.
+  const flowDistance = (t: number, speed: number, pace: number, phase: number) => { const w = 0.22; return speed * t + (pace / w) * (Math.cos(phase) - Math.cos(w * t + phase)); };
   function placeCars(dt: number) {
     carT += dt; const city = sstep(0.38, 0.6, zone.town) > 0.3; const on = (!!zone.highway || city) && group.visible && extrasOn && !liteNow;
     if (!on && !carsShown) return; carsShown = on;
     for (const kd of CAR_KINDS) { const a = placed[kd]; if (a) a.fill(0); dirty.add(kd); }
     if (!on) return; carCnt.fill(0);
     for (const c of carDef) {
-      const rel = c.z0 - c.dir * c.v * carT + travel; const rw = WIN0 + (((rel - WIN0) % WIN) + WIN) % WIN; // wrap at the far fog / behind the camera (both unseen)
+      const rel = c.z0 - c.dir * flowDistance(carT, c.v, c.pace, c.phase) + travel; const rw = WIN0 + (((rel - WIN0) % WIN) + WIN) % WIN; // wrap at the far fog / behind the camera (both unseen)
       const k = kinds[CAR_KINDS[c.kind]]; if (!k) continue; const i = carCnt[c.kind]++; if (i >= k.per * SLOTS) continue;
-      put(CAR_KINDS[c.kind], i, c.x, rw - travel, c.dir > 0 ? 0 : Math.PI, 1, 1, 1, 0.05);
+      put(CAR_KINDS[c.kind], i, c.x, rw - travel, c.dir > 0 ? 0 : Math.PI, c.size, c.size, c.size, 0.05);
     }
     if (!city) return; const wm = zone.river ? -1 : WATER_MODE[zone.water]; const BW = 72;
     const m = modP(-travel); const zs0 = -travel - (m % BW); // the cross street at / just behind the camera (pattern z ≡ 0 mod 72)
     for (const c of sideDef) {
       const k = kinds[CAR_KINDS[c.kind]]; if (!k) continue; let x: number, pz: number, rot: number;
-      if (c.cross) { const d = (c.x0 + c.v * carT) % 360; x = c.side * (24 + (c.lane > 0 ? d : 360 - d)); pz = zs0 - BW * c.k + c.lane * 2.3; rot = (c.side * c.lane > 0) ? -Math.PI / 2 : Math.PI / 2; }
-      else { const rel = c.z0 - c.lane * c.v * carT; const rw = -900 + (((rel + 900) % 1000) + 1000) % 1000; x = c.side * BW * c.ave + c.lane * 2.3; pz = rw - travel; rot = c.lane > 0 ? 0 : Math.PI; }
+      if (c.cross) { const d = (c.x0 + flowDistance(carT, c.v, c.pace, c.phase)) % 360; x = c.side * (24 + (c.lane > 0 ? d : 360 - d)); pz = zs0 - BW * c.k + c.lane * 2.3; rot = (c.side * c.lane > 0) ? -Math.PI / 2 : Math.PI / 2; }
+      else { const rel = c.z0 - c.lane * flowDistance(carT, c.v, c.pace, c.phase); const rw = -900 + (((rel + 900) % 1000) + 1000) % 1000; x = c.side * BW * c.ave + c.lane * 2.3; pz = rw - travel; rot = c.lane > 0 ? 0 : Math.PI; }
       if (waterAtJS(x, modP(pz), wm) >= 0.5) continue; const i = carCnt[c.kind]++; if (i >= k.per * SLOTS) continue;
-      put(CAR_KINDS[c.kind], i, x, pz, rot, 1, 1, 1, terrainHJS(x, modP(pz), wm) + 0.05);
+      put(CAR_KINDS[c.kind], i, x, pz, rot, c.size, c.size, c.size, terrainHJS(x, modP(pz), wm) + 0.05);
     }
   }
   // ---- mountain silhouettes (3D upgrade): two jagged ridge rings around the camera (2.6 km and 3.8 km), hazed toward
@@ -802,8 +937,10 @@ void main(){
     const tH = () => zone.towerH[0] + R() * (zone.towerH[1] - zone.towerH[0]);
     bld('towerT', Math.round(zone.towers * 0.35), 34, () => { const w = 22 + R() * 18; return [w, tH() * 1.1, w * (0.8 + R() * 0.3)]; });
     bld('towerS', Math.round(zone.towers * 0.3), 34, () => { const w = 14 + R() * 10; return [w, tH() * 1.15, w]; });
-    bld('mid6', Math.round(cityK * 8), 26, () => [1, 1, 1]); bld('mid10', Math.round(cityK * (zone.town > 0.65 ? 6 : 2)), 30, () => [1, 1, 1]);
-    bld('strip', Math.round(cityK * 14), 22, () => { const w = 10 + R() * 10; return [w, 4.8 + R() * 3.5, 12 + R() * 6]; });
+    bld('mid6', Math.round(cityK * 14), 26, () => [1, 1, 1]); bld('mid10', Math.round(cityK * (zone.town > 0.65 ? 11 : 3)), 30, () => [1, 1, 1]);
+    bld('strip', Math.round(cityK * 20), 22, () => { const w = 10 + R() * 10; return [w, 4.8 + R() * 3.5, 12 + R() * 6]; });
+    // A single signature gateway appears in selected dense-city chunks, away from roads and park plots.
+    fill('cityBeacon', cityK > 0.78 && life === 'city' ? 1 : 0, () => { const p = cityAt(xs(38), z0 + R() * CHUNK, 10); return p ? [p[0], p[1], R() * Math.PI * 2, 18, 24, 14] : null; });
     // street + park trees (David, Dec 1 12:20 AM "trees are all in a row"): kerb trees at random spots with random gaps
     // (a third of the spots skipped, never on a cross street), park trees in loose clusters plus a few loners; every tree
     // gets its own scale (0.7-1.4), turn and one of three types / shades. Still three instanced draws in all
@@ -817,6 +954,32 @@ void main(){
         for (let t = 0; t < n; t++) { const a = R() * 6.28, r = rad * Math.sqrt(R()); const x = cx + Math.cos(a) * r, z = cz + Math.sin(a) * r; if (isPark(x, z) && land(x, z) && Math.abs(x) > 24) trees.push([x, z, R() * 6.28, 0.7 + R() * 0.7, tType()]); } }
     }
     (['stree', 'streeB', 'streeC'] as const).forEach((kd, ty) => { const mine = trees.filter((q) => q[4] === ty); fill(kd, mine.length, (i) => { const q = mine[i]; return [q[0], q[1], q[2], q[3], q[3] * (0.85 + R() * 0.3), q[3]]; }); });
+    // Irregular verge planting: concentrated beyond the sidewalk in settled zones, looser on country roads.
+    // Keep the inner edge outside the walk strip (|x| <= 18.6) and reject water / highway footprints.
+    const vergeN = life === 'city' ? 72 : life === 'town' || life === 'suburb' || life === 'beach' ? 56 : 34;
+    // Reflective roadside posts reinforce the road edge without entering the sidewalk or driving lane.
+    // Town/city spacing is tighter; rural/coastal roads receive fewer markers for a less urban feel.
+    const delineatorN = life === 'city' ? 20 : life === 'town' || life === 'suburb' ? 14 : life === 'beach' ? 10 : 6;
+    fill('delineator', delineatorN, (i) => {
+      const side = i % 2 === 0 ? -1 : 1;
+      const row = Math.floor(i / 2);
+      const spacing = CHUNK / Math.max(1, Math.ceil(delineatorN / 2));
+      const z = z0 + 9 + row * spacing + (R() - 0.5) * 3.2;
+      // Leave the intersection approaches visually clear so signal heads and zebra crossings stay unobstructed.
+      const localZ = modP(z) % 72;
+      if ((life === 'city' || life === 'town') && (localZ > 27 && localZ < 45)) return null;
+      const x = side * (19.0 + R() * 0.45);
+      if (!land(x, z)) return null;
+      return [x, z, 0, 1, 1, 1];
+    });
+    fill('verge', vergeN, () => {
+      const side = R() < 0.5 ? -1 : 1;
+      const x = side * (19.2 + Math.pow(R(), 1.25) * (life === 'city' ? 9 : 15));
+      const z = z0 + R() * CHUNK;
+      if (!land(x, z)) return null;
+      const scale = 0.55 + R() * 0.8;
+      return [x, z, R() * Math.PI * 2, scale, scale * (0.7 + R() * 0.55), scale];
+    });
     fill('tower', Math.round(zone.towers * (cityK > 0.3 ? 0.45 : 1)), () => { const w = 18 + R() * 24; const p = cityAt(xs(30), z0 + R() * CHUNK, w / 2 + 4); if (!p) return null; const x = p[0], z = p[1]; const h = zone.towerH[0] + R() * (zone.towerH[1] - zone.towerH[0]); return [x, z, Math.round(R() * 4) * Math.PI / 2, w, h, 16 + R() * 20]; });
     fill('house', zone.houses, () => { const w = 9 + R() * 6; const p = cityAt(xs(life === 'suburb' || life === 'town' ? 48 : 24), z0 + R() * CHUNK, w / 2); if (!p) return null; return [p[0], p[1], (R() < 0.5 ? 0 : Math.PI / 2), w, 5 + R() * 4, w * 0.8]; });
     fill('mansion', zone.mansions, () => { const x = xs(40), z = z0 + R() * CHUNK; if (!land(x, z)) return null; const w = 34 + R() * 26; return [x, z, R() * Math.PI * 2, w, w * 0.4, w]; });
@@ -837,7 +1000,8 @@ void main(){
     fill('pole', zone.poles ? 6 : 0, (i) => { const x = 18.5, z = z0 + (i + 0.5) * (CHUNK / 6); return land(x, z) ? [x, z, 0, 1, 1, 1] : null; });
     fill('fence', zone.fences ? 16 : 0, (i) => { const side = i % 2 ? 1 : -1; const x = side * (22 + (i % 4 < 2 ? 0 : 26)); const z = z0 + (Math.floor(i / 4) + 0.5) * (CHUNK / 4) + (i % 4 < 2 ? 0 : 6); return land(x, z) && land(x, z - 6) && land(x, z + 6) ? [x, z, 0, 1, 1, 1] : null; });
     fill('dock', zone.docks ? 2 : 0, (i) => { if (!wm || R() * 4 > zone.docks) return null; for (let t = 0; t < 24; t++) { const sx = (i % 2 ? 1 : -1); const x = sx * (40 + R() * (SPREAD - 40)), z = z0 + R() * CHUNK; if (land(x, z) && !land(x + sx * 10, z) && !land(x + sx * 34, z)) return [x - sx * 4, z, sx > 0 ? 0 : Math.PI, 1, 1, 1]; } return null; });
-    fill('lamp', zone.lamps ? 8 : 0, (i) => { const side = i % 2 ? 1 : -1; return [side * (life === 'farm' ? 14 : 16.0), z0 + (Math.floor(i / 2) + 0.5) * (CHUNK / 4), side > 0 ? Math.PI : 0, 1, 1, 1]; }); /* 16 m: jet wingtips at full steer (x≈12.4) clear the inward lamp head (~1.8 m) */
+    fill('lamp', zone.lamps ? 8 : 0, (i) => { const side = i % 2 ? 1 : -1; return [side * (life === 'farm' ? 14 : 16.0), z0 + (Math.floor(i / 2) + 0.5) * (CHUNK / 4), side > 0 ? Math.PI : 0, 1, 1, 1]; });
+    fill('lampGlow', zone.lamps ? 8 : 0, (i) => { const side = i % 2 ? 1 : -1; return [side * (life === 'farm' ? 14 : 16.0) + 1.25, z0 + (Math.floor(i / 2) + 0.5) * (CHUNK / 4), 0, 1, 1, 1]; }); /* 16 m: jet wingtips at full steer (x≈12.4) clear the inward lamp head (~1.8 m) */
     // river crossings: a stone bridge with parapets carries the road over (every RIV_L / 2 m, where the river meets x = 0)
     fill('bridge', zone.river ? 1 : 0, () => { const zc = Math.ceil(modP(z0) / (RIV_L / 2)) * (RIV_L / 2); const dz = zc - modP(z0); return dz < CHUNK ? [0, z0 + dz, 0, 1, 1, 1] : null; });
     // round 2: boulders in the country, an overpass over the road on a cross-street line (clear of the lamps / gantry)
@@ -862,6 +1026,32 @@ void main(){
     const town = life === 'town' || life === 'city' || life === 'suburb' || life === 'beach';
     const near = g > 0; // the glTF life only exists in the near chunks (triangle budget)
     one('walk', town ? 2 : 0, (i) => [i ? 16.6 : -16.6, z0 + CHUNK / 2, 0, 1, 1, 1]);
+    one('curb', town ? 2 : 0, (i) => [i ? 14.62 : -14.62, z0 + CHUNK / 2, 0, 1, 1, 1]);
+    // Each of the two intersections receives a pair of zebra crossings, one on either side
+    // of the cross street. 16 stripes span the road; the pattern is repeated at both crossings.
+    one('crosswalk', life === 'city' || life === 'town' ? 64 : 0, (i) => {
+      const intersection = Math.floor(i / 32);
+      const within = i % 32;
+      const sideOfStreet = within < 16 ? -1 : 1;
+      const stripe = within % 16;
+      const x = -11.25 + stripe * 1.5;
+      const crossingZ = z0 + 36 + intersection * 72;
+      return [x, crossingZ + sideOfStreet * 6.4, 0, 1, 1, 1];
+    });
+    one('tactile', life === 'city' || life === 'town' ? 8 : 0, (i) => {
+      const intersection = Math.floor(i / 4);
+      const corner = i % 4;
+      const side = corner % 2 ? 1 : -1;
+      const crossingZ = z0 + 36 + intersection * 72;
+      return [side * 12.85, crossingZ + (corner < 2 ? -6.4 : 6.4), side > 0 ? Math.PI / 2 : -Math.PI / 2, 1, 1, 1];
+    });
+    // Four signal heads at the two city cross-streets per streamed chunk; kept on the sidewalk edge.
+    one('signal', life === 'city' || life === 'town' ? 4 : 0, (i) => {
+      const side = i % 2 ? 1 : -1;
+      const crossing = i < 2 ? 0 : 1;
+      const z = z0 + 36 + crossing * 72;
+      return [side * 16.9, z, (side > 0 ? Math.PI : 0), 1, 1, 1];
+    });
     // neon city dressing: gantries over the road in the city zones, guard rails along the city / estate roads, and
     // holographic billboards wherever there are shops or towers (near chunks only for the billboards)
     const neonCity = life === 'city';
@@ -871,6 +1061,7 @@ void main(){
     // town / city: a row of shop fronts behind the sidewalk, a hydrant and parked bikes on the kerb, a bus stop with a bench
     const shops = near && (life === 'town' || life === 'city') ? 24 : 0;
     one('shop', shops, (i) => { const side = i % 2 ? 1 : -1; const j = Math.floor(i / 2); if (R() < 0.18) return null; return [side * 20.2, z0 + 6 + j * 12, face(side), 1, 1, 1]; });
+    one('shopSign', shops, (i) => { const side = i % 2 ? 1 : -1; const j = Math.floor(i / 2); if (R() < 0.18) return null; return [side * 20.2, z0 + 6 + j * 12, face(side), 1, 1, 1]; });
     one('vshop', near && life === 'town' && R() < 0.5 ? 1 : 0, () => { const side = R() < 0.5 ? 1 : -1; return [side * 30, z0 + 40 + R() * 60, face(side), 1, 1, 1]; });
     one('hydrant', near && town ? 3 : 0, (i) => { const side = i % 2 ? 1 : -1; return [side * 15.3, z0 + 20 + i * 45 + R() * 10, face(side), 1, 1, 1]; });
     one('bike', near && (life === 'town' || life === 'city' || life === 'beach') ? 4 : 0, (i) => { if (R() < 0.35) return null; const side = i % 2 ? 1 : -1; return [side * 17.9, z0 + 12 + i * 33, side > 0 ? 0.08 : Math.PI - 0.08, 1, 1, 1]; });
@@ -925,8 +1116,21 @@ void main(){
   HILL = zoneU.hillAmp.value = HILLS[zone.life ?? 'town'] ?? 0;
   zoneU.ground0.value.setHex(zone.ground[0]); zoneU.ground1.value.setHex(zone.ground[1]); zoneU.town.value = zone.town; zoneU.waterMode.value = zone.river ? -1 : WATER_MODE[zone.water]; zoneU.hwy.value = zone.highway ? 1 : 0;
   const ready: Promise<unknown> = propsReady;
+  const weatherProfiles: Record<string, { rain: number; wind: number; tint: number }> = {
+    backroads: { rain: 1.08, wind: 1.22, tint: 0x9bb9d6 },
+    'road-town': { rain: 1.0, wind: 0.92, tint: 0xa9c8e4 },
+    suburbs: { rain: 0.92, wind: 0.82, tint: 0xb5d2e8 },
+    coast: { rain: 0.72, wind: 1.48, tint: 0x8ccbdc },
+    uptown: { rain: 1.12, wind: 0.76, tint: 0xb0bce8 },
+    'road-city': { rain: 1.18, wind: 0.68, tint: 0xa8b9e8 },
+    checkpoint: { rain: 0.96, wind: 0.74, tint: 0xc2b9e8 },
+    'mansion-menu': { rain: 0.42, wind: 0.52, tint: 0xc2d7e8 },
+    island: { rain: 0.58, wind: 1.12, tint: 0x9dd9d0 },
+    riches: { rain: 0.5, wind: 0.62, tint: 0xc8c5ed },
+  };
+  const weatherProfile = () => weatherProfiles[zoneName] ?? weatherProfiles.suburbs;
   return {
-    group, ready, setZone, env: envU, bendMat, travel: () => travel,
+    group, ready, setZone, env: envU, bendMat, travel: () => travel, weatherProfile,
     /** start the props' downloads (once; later calls do nothing) */
     loadProps() { openProps(); if (!extrasOn) { extrasOn = true; ridgeVis(); } },
     /** the governor's last notch (or Low): no traffic, one mountain ring; no recompiles */
@@ -955,7 +1159,12 @@ void main(){
     setGround(on: boolean) { const ov = kinds.overpass; if (ov) for (const m of ov.meshes) m.visible = on; LOD_NEAR = on ? detail * 0.8 : detail; group.position.set(on ? -3 : 0, on ? -0.15 : 0, 0); offU.value.copy(group.position); },
     /** advance the world by `dist` metres along the road (it streams in ahead and recycles behind) */
     update(dt: number, dist: number, t: number) {
-      travel += dist; timeU.value = t; travelU.value = modP(travel); pedT += dt; placePeds(); placeCars(dt);
+      travel += dist; timeU.value = t; travelU.value = modP(travel);
+      // Match RoadScene's deterministic rain envelope; smooth the surface response to avoid a visible wet/dry pop.
+      const weatherWindow = (Math.sin(t * 0.018 - 1.15) + 1) * 0.5;
+      const rainTarget = Math.min(1, Math.max(0, (weatherWindow - 0.56) / 0.34) * weatherProfile().rain);
+      wetnessU.value += (rainTarget - wetnessU.value) * (1 - Math.exp(-dt * 0.7));
+      pedT += dt; placePeds(); placeCars(dt);
       props.position.z = travel - origin; if (Math.abs(travel - origin) > 12000) rebase(); /* the all-kinds rebuild (a one-frame spike): every 12 km (~3.5 min at the 4x4 pace) instead of every 3 km; float32 instance coords stay ~1 mm precise */
       stream(staging ? REGEN_PER_FRAME : Math.abs(dist) > CHUNK * 0.4 ? Infinity : 1); /* at the 4x4 pace a chunk turns over every ~2.7 s (twice: far lay, near lay): at most one re-lay per frame so none lands with another */ if (staging && slotK.every((k) => !Number.isNaN(k))) staging = false; flush();
     },

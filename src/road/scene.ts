@@ -290,9 +290,9 @@ export async function createRoadScene(o: RoadSceneOpts) {
   renderer.localClippingEnabled = true;
   const maxDpr = Math.min(o.maxDpr ?? 2, window.devicePixelRatio || 1);
   const maxAniso = renderer.capabilities.getMaxAnisotropy();
-  // High starts at 2x (4x MSAA keeps it crisp) and the governor climbs to the tier's cap within ~8 clean seconds on a
-  // device that holds the frame rate: a phone never opens at its heaviest setting and judders while it settles
-  let dpr = (o.tier ?? 'high') === 'high' || (o.tier ?? 'high') === 'ultra' ? Math.min(maxDpr, 1.75) : maxDpr;
+  // Ultra honours the selected maximum-quality pixel-ratio cap immediately; High retains its conservative 1.75x
+  // startup and runtime governor. Ultra remains subject to the existing governor so sustained frame drops can recover.
+  let dpr = (o.tier ?? 'high') === 'ultra' ? maxDpr : (o.tier ?? 'high') === 'high' ? Math.min(maxDpr, 1.75) : maxDpr;
   // effects tier: low-memory / few-core / Save-Data devices (or the low quality setting: no HD plates) start with
   // reduced particles and no warp lines; anyone whose frame rate can't hold at 1x resolution drops to it too
   const nav: any = typeof navigator !== 'undefined' ? navigator : {};
@@ -301,11 +301,11 @@ export async function createRoadScene(o: RoadSceneOpts) {
   if (!thumb && typeof window !== 'undefined') (window as any).__roadTier = tier + (lowTier ? '/lite' : ''); // QA (load checks): the tier Auto picked
   let shakeOn = o.shake !== false;
   let shadowOn = !thumb && tcfg.shadow > 0 && !lowTier; let shadowReal = false;
-  if (shadowOn) { renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.shadowMap.autoUpdate = false; }
+  if (shadowOn) { renderer.shadowMap.enabled = true; renderer.shadowMap.type = tier === 'ultra' ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap; renderer.shadowMap.autoUpdate = false; }
   renderer.setPixelRatio(dpr);
   // ACES filmic (3D upgrade): a filmic toe and shoulder for the PBR rides and the world; the painted plates are drawn by
   // their own shader without the tone-mapping chunk, so the art keeps its colours. Exposure lifts the mids ACES darkens.
-  renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.12;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = tier === 'ultra' ? 1.08 : 1.12;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.autoClear = false;
   let post: ReturnType<typeof createPost> | null = null; let postFailed = false;
@@ -383,9 +383,12 @@ export async function createRoadScene(o: RoadSceneOpts) {
     const ph = new THREE.DataTexture(d, W, H, THREE.RGBAFormat, THREE.HalfFloatType); ph.colorSpace = THREE.LinearSRGBColorSpace; ph.minFilter = ph.magFilter = THREE.LinearFilter; ph.generateMipmaps = false; ph.flipY = true; ph.needsUpdate = true;
     setEnv(ph); setTimeout(() => void loadHdr(), 15000); // fallback if the ride never reports ready
   }
-  scene.environmentIntensity = 0.8; scene.environmentRotation = new THREE.Euler(0, 1.2, 0);
-  scene.add(new THREE.HemisphereLight(0x8a6bff, 0x10051e, 0.7));
-  const key = new THREE.DirectionalLight(0xffd9f2, thumb ? 0.85 : 0.6); key.position.set(-3, 6, 4); scene.add(key);
+  scene.environmentIntensity = tier === 'ultra' ? 1.05 : 0.8; scene.environmentRotation = new THREE.Euler(0, 1.2, 0);
+  // Hybrid cinematic lighting: cool skylight, warm key, restrained magenta/cyan accents. Ultra increases
+  // material readability without washing out the dark night palette.
+  scene.add(new THREE.HemisphereLight(0x9bb8ff, 0x17101d, tier === 'ultra' ? 0.82 : 0.7));
+  const key = new THREE.DirectionalLight(0xffdfc4, thumb ? 0.85 : (tier === 'ultra' ? 0.82 : 0.6)); key.position.set(-3, 6, 4); scene.add(key);
+  const fill = new THREE.DirectionalLight(0x5e9dff, tier === 'ultra' && !thumb ? 0.28 : 0.12); fill.position.set(5, 3, -5); scene.add(fill);
   const magenta = new THREE.PointLight(0xff3fd0, thumb ? 14 : 10, 14); const cyan = new THREE.PointLight(0x22e6ff, thumb ? 14 : 10, 14); scene.add(magenta, cyan);
   // neon rim light from behind and above the ride: a cool edge on the silhouette so it separates from the dark city
   const rim = new THREE.DirectionalLight(0x8fdcff, thumb ? 1.35 : 0.9); rim.position.set(0, 5, -7); scene.add(rim);
@@ -393,6 +396,33 @@ export async function createRoadScene(o: RoadSceneOpts) {
 
 
   const glowTex = glowTexture(); const streakTex = streakTexture(); const shadowTex = softShadowTexture(); const cloudTex = cloudTexture();
+  // Camera-relative weather uses a fixed line-segment pool: no per-frame scene-object allocation.
+  const rainCount = lowTier ? 54 : 132;
+  const rainPositions = new Float32Array(rainCount * 6);
+  const rainVelocity = new Float32Array(rainCount);
+  const rainGeometry = new THREE.BufferGeometry();
+  rainGeometry.setAttribute('position', new THREE.BufferAttribute(rainPositions, 3));
+  const rainMaterial = new THREE.LineBasicMaterial({ color: 0x9dc9e8, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending });
+  const rainGroup = new THREE.Group(); rainGroup.name = 'procedural-weather-rain';
+  const rainLines = new THREE.LineSegments(rainGeometry, rainMaterial); rainLines.frustumCulled = false; rainGroup.add(rainLines); camera.add(rainGroup);
+  for (let i = 0; i < rainCount; i++) {
+    const x = (Math.random() - 0.5) * 34, y = Math.random() * 22 - 4, z = -4 - Math.random() * 54, o = i * 6;
+    rainPositions[o] = x; rainPositions[o + 1] = y; rainPositions[o + 2] = z;
+    rainPositions[o + 3] = x - 0.1; rainPositions[o + 4] = y - 0.72; rainPositions[o + 5] = z + 0.06;
+    rainVelocity[i] = 18 + Math.random() * 12;
+  }
+  rainGeometry.attributes.position.needsUpdate = true;
+  // Small camera-relative puddle ripples: a fixed pool of horizontal ring segments, reused in place.
+  // Keeping this as one LineSegments draw avoids spawning meshes while the weather is active.
+  const splashCount = lowTier ? 8 : 18, splashSides = 8;
+  const splashPositions = new Float32Array(splashCount * splashSides * 2 * 3);
+  const splashGeometry = new THREE.BufferGeometry();
+  splashGeometry.setAttribute('position', new THREE.BufferAttribute(splashPositions, 3));
+  const splashMaterial = new THREE.LineBasicMaterial({ color: 0x9bcde8, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending });
+  const splashGroup = new THREE.Group(); splashGroup.name = 'procedural-puddle-ripples';
+  const splashLines = new THREE.LineSegments(splashGeometry, splashMaterial); splashLines.frustumCulled = false; splashGroup.add(splashLines); camera.add(splashGroup);
+  const splashLife = new Float32Array(splashCount), splashX = new Float32Array(splashCount), splashZ = new Float32Array(splashCount);
+  for (let i = 0; i < splashCount; i++) { splashLife[i] = Math.random(); splashX[i] = (Math.random() - 0.5) * 20; splashZ[i] = -5 - Math.random() * 28; }
   const additive = (color: THREE.Color, map = glowTex, opacity = 1) => new THREE.SpriteMaterial({ map, color, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, transparent: true, opacity });
   // the real 3D world you fly over (streamed chunks, instanced CC0 + procedural props, the neon road, fog)
   const world = createWorld((u) => gltfLoader.loadAsync(u), base, renderer.capabilities.getMaxAnisotropy(), tcfg.detail, !!lowTier); scene.add(world.group);
@@ -417,7 +447,7 @@ export async function createRoadScene(o: RoadSceneOpts) {
   const syncEnv = () => { world.env.sunDir.value.copy(sky.sunDir); world.env.sunCol.value.copy(sky.sunColor); world.env.skyHaze.value.copy(sky.hazeColor); world.env.skyMid.value.copy((sky.mesh.material as THREE.ShaderMaterial).uniforms.mid.value); fog.color.copy(sky.hazeColor);
     const pt = bgOn ? plateTone.get(plateName) : undefined; if (pt) { fog.color.copy(pt.hz); world.env.skyHaze.value.copy(pt.hz); world.env.skyMid.value.copy(pt.mid); } };
   // the ride is drawn in a second pass (layer 1) over the world, so the question-screen dim darkens only the world
-  const RIDE_LAYER = 1; [key, magenta, cyan].forEach((l) => l.layers.enableAll()); scene.children.forEach((c) => { if ((c as any).isLight) c.layers.enableAll(); });
+  const RIDE_LAYER = 1; [key, fill, magenta, cyan].forEach((l) => l.layers.enableAll()); scene.children.forEach((c) => { if ((c as any).isLight) c.layers.enableAll(); });
   const dimScene = new THREE.Scene(); const dimMat = new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0, depthTest: false, depthWrite: false });
   { const q = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), dimMat); q.frustumCulled = false; dimScene.add(q); }
   let dimC = 1; let zonePending: string | null = null; let dimFast = 0;
@@ -1666,6 +1696,45 @@ diffuseColor.rgb = mix(diffuseColor.rgb * vec3(1.12, 1.06, 1.0), (jacket * jk + 
     // streaks: lane dashes on the road surface at exactly the ground speed
     streakGroup.visible = !flying && ground > 3 && view !== 'garage' && view !== 'menu';
     if (streakGroup.visible) for (const m of streaks) { m.userData.z += dt * ground * (1 + boost + 0.5 * fxB) * rush; if (m.userData.z > camera.position.z + 2) m.userData.z = -90 - Math.random() * 20; m.position.set(m.userData.lane * 1.6, 0.02, m.userData.z); (m.material as THREE.MeshBasicMaterial).opacity = Math.min(1, ground / 25) * 0.8; }
+    // Deterministic dry-to-shower cycle. Rain is restricted to ground travel and hidden in menus/garages.
+    const weatherWindow = (Math.sin(t * 0.018 - 1.15) + 1) * 0.5;
+    const weatherProfile = world.weatherProfile();
+    const rainK = Math.min(1, Math.max(0, (weatherWindow - 0.56) / 0.34) * weatherProfile.rain) * (groundWorld ? 1 : 0);
+    rainGroup.visible = rainK > 0.015 && view !== 'garage' && view !== 'menu' && !thumb;
+    rainMaterial.color.setHex(weatherProfile.tint);
+    rainMaterial.opacity = rainK * (lowTier ? 0.16 : 0.22);
+    if (rainGroup.visible) {
+      for (let i = 0; i < rainCount; i++) {
+        const o = i * 6; rainPositions[o + 1] -= rainVelocity[i] * dt * weatherProfile.wind;
+        rainPositions[o] -= rainVelocity[i] * dt * (0.035 + weatherProfile.wind * 0.012);
+        rainPositions[o + 4] = rainPositions[o + 1] - (0.45 + rainK * 0.42);
+        rainPositions[o + 3] = rainPositions[o] - (0.06 + rainK * 0.08);
+        if (rainPositions[o + 1] < -7) {
+          rainPositions[o] = (Math.random() - 0.5) * 34; rainPositions[o + 1] = 12 + Math.random() * 10; rainPositions[o + 2] = -4 - Math.random() * 54;
+          rainPositions[o + 3] = rainPositions[o] - 0.1; rainPositions[o + 4] = rainPositions[o + 1] - 0.8; rainPositions[o + 5] = rainPositions[o + 2] + 0.06;
+        }
+      }
+      rainGeometry.attributes.position.needsUpdate = true;
+    }
+    splashGroup.visible = rainGroup.visible && ground > 2;
+    splashMaterial.color.setHex(weatherProfile.tint);
+    splashMaterial.opacity = rainK * (lowTier ? 0.075 : 0.11);
+    if (splashGroup.visible) {
+      const attr = splashGeometry.attributes.position as THREE.BufferAttribute;
+      for (let i = 0; i < splashCount; i++) {
+        splashLife[i] += dt * (0.7 + rainK * 1.2);
+        if (splashLife[i] >= 1) { splashLife[i] = 0; splashX[i] = (Math.random() - 0.5) * 20; splashZ[i] = -5 - Math.random() * 28; }
+        const age = splashLife[i], radius = 0.035 + age * (0.18 + rainK * 0.16), fade = 1 - age;
+        const cx = splashX[i], cz = splashZ[i] + dt * ground * 0.16;
+        for (let j = 0; j < splashSides; j++) {
+          const a0 = (j / splashSides) * Math.PI * 2, a1 = ((j + 1) / splashSides) * Math.PI * 2;
+          const o = (i * splashSides * 2 + j * 2) * 3;
+          splashPositions[o] = cx + Math.cos(a0) * radius; splashPositions[o + 1] = -3.65 + fade * 0.006; splashPositions[o + 2] = cz + Math.sin(a0) * radius;
+          splashPositions[o + 3] = cx + Math.cos(a1) * radius; splashPositions[o + 4] = -3.65 + fade * 0.006; splashPositions[o + 5] = cz + Math.sin(a1) * radius;
+        }
+      }
+      attr.needsUpdate = true;
+    }
     // street lamps (painted-plate views only)
     ambient.visible = view !== 'garage' && !flying;
     if (ambient.visible) {
@@ -1899,8 +1968,27 @@ diffuseColor.rgb = mix(diffuseColor.rgb * vec3(1.12, 1.06, 1.0), (jacket * jk + 
     }
   }
   const onResize = () => resize(); window.addEventListener('resize', onResize);
+  // Mobile browsers can keep issuing animation frames while a tab is backgrounded. Stop the
+  // render loop entirely when hidden, then restart with a fresh time origin so returning from
+  // the app switcher never simulates a huge catch-up step or burns battery off-screen.
+  const onVisibility = () => {
+    if (document.hidden) {
+      if (raf) cancelAnimationFrame(raf);
+      raf = 0;
+      last = 0;
+      dtSm = 0;
+      return;
+    }
+    if (!o.still && !disposed && !raf) {
+      last = 0;
+      dtSm = 0;
+      statT0 = performance.now();
+      raf = requestAnimationFrame(loop);
+    }
+  };
+  if (!o.still && typeof document !== 'undefined') document.addEventListener('visibilitychange', onVisibility);
   resize();
-  if (!o.still) raf = requestAnimationFrame(loop);
+  if (!o.still && !(typeof document !== 'undefined' && document.hidden)) raf = requestAnimationFrame(loop);
 
   return {
     setZone, setVehicle, worldStats: () => world.stats(), mergeStats: () => lastMerge,
@@ -1964,7 +2052,7 @@ diffuseColor.rgb = mix(diffuseColor.rgb * vec3(1.12, 1.06, 1.0), (jacket * jk + 
     agl(): number | null { return lowAir() ? (aglSm < 0 ? aglNow : aglSm) : null; },
     setCoinPaused(on: boolean) { coinPaused = !!on; },
     coinPhase: () => (coinPhase ? { active: true, t: coinPhase.elapsedMs, collected: coinPhase.collectedIds.length, cash: coinPhase.collectedValue, spawning: coinPhase.spawning, rideX: coinPhase.x, next: coinPhase.coins.slice(0, 3).map((c) => [Math.round(c.travel - coinPhase!.travel), +c.x.toFixed(2)]), coins: coinPhase.coins.map((c) => [Math.round(c.travel - coinPhase!.travel), +c.x.toFixed(1), c.y ?? null, c.boost ? 1 : 0]), rideY: coinPhase.y ?? null, phaseMs: coinPhase.phaseMs, hasBoost: coinPhase.hasBoost, boosted: coinPhase.boosted } : { active: false, t: 0, collected: 0, cash: 0, spawning: false }),
-    dispose() { disposed = true; perf?.dispose(); cancelAnimationFrame(raf); window.removeEventListener('resize', onResize); post?.dispose(); renderer.dispose(); ktx2.dispose(); },
+    dispose() { disposed = true; perf?.dispose(); if (raf) cancelAnimationFrame(raf); raf = 0; window.removeEventListener('resize', onResize); if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', onVisibility); post?.dispose(); renderer.dispose(); ktx2.dispose(); },
   };
 }
 export type RoadScene = Awaited<ReturnType<typeof createRoadScene>>;

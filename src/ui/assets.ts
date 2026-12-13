@@ -71,4 +71,6 @@ export const SFX: Record<string, any> = {
   fanfare: require('../../assets/sfx/fanfare.wav'),
   claim: require('../../assets/sfx/claim.wav'),
   tick: require('../../assets/sfx/tick.wav'),
+  engine: require('../../assets/sfx/road-engine.wav'),
+  turbo: require('../../assets/sfx/road-turbo.wav'),
 };

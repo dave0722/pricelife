@@ -18,8 +18,10 @@ export interface RoadTierConfig { tier: RoadTier; fps: number; maxDpr: number; h
 export const TIER_CONFIG: Record<RoadTier, Omit<RoadTierConfig, 'tier' | 'hd'>> = {
   low: { fps: 30, maxDpr: 1.25, post: false, msaa: 0, shadow: 0, detail: 260, bloomDiv: 4 },
   medium: { fps: 30, maxDpr: 1.5, post: true, msaa: 2, shadow: 0, detail: 420, bloomDiv: 4 },
-  high: { fps: 60, maxDpr: 2, post: true, msaa: 2, shadow: 1024, detail: 620, bloomDiv: 4 },
-  ultra: { fps: 60, maxDpr: 2.5, post: true, msaa: 4, shadow: 2048, detail: 1000, bloomDiv: 2 },
+  high: { fps: 60, maxDpr: 2, post: true, msaa: 2, shadow: 1024, detail: 720, bloomDiv: 4 },
+  // Maximum preset: intentionally opt-in through the new-player default / Settings. The runtime governor can
+  // still reduce resolution and effects when a device cannot sustain the target frame rate.
+  ultra: { fps: 60, maxDpr: 2.5, post: true, msaa: 4, shadow: 2048, detail: 1250, bloomDiv: 2 },
 };
 
 export interface DeviceHints { deviceMemory?: number; hardwareConcurrency?: number; saveData?: boolean }
