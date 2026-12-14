@@ -1,0 +1,18 @@
+{
+ "slug": "traffic-cone",
+ "name": "Traffic Cone",
+ "category": "road",
+ "license": "CC0-1.0",
+ "version": 1,
+ "dimensions": {
+  "x": 0.38,
+  "y": 0.75,
+  "z": 0.38
+ },
+ "source": "https://tevy.dev/models/traffic-cone",
+ "file": "/models/traffic-cone/v1/lod1.glb",
+ "lod": 1,
+ "sha256": "d1080ab6cf6c0bf6eca1c59480cff0849c1b0458b5dcc0454daecfcebb4c8a79",
+ "triangles": 775,
+ "bytes": 162320
+}

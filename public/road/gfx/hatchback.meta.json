@@ -1,0 +1,15 @@
+{
+ "slug": "hatchback",
+ "name": "Five-Door Hatchback",
+ "category": "vehicles",
+ "license": "CC0-1.0",
+ "version": 1,
+ "dimensions": {
+  "x": 2.03,
+  "y": 1.465,
+  "z": 4.099
+ },
+ "source": "https://tevy.dev/models/hatchback",
+ "file": "/models/hatchback/v1/lod2.glb",
+ "lod": 2
+}

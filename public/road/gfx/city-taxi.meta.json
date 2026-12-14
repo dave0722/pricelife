@@ -1,0 +1,18 @@
+{
+ "slug": "city-taxi",
+ "name": "City Taxi",
+ "category": "vehicles",
+ "license": "CC0-1.0",
+ "version": 1,
+ "dimensions": {
+  "x": 1.747,
+  "y": 1.725,
+  "z": 4.7
+ },
+ "source": "https://tevy.dev/models/city-taxi",
+ "file": "/models/city-taxi/v1/lod2.glb",
+ "lod": 2,
+ "sha256": "468fd8c6b6c7356345f7db2f25f04cf06e9cfa2e8ab715c7f4d1d0ef416f8d39",
+ "triangles": 4215,
+ "bytes": 113492
+}

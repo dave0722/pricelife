@@ -1,0 +1,18 @@
+{
+ "slug": "concrete-block-barricade",
+ "name": "Concrete Block Barricade",
+ "category": "buildings",
+ "license": "CC0-1.0",
+ "version": 1,
+ "dimensions": {
+  "x": 1.747,
+  "y": 0.912,
+  "z": 1.109
+ },
+ "source": "https://tevy.dev/models/concrete-block-barricade",
+ "file": "/models/concrete-block-barricade/v1/lod1.glb",
+ "lod": 1,
+ "sha256": "b73d6483e5d28590ea647f11b267833330a130b0c80847736bac4717e3e50617",
+ "triangles": 233,
+ "bytes": 143908
+}

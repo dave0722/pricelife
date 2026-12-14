@@ -1,0 +1,18 @@
+{
+ "slug": "temporary-mesh-fence-panel",
+ "name": "Temporary Mesh Fence Panel",
+ "category": "buildings",
+ "license": "CC0-1.0",
+ "version": 1,
+ "dimensions": {
+  "x": 3.72,
+  "y": 2.138,
+  "z": 0.7
+ },
+ "source": "https://tevy.dev/models/temporary-mesh-fence-panel",
+ "file": "/models/temporary-mesh-fence-panel/v1/lod1.glb",
+ "lod": 1,
+ "sha256": "e42b790e9ee035e214a2b7aca907bc811b65267528f355b8a0b400cc339bab52",
+ "triangles": 542,
+ "bytes": 122148
+}

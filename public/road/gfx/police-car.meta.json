@@ -1,0 +1,18 @@
+{
+ "slug": "police-car",
+ "name": "Police Patrol Car",
+ "category": "vehicles",
+ "license": "CC0-1.0",
+ "version": 1,
+ "dimensions": {
+  "x": 2.13,
+  "y": 1.599,
+  "z": 5.224
+ },
+ "source": "https://tevy.dev/models/police-car",
+ "file": "/models/police-car/v1/lod2.glb",
+ "lod": 2,
+ "sha256": "0721bf7d0869159d2014742b8df077b2c096a36fec8dbea57b0ea6e01138c3cb",
+ "triangles": 5517,
+ "bytes": 138564
+}

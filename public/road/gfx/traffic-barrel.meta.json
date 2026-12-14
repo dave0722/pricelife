@@ -1,0 +1,18 @@
+{
+ "slug": "traffic-barrel",
+ "name": "Traffic Barrel",
+ "category": "road",
+ "license": "CC0-1.0",
+ "version": 1,
+ "dimensions": {
+  "x": 0.687,
+  "y": 1,
+  "z": 0.687
+ },
+ "source": "https://tevy.dev/models/traffic-barrel",
+ "file": "/models/traffic-barrel/v1/lod2.glb",
+ "lod": 2,
+ "sha256": "03af37719b8911144b534dca414466f28fa47dda23efb0a2ab885279a3646185",
+ "triangles": 4128,
+ "bytes": 345148
+}

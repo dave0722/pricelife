@@ -89,3 +89,8 @@ The sky dome (sunset gradient, sun glow, clouds, stars, distant mountains / isla
 | `world/farm-tractor.glb` | Farm Tractor | tevy.dev, https://tevy.dev/models/farm-tractor | 7368 | CC0-1.0 (public domain) |
 
 Each was downloaded from tevy.dev (LOD2) with its metadata (`world/*.meta.json`: source, license, sha256, triangle count); every sha256 matched the published one. The pedestrians' walk cycles are baked into 4 static poses in code (no runtime skinning). Sidewalks, kerbs, driveways, backyard pools and lot fences are procedural code written for this project. The 3D mile-marker signs and cloud gates (`src/road/markers.ts`) are procedural code + canvas text: no third-party art.
+
+## City Run obstacles (from the Road to Riches runner, rr-gfx) - public/road/gfx, tevy.dev CC0-1.0
+Same files and licence as the RR runner's obstacle set (src/road/gfx/obstacles.ts). Source and version in each .meta.json.
+- blue-wooden-sawhorse-barrier.glb, traffic-cone.glb, traffic-barrel.glb, road-barrier.glb, concrete-block-barricade.glb, temporary-mesh-fence-panel.glb
+- suv.glb, city-taxi.glb, police-car.glb, hatchback.glb, pickup-truck.glb, family-minivan.glb

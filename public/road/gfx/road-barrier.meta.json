@@ -1,0 +1,18 @@
+{
+ "slug": "road-barrier",
+ "name": "Forest Track Barrier",
+ "category": "road",
+ "license": "CC0-1.0",
+ "version": 1,
+ "dimensions": {
+  "x": 4.708,
+  "y": 1.61,
+  "z": 0.32
+ },
+ "source": "https://tevy.dev/models/road-barrier",
+ "file": "/models/road-barrier/v1/lod1.glb",
+ "lod": 1,
+ "sha256": "11bd6d199813764074b6cbad2a0a5c67c8d75665e92928b877a104e1b7874c0c",
+ "triangles": 474,
+ "bytes": 192180
+}

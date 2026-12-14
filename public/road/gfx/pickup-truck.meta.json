@@ -1,0 +1,15 @@
+{
+ "slug": "pickup-truck",
+ "name": "Crew-Cab Pickup",
+ "category": "vehicles",
+ "license": "CC0-1.0",
+ "version": 1,
+ "dimensions": {
+  "x": 2.21,
+  "y": 1.82,
+  "z": 5.3
+ },
+ "source": "https://tevy.dev/models/pickup-truck",
+ "file": "/models/pickup-truck/v1/lod2.glb",
+ "lod": 2
+}

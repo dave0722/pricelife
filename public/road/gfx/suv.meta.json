@@ -1,0 +1,18 @@
+{
+ "slug": "suv",
+ "name": "Mid-Size SUV",
+ "category": "vehicles",
+ "license": "CC0-1.0",
+ "version": 1,
+ "dimensions": {
+  "x": 2.14,
+  "y": 1.701,
+  "z": 4.65
+ },
+ "source": "https://tevy.dev/models/suv",
+ "file": "/models/suv/v1/lod2.glb",
+ "lod": 2,
+ "sha256": "58e1dd78021bd9d10c21980ae447b686d8a79cf9b01a0735bac79a8354b395e4",
+ "triangles": 3581,
+ "bytes": 73424
+}

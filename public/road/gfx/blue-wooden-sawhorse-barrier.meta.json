@@ -1,0 +1,18 @@
+{
+ "slug": "blue-wooden-sawhorse-barrier",
+ "name": "Blue Wooden Sawhorse Barrier",
+ "category": "props",
+ "license": "CC0-1.0",
+ "version": 1,
+ "dimensions": {
+  "x": 2.44,
+  "y": 1.124,
+  "z": 0.541
+ },
+ "source": "https://tevy.dev/models/blue-wooden-sawhorse-barrier",
+ "file": "/models/blue-wooden-sawhorse-barrier/v1/lod1.glb",
+ "lod": 1,
+ "sha256": "4b2e0f738a29f8be3890f2763ded2a845a1c5128210596115891ed8bfec85a5b",
+ "triangles": 712,
+ "bytes": 242588
+}
