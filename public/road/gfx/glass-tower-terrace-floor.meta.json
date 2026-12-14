@@ -1,0 +1,15 @@
+{
+ "slug": "glass-tower-terrace-floor",
+ "name": "Glass Tower Terrace Floor",
+ "category": "buildings",
+ "license": "CC0-1.0",
+ "version": 1,
+ "dimensions": {
+  "x": 24.84,
+  "y": 3.6,
+  "z": 24.84
+ },
+ "source": "https://tevy.dev/models/glass-tower-terrace-floor",
+ "file": "/models/glass-tower-terrace-floor/v1/lod2.glb",
+ "lod": 2
+}

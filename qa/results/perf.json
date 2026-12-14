@@ -1,0 +1,27 @@
+[
+  {
+    "quality": "low",
+    "title": null,
+    "map": null,
+    "round": null,
+    "tapToResultMs": 342,
+    "tapLatencyMs": 122
+  },
+  {
+    "quality": "high",
+    "title": null,
+    "map": null,
+    "round": null,
+    "tapToResultMs": 344,
+    "tapLatencyMs": 124
+  },
+  {
+    "quality": "auto",
+    "title": null,
+    "map": null,
+    "round": null,
+    "tapToResultMs": 325,
+    "tapLatencyMs": 105,
+    "autoDroppedToLow": false
+  }
+]

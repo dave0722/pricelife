@@ -1,0 +1,18 @@
+{
+ "slug": "vertical-sign-tower-led",
+ "name": "Stacked LED Edge Sign",
+ "category": "props",
+ "license": "CC0-1.0",
+ "version": 1,
+ "dimensions": {
+  "x": 0.64,
+  "y": 5.77,
+  "z": 1.025
+ },
+ "source": "https://tevy.dev/models/vertical-sign-tower-led",
+ "file": "/models/vertical-sign-tower-led/v1/lod1.glb",
+ "lod": 1,
+ "sha256": "053f5789dcdb0b14944a2523e2d47239266d923e93fbbad8a91363281dab40b2",
+ "triangles": 1292,
+ "bytes": 100248
+}

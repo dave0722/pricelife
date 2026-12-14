@@ -26,11 +26,15 @@ export const TIER_CONFIG: Record<RoadTier, Omit<RoadTierConfig, 'tier' | 'hd'>> 
 
 export interface DeviceHints { deviceMemory?: number; hardwareConcurrency?: number; saveData?: boolean }
 
-/** The tier Auto picks. Never Ultra (that is opt-in). iOS Safari reports no deviceMemory: judged by core count. */
+/** The tier Auto picks. Never Ultra (that is opt-in).
+ * iOS Safari reports no deviceMemory. Almost every iPhone reports 6 cores, including older ones that cannot hold High
+ * (2× DPR, 60 fps, ride shadows). When memory is unknown, Auto stays at Medium; High and Ultra remain an explicit pick.
+ */
 export function detectTier(h: DeviceHints): RoadTier {
   const cores = h.hardwareConcurrency ?? 4;
-  const mem = h.deviceMemory ?? (cores >= 6 ? 8 : 4);
-  if (h.saveData || mem < 4 || cores <= 4) return 'low';
+  const mem = h.deviceMemory;
+  if (h.saveData || (mem != null && mem < 4) || cores <= 4) return 'low';
+  if (mem == null) return 'medium';
   if (mem >= 6 && cores >= 6) return 'high';
   return 'medium';
 }

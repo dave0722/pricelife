@@ -1,0 +1,18 @@
+{
+ "slug": "glass-tower-crown",
+ "name": "Glass Tower Crown",
+ "category": "buildings",
+ "license": "CC0-1.0",
+ "version": 1,
+ "dimensions": {
+  "x": 24.84,
+  "y": 21.25,
+  "z": 24.84
+ },
+ "source": "https://tevy.dev/models/glass-tower-crown",
+ "file": "/models/glass-tower-crown/v1/lod1.glb",
+ "lod": 1,
+ "sha256": "a01a01d83a17f919854480f838547a3384ac23b026504b2c283d5904b86ae989",
+ "triangles": 3032,
+ "bytes": 134764
+}

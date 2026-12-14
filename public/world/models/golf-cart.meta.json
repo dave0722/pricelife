@@ -1,0 +1,25 @@
+{
+ "slug": "golf-cart",
+ "name": "Golf Cart",
+ "category": "sports",
+ "description": "Two-seat electric golf cart, 2.4 m long and 1.2 m wide, with a white moulded body. A canopy roof on black struts, a clear windshield, an ivory vinyl bench seat, a ribbed rubber floor and a bag rack with a strap at the back, on turf tyres and small silver wheels.",
+ "license": "CC0-1.0",
+ "version": 1,
+ "dimensions": {
+  "x": 1.24,
+  "y": 1.78,
+  "z": 2.46
+ },
+ "parts": [
+  "wheel_FL",
+  "wheel_FR",
+  "wheel_RL",
+  "wheel_RR",
+  "steering_wheel"
+ ],
+ "source": "https://tevy.dev/models/golf-cart",
+ "file": "/models/golf-cart/v1/lod1.glb",
+ "lod": 1,
+ "sha256": "4768455034c6457dd4e6704058ed429f56add79d86f80094e90f3452442605a5",
+ "triangles": 6552
+}

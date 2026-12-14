@@ -1,0 +1,206 @@
+# Pacing simulation v5 - every mode earns wealth (David, Nov 21 2026 10:37 PM). Real game code, 6-choice, median of 9 seeds,
+# 2026-11-21 11:08 PM EST. Outfits by WEALTH ($750K / $50M / $10B). Formulas (src/game/payouts.ts), all at the tier $/pt rate
+# [0.0027, 0.011, 0.040, 0.20, 4.8, 2600, 2600] x $1000 with the one-ride-per-gain cap:
+#   Daily     points x rate x combo x 2 (unchanged, once a day)
+#   Practice  points x rate x combo x 0.5 for runs 1-3 of the NY day, x 0.15 after (was $0)
+#   Archive   points x rate x combo
+#   High/Low  per right answer (10 + 2 per streak step, max 30 pts) x 0.5 x rate, credited live
+#   HL 1v1    server-counted right answers x 15 x 0.5 x rate; shares the 5 paid 1v1s/day cap with the price 1v1
+# Anti-farm: practice + archive + solo High/Low share one pot of 1,200 paid points per NY day; past it they still score, pay $0.
+# Players now also play High/Low: strong 2 solo + 1 HL 1v1, average 1 solo, casual none, grinder 10 solo + 5 HL 1v1
+# (right-answer chance 0.80 / 0.72 / - / 0.85, 3 lives).
+#
+# vs v4 (practice paid only 3 runs, High/Low paid nothing): strong rocket 202 -> 189, grinder 162 -> 138,
+# average 402 -> 397, casual 707 -> 734 (run-to-run noise). Strong outfits 8 / 25 / 82 days (targets 7-16 / 20-45 / 70-130).
+
+    strong (median 9% off, daily + 3 practice + 2 High/Low + 1 HL 1v1)
+      outfits (wealth 0/750000/50000000/10000000000) on day: 0 / 8 / 25 / 82
+      tiers Broke/Starter/Comfortable/Rich/Elite/Billionaire/Trillionaire on day: 0 / 2 / 4 / 10 / 23 / 81 / 189
+      rides walk/skate/bike/moped/car/sports/limo/heli/jet/rocket on day: 0 / 1 / 2 / 2 / 4 / 10 / 23 / 28 / 81 / 189
+      rode all 10: true
+    average (median 20% off, daily + 1 practice + 1 High/Low)
+      outfits (wealth 0/750000/50000000/10000000000) on day: 0 / 17 / 51 / 170
+      tiers Broke/Starter/Comfortable/Rich/Elite/Billionaire/Trillionaire on day: 0 / 3 / 7 / 21 / 47 / 168 / 397
+      rides walk/skate/bike/moped/car/sports/limo/heli/jet/rocket on day: 0 / 1 / 3 / 4 / 7 / 21 / 47 / 58 / 168 / 397
+      rode all 10: true
+    casual (median 20% off, daily only, 5 days a week)
+      outfits (wealth 0/750000/50000000/10000000000) on day: 0 / 31 / 100 / 324
+      tiers Broke/Starter/Comfortable/Rich/Elite/Billionaire/Trillionaire on day: 0 / 5 / 14 / 39 / 89 / 319 / 734
+      rides walk/skate/bike/moped/car/sports/limo/heli/jet/rocket on day: 0 / 2 / 5 / 8 / 14 / 39 / 89 / 111 / 319 / 734
+      rode all 10: true
+    grinder (median 6% off, daily + 15 practice + 10 High/Low + 5 HL 1v1)
+      outfits (wealth 0/750000/50000000/10000000000) on day: 0 / 6 / 19 / 60
+      tiers Broke/Starter/Comfortable/Rich/Elite/Billionaire/Trillionaire on day: 0 / 1 / 3 / 8 / 17 / 60 / 138
+      rides walk/skate/bike/moped/car/sports/limo/heli/jet/rocket on day: 0 / 1 / 1 / 2 / 3 / 8 / 17 / 21 / 60 / 138
+      rode all 10: true
+
+
+# ---- PREVIOUS runs, kept for comparison ----
+# Pacing simulation v4 - fortune $/pt cut ~30% so EVERY ride takes longer (David, Nov 20 5:05 PM). Mid-tier dollar
+# raises ($4K / $50K / $130M) reverted; unlocks are again skate $3K, bike $10K, moped $40K, car $100K, sports $1M, limo $10M,
+# heli $100M, jet $1B, rocket $1T (each tier still starts on its milestone ride). Outfit points unchanged (9K / 27K / 82K).
+# New $/pt: Broke $2.70, Starter $11, Comfortable $40, Rich $200, Elite $4.8K, Billionaire/Trillionaire $2.6M
+# (multipliers [0.0027, 0.011, 0.040, 0.20, 4.8, 2600, 2600]; was [0.0035, 0.014, 0.052, 0.26, 6.3, 3465, 3465]).
+# Real game code, 6-choice, median of 9 seeds - 2026-11-20 5:19 PM EST
+#
+# average ride days vs original pre-change (v2 12:35 PM, before the mid-tier $ raises):
+#   walk/skate/bike/moped/car/sports/limo/heli/jet/rocket
+#   original: 0 / 1 / 2 / 3 / 6 / 16 / 36 / 45 / 130 / 307
+#   now:      0 / 1 / 3 / 4 / 8 / 21 / 48 / 59 / 172 / 402
+#   change:   — / 0% / +50% / +33% / +33% / +31% / +33% / +31% / +32% / +31%
+#   Skateboard stays day 1: even at $2.70/pt the first session still clears $3K (median day-1 fortune ~$4.7K).
+#   Bicycle is +50% because 2 days rounded to 3 (2 × 1.30 = 2.6). All later rides, including every milestone, are +31–33%.
+#   Outfit days unchanged.
+
+    strong (median 9% off, daily + 3 practice)
+      outfits (daily pts 0/9000/27000/82000) on day: 0 / 14 / 41 / 123
+      tiers Broke/Starter/Comfortable/Rich/Elite/Billionaire/Trillionaire on day: 0 / 2 / 4 / 11 / 24 / 87 / 202
+      rides walk/skate/bike/moped/car/sports/limo/heli/jet/rocket on day: 0 / 1 / 2 / 3 / 4 / 11 / 24 / 30 / 87 / 202
+      rode all 10: true
+    average (median 20% off, daily + 1 practice)
+      outfits (daily pts 0/9000/27000/82000) on day: 0 / 18 / 52 / 159
+      tiers Broke/Starter/Comfortable/Rich/Elite/Billionaire/Trillionaire on day: 0 / 3 / 8 / 21 / 48 / 172 / 402
+      rides walk/skate/bike/moped/car/sports/limo/heli/jet/rocket on day: 0 / 1 / 3 / 4 / 8 / 21 / 48 / 59 / 172 / 402
+      rode all 10: true
+    casual (median 20% off, daily only, 5 days a week)
+      outfits (daily pts 0/9000/27000/82000) on day: 0 / 23 / 76 / 222
+      tiers Broke/Starter/Comfortable/Rich/Elite/Billionaire/Trillionaire on day: 0 / 5 / 12 / 37 / 86 / 304 / 707
+      rides walk/skate/bike/moped/car/sports/limo/heli/jet/rocket on day: 0 / 2 / 5 / 7 / 12 / 37 / 86 / 107 / 304 / 707
+      rode all 10: true
+    grinder (median 6% off, daily + 15 practice)
+      outfits (daily pts 0/9000/27000/82000) on day: 0 / 12 / 36 / 110
+      tiers Broke/Starter/Comfortable/Rich/Elite/Billionaire/Trillionaire on day: 0 / 1 / 3 / 9 / 20 / 69 / 162
+      rides walk/skate/bike/moped/car/sports/limo/heli/jet/rocket on day: 0 / 1 / 1 / 2 / 3 / 9 / 20 / 24 / 69 / 162
+      rode all 10: true
+
+
+# ---- PREVIOUS runs, kept for comparison ----
+# Pacing simulation v3 - mid-tier rides ~30% longer (David, Nov 20 4:49 PM): skate $3K→$4K, moped $40K→$50K, heli $100M→$130M.
+# Milestone rides unchanged (bike $10K / car $100K / sports $1M / limo $10M / jet $1B / rocket $1T) so each Road to Riches stop still starts on that vehicle.
+# Outfits still 9,000 / 27,000 / 82,000 daily pts; multipliers [0.0035, 0.014, 0.052, 0.26, 6.3, 3465, 3465]. Real game code, 6-choice, median of 9 seeds - 2026-11-20 5:04 PM EST
+#
+# summary (median day)         skate / moped / heli     | before (v2 12:35 PM)
+#   strong                     1 / 2 / 25               | 1 / 2 / 23
+#   average                    1 / 4 / 48               | 1 / 3 / 45
+#   casual                     2 / 7 / 86               | 2 / 6 / 79
+#   grinder                    1 / 2 / 20               | 1 / 2 / 19
+#   bicycle / compact car / sports / limo / jet / rocket days unchanged (locked to milestone stops).
+#   outfits and $1B / $1T days unchanged.
+
+    strong (median 9% off, daily + 3 practice)
+      outfits (daily pts 0/9000/27000/82000) on day: 0 / 14 / 41 / 123
+      tiers Broke/Starter/Comfortable/Rich/Elite/Billionaire/Trillionaire on day: 0 / 1 / 3 / 9 / 19 / 66 / 153
+      rides walk/skate/bike/moped/car/sports/limo/heli/jet/rocket on day: 0 / 1 / 1 / 2 / 3 / 9 / 19 / 25 / 66 / 153
+      rode all 10: true
+    average (median 20% off, daily + 1 practice)
+      outfits (daily pts 0/9000/27000/82000) on day: 0 / 18 / 52 / 159
+      tiers Broke/Starter/Comfortable/Rich/Elite/Billionaire/Trillionaire on day: 0 / 2 / 6 / 16 / 36 / 130 / 307
+      rides walk/skate/bike/moped/car/sports/limo/heli/jet/rocket on day: 0 / 1 / 2 / 4 / 6 / 16 / 36 / 48 / 130 / 307
+      rode all 10: true
+    casual (median 20% off, daily only, 5 days a week)
+      outfits (daily pts 0/9000/27000/82000) on day: 0 / 23 / 76 / 222
+      tiers Broke/Starter/Comfortable/Rich/Elite/Billionaire/Trillionaire on day: 0 / 5 / 10 / 27 / 66 / 230 / 532
+      rides walk/skate/bike/moped/car/sports/limo/heli/jet/rocket on day: 0 / 2 / 5 / 7 / 10 / 27 / 66 / 86 / 230 / 532
+      rode all 10: true
+    grinder (median 6% off, daily + 15 practice)
+      outfits (daily pts 0/9000/27000/82000) on day: 0 / 12 / 36 / 110
+      tiers Broke/Starter/Comfortable/Rich/Elite/Billionaire/Trillionaire on day: 0 / 1 / 3 / 7 / 15 / 52 / 122
+      rides walk/skate/bike/moped/car/sports/limo/heli/jet/rocket on day: 0 / 1 / 1 / 2 / 3 / 7 / 15 / 20 / 52 / 122
+      rode all 10: true
+
+
+# ---- PREVIOUS runs, kept for comparison ----
+# Pacing simulation v2 - 6 multiple-choice prices, anti-tell option layout, outfit thresholds 9,000 / 27,000 / 82,000 daily pts (was 7K / 21K / 63K),
+# money multipliers [0.0035, 0.014, 0.052, 0.26, 6.3, 3465, 3465] (Comfortable+ cut 25%; was 0.07 / 0.35 / 8.4 / 4620). Real game code, the player picks the
+# option nearest (log ratio) their own estimate; bands 100/80/60/40/20/0, >50% off or timeout = -25, 20 s clock; median of 9 seeds - 2026-11-20 12:35 PM EST
+#
+# summary (median day)   Collared / Suit / King   $1B   $1T   | 6-choice @ f968f0e      | typed (design targets)
+#   strong               14 / 41 / 123            66    153   | 11/33/97; 52 / 121      | 14/40/119; 70 / 161   (targets: Suit 36-48, King 105-135)
+#   average              18 / 52 / 159            130   307   | 16/46/136; 114 / 266    | 24/70/210; 178 / 412
+#   casual               23 / 76 / 222            230   532   | 21/67/194; 206 / 467    | 34/99/295; 315 / 725
+#   grinder              12 / 36 / 110            52    122   | 10/28/84; 40 / 94       | 11/33/97; 50 / 115
+#   every profile rides all 10 vehicles.
+# note: 6 choices narrows the average-vs-strong gap (avg/strong outfit days ~1.3x vs ~1.6x typed): near-misses are easier to pick than to type.
+
+    strong (median 9% off, daily + 3 practice)
+      outfits (daily pts 0/9000/27000/82000) on day: 0 / 14 / 41 / 123
+      tiers Broke/Starter/Comfortable/Rich/Elite/Billionaire/Trillionaire on day: 0 / 1 / 3 / 9 / 19 / 66 / 153
+      rides walk/skate/bike/moped/car/sports/limo/heli/jet/rocket on day: 0 / 1 / 1 / 2 / 3 / 9 / 19 / 23 / 66 / 153
+      rode all 10: true
+    average (median 20% off, daily + 1 practice)
+      outfits (daily pts 0/9000/27000/82000) on day: 0 / 18 / 52 / 159
+      tiers Broke/Starter/Comfortable/Rich/Elite/Billionaire/Trillionaire on day: 0 / 2 / 6 / 16 / 36 / 130 / 307
+      rides walk/skate/bike/moped/car/sports/limo/heli/jet/rocket on day: 0 / 1 / 2 / 3 / 6 / 16 / 36 / 45 / 130 / 307
+      rode all 10: true
+    casual (median 20% off, daily only, 5 days a week)
+      outfits (daily pts 0/9000/27000/82000) on day: 0 / 23 / 76 / 222
+      tiers Broke/Starter/Comfortable/Rich/Elite/Billionaire/Trillionaire on day: 0 / 5 / 10 / 27 / 66 / 230 / 532
+      rides walk/skate/bike/moped/car/sports/limo/heli/jet/rocket on day: 0 / 2 / 5 / 6 / 10 / 27 / 66 / 79 / 230 / 532
+      rode all 10: true
+    grinder (median 6% off, daily + 15 practice)
+      outfits (daily pts 0/9000/27000/82000) on day: 0 / 12 / 36 / 110
+      tiers Broke/Starter/Comfortable/Rich/Elite/Billionaire/Trillionaire on day: 0 / 1 / 3 / 7 / 15 / 52 / 122
+      rides walk/skate/bike/moped/car/sports/limo/heli/jet/rocket on day: 0 / 1 / 1 / 2 / 3 / 7 / 15 / 19 / 52 / 122
+      rode all 10: true
+
+
+# ---- PREVIOUS runs, kept for comparison ----
+# Pacing simulation - 6 MULTIPLE-CHOICE prices (tests/sim/pacing.ts drives the real game code; the player picks the option closest (log ratio) to their own estimate; bands 100/80/60/40/20/0, >50% off or timeout = -25, 20 s clock; $1,000/pt x tier multipliers [0.0035,0.014,0.07,0.35,8.4,4620,4620]; outfits at 7,000 / 21,000 / 63,000 daily pts (UNCHANGED); new players start broke at 0; median of 9 seeds) - 2026-11-20 11:25 AM EST
+# estimate error model as before: |% off| log-normal (strong median 9%, average/casual 20%, grinder 6%)
+#
+# PACING FLAG: 6 choices is ~20-35% faster than typed. Strong player: outfit 3 on day 33 (target 36-48), crown on day 97 (target 105-135).
+#              Thresholds NOT changed - David's call.
+#
+# summary (median day)         Collared / Suit / King   $1B   $1T   | typed before: outfits; $1B / $1T
+#   strong                     11 / 33 / 97             52    121   | 14/40/119; 70 / 161
+#   average                    16 / 46 / 136            114   266   | 24/70/210; 178 / 412
+#   casual                     21 / 67 / 194            206   467   | 34/99/295; 315 / 725
+#   grinder                    10 / 28 / 84             40    94    | 11/33/97; 50 / 115
+#   every profile rides all 10 vehicles.
+
+    strong (median 9% off, daily + 3 practice)
+      outfits (daily pts 0/7000/21000/63000) on day: 0 / 11 / 33 / 97
+      tiers Broke/Starter/Comfortable/Rich/Elite/Billionaire/Trillionaire on day: 0 / 1 / 3 / 7 / 15 / 52 / 121
+      rides walk/skate/bike/moped/car/sports/limo/heli/jet/rocket on day: 0 / 1 / 1 / 2 / 3 / 7 / 15 / 19 / 52 / 121
+      rode all 10: true
+    average (median 20% off, daily + 1 practice)
+      outfits (daily pts 0/7000/21000/63000) on day: 0 / 16 / 46 / 136
+      tiers Broke/Starter/Comfortable/Rich/Elite/Billionaire/Trillionaire on day: 0 / 3 / 7 / 16 / 34 / 114 / 266
+      rides walk/skate/bike/moped/car/sports/limo/heli/jet/rocket on day: 0 / 1 / 3 / 4 / 7 / 16 / 34 / 41 / 114 / 266
+      rode all 10: true
+    casual (median 20% off, daily only, 5 days a week)
+      outfits (daily pts 0/7000/21000/63000) on day: 0 / 21 / 67 / 194
+      tiers Broke/Starter/Comfortable/Rich/Elite/Billionaire/Trillionaire on day: 0 / 4 / 11 / 27 / 62 / 206 / 467
+      rides walk/skate/bike/moped/car/sports/limo/heli/jet/rocket on day: 0 / 1 / 4 / 6 / 11 / 27 / 62 / 76 / 206 / 467
+      rode all 10: true
+    grinder (median 6% off, daily + 15 practice)
+      outfits (daily pts 0/7000/21000/63000) on day: 0 / 10 / 28 / 84
+      tiers Broke/Starter/Comfortable/Rich/Elite/Billionaire/Trillionaire on day: 0 / 1 / 3 / 6 / 12 / 40 / 94
+      rides walk/skate/bike/moped/car/sports/limo/heli/jet/rocket on day: 0 / 1 / 1 / 2 / 3 / 6 / 12 / 15 / 40 / 94
+      rode all 10: true
+
+
+# ---- PREVIOUS (typed prices), kept for comparison ----
+# Pacing simulation (tests/sim/pacing.ts drives the real game code; TYPED guesses, bands 100/80/60/40/20/0, >50% off or empty = -25, 20 s clock; $1,000/pt x tier multipliers [0.0035,0.014,0.07,0.35,8.4,4620,4620]; outfits at 7,000 / 21,000 / 63,000 daily pts; median of 9 seeds) - 2026-11-19 23:27 EST
+# error model: |% off| log-normal (strong median 9%, average/casual 20%, grinder 6%; sigma 0.8-0.9), typed values rounded to 2 significant figures
+# per question: strong 52.5 pts (56% within 10%, 1.6% >50% off); average 30.6 (24%, 9.9%); grinder 62.8 (75%, 0.2%)
+    strong (median 9% off, daily + 3 practice)
+      outfits (daily pts 0/7000/21000/63000) on day: 0 / 14 / 40 / 119
+      tiers Broke/Starter/Comfortable/Rich/Elite/Billionaire/Trillionaire on day: 0 / 2 / 4 / 10 / 21 / 70 / 161
+      rides walk/skate/bike/moped/car/sports/limo/heli/jet/rocket on day: 0 / 1 / 2 / 3 / 4 / 10 / 21 / 25 / 70 / 161
+      rode all 10: true
+    average (median 20% off, daily + 1 practice)
+      outfits (daily pts 0/7000/21000/63000) on day: 0 / 24 / 70 / 210
+      tiers Broke/Starter/Comfortable/Rich/Elite/Billionaire/Trillionaire on day: 0 / 4 / 10 / 24 / 52 / 178 / 412
+      rides walk/skate/bike/moped/car/sports/limo/heli/jet/rocket on day: 0 / 1 / 4 / 6 / 10 / 24 / 52 / 63 / 178 / 412
+      rode all 10: true
+    casual (median 20% off, daily only, 5 days a week)
+      outfits (daily pts 0/7000/21000/63000) on day: 0 / 34 / 99 / 295
+      tiers Broke/Starter/Comfortable/Rich/Elite/Billionaire/Trillionaire on day: 0 / 6 / 17 / 44 / 93 / 315 / 725
+      rides walk/skate/bike/moped/car/sports/limo/heli/jet/rocket on day: 0 / 3 / 6 / 11 / 17 / 44 / 93 / 111 / 315 / 725
+      rode all 10: true
+    grinder (median 6% off, daily + 15 practice)
+      outfits (daily pts 0/7000/21000/63000) on day: 0 / 11 / 33 / 97
+      tiers Broke/Starter/Comfortable/Rich/Elite/Billionaire/Trillionaire on day: 0 / 1 / 3 / 7 / 15 / 50 / 115
+      rides walk/skate/bike/moped/car/sports/limo/heli/jet/rocket on day: 0 / 1 / 1 / 2 / 3 / 7 / 15 / 18 / 50 / 115
+      rode all 10: true

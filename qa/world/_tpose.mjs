@@ -1,0 +1,13 @@
+import { chromium } from 'playwright';
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block' });
+await ctx.route('**/*', (r) => (/^http:\/\/(127\.0\.0\.1|localhost)/.test(r.request().url()) ? r.continue() : r.abort()));
+await ctx.addInitScript(() => { window.__worldQA = true; window.__worldNetWorth = 50000; localStorage.setItem('pricelife.world.v1', JSON.stringify({ unlocked: [], quality: 'low' })); });
+const p = await ctx.newPage(); p.on('console', (m) => { if (/runner|anim|warn/i.test(m.text())) console.log('console', m.text().slice(0, 200)); });
+await p.goto('http://127.0.0.1:8191/'); await p.waitForFunction(() => typeof window.__openWorld === 'function', null, { timeout: 120000 }); await sleep(1000);
+await p.evaluate(() => window.__openWorld()); await p.waitForFunction(() => window.__worldLoaded === true, null, { timeout: 280000 }); await sleep(2000);
+const r = await p.evaluate(() => { const s = window.__worldScene; s.exitVehicle(); const q = s.pose(); return q; });
+await sleep(1500);
+await p.evaluate(([x, z]) => window.__worldScene.freeCam([x + 3, 1.8 + 1.5, z + 3], [x, 1.5, z]), [r.x, r.z]);
+await sleep(2500); await p.screenshot({ path: '/tmp/tpose.png', timeout: 150000 }); console.log(JSON.stringify(r)); await b.close();

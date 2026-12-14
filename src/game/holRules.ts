@@ -117,6 +117,52 @@ export function holNextRng(run: HolRun, rand: () => number = Math.random): () =>
   return run.seed != null ? holStepRng(run.seed, run.ids.length) : rand;
 }
 
+/** Remember about this many recently seen item ids (several back-to-back games) so a new solo run can avoid them. */
+export const HOL_RECENT_MAX = 64;
+/** How far along a seeded chain we inspect when picking a fresh solo seed. */
+export const HOL_AVOID_LOOKAHEAD = 24;
+/** Tries when searching for a seed whose opening chain misses recently seen items. */
+export const HOL_SEED_TRIES = 40;
+
+/** The item ids a seed would deal, in order (independent of answers). Friend-challenge links stay a pure function of seed. */
+export function holChainIds(pool: readonly Item[], seed: number, limit = HOL_AVOID_LOOKAHEAD): string[] {
+  const s = seed >>> 0;
+  const ids: string[] = [];
+  let prev: Item | null = null;
+  for (let k = 0; k < limit; k++) {
+    const it = pickNext(pool, new Set(ids), prev, holStepRng(s, k), Math.max(0, ids.length - 1));
+    if (!it) break;
+    ids.push(it.id);
+    prev = it;
+  }
+  return ids;
+}
+
+/**
+ * A fresh solo seed whose opening chain avoids `avoid` when the pool allows.
+ * Existing friend-challenge seeds are unchanged: this only picks a new seed, then newHolRunSeeded stays deterministic.
+ */
+export function pickHolSeed(pool: readonly Item[], avoid: ReadonlySet<string>, rand: () => number = Math.random, tries = HOL_SEED_TRIES): number {
+  let best = newHolSeed(rand);
+  if (avoid.size === 0) return best;
+  let bestHits = Infinity;
+  for (let i = 0; i < Math.max(1, tries); i++) {
+    const seed = i === 0 ? best : newHolSeed(rand);
+    const hits = holChainIds(pool, seed).reduce((n, id) => n + (avoid.has(id) ? 1 : 0), 0);
+    if (hits < bestHits) { bestHits = hits; best = seed; if (hits === 0) break; }
+  }
+  return best;
+}
+
+/** Newest-first recent list, unique, capped. Used by recordHol so Play again / the next game skip just-seen items. */
+export function rememberHolRecent(prev: readonly string[] | undefined, seen: readonly string[] | undefined, max = HOL_RECENT_MAX): string[] {
+  const out: string[] = [];
+  const add = (id: string) => { if (id && !out.includes(id)) out.push(id); };
+  for (const id of seen ?? []) add(id);
+  for (const id of prev ?? []) add(id);
+  return out.slice(0, Math.max(0, max));
+}
+
 export interface HolStep { run: HolRun; right: boolean; prev: number; next: number }
 /** Answer the current pair (`dir` null = the 10 s ran out: never right, costs a life). Draws the next mystery item (no repeats in a run); ends the run when the lives are gone. */
 export function holAnswer(run: HolRun, dir: HolDir | null, byId: (id: string) => Item | undefined, pool: readonly Item[], rng: () => number): HolStep {

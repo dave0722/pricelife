@@ -1,0 +1,12 @@
+import { chromium } from 'playwright';
+const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block' });
+await ctx.route('**/*', (r) => (/^http:\/\/127\.0\.0\.1/.test(r.request().url()) ? r.continue() : r.abort()));
+const p = await ctx.newPage(); const ev = (f, a) => p.evaluate(f, a); const has = async (s) => { try { return !!(await p.$(s)); } catch { return false; } };
+p.on('console', (m) => { if (m.type() === 'warning' || m.type() === 'error') console.log('console', m.text().slice(0, 160)); });
+await p.goto('http://127.0.0.1:8178/play.html?runner=1&roadtier=low', { waitUntil: 'commit', timeout: 120000 });
+for (let i = 0; i < 180 && !(await has('[data-testid="rr-runner"]')); i++) await p.waitForTimeout(1000);
+await p.waitForTimeout(2500); await ev(() => { const S = window.__rrRunner(); S.invuln = 1e9; });
+await ev(() => window.__rrRunner().qa.setRide('sports')); await p.waitForTimeout(6000); console.log('car', JSON.stringify(await ev(() => window.__roadStats().dim)));
+await ev(() => window.__rrRunner().qa.setRide('walk')); await p.waitForTimeout(6000); console.log('walk', JSON.stringify(await ev(() => window.__roadStats().dim)));
+await p.screenshot({ path: '/tmp/walkback.png' }); await b.close();

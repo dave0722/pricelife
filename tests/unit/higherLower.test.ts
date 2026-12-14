@@ -1,6 +1,6 @@
 import * as fs from 'fs';
 import * as path from 'path';
-import { HOL_GUESS_MS, HOL_LIVES, HOL_MIN_RATIO, HOL_MAX_RATIO_START, HOL_MAX_RATIO_END, HOL_RAMP_STEPS, maxRatioAt, holOk, isRight, livesLeft, isOut, newHolRun, holAnswer, pickNext, holWeight, isMilestone, holShareText } from '../../src/game/holRules';
+import { HOL_GUESS_MS, HOL_LIVES, HOL_MIN_RATIO, HOL_MAX_RATIO_START, HOL_MAX_RATIO_END, HOL_RAMP_STEPS, maxRatioAt, holOk, isRight, livesLeft, isOut, newHolRun, newHolRunSeeded, holAnswer, pickNext, holWeight, isMilestone, holShareText, pickHolSeed, holChainIds, rememberHolRecent, HOL_RECENT_MAX } from '../../src/game/holRules';
 import { HOL_POOL, EXOTIC_ITEMS, HOL_REPLACED, holItem } from '../../src/game/holPool';
 import { ITEM_IMG } from '../../src/ui/itemImages';
 import { newSave, recordHol, hydrate } from '../../src/game/state';
@@ -110,5 +110,29 @@ describe('Higher or Lower save', () => {
     expect(s.hol).toEqual({ best: 7, bestStreak: 6, plays: 2 });
     const back = hydrate(JSON.parse(JSON.stringify(s)), 0); expect(back.hol).toEqual({ best: 7, bestStreak: 6, plays: 2 });
     expect(hydrate(JSON.parse(JSON.stringify(newSave(0))), 0).hol).toBeUndefined();
+  });
+  test('finished runs remember recent item ids (newest first, capped); old saves without recent still load', () => {
+    let s = newSave(0);
+    s = recordHol(s, 2, 2, ['a', 'b', 'c']).state;
+    expect(s.hol?.recent).toEqual(['a', 'b', 'c']);
+    s = recordHol(s, 1, 1, ['c', 'd']).state;
+    expect(s.hol?.recent?.slice(0, 4)).toEqual(['c', 'd', 'a', 'b']);
+    expect(rememberHolRecent(['z'], Array.from({ length: HOL_RECENT_MAX + 5 }, (_, i) => 'n' + i))).toHaveLength(HOL_RECENT_MAX);
+    const back = hydrate(JSON.parse(JSON.stringify(s)), 0);
+    expect(back.hol?.recent?.slice(0, 2)).toEqual(['c', 'd']);
+    expect(back.hol?.best).toBe(2);
+  });
+});
+
+describe('Higher or Lower: no repeats across back-to-back games', () => {
+  test('pickHolSeed prefers a chain that misses recently seen items; a challenge seed is unchanged', () => {
+    const first = newHolRunSeeded(HOL_POOL, 1);
+    const avoid = new Set(holChainIds(HOL_POOL, 1));
+    expect(avoid.size).toBeGreaterThan(2);
+    const nextSeed = pickHolSeed(HOL_POOL, avoid, rng(99));
+    const overlap = holChainIds(HOL_POOL, nextSeed).filter((id) => avoid.has(id));
+    expect(overlap).toEqual([]);
+    // friend challenges stay a pure function of the shared seed
+    expect(newHolRunSeeded(HOL_POOL, 1).ids).toEqual(first.ids);
   });
 });

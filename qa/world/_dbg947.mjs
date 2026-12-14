@@ -1,0 +1,11 @@
+import { chromium } from 'playwright';
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, serviceWorkers: 'block' });
+const p = await ctx.newPage(); p.on('pageerror', (e) => console.log('PAGEERR', e.message));
+await p.goto('http://127.0.0.1:8193/'); await p.waitForFunction(() => typeof window.__goQA === 'function', null, { timeout: 180000 }); await sleep(1000);
+await p.evaluate(() => window.__goQA('world')); await p.waitForFunction(() => window.__worldScene && window.__worldLoaded, null, { timeout: 700000 }); await sleep(2000);
+await p.evaluate(() => { localStorage.removeItem('pricelife.world.damage.v2'); }); await p.evaluate(() => window.__worldScene.setVehicle('kei-van')); await sleep(4000);
+await p.evaluate(() => window.__worldScene.qaImpact(1, -0.05, 15));
+console.log(JSON.stringify((await p.evaluate(() => JSON.parse(JSON.stringify(window.__worldScene.qaDamage())))).dbg, null, 0));
+await b.close();

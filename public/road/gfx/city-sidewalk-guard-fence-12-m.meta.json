@@ -1,0 +1,18 @@
+{
+ "slug": "city-sidewalk-guard-fence-12-m",
+ "name": "City Sidewalk With Guard Fence",
+ "category": "road",
+ "license": "CC0-1.0",
+ "version": 1,
+ "dimensions": {
+  "x": 6,
+  "y": 0.98,
+  "z": 12
+ },
+ "source": "https://tevy.dev/models/city-sidewalk-guard-fence-12-m",
+ "file": "/models/city-sidewalk-guard-fence-12-m/v1/lod1.glb",
+ "lod": 1,
+ "sha256": "d791044ba3e99ffdc19c45041def51530fdc2de4362d4ee07dec8a306e7ed3f2",
+ "triangles": 160,
+ "bytes": 44712
+}

@@ -1,0 +1,18 @@
+{
+ "slug": "glass-tower-lobby-floor",
+ "name": "Glass Tower Lobby Floor",
+ "category": "buildings",
+ "license": "CC0-1.0",
+ "version": 1,
+ "dimensions": {
+  "x": 25.2,
+  "y": 7.2,
+  "z": 29.1
+ },
+ "source": "https://tevy.dev/models/glass-tower-lobby-floor",
+ "file": "/models/glass-tower-lobby-floor/v1/lod1.glb",
+ "lod": 1,
+ "sha256": "81753cecac68d7d9e0b85daef5c61444c4f41780e59b4a21f2fdb893ae79d42d",
+ "triangles": 3276,
+ "bytes": 112168
+}

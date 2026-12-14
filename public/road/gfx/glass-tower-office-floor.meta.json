@@ -1,0 +1,18 @@
+{
+ "slug": "glass-tower-office-floor",
+ "name": "Glass Tower Office Floor",
+ "category": "buildings",
+ "license": "CC0-1.0",
+ "version": 1,
+ "dimensions": {
+  "x": 24.84,
+  "y": 3.6,
+  "z": 24.84
+ },
+ "source": "https://tevy.dev/models/glass-tower-office-floor",
+ "file": "/models/glass-tower-office-floor/v1/lod1.glb",
+ "lod": 1,
+ "sha256": "f0dcdb6eee19e123dc89d6c190bd276b38591ad5b027882a33ea5385519c5b86",
+ "triangles": 704,
+ "bytes": 65520
+}

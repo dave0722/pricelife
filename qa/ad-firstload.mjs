@@ -1,0 +1,34 @@
+// Read-only first-load measurement of a URL as a mid-range Android phone in the Facebook in-app browser.
+// Every *.supabase.co request is aborted (no live writes). Usage: URL=... SW=1 node qa/ad-firstload.mjs
+import { chromium } from 'playwright';
+const URL = process.env.URL || 'https://pricelife.app/?fbclid=TEST_measure';
+const UA = 'Mozilla/5.0 (Linux; Android 13; SM-A536U Build/TP1A.220624.014; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/129.0.6668.100 Mobile Safari/537.36 [FB_IAB/FB4A;FBAV/485.0.0.43.70;]';
+const b = await chromium.launch();
+const ctx = await b.newContext({ viewport: { width: 393, height: 780 }, deviceScaleFactor: 2.75, isMobile: true, hasTouch: true, userAgent: UA, serviceWorkers: process.env.SW === '0' ? 'block' : 'allow' });
+let bytes = 0, reqs = 0; const t0 = Date.now(); const big = [];
+await ctx.route(/supabase\.co/, (r) => r.abort());
+const p = await ctx.newPage();
+const cdp = await ctx.newCDPSession(p);
+await cdp.send('Network.enable');
+await cdp.send('Network.emulateNetworkConditions', { offline: false, latency: 150, downloadThroughput: (Number(process.env.MBPS || 4) * 1e6) / 8, uploadThroughput: 1e6 / 8 });
+await cdp.send('Emulation.setCPUThrottlingRate', { rate: Number(process.env.CPU || 4) });
+cdp.on('Network.loadingFinished', (e) => { bytes += e.encodedDataLength; reqs++; });
+const mark = (s) => console.log(`${((Date.now() - t0) / 1000).toFixed(1)}s ${s} | ${(bytes / 1e6).toFixed(2)} MB in ${reqs} reqs`);
+p.goto(URL).catch(() => {});
+await p.waitForFunction(() => document.body && document.body.innerText.trim().length > 0, null, { timeout: 120000 }); mark('first text');
+await p.waitForSelector('[data-testid="btn-play"]', { timeout: 120000 }); mark('Play Now visible');
+await p.screenshot({ path: '/workspace/rr-work/ad-landing/live-01-title.png' });
+await p.waitForTimeout(3000); mark('+3s idle on title (SW precache running?)');
+await p.click('[data-testid="btn-play"]'); await p.waitForSelector('[data-testid="screen-map"]', { timeout: 60000 }); mark('tap 1 Play Now -> Home');
+await p.screenshot({ path: '/workspace/rr-work/ad-landing/live-02-home.png' });
+await p.click('[data-testid="btn-road"]'); mark('tap 2 Price Ride tile');
+const sel = '[data-testid="road-play"], [data-testid="road-btn-garage"]';
+await p.waitForSelector(sel, { timeout: 120000 }).catch(() => {}); mark('road menu ready');
+await p.screenshot({ path: '/workspace/rr-work/ad-landing/live-03-road.png' });
+await p.waitForFunction(() => globalThis.__roadStats && globalThis.__roadStats().frames > 2, null, { timeout: 120000 }).catch(() => {}); mark('3D road scene drawing');
+await p.click('[data-testid="road-play"]'); mark('tap 3 PLAY');
+await p.waitForSelector('[data-testid="road-item-name"], [data-testid="road-q"]', { timeout: 120000 }).catch(() => {}); mark('first question on screen');
+await p.waitForTimeout(1500); await p.screenshot({ path: '/workspace/rr-work/ad-landing/live-04-question.png' });
+const ids = await p.evaluate(() => [...document.querySelectorAll('[data-testid]')].map((e) => e.getAttribute('data-testid')).filter((x) => /road|play|start|btn/.test(x)).slice(0, 40));
+console.log('testids:', ids.join(','));
+await b.close();

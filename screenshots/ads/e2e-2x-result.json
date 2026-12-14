@@ -1,0 +1,18 @@
+{
+  "beforePts": 1000,
+  "afterPts": 2000,
+  "beforeSave": {
+    "fortune": 9450,
+    "points": 1000,
+    "dailyPoints": 1000,
+    "history": 1000
+  },
+  "afterSave": {
+    "fortune": 18900,
+    "base": 1000,
+    "score": 2000,
+    "claimed": true,
+    "dailyPoints": 2000,
+    "history": 2000
+  }
+}

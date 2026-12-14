@@ -1,0 +1,251 @@
+{
+ "version": 2,
+ "contracts": {
+  "job-starter-0": {
+   "pickup": "starter:72:0:l",
+   "stops": [
+    "starter:111:0:l"
+   ],
+   "distance": 1767,
+   "points": 114,
+   "stopPoints": [
+    114
+   ],
+   "timeLimit": null,
+   "minSeconds": 24
+  },
+  "job-starter-1": {
+   "pickup": "starter:84:0:l",
+   "stops": [
+    "starter:56:0:r"
+   ],
+   "distance": 1302,
+   "points": 124,
+   "stopPoints": [
+    124
+   ],
+   "timeLimit": null,
+   "minSeconds": 16
+  },
+  "job-starter-2": {
+   "pickup": "starter:1:4:l",
+   "stops": [
+    "starter:114:0:l"
+   ],
+   "distance": 659,
+   "points": 99,
+   "stopPoints": [
+    99
+   ],
+   "timeLimit": 85,
+   "minSeconds": 9
+  },
+  "job-suburban-0": {
+   "pickup": "suburban:150:0:r",
+   "stops": [
+    "suburban:152:0:r"
+   ],
+   "distance": 931,
+   "points": 104,
+   "stopPoints": [
+    104
+   ],
+   "timeLimit": null,
+   "minSeconds": 12
+  },
+  "job-suburban-1": {
+   "pickup": "suburban:151:1:r",
+   "stops": [
+    "suburban:2:3:r",
+    "suburban:149:3:r",
+    "suburban:180:2:l"
+   ],
+   "distance": 2214,
+   "points": 285,
+   "stopPoints": [
+    70,
+    95,
+    120
+   ],
+   "timeLimit": null,
+   "minSeconds": 29
+  },
+  "job-suburban-2": {
+   "pickup": "suburban:190:1:r",
+   "stops": [
+    "suburban:234:1:r"
+   ],
+   "distance": 777,
+   "points": 115,
+   "stopPoints": [
+    115
+   ],
+   "timeLimit": null,
+   "minSeconds": 10
+  },
+  "job-downtown-0": {
+   "pickup": "downtown:2:5:r",
+   "stops": [
+    "downtown:34:0:l"
+   ],
+   "distance": 1842,
+   "points": 259,
+   "stopPoints": [
+    259
+   ],
+   "timeLimit": null,
+   "minSeconds": 25
+  },
+  "job-downtown-1": {
+   "pickup": "downtown:17:2:l",
+   "stops": [
+    "downtown:40:1:l"
+   ],
+   "distance": 1550,
+   "points": 219,
+   "stopPoints": [
+    219
+   ],
+   "timeLimit": 166,
+   "minSeconds": 18
+  },
+  "job-downtown-2": {
+   "pickup": "downtown:27:0:l",
+   "stops": [
+    "downtown:11:0:r",
+    "downtown:15:0:l",
+    "downtown:39:3:l"
+   ],
+   "distance": 2065,
+   "points": 333,
+   "stopPoints": [
+    83,
+    110,
+    140
+   ],
+   "timeLimit": null,
+   "minSeconds": 27
+  },
+  "job-hills-0": {
+   "pickup": "hills:250:2:l",
+   "stops": [
+    "hills:264:0:r"
+   ],
+   "distance": 1698,
+   "points": 369,
+   "stopPoints": [
+    369
+   ],
+   "timeLimit": null,
+   "minSeconds": 22
+  },
+  "job-hills-1": {
+   "pickup": "hills:266:0:l",
+   "stops": [
+    "hills:265:4:l"
+   ],
+   "distance": 1348,
+   "points": 233,
+   "stopPoints": [
+    233
+   ],
+   "timeLimit": null,
+   "minSeconds": 17
+  },
+  "job-hills-2": {
+   "pickup": "hills:261:3:l",
+   "stops": [
+    "hills:268:1:l"
+   ],
+   "distance": 1326,
+   "points": 271,
+   "stopPoints": [
+    271
+   ],
+   "timeLimit": null,
+   "minSeconds": 17
+  },
+  "job-island-0": {
+   "pickup": "island:164:11:l",
+   "stops": [
+    "island:164:8:l"
+   ],
+   "distance": 978,
+   "points": 399,
+   "stopPoints": [
+    399
+   ],
+   "timeLimit": null,
+   "minSeconds": 13
+  },
+  "job-island-1": {
+   "pickup": "island:168:1:r",
+   "stops": [
+    "island:290:0:l"
+   ],
+   "distance": 683,
+   "points": 351,
+   "stopPoints": [
+    351
+   ],
+   "timeLimit": null,
+   "minSeconds": 8
+  },
+  "job-island-2": {
+   "pickup": "island:168:0:r",
+   "stops": [
+    "island:164:12:l"
+   ],
+   "distance": 862,
+   "points": 399,
+   "stopPoints": [
+    399
+   ],
+   "timeLimit": 103,
+   "minSeconds": 8
+  },
+  "job-elite-0": {
+   "pickup": "elite:163:0:l",
+   "stops": [
+    "elite:155:6:l"
+   ],
+   "distance": 654,
+   "points": 272,
+   "stopPoints": [
+    272
+   ],
+   "timeLimit": null,
+   "minSeconds": 8
+  },
+  "job-elite-1": {
+   "pickup": "elite:155:1:r",
+   "stops": [
+    "elite:154:1:r",
+    "elite:155:8:l",
+    "elite:155:4:r"
+   ],
+   "distance": 2034,
+   "points": 399,
+   "stopPoints": [
+    98,
+    133,
+    168
+   ],
+   "timeLimit": null,
+   "minSeconds": 27
+  },
+  "job-elite-2": {
+   "pickup": "elite:157:0:r",
+   "stops": [
+    "elite:159:2:r"
+   ],
+   "distance": 916,
+   "points": 252,
+   "stopPoints": [
+    252
+   ],
+   "timeLimit": null,
+   "minSeconds": 12
+  }
+ }
+}

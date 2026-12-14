@@ -1,0 +1,18 @@
+{
+ "slug": "corner-shop-block",
+ "name": "Corner Shop Block",
+ "category": "buildings",
+ "license": "CC0-1.0",
+ "version": 2,
+ "dimensions": {
+  "x": 20.02,
+  "y": 14.75,
+  "z": 20.4
+ },
+ "source": "https://tevy.dev/models/corner-shop-block",
+ "file": "/models/corner-shop-block/v2/lod2.glb",
+ "lod": 2,
+ "sha256": "a4b6c307446cdf6006555e3f49dba9e9b4d8be1bfc7b97b88ad2092cef57498d",
+ "triangles": 438,
+ "bytes": 593692
+}

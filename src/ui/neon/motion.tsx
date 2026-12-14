@@ -3,6 +3,7 @@
  * keyframes (no per-frame JS), spring curves via CSS linear() easing, one rAF-driven canvas only for short particle
  * bursts (sized to devicePixelRatio so it stays sharp), and everything collapses to static when reduced motion is on.
  */
+import { canvasDpr } from '../iosWeb';
 import React, { useEffect, useMemo, useRef } from 'react';
 import { View, Image, StyleSheet, Platform, StyleProp, ViewStyle } from 'react-native';
 import { Asset } from 'expo-asset';
@@ -191,7 +192,7 @@ export function CoinBurst({ count: count0 = 26, originY = 0.5, testID = 'fx-coin
   useEffect(() => {
     if (!web || reduced) return;
     const el = host.current as HTMLElement; if (!el) return;
-    const dpr = Math.min(3, window.devicePixelRatio || 1);
+    const dpr = canvasDpr(2);
     const W = el.clientWidth, H = el.clientHeight; if (!W || !H) return;
     const cv = document.createElement('canvas'); cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
     Object.assign(cv.style, { position: 'absolute', inset: '0', width: `${W}px`, height: `${H}px`, pointerEvents: 'none' });
@@ -228,7 +229,8 @@ export function CoinBurst({ count: count0 = 26, originY = 0.5, testID = 'fx-coin
 /** Soft glow trail behind a moving vehicle. */
 export function GlowTrail({ width, color, style }: { width: number; color: string; style?: StyleProp<ViewStyle> }) {
   const reduced = useReduced();
-  return <View pointerEvents="none" style={[{ position: 'absolute', width, height: Math.max(6, width * 0.12), borderRadius: 999, backgroundImage: `linear-gradient(to left, ${hexA(color, 0.0)}, ${hexA(color, 0.75)} 60%, ${hexA(color, 0)})` } as any, web ? { filter: 'blur(4px)' } as any : { backgroundColor: hexA(color, 0.3) }, reduced ? null : loopSine({ '0%': { opacity: 0.55 }, '100%': { opacity: 1 } }, 900), style]} />;
+  // iOS: no filter:blur (offscreen pass every frame on the Home vehicle). The gradient already feathers the trail.
+  return <View pointerEvents="none" style={[{ position: 'absolute', width, height: Math.max(6, width * 0.12), borderRadius: 999, backgroundImage: `linear-gradient(to left, ${hexA(color, 0.0)}, ${hexA(color, 0.75)} 60%, ${hexA(color, 0)})` } as any, web ? { boxShadow: `0 0 8px ${hexA(color, 0.35)}` } as any : { backgroundColor: hexA(color, 0.3) }, reduced ? null : loopSine({ '0%': { opacity: 0.55 }, '100%': { opacity: 1 } }, 900), style]} />;
 }
 
 export function PreloadImages({ sources }: { sources: any[] }) {

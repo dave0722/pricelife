@@ -1,0 +1,22 @@
+{
+ "slug": "water-tower",
+ "name": "Railway Water Tower",
+ "category": "buildings",
+ "description": "A 7.5 m railway water tower: a riveted iron tank of bolted, flanged plates on a red brick base with arched windows. A water crane arm with a leather hose swings out over the track, with a ladder, rim railing and a float gauge on the side.",
+ "license": "CC0-1.0",
+ "version": 2,
+ "dimensions": {
+  "x": 5.767,
+  "y": 7.95,
+  "z": 9.38
+ },
+ "parts": [
+  "crane_arm",
+  "hose"
+ ],
+ "source": "https://tevy.dev/models/water-tower",
+ "file": "/models/water-tower/v2/lod2.glb",
+ "lod": 2,
+ "sha256": "fb5a45cd81328a6214ac0059c1d52ea4fdebdddf59e31c9dee53419006f0a6e4",
+ "triangles": 3040
+}

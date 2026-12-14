@@ -1,0 +1,19 @@
+{
+ "slug": "wooden-jetty",
+ "name": "Wooden Lake Jetty",
+ "category": "props",
+ "description": "Weathered wooden jetty, 9.7 m long and 1.6 m wide, running out over the water from the bank. Grey, checked deck planks with gaps on round piles with a slimy band below the water line, a swim ladder, a mooring post and a coiled rope. The water level is at the origin height.",
+ "license": "CC0-1.0",
+ "version": 1,
+ "dimensions": {
+  "x": 1.905,
+  "y": 2.163,
+  "z": 9.883
+ },
+ "parts": [],
+ "source": "https://tevy.dev/models/wooden-jetty",
+ "file": "/models/wooden-jetty/v1/lod2.glb",
+ "lod": 2,
+ "sha256": "e4c4afecfcf8974cd997b529bca079810802ab1b42470f80b1acc2f2b3e497d7",
+ "triangles": 413
+}

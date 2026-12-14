@@ -1,0 +1,18 @@
+{
+ "slug": "excavator",
+ "name": "Tracked Excavator",
+ "category": "vehicles",
+ "license": "CC0-1.0",
+ "version": 1,
+ "dimensions": {
+  "x": 3.25,
+  "y": 5.041,
+  "z": 9.021
+ },
+ "source": "https://tevy.dev/models/excavator",
+ "file": "/models/excavator/v1/lod2.glb",
+ "lod": 2,
+ "sha256": "2eae25a7c6b50840dd7a79f62f49c96dd69be08d73c5d672a43a992904c35850",
+ "triangles": 6014,
+ "bytes": 251452
+}

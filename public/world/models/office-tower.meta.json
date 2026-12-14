@@ -1,0 +1,19 @@
+{
+ "slug": "office-tower",
+ "name": "Office Tower",
+ "category": "buildings",
+ "description": "Modern 15-storey slab office tower, 46 x 24 m at the base and 71 m tall to the mast tip. Pale precast concrete bands with blue-grey ribbon windows wrap the corners of a 40 x 18 m slab over a glazed two-storey podium with a canopied entrance, rooftop plant and lit offices at night.",
+ "license": "CC0-1.0",
+ "version": 2,
+ "dimensions": {
+  "x": 46.6,
+  "y": 70.9,
+  "z": 29.3
+ },
+ "parts": [],
+ "source": "https://tevy.dev/models/office-tower",
+ "file": "/models/office-tower/v2/lod2.glb",
+ "lod": 2,
+ "sha256": "8bde44649bd969c0d591b1c1a825dddd99bcfc77f9f690ea9844c03e93e28bd4",
+ "triangles": 1212
+}

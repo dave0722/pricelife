@@ -1,0 +1,22 @@
+// Read-only: ad landing on the PREVIEW worker as a mid-range Android phone in the Facebook in-app browser. Supabase aborted.
+import { chromium } from 'playwright';
+const URL = process.env.URL || 'https://pricelife-preview.pricelife.workers.dev/?fbclid=TEST_measure&utm_source=facebook';
+const UA = 'Mozilla/5.0 (Linux; Android 13; SM-A536U Build/TP1A.220624.014; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/129.0.6668.100 Mobile Safari/537.36 [FB_IAB/FB4A;FBAV/485.0.0.43.70;]';
+const OUT = '/workspace/rr-work/ad-landing';
+const b = await chromium.launch();
+const ctx = await b.newContext({ viewport: { width: 393, height: 780 }, deviceScaleFactor: 2.75, isMobile: true, hasTouch: true, userAgent: UA });
+let bytes = 0; const t0 = Date.now(); let sbBlocked = 0;
+await ctx.route(/supabase\.co/, (r) => { sbBlocked++; return r.abort(); });
+const p = await ctx.newPage(); const cdp = await ctx.newCDPSession(p); await cdp.send('Network.enable');
+await cdp.send('Network.emulateNetworkConditions', { offline: false, latency: 150, downloadThroughput: (Number(process.env.MBPS || 4) * 1e6) / 8, uploadThroughput: 1e6 / 8 });
+await cdp.send('Emulation.setCPUThrottlingRate', { rate: Number(process.env.CPU || 4) });
+cdp.on('Network.loadingFinished', (e) => { bytes += e.encodedDataLength; });
+const mark = (s) => console.log(`${((Date.now() - t0) / 1000).toFixed(1)}s ${s} | ${(bytes / 1e6).toFixed(2)} MB`);
+p.goto(URL).catch(() => {});
+await p.waitForFunction(() => document.body && document.body.innerText.trim().length > 0, null, { timeout: 120000 }); mark('first text');
+await p.waitForSelector('[data-testid="road-drive"], [data-testid="road-item-name"]', { timeout: 120000 }); mark('on the road, round starting (0 taps)');
+if (process.env.SHOT) await p.screenshot({ path: `${OUT}/preview-01-landing-drive.png` });
+await p.waitForSelector('[data-testid="road-item-name"]', { timeout: 120000 }); mark('first question on screen (0 taps)');
+await p.waitForTimeout(1200); if (process.env.SHOT) await p.screenshot({ path: `${OUT}/preview-02-first-question.png` });
+console.log('url now:', p.url(), '| supabase requests aborted:', sbBlocked, '| SW registered:', await p.evaluate(() => navigator.serviceWorker.getRegistrations().then((r) => r.length)));
+await b.close();

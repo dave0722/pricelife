@@ -1,0 +1,18 @@
+{
+ "slug": "black-steel-street-bollard",
+ "name": "Black Steel Street Bollard",
+ "category": "road",
+ "license": "CC0-1.0",
+ "version": 1,
+ "dimensions": {
+  "x": 0.19,
+  "y": 1.012,
+  "z": 0.19
+ },
+ "source": "https://tevy.dev/models/black-steel-street-bollard",
+ "file": "/models/black-steel-street-bollard/v1/lod1.glb",
+ "lod": 1,
+ "sha256": "61c172808e1ce8399fced3fc73379349655e2abc20bd2a2789751cac4bf30c31",
+ "triangles": 238,
+ "bytes": 69240
+}

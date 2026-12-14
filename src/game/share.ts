@@ -85,7 +85,7 @@ export const LADDER_MARK_EMOJI: Record<LadderRungMark, string> = { right: '🟩'
 /** @deprecated kept so older tests/imports that mention the 3-try palette still typecheck; new cards use LADDER_MARK_EMOJI. */
 export const LADDER_EMOJI = ['🟩', '🟨', '🟥'] as const;
 
-/** Format a ladder time as M:SS (e.g. 0:42, 1:30). */
+/** Format a ladder time as M:SS (e.g. 0:42, 2:00). */
 export function formatLadderTime(ms: number): string {
   const s = Math.max(0, Math.round(ms / 1000));
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
@@ -108,7 +108,7 @@ export function ladderPercentileLine(pct: number): string {
 export interface LadderShareInput {
   number: number;
   marks: LadderRungMark[];
-  /** Elapsed play time in ms (clock time, or 90s on a timeout). */
+  /** Elapsed play time in ms (clock time, or 2:00 on a timeout). */
   timeMs?: number | null;
   streak?: number;
   /** Today's real Daily Ladder rank from lb_board / leaderboard.daily. Omit or null when unranked. */

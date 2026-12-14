@@ -1,0 +1,17 @@
+import { chromium } from 'playwright';
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const [port, out, ride = 'suv', tier = 'medium', zone = ''] = process.argv.slice(2);
+const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+const ctx = await b.newContext({ viewport: { width: 412, height: 915 }, deviceScaleFactor: 1, serviceWorkers: 'block' });
+await ctx.route('**/*', (r) => (/^http:\/\/(127\.0\.0\.1|localhost)/.test(r.request().url()) ? r.continue() : r.abort()));
+const p = await ctx.newPage(); const errs = []; p.on('pageerror', (e) => errs.push(e.message));
+await p.goto(`http://127.0.0.1:${port}/?ride=${ride}&perf=1&roadtier=${tier}`, { waitUntil: 'domcontentloaded' });
+await p.waitForSelector('[data-testid="road-submit"]', { timeout: 240000 });
+await p.waitForFunction(() => window.__roadDebug?.scene?.(), null, { timeout: 60000 });
+await p.evaluate(() => window.__roadDebug.setPhase('menu')); await sleep(1500);
+await p.evaluate(async ([r, z, v]) => { const D = window.__roadDebug, s = D.scene(); if (z) s.setZone(z); await s.setVehicle(r, {}); const n = D.rideNums(r);
+  s.setView(v); s.setPower(0); s.setSpeedNow(n.drive); s.setRush(n.rush); s.startCoinPhase({ spacing: n.spacing, value: 1, speedMps: n.approach, onCollect() {}, onEnd() {} }); }, [ride, zone, process.env.VIEW || 'chase']);
+await sleep(9000);
+await p.screenshot({ path: out });
+console.log('errors', JSON.stringify(errs.slice(0, 3)));
+await b.close();

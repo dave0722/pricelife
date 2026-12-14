@@ -1,0 +1,23 @@
+{
+ "slug": "lighthouse",
+ "name": "Lighthouse",
+ "category": "buildings",
+ "description": "Coastal lighthouse about 30 m tall with an attached keeper's cottage, on a rocky outcrop. A tapering white-rendered tower on a granite plinth, a corbelled gallery with an iron railing, a black glazed lantern around a rotating lens, and a slate-roofed cottage.",
+ "license": "CC0-1.0",
+ "version": 2,
+ "dimensions": {
+  "x": 25.031,
+  "y": 29.67,
+  "z": 17.114
+ },
+ "parts": [
+  "lens",
+  "door",
+  "door_cottage"
+ ],
+ "source": "https://tevy.dev/models/lighthouse",
+ "file": "/models/lighthouse/v2/lod2.glb",
+ "lod": 2,
+ "sha256": "debb098a37c28037857bc47c55865ef356b91997dba1df7782ef438ac37a11fc",
+ "triangles": 4289
+}

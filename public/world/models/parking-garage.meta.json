@@ -1,0 +1,22 @@
+{
+ "slug": "parking-garage",
+ "name": "Multi-Storey Car Park",
+ "category": "buildings",
+ "description": "Open concrete multi-storey car park, 40 x 30 m, with four parking levels up to a roof deck 9 m high. Precast spandrels wrap the decks, straight ramps stack in a walled strip, two green-clad stair cores stand at the back and an entry with lifting barriers sits at the front right.",
+ "license": "CC0-1.0",
+ "version": 2,
+ "dimensions": {
+  "x": 40.64,
+  "y": 15.029,
+  "z": 31.211
+ },
+ "parts": [
+  "barrier_arm_in",
+  "barrier_arm_out"
+ ],
+ "source": "https://tevy.dev/models/parking-garage",
+ "file": "/models/parking-garage/v2/lod2.glb",
+ "lod": 2,
+ "sha256": "48de84bcf191d49d808fde2a507deaa8e67be27876525d2ae0a509595d4a1128",
+ "triangles": 1233
+}

@@ -1,0 +1,11 @@
+import { chromium } from 'playwright';
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, serviceWorkers: 'block' });
+const p = await ctx.newPage();
+await p.goto('http://127.0.0.1:8193/'); await p.waitForFunction(() => typeof window.__goQA === 'function', null, { timeout: 120000 }); await sleep(1000);
+await p.evaluate(() => window.__goQA('map')); await p.waitForSelector('[data-testid="btn-world"]', { timeout: 90000 }); await sleep(3000);
+await p.screenshot({ path: '/workspace/world-proof/v4/t951/2-home-pricelife-open-world.png', timeout: 240000 });
+await p.evaluate(() => document.querySelector('[data-testid="btn-world"]').click()); await p.waitForSelector('[data-testid="world-loading"]', { timeout: 60000 }); await sleep(300);
+await p.screenshot({ path: '/workspace/world-proof/v4/t951/3-loading-open-world.png', timeout: 240000 }); console.log('ok');
+await b.close();

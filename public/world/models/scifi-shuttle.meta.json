@@ -1,0 +1,25 @@
+{
+ "slug": "scifi-shuttle",
+ "name": "Sci-Fi Shuttle",
+ "category": "vehicles",
+ "description": "Original 12-passenger sci-fi shuttle, about 18 m long. White panelled hull with dark grey and teal trim, a wide glazed cockpit, sliding side doors, a rear ramp and two tilting ducted thruster nacelles, with a seated cabin visible through the windows.",
+ "license": "CC0-1.0",
+ "version": 1,
+ "dimensions": {
+  "x": 8.64,
+  "y": 4.55,
+  "z": 18.6
+ },
+ "parts": [
+  "door_L",
+  "door_R",
+  "ramp",
+  "nacelle_L",
+  "nacelle_R"
+ ],
+ "source": "https://tevy.dev/models/scifi-shuttle",
+ "file": "/models/scifi-shuttle/v1/lod2.glb",
+ "lod": 2,
+ "sha256": "06b3c83de9734dccc0dfa1feaf6f8a93963f4c6a35097c6c35a9761775403e1e",
+ "triangles": 3844
+}

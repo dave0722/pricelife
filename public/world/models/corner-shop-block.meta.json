@@ -1,0 +1,19 @@
+{
+ "slug": "corner-shop-block",
+ "name": "Corner Shop Block",
+ "category": "buildings",
+ "description": "Three-storey brick corner building, 18 x 18 m and 13.5 m tall to the chimney pots, with a chamfered corner shop door. Shopfronts with blank fascias and striped awnings wrap both street faces, under flats with stone-dressed sash windows, small iron balconies, a cornice and lit windows.",
+ "license": "CC0-1.0",
+ "version": 2,
+ "dimensions": {
+  "x": 20.02,
+  "y": 14.75,
+  "z": 20.4
+ },
+ "parts": [],
+ "source": "https://tevy.dev/models/corner-shop-block",
+ "file": "/models/corner-shop-block/v2/lod1.glb",
+ "lod": 1,
+ "sha256": "3f6bc025d7d50b006740a28d998897ca06a1ac0d912d4ae84af0c388ceaf9c8a",
+ "triangles": 8261
+}

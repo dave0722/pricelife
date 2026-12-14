@@ -1,0 +1,19 @@
+{
+ "slug": "adobe-house",
+ "name": "Adobe House",
+ "category": "buildings",
+ "description": "One-storey flat-roofed adobe house, about 16 x 7 m with its walled yard and clay bake oven. Thick earth-plastered walls with soft rounded corners and uneven parapets, protruding roof beams, drain spouts, a weathered plank door and small deep-set windows.",
+ "license": "CC0-1.0",
+ "version": 1,
+ "dimensions": {
+  "x": 17.097,
+  "y": 4.51,
+  "z": 7.902
+ },
+ "parts": [],
+ "source": "https://tevy.dev/models/adobe-house",
+ "file": "/models/adobe-house/v1/lod1.glb",
+ "lod": 1,
+ "sha256": "62cf8e2cae1ac81fa946d7dddc8b2535a0deebadb5215c3f58204cea7305d599",
+ "triangles": 6543
+}

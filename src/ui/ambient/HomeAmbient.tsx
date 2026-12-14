@@ -11,9 +11,12 @@ import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useSta
 import { View } from 'react-native';
 import Svg, { Path, Ellipse, Line } from 'react-native-svg';
 import { web } from '../neon/motion';
+import { isIosWeb } from '../iosWeb';
 import { CROSSER_SIZE, CrosserKind, Pass, nextDelay, nextKind, pickLane, planPass, readAmbientFlag, seeded } from './schedule';
 
 const CYAN = '#22E6FF', PINK = '#FF3FD0', NAV_RED = '#FF4B5C', NAV_GREEN = '#39FF6A';
+const iosCheap = () => isIosWeb();
+
 
 const CSS = `
 @keyframes pl-amb-tw-a { from { opacity: .12; transform: scale(.6); } to { opacity: .95; transform: scale(1); } }
@@ -128,11 +131,11 @@ export function CitySky({ k, reduced, paused }: { k: number; reduced: boolean; p
       {stars.map((st, i) => <StarDot key={`s${i}`} st={st} x={st.x * k} y={st.y * k} reduced={reduced} />)}
       {wins.map((w, i) => (
         <View key={`w${i}`} testID={i === 0 ? 'amb-window' : undefined}
-          style={[{ position: 'absolute', left: w.x * k - w.w / 2, top: w.y * k - w.w * 0.65, width: w.w, height: w.w * 1.3, borderRadius: 0.6, backgroundColor: w.c, boxShadow: `0 0 4px ${w.c}` } as any,
+          style={[{ position: 'absolute', left: w.x * k - w.w / 2, top: w.y * k - w.w * 0.65, width: w.w, height: w.w * 1.3, borderRadius: 0.6, backgroundColor: w.c, ...(iosCheap() ? {} : { boxShadow: `0 0 4px ${w.c}` }) } as any,
             reduced ? { opacity: 0.85 } : loop(w.kind, w.ms, w.d, false, 'linear')]} />
       ))}
       {BEACONS.map(([x, y], i) => (
-        <View key={`b${i}`} style={[{ position: 'absolute', left: x * k - 1.5, top: y * k - 1.5, width: 3, height: 3, borderRadius: 3, backgroundColor: NAV_RED, boxShadow: `0 0 6px 1px ${NAV_RED}` } as any,
+        <View key={`b${i}`} style={[{ position: 'absolute', left: x * k - 1.5, top: y * k - 1.5, width: 3, height: 3, borderRadius: 3, backgroundColor: NAV_RED, ...(iosCheap() ? {} : { boxShadow: `0 0 6px 1px ${NAV_RED}` }) } as any,
           reduced ? { opacity: 0.8 } : loop('pl-amb-blink', 1900 + i * 230, i * 700, false, 'linear')]} />
       ))}
     </View>
@@ -140,7 +143,7 @@ export function CitySky({ k, reduced, paused }: { k: number; reduced: boolean; p
 }
 
 function Light({ x, y, color, size = 2.6, blink }: { x: number; y: number; color: string; size?: number; blink?: { ms: number; d: number } }) {
-  return <View style={[{ position: 'absolute', left: x - size / 2, top: y - size / 2, width: size, height: size, borderRadius: size, backgroundColor: color, boxShadow: `0 0 5px 1px ${color}` } as any, blink ? loop('pl-amb-blink', blink.ms, blink.d, false, 'linear') : null]} />;
+  return <View style={[{ position: 'absolute', left: x - size / 2, top: y - size / 2, width: size, height: size, borderRadius: size, backgroundColor: color, ...(iosCheap() ? {} : { boxShadow: `0 0 5px 1px ${color}` }) } as any, blink ? loop('pl-amb-blink', blink.ms, blink.d, false, 'linear') : null]} />;
 }
 
 /** Side-view neon jet, nose to the right. */
@@ -148,7 +151,7 @@ function PlaneArt() {
   const { w, h } = CROSSER_SIZE.plane;
   return (
     <View style={{ width: w, height: h }}>
-      <View style={{ position: 'absolute', left: 0, top: 0, width: w, height: h, filter: `drop-shadow(0 0 2.5px ${CYAN})` } as any}>
+      <View style={{ position: 'absolute', left: 0, top: 0, width: w, height: h, ...(iosCheap() ? {} : { filter: `drop-shadow(0 0 2.5px ${CYAN})` }) } as any}>
         <Svg width={w} height={h} viewBox="0 0 40 16">
           <Path d="M3 8.2 C6 6.6 10 6.4 14 6.4 L32 6.4 C36 6.4 38.6 7.3 39.4 8.3 C38.6 9.4 36 10.2 32 10.2 L9 10.2 C6 10.2 4 9.4 3 8.2 Z" fill="#0B1030" stroke={CYAN} strokeWidth={1.1} />
           <Path d="M4.2 7.6 L2 1.6 L5.6 1.6 L11 6.5" fill="#0B1030" stroke={CYAN} strokeWidth={1.1} strokeLinejoin="round" />
@@ -168,7 +171,7 @@ function HeliArt() {
   const { w, h } = CROSSER_SIZE.heli;
   return (
     <View style={[{ width: w, height: h }, loop('pl-amb-heli-bob', 900, 0)]}>
-      <View style={{ position: 'absolute', left: 0, top: 0, width: w, height: h, filter: `drop-shadow(0 0 2.5px ${PINK})` } as any}>
+      <View style={{ position: 'absolute', left: 0, top: 0, width: w, height: h, ...(iosCheap() ? {} : { filter: `drop-shadow(0 0 2.5px ${PINK})` }) } as any}>
         <Svg width={w} height={h} viewBox="0 0 36 20">
           <Path d="M15 11 L3 9.2 L3 11.4 L15 13.6 Z" fill="#0B1030" stroke={PINK} strokeWidth={1} strokeLinejoin="round" />
           <Ellipse cx={23} cy={11.5} rx={8.6} ry={5.2} fill="#0B1030" stroke={PINK} strokeWidth={1.1} />
@@ -180,7 +183,7 @@ function HeliArt() {
         </Svg>
       </View>
       {/* main rotor seen edge-on: a glowing bar that sweeps (scaleX); 40px span centred on the mast at x=23 (David Nov 21: a little longer) */}
-      <View style={[{ position: 'absolute', left: 3, top: 2.4, width: 40, height: 1.6, borderRadius: 1, backgroundColor: '#E9FBFF', boxShadow: `0 0 4px ${CYAN}`, transformOrigin: '50% 50%' } as any, loop('pl-amb-rotor', 70, 0, true, 'linear')]} />
+      <View style={[{ position: 'absolute', left: 3, top: 2.4, width: 40, height: 1.6, borderRadius: 1, backgroundColor: '#E9FBFF', ...(iosCheap() ? {} : { boxShadow: `0 0 4px ${CYAN}` }), transformOrigin: '50% 50%' } as any, loop('pl-amb-rotor', 70, 0, true, 'linear')]} />
       {/* tail rotor */}
       <View style={[{ position: 'absolute', left: 0, top: 6.6, width: 6, height: 6 } as any, loop('pl-amb-tail', 240, 0, false, 'linear')]}>
         <View style={{ position: 'absolute', left: 2.5, top: 0, width: 1, height: 6, backgroundColor: '#E9FBFF' }} />

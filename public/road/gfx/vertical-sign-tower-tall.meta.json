@@ -1,0 +1,18 @@
+{
+ "slug": "vertical-sign-tower-tall",
+ "name": "Tall Stacked Tenant Sign",
+ "category": "props",
+ "license": "CC0-1.0",
+ "version": 1,
+ "dimensions": {
+  "x": 0.66,
+  "y": 6.97,
+  "z": 1.109
+ },
+ "source": "https://tevy.dev/models/vertical-sign-tower-tall",
+ "file": "/models/vertical-sign-tower-tall/v1/lod1.glb",
+ "lod": 1,
+ "sha256": "a4efbb1bbd6f3e373247020a34c7d3950c3e61a2e1f7ac99fac7cbf7f2f39d3d",
+ "triangles": 860,
+ "bytes": 109484
+}

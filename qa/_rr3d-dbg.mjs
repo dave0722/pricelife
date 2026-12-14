@@ -1,0 +1,15 @@
+import { chromium } from 'playwright';
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+const ctx = await b.newContext({ viewport: { width: 412, height: 915 }, deviceScaleFactor: 2.625, serviceWorkers: 'block' });
+await ctx.route('**/*', (r) => (/^http:\/\/(127\.0\.0\.1|localhost)/.test(r.request().url()) ? r.continue() : r.abort()));
+const p = await ctx.newPage();
+await p.goto(`http://127.0.0.1:${process.env.PORT||8371}/?ride=suv&perf=1&roadtier=${process.env.TIER||'high'}`, { waitUntil: 'domcontentloaded' });
+await p.waitForSelector('[data-testid="road-submit"]', { timeout: 240000 });
+await p.waitForFunction(() => window.__roadPerf && window.__roadDebug?.scene?.(), null, { timeout: 60000 });
+await p.evaluate(() => window.__roadDebug.setPhase('menu')); await sleep(2000);
+const log = await p.evaluate(async () => { const R = window.__roadPerf.renderer; const orig = R.render.bind(R); const L = [];
+  R.render = function (s, c) { const t = performance.now(); orig(s, c); L.push([s.type + (s.children.length), c.type, c.layers.mask, R.info.render.calls, R.info.render.triangles, Math.round(performance.now() - t), R.getRenderTarget() ? 'rt' : 'screen']); };
+  await new Promise((r) => setTimeout(r, 5000)); R.render = orig; return L; });
+console.log(log.length); for (const l of log.slice(0, 60)) console.log(l.join('\t'));
+await b.close();

@@ -104,7 +104,7 @@ export function ChallengesScreen() {
                 style={[{
                   position: 'absolute', left: w * 0.14, right: w * 0.14, bottom: -2,
                   height: Math.max(8, h * 0.12), borderRadius: 999, backgroundColor: 'rgba(0,0,0,0.42)',
-                }, web ? { filter: 'blur(3px)' } as any : null, shadowBob]}
+                }, web ? { boxShadow: '0 0 8px 3px rgba(0,0,0,0.28)' } as any : null, shadowBob]}
               />
             )}
             <View testID="challenges-hero-bob" style={bob}>

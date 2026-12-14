@@ -1,0 +1,18 @@
+{
+ "slug": "holo-blade-sign",
+ "name": "Hologram Blade Sign",
+ "category": "props",
+ "license": "CC0-1.0",
+ "version": 1,
+ "dimensions": {
+  "x": 0.2,
+  "y": 2.774,
+  "z": 0.91
+ },
+ "source": "https://tevy.dev/models/holo-blade-sign",
+ "file": "/models/holo-blade-sign/v1/lod1.glb",
+ "lod": 1,
+ "sha256": "dbdeab9efc1f8ad99d085d14f0cce1a2c633caa6ff904c9ccbe45dede41a5d26",
+ "triangles": 186,
+ "bytes": 82480
+}

@@ -1,0 +1,18 @@
+{
+ "slug": "concrete-overpass",
+ "name": "Highway Overpass",
+ "category": "road",
+ "license": "CC0-1.0",
+ "version": 1,
+ "dimensions": {
+  "x": 41.206,
+  "y": 15.7,
+  "z": 18.475
+ },
+ "source": "https://tevy.dev/models/concrete-overpass",
+ "file": "/models/concrete-overpass/v1/lod1.glb",
+ "lod": 1,
+ "sha256": "bd46248b9481a4bcab5aec68dc00c37ad3767d8b4cd65e7237f91555cfb1479c",
+ "triangles": 1312,
+ "bytes": 197748
+}

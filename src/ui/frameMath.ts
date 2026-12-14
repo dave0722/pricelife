@@ -1,7 +1,7 @@
 /**
  * Tablet layout (iPad, David Nov 28 2026): phones keep the original phone frame (480 max, screens read the window size).
  * A tablet-class window (both sides >= 600 px: every iPad portrait and landscape from 768x1024 up to 1366x1024) gets a
- * centred content column; backgrounds and the Road 3D view run edge to edge behind it. Pure, no React Native imports.
+ * centred content column; backgrounds and the Road / World 3D views run edge to edge behind it. Pure, no React Native imports.
  */
 export const PHONE_MAX_W = 480;
 export const TABLET_MIN_SHORT_SIDE = 600;
@@ -11,8 +11,10 @@ export const TABLET_PORTRAIT_COL = 760;
 export const TABLET_LANDSCAPE_COL = 680;
 /** Card / list screens (results, ladder, leaderboard, settings...) keep phone proportions in a column this wide. */
 export const TABLET_CARD_COL = 640;
-/** Painted-art screens that use the whole column width (the rest are cards; Road to Riches runs its 3D view edge to edge behind a card-width panel column). */
+/** Painted-art screens that use the whole column width (the rest are cards; Road and World run their 3D view edge to edge behind a card-width panel column). */
 export const FULL_BLEED_SCREENS: readonly string[] = ['title', 'map'];
+/** 3D views that fill the window on tablets; their HUD sits in a card-width centred column (App.tsx). */
+export const WIDE_SCREENS: readonly string[] = ['road', 'world'];
 
 export interface FrameInfo { tablet: boolean; landscape: boolean; /** content column width */ col: number; width: number; height: number }
 

@@ -1,0 +1,19 @@
+{
+ "slug": "clipped-hedge-straight",
+ "name": "Clipped Hedge Straight",
+ "category": "plants",
+ "description": "Straight 2 m length of clipped garden hedge, 1.5 m tall and 75 cm deep. Dense small dark leaves with fresh lighter shoots breaking the clipped outline; it joins its neighbours on a 2 m grid without a seam.",
+ "license": "CC0-1.0",
+ "version": 1,
+ "dimensions": {
+  "x": 2.037,
+  "y": 1.682,
+  "z": 1.089
+ },
+ "parts": [],
+ "source": "https://tevy.dev/models/clipped-hedge-straight",
+ "file": "/models/clipped-hedge-straight/v1/lod1.glb",
+ "lod": 1,
+ "sha256": "06447cbd67fd97787c7ce22b02bb8b18f104cbb1e6ba1170d2b02463d4e6e7f6",
+ "triangles": 622
+}

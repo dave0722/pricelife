@@ -1,0 +1,18 @@
+{
+ "slug": "delivery-van",
+ "name": "High-Roof Delivery Van",
+ "category": "vehicles",
+ "license": "CC0-1.0",
+ "version": 1,
+ "dimensions": {
+  "x": 2.455,
+  "y": 2.55,
+  "z": 5.948
+ },
+ "source": "https://tevy.dev/models/delivery-van",
+ "file": "/models/delivery-van/v1/lod2.glb",
+ "lod": 2,
+ "sha256": "4c6d165e7ed863c8aabba89af2b8e38ac4ec9f0529e4ee0c362161e6bc6c7d79",
+ "triangles": 3253,
+ "bytes": 66908
+}

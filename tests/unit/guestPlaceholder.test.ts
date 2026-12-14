@@ -15,3 +15,8 @@ test('a guest is put on the board after the first answered question or a finishe
   expect(guestHasPlayed({ run: { finished: true, guesses: [] } })).toBe(true);
   expect(guestHasPlayed({ run: { finished: false, guesses: [], ladder: { attempts: [[]] } } })).toBe(true);
 });
+
+test('pressing Open World puts a guest on the board (David t1010u); opening the page still does not', () => {
+  expect(shouldMintGuestPlaceholder({ pressedOpenWorld: true })).toBe(true);
+  expect(shouldMintGuestPlaceholder({ openedPage: true, pressedOpenWorld: false })).toBe(false);
+});

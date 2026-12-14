@@ -1,0 +1,278 @@
+/**
+ * WORLD REBUILD — the road network (spec PART 3 "Replace the repetitive road layout", PART 7 "connected road graphs").
+ * Every road is a smooth polyline (5 m samples) with its own surface profile (graded to the terrain, lifted into bridges
+ * over water, sunk into a tunnel under the ridge, lifted onto the elevated expressway downtown). Each district has its
+ * own generator: Downtown = rotated avenue grid (the only grid), Starter = warped old streets with broken blocks + the
+ * Old Port docks, Suburban = curving subdivision loops with cul-de-sacs off winding collectors, Luxury Hills = contour-
+ * following hillside roads ending in estate turning circles + the summit drive, Elite = radial boulevards round
+ * Meridian Circle, Billionaire Island = coastal loop + crown avenue + marina drive. Junctions (crossings + T-joins) are
+ * found geometrically; grade-separated crossings (bridge / elevated / tunnel over a road) are not junctions.
+ */
+import { spline, resample, chaikin, polyLength, segX, segDist, pointInPoly, clamp, sm, rng, fbm, Grid, type P } from './math';
+import { natY, coastDist, riverK, districtOf, DISTRICT_POLY, DISTRICT_BOUNDS, inAirportRect, AIRPORT, CROWN_BRIDGE, ISLAND, ISLAND_C, AREAS, WATER_Y, onIsland } from './region';
+import type { DistrictId } from '../districts';
+
+export type RoadKind = 'highway' | 'avenue' | 'street' | 'lane' | 'drive';
+export const KIND: Record<RoadKind, { w: number; walk: number; grade: number; win: number; rank: number }> = {
+  highway: { w: 14, walk: 0, grade: 0.06, win: 60, rank: 4 }, avenue: { w: 12, walk: 3, grade: 0.08, win: 36, rank: 3 }, street: { w: 9, walk: 2.5, grade: 0.12, win: 20, rank: 2 },
+  lane: { w: 7.5, walk: 1.6, grade: 0.16, win: 14, rank: 1 }, drive: { w: 5.5, walk: 0, grade: 0.2, win: 10, rank: 0 },
+};
+export const DECK_NONE = 0, DECK_BRIDGE = 1, DECK_ELEVATED = 2, DECK_TUNNEL = 3;
+export interface Road {
+  id: number; name: string; kind: RoadKind; w: number; walk: number; district: DistrictId;
+  pts: P[]; cum: number[]; ys: number[]; deck: number[]; length: number;
+  /** dead end with a turning circle (cul-de-sac / estate court) at the last point */
+  bulb?: boolean; loop?: boolean; tunnelOK?: boolean; elevate?: [number, number]; minDeck?: number;
+}
+export const ROADS: Road[] = [];
+const add = (ctrl: P[] | [number, number][], name: string, kind: RoadKind, o: Partial<Road> & { step?: number; raw?: boolean } = {}): Road | null => {
+  const c = (ctrl as any[]).map((q) => (Array.isArray(q) ? { x: q[0], z: q[1] } : q)) as P[]; const pts = o.raw ? resample(c, 5) : spline(c, 5); if (polyLength(pts) < 25) return null;
+  const mid = pts[Math.floor(pts.length / 2)]; const r: Road = { id: ROADS.length, name, kind, w: KIND[kind].w, walk: KIND[kind].walk, district: districtOf(mid.x, mid.z), pts, cum: [], ys: [], deck: [], length: 0, ...o } as Road;
+  delete (r as any).step; delete (r as any).raw; ROADS.push(r);
+  for (let i = 0; i < pts.length - 1; i++) { const a = pts[i], b = pts[i + 1]; BUILD.add(r.id * 65536 + i, Math.min(a.x, b.x), Math.min(a.z, b.z), Math.max(a.x, b.x), Math.max(a.z, b.z)); }
+  return r;
+};
+const BUILD = new Grid<number>(40);
+const NAMES: Record<string, string[]> = {
+  starter: ['Rust Street', 'Tanner Street', 'Mill Lane', 'Coal Street', 'Penny Lane', 'Canal Street', 'Foundry Row', 'Cooper Street', 'Barrel Street', 'Brick Lane', 'Wharf Street', 'Ash Street', 'Bolt Street', 'Union Lane', 'Gravel Road', 'Hope Street', 'Tin Street', 'Rope Walk', 'Gas Street', 'Market Lane', 'Chapel Street', 'Spring Street', 'Railway Street', 'Dock Lane'],
+  suburban: ['Maple', 'Willow', 'Aspen', 'Hazel', 'Rowan', 'Birch', 'Juniper', 'Laurel', 'Magnolia', 'Cedar', 'Sycamore', 'Linden', 'Holly', 'Poplar', 'Alder', 'Chestnut', 'Hawthorn', 'Elder', 'Sorrel', 'Clover', 'Primrose', 'Heather', 'Fern', 'Briar'],
+  downtown: ['1st', '2nd', '3rd', '4th', '5th', '6th', '7th', '8th', '9th', '10th', '11th', '12th', '13th', '14th', '15th', '16th'],
+  downtownAve: ['Market Avenue', 'Financial Avenue', 'Broadway', 'Union Avenue', 'Lincoln Avenue', 'Harbor Avenue', 'Exchange Avenue', 'Commerce Avenue', 'Liberty Avenue', 'Capitol Avenue'],
+  hills: ['Summit Drive', 'Vista Ridge', 'Eagle Crest', 'Canyon View', 'Bel Monte', 'Skyline Way', 'Cypress Point', 'Mirador Road', 'Hawk Hill', 'Pinecrest Drive', 'Crown Ridge', 'Villa Alta', 'Sierra Road', 'Monte Verde', 'Golden Oak Lane', 'Starview Road', 'Paloma Drive', 'Belvedere Road', 'Laurel Canyon', 'Highcrest Road', 'Overlook Lane', 'Granite Way', 'Cliffside Drive', 'Echo Ridge'],
+  elite: ['Meridian Boulevard', 'Sovereign Avenue', 'Platinum Way', 'Regent Boulevard', 'Ambassador Avenue', 'Concord Boulevard', 'Monarch Way', 'Imperial Avenue', 'Crown Boulevard', 'Sterling Way', 'Embassy Row', 'Zenith Avenue'],
+  island: ['Coral Drive', 'Palm Way', 'Lagoon Road', 'Pearl Lane', 'Reef Road', 'Sandpiper Lane', 'Driftwood Drive', 'Seabreeze Way', 'Cove Road', 'Shell Lane'],
+};
+const nameN: Record<string, number> = {};
+const nextName = (k: string, suffix = '') => { const l = NAMES[k]; const i = (nameN[k] = (nameN[k] ?? 0) + 1) - 1; return (l[i % l.length] + (i >= l.length ? ` ${Math.floor(i / l.length) + 1}` : '') + suffix).trim(); };
+const landOK = (x: number, z: number, m = 22) => coastDist(x, z) > m && riverK(x, z) < 0.01;
+const inD = (d: DistrictId, x: number, z: number) => districtOf(x, z) === d;
+const inArea = (x: number, z: number, kinds: string[], pad = 0) => AREAS.some((a) => kinds.includes(a.kind) && pointInPoly(x, z, a.poly)) || (pad > 0 && AREAS.some((a) => kinds.includes(a.kind) && a.poly.some((q) => Math.hypot(q.x - x, q.z - z) < pad)));
+
+// ================================================================ 1. arterials (hand-planned, they shape the region)
+const COAST_HWY: [number, number][] = [
+  [-1250, 600], [-1220, 820], [-1080, 980], [-900, 1030], [-640, 1110], [-430, 1030], [-290, 1000], [-110, 985], [110, 960], [300, 870], [500, 950], [720, 975], [950, 900], [1130, 760], [1090, 560], [1060, 380],
+  [880, 250], [690, 205], [520, 140], [400, -50], [470, -270], [680, -470], [980, -540], [1230, -640], [1290, -830], [1330, -980], [1150, -1110], [900, -1160], [650, -1150], [400, -1095], [150, -1055],
+  [-120, -1100], [-430, -1105], [-620, -1045], [-760, -965], [-960, -985], [-1150, -925], [-1320, -760], [-1390, -520], [-1420, -260], [-1370, -20], [-1250, 150], [-1080, 270], [-1100, 420], [-1250, 600],
+];
+const coastHwy = add(COAST_HWY, 'Coast Highway', 'highway', { loop: true })!;
+add([[-860, 880], [-780, 640], [-640, 400], [-520, 230], [-350, 60], [-140, -120], [60, -290], [110, -480], [100, -700], [130, -900], [150, -1055]], 'Bay Boulevard', 'avenue');
+add([[620, 965], [480, 720], [300, 470], [140, 250], [10, 40], [-140, -120]], 'Heights Parkway', 'avenue');
+const xway = add([[-1080, 960], [-760, 760], [-480, 620], [-200, 590], [120, 520], [300, 330], [330, 120], [300, -120], [380, -360], [560, -560], [720, -700]], 'Elite Expressway', 'highway', { elevate: [0.47, 0.8] })!;
+add([[-640, -160], [-860, -240], [-1060, -300], [-1250, -330], [-1400, -330]], 'Ridge Tunnel Road', 'avenue', { tunnelOK: true });
+add([[-760, -965], [-760, -1005], [-760, -1200], [-760, -1395], [-760, -1440]], 'Crown Bridge', 'highway', { raw: true, minDeck: CROWN_BRIDGE.deck });
+add([[100, -700], [60, -760], [AIRPORT.x1 + 2, -760]], 'Airport Road', 'street');
+
+// ================================================================ 2. Downtown: rotated avenue grid (grids are fine downtown)
+{ const th = 0.21, c = Math.cos(th), s = Math.sin(th), O = { x: -80, z: -60 }; const SA = 124, SB = 96; let ai = 0;
+  const lineAt = (u: number, along: boolean) => { const o: P[] = []; for (let v = -900; v <= 900; v += 5) { const lx = along ? u : v, lz = along ? v : u; o.push({ x: O.x + lx * c + lz * s, z: O.z - lx * s + lz * c }); } return o; };
+  const ok = (p: P) => inD('downtown', p.x, p.z) && landOK(p.x, p.z, 26) && !inArea(p.x, p.z, ['plaza'], 6);
+  for (const along of [true, false]) for (let k = -8; k <= 8; k++) { const u = k * (along ? SA : SB); const L = lineAt(u, along); let run: P[] = [];
+    const flush = () => { if (run.length * 5 > 60) { const av = along && k % 3 === 0; add(run, av ? NAMES.downtownAve[ai++ % NAMES.downtownAve.length] : nextName('downtown', along ? ' Avenue' : ' Street'), av ? 'avenue' : 'street', { raw: true }); } run = []; };
+    for (const p of L) { if (ok(p)) run.push(p); else flush(); } flush(); }
+  // East Bay Promenade (waterfront)
+  add([[520, 300], [450, 160], [430, 20], [445, -120], [500, -250]], 'East Bay Promenade', 'street');
+}
+// ================================================================ 3. Starter: warped old street grid, broken blocks, Old Port docks
+{ const r = rng(301);
+  // four old neighbourhoods, each its own street orientation / block size / warp; streets stop where neighbourhoods meet
+  const HOODS = [{ x: -1080, z: 820, th: 0.32, a: 74, b: 58 }, { x: -620, z: 820, th: -0.18, a: 92, b: 64 }, { x: -620, z: 420, th: 0.05, a: 68, b: 82 }, { x: -1000, z: 470, th: -0.42, a: 80, b: 70 }];
+  const hoodOf = (x: number, z: number) => { let b = 0, bd = 1e18; HOODS.forEach((h, i) => { const d = (h.x - x) ** 2 + (h.z - z) ** 2 * 1.2; if (d < bd) { bd = d; b = i; } }); return b; };
+  HOODS.forEach((H, hi) => { const c = Math.cos(H.th), s = Math.sin(H.th);
+    const ok = (p: P) => hoodOf(p.x, p.z) === hi && inD('starter', p.x, p.z) && landOK(p.x, p.z, 24) && !inArea(p.x, p.z, ['park', 'industrial', 'port', 'reserved'], 4);
+    for (const along of [true, false]) for (let k = -9; k <= 9; k++) { const u = k * (along ? H.a : H.b) + (r() - 0.5) * 22; let run: P[] = [];
+      const flush = () => { if (run.length * 5 > 50) add(run, nextName('starter'), r() < 0.3 ? 'lane' : 'street', { raw: true }); run = []; };
+      let gap = 0;
+      for (let v = -520; v <= 520; v += 5) { const w = 22 * fbm(u * 3.1 + hi * 999, v, 180, 2, 77 + k); const lx = (along ? u : v) + (along ? w : 0), lz = (along ? v : u) + (along ? 0 : w); const p = { x: H.x + lx * c + lz * s, z: H.z - lx * s + lz * c };
+        if (gap > 0) { gap -= 5; if (gap <= 0) run = []; continue; }
+        if (ok(p)) { run.push(p); if (run.length > 12 && r() < 0.018) { flush(); gap = 55 + r() * 60; } } else flush(); }
+      flush(); } });
+  add([[-1080, 300], [-1150, 250], [-1290, 250], [-1360, 320], [-1340, 430], [-1290, 470]], 'Dock Road', 'street');
+  add([[-1080, 300], [-1050, 420], [-1010, 520], [-930, 610], [-860, 660]], 'Foundry Road', 'street');
+  add([[-1150, 560], [-1010, 470], [-900, 520], [-860, 600]], 'Rust Yards Loop', 'lane');
+  add([[-1500, 800], [-1400, 760], [-1260, 720], [-1230, 640]], 'Lighthouse Road', 'lane');
+}
+// ================================================================ 4. Suburban Heights: winding collectors + subdivision loops with cul-de-sacs
+const SUB_PODS: P[] = [];
+export const DBG = { podOut: 0, podClear: 0, pods: 0, tr: 0, trShort: 0, trNoStart: 0, estate: 0 };
+{ const r = rng(401);
+  const ok = (p: P, m = 30) => inD('suburban', p.x, p.z) && landOK(p.x, p.z, m) && !inArea(p.x, p.z, ['park', 'beach'], 0);
+  // collectors: gently curving lines (warped) roughly every 260 m both ways
+  for (const along of [true, false]) for (let k = -4; k <= 4; k++) { const u = k * 380 + 190; let run: P[] = [];
+    const flush = () => { if (run.length * 5 > 100) add(resample(chaikin(run, 2, false), 5), nextName('suburban', along ? ' Drive' : ' Road'), 'street', { raw: true }); run = []; };
+    for (let v = -100; v <= 1300; v += 5) { const w = 45 * fbm(u * 1.7, v, 380, 2, 91 + k); const x = along ? 400 + u + w : -300 + v, z = along ? -100 + v : 300 + u + w; const p = { x, z }; if (ok(p, 34)) run.push(p); else flush(); }
+    flush(); }
+  // subdivision pods between the collectors
+  for (let i = -50; i <= 50; i++) for (let j = -40; j <= 40; j++) { const cx = 400 + i * 30 + (r() - 0.5) * 14, cz = 300 + j * 30 + (r() - 0.5) * 14; if (!ok({ x: cx, z: cz }, 70)) continue; SUB_PODS.push({ x: cx, z: cz }); }
+  for (let i = SUB_PODS.length - 1; i > 0; i--) { const k = Math.floor(r() * (i + 1)); [SUB_PODS[i], SUB_PODS[k]] = [SUB_PODS[k], SUB_PODS[i]]; }
+}
+// ================================================================ 5. Elite International: Meridian Circle + radial boulevards + outer ring
+{ const C = { x: 820, z: -760 }; const ok = (p: P) => inD('elite', p.x, p.z) && landOK(p.x, p.z, 30);
+  const ring = (R: number, name: string, kind: RoadKind) => { let run: P[] = []; const flush = (closed: boolean) => { if (run.length * 5 > 60) add(run, name, kind, { raw: true, loop: closed }); run = []; }; let all = true; for (let a = 0; a <= 360; a += 360 / Math.round(2 * Math.PI * R / 5)) { const t = (a * Math.PI) / 180; const p = { x: C.x + Math.cos(t) * R, z: C.z + Math.sin(t) * R }; if (ok(p)) run.push(p); else { all = false; flush(false); } } flush(all); };
+  ring(95, 'Meridian Circle', 'avenue'); ring(300, 'Sovereign Ring', 'street');
+  for (let k = 0; k < 8; k++) { const t = (k / 8) * Math.PI * 2 + 0.2; let run: P[] = []; for (let R = 95; R < 700; R += 5) { const p = { x: C.x + Math.cos(t) * R, z: C.z + Math.sin(t) * R }; if (ok(p)) run.push(p); else break; } if (run.length > 12) add(run, NAMES.elite[k], k % 2 ? 'street' : 'avenue', { raw: true }); }
+}
+// ================================================================ 6. Billionaire Island: coastal loop, crown avenue, marina drive
+{ const loop: P[] = []; for (let a = 0; a < 360; a += 4) { const t = (a * Math.PI) / 180; const dx = Math.cos(t), dz = Math.sin(t); let R = 20; while (R < 700 && coastDist(ISLAND_C.x + dx * (R + 4), ISLAND_C.z + dz * (R + 4)) >= 58) R += 4; loop.push({ x: ISLAND_C.x + dx * R, z: ISLAND_C.z + dz * R }); }
+  const sm2 = chaikin(loop, 3, true); add([...sm2, sm2[0]], 'Island Loop', 'street', { raw: true, loop: true });
+  add([[-760, -1440], [-740, -1560], [-790, -1700], [-760, -1840], [-760, -1920]], 'Crown Avenue', 'avenue');
+  add([[-760, -1560], [-950, -1600], [-1100, -1640], [-1180, -1650]], 'Marina Drive', 'street');
+  add([[-760, -1700], [-560, -1680], [-420, -1640], [-330, -1600]], 'Lagoon Road', 'street');
+  add([[-790, -1760], [-960, -1800], [-1100, -1780]], 'Pearl Lane', 'lane');
+}
+// ================================================================ 7. Luxury Hills: contour-following hillside roads (traced on the terrain)
+const tracers: { x: number; z: number; h: number; climb: number; len: number }[] = [];
+{ const r = rng(501);
+  for (let n = 0; n < 4000 && tracers.length < 170; n++) { const x = -1450 + r() * 1760, z = -1150 + r() * 1350; if (!inD('hills', x, z) || !landOK(x, z, 60) || inAirportRect(x, z, 60) || inArea(x, z, ['golf', 'forest'], 0)) continue;
+    if (tracers.some((t) => Math.hypot(t.x - x, t.z - z) < 95)) continue; tracers.push({ x, z, h: r() * Math.PI * 2, climb: r() < 0.5 ? 0.05 : -0.04, len: 420 + r() * 480 }); } }
+
+// ================================================================ build helpers (profiles, junctions, graph, queries)
+function cumOf(r: Road) { r.cum = [0]; for (let i = 1; i < r.pts.length; i++) r.cum.push(r.cum[i - 1] + Math.hypot(r.pts[i].x - r.pts[i - 1].x, r.pts[i].z - r.pts[i - 1].z)); r.length = r.cum[r.cum.length - 1]; }
+/** graded surface profile (smoothed + grade-limited natural ground), bridges over water, tunnel, elevated span */
+function profile(r: Road) {
+  const n = r.pts.length; const K = KIND[r.kind]; const nat = r.pts.map((p) => natY(p.x, p.z)); const wet = nat.map((y, i) => y < WATER_Y + 0.6 || riverK(r.pts[i].x, r.pts[i].z) > 0.3);
+  const ground = nat.map((y, i) => (wet[i] ? NaN : y));
+  // bridge gaps: interpolate between the banks
+  for (let i = 0; i < n; i++) if (Number.isNaN(ground[i])) { let a = i - 1; while (a >= 0 && Number.isNaN(ground[a])) a--; let b = i + 1; while (b < n && Number.isNaN(ground[b])) b++;
+    const ya = a >= 0 ? ground[a] : WATER_Y + 3, yb = b < n ? ground[b] : ya; const t = a >= 0 && b < n ? (r.cum[i] - r.cum[a]) / (r.cum[b] - r.cum[a]) : 0; ground[i] = ya + (yb - ya) * t; }
+  const win = Math.max(1, Math.round(K.win / 5)); let y = ground.slice();
+  for (let pass = 0; pass < 3; pass++) { const o = y.slice(); for (let i = 0; i < n; i++) { let s = 0, c = 0; for (let k = -win; k <= win; k++) { const j = r.loop ? (i + k + n) % n : clamp(i + k, 0, n - 1); s += o[j]; c++; } y[i] = s / c; } }
+  const g = K.grade * 5; for (let pass = 0; pass < 2; pass++) { for (let i = 1; i < n; i++) y[i] = clamp(y[i], y[i - 1] - g, y[i - 1] + g); for (let i = n - 2; i >= 0; i--) y[i] = clamp(y[i], y[i + 1] - g, y[i + 1] + g); }
+  const deck = new Array(n).fill(DECK_NONE);
+  for (let i = 0; i < n; i++) if (wet[i]) { deck[i] = DECK_BRIDGE; y[i] = Math.max(y[i], WATER_Y + (r.minDeck ?? 3.4)); }
+  if (r.minDeck) { // the Crown Bridge: approach ramps up to the deck over the strait
+    const first = deck.indexOf(DECK_BRIDGE), last = deck.lastIndexOf(DECK_BRIDGE); for (let i = 0; i < n; i++) { const d = i < first ? (first - i) * 5 : i > last ? (i - last) * 5 : 0; const top = WATER_Y + r.minDeck; if (d > 0 && d < 120) { y[i] = Math.max(y[i], top - (top - nat[i]) * sm(0, 120, d)); deck[i] = DECK_BRIDGE; } } }
+  if (r.elevate) { const L = r.length; for (let i = 0; i < n; i++) { const t = r.cum[i] / L; const k = Math.min(sm(r.elevate[0], r.elevate[0] + 0.06, t), sm(r.elevate[1], r.elevate[1] - 0.06, t)); if (k > 0.02) { y[i] += 9.5 * k; if (k > 0.25) deck[i] = DECK_ELEVATED; } } }
+  if (r.tunnelOK) for (let i = 0; i < n; i++) if (nat[i] - y[i] > 9) deck[i] = DECK_TUNNEL;
+  // bridges keep a deck where the profile rides well above the land (viaduct), else ground
+  r.ys = y; r.deck = deck;
+}
+/** where a polyline crosses itself / others: junction list */
+export interface Junction { id: number; x: number; z: number; y: number; roads: { road: number; s: number; i: number }[]; signal: boolean; round?: boolean }
+export const JUNCTIONS: Junction[] = [];
+const SEG = new Grid<number>(24); // packed road*65536+i
+function indexSegments() { for (const r of ROADS) for (let i = 0; i < r.pts.length - 1; i++) { const a = r.pts[i], b = r.pts[i + 1]; SEG.add(r.id * 65536 + i, Math.min(a.x, b.x), Math.min(a.z, b.z), Math.max(a.x, b.x), Math.max(a.z, b.z)); } }
+const yAt = (r: Road, s: number) => { let lo = 0, hi = r.cum.length - 1; while (hi - lo > 1) { const m = (lo + hi) >> 1; if (r.cum[m] <= s) lo = m; else hi = m; } const t = (s - r.cum[lo]) / ((r.cum[hi] - r.cum[lo]) || 1); return r.ys[lo] + (r.ys[hi] - r.ys[lo]) * clamp(t, 0, 1); };
+const deckAtS = (r: Road, s: number) => { let lo = 0, hi = r.cum.length - 1; while (hi - lo > 1) { const m = (lo + hi) >> 1; if (r.cum[m] <= s) lo = m; else hi = m; } return Math.max(r.deck[lo], r.deck[hi]); };
+/** nearest point on road r to (x, z): segment index, s, distance */
+export function nearestOn(r: Road, x: number, z: number): { i: number; s: number; d: number; x: number; z: number } {
+  let best = { i: 0, s: 0, d: 1e18, x: 0, z: 0 }; for (let i = 0; i < r.pts.length - 1; i++) { const a = r.pts[i], b = r.pts[i + 1]; const q = segDist(x, z, a.x, a.z, b.x, b.z); if (q.d < best.d) best = { i, s: r.cum[i] + q.t * (r.cum[i + 1] - r.cum[i]), d: q.d, x: a.x + (b.x - a.x) * q.t, z: a.z + (b.z - a.z) * q.t }; } return best;
+}
+function trimToward(r: Road, atEnd: boolean, x: number, z: number) { // replace the end of r by a straight join to (x, z)
+  const p = r.pts; if (atEnd) { while (p.length > 2 && Math.hypot(p[p.length - 2].x - x, p[p.length - 2].z - z) < Math.hypot(p[p.length - 1].x - x, p[p.length - 1].z - z)) p.pop(); p.push({ x, z }); }
+  else { while (p.length > 2 && Math.hypot(p[1].x - x, p[1].z - z) < Math.hypot(p[0].x - x, p[0].z - z)) p.shift(); p.unshift({ x, z }); }
+  r.pts = resample(p, 5);
+}
+const roadPoint0 = (r: Road, s: number) => { let i = 0; while (i < r.cum.length - 2 && r.cum[i + 1] < s) i++; const a = r.pts[i], b = r.pts[i + 1]; const L = Math.hypot(b.x - a.x, b.z - a.z) || 1; const t = clamp((s - r.cum[i]) / L, 0, 1); return { x: a.x + (b.x - a.x) * t, z: a.z + (b.z - a.z) * t, tx: (b.x - a.x) / L, tz: (b.z - a.z) / L }; };
+/** closest existing road point (excluding `skip`) within maxD (build-time segment grid) */
+function closestRoad(x: number, z: number, maxD: number, skip: Set<number>): { r: Road; x: number; z: number; d: number } | null {
+  let best: { r: Road; x: number; z: number; d: number } | null = null;
+  for (const key of BUILD.query(x - maxD, z - maxD, x + maxD, z + maxD)) { const r = ROADS[Math.floor(key / 65536)], i = key % 65536; if (!r || skip.has(r.id) || i >= r.pts.length - 1) continue; const a = r.pts[i], b = r.pts[i + 1]; const q = segDist(x, z, a.x, a.z, b.x, b.z);
+    if (q.d < maxD && (!best || q.d < best.d)) best = { r, x: a.x + (b.x - a.x) * q.t, z: a.z + (b.z - a.z) * q.t, d: q.d }; }
+  return best;
+}
+/** clearance from every road edge (m), for placing new roads / lots (looks 120 m around) */
+function clearOf(x: number, z: number, skip: Set<number>): number { let m = 1e9; for (const key of BUILD.query(x - 120, z - 120, x + 120, z + 120)) { const r = ROADS[Math.floor(key / 65536)], i = key % 65536; if (!r || skip.has(r.id) || i >= r.pts.length - 1) continue; const a = r.pts[i], b = r.pts[i + 1]; m = Math.min(m, segDist(x, z, a.x, a.z, b.x, b.z).d - r.w / 2); } return m; }
+
+// ---- suburban pods (need the collectors to exist): loop + cul-de-sacs + a connector to the nearest road
+{ const r = rng(402);
+  const podDone: P[] = [];
+  for (const c of SUB_PODS) { if (podDone.some((q) => Math.hypot(q.x - c.x, q.z - c.z) < 120)) continue; if (clearOf(c.x, c.z, new Set()) < 52) continue; let sp: P[] | null = null; let R = 0;
+    for (const R0 of [56, 46, 38]) { R = R0 + r() * 6; const n = 36; const loop: P[] = []; const ph = r() * 6; for (let k = 0; k < n; k++) { const t = (k / n) * Math.PI * 2; const m = 1 + 0.18 * Math.sin(t * 2 + ph) + 0.08 * Math.sin(t * 3 + ph); loop.push({ x: c.x + Math.cos(t) * R * m * 1.15, z: c.z + Math.sin(t) * R * m * 0.9 }); }
+      const cand = chaikin(loop, 2, true); if (cand.some((p) => !inD('suburban', p.x, p.z) || !landOK(p.x, p.z, 24) || inArea(p.x, p.z, ['park', 'beach']))) { DBG.podOut++; continue; }
+      if (cand.some((p, i) => i % 4 === 0 && clearOf(p.x, p.z, new Set()) < 14)) { DBG.podClear++; continue; } sp = cand; break; }
+    if (!sp) continue; DBG.pods++; podDone.push(c);
+    const lr = add([...sp, sp[0]], nextName('suburban', ' Circle'), 'street', { raw: true, loop: true }); if (!lr) continue;
+    // connector to the nearest other road
+    const near = closestRoad(c.x, c.z, 260, new Set([lr.id])); if (near) { const q = nearestOn(lr, near.x, near.z); const mx = (q.x + near.x) / 2 + (r() - 0.5) * 20, mz = (q.z + near.z) / 2 + (r() - 0.5) * 20; if (landOK(mx, mz, 20)) add([[q.x, q.z], [mx, mz], [near.x, near.z]], nextName('suburban', ' Way'), 'street'); }
+    // cul-de-sacs pointing outward (and one inward court)
+    const nC = 3 + Math.floor(r() * 2); for (let k = 0; k < nC; k++) { const t = ((k + r() * 0.4) / nC) * Math.PI * 2; const base = sp[Math.floor((t / (Math.PI * 2)) * sp.length) % sp.length]; const dx = base.x - c.x, dz = base.z - c.z, L = Math.hypot(dx, dz) || 1;
+      const len = 30 + r() * 20; const bend = (r() - 0.5) * 0.6; const e = { x: base.x + (dx / L) * len * Math.cos(bend) - (dz / L) * len * Math.sin(bend), z: base.z + (dz / L) * len * Math.cos(bend) + (dx / L) * len * Math.sin(bend) };
+      const m = { x: (base.x + e.x) / 2 + (dz / L) * 6, z: (base.z + e.z) / 2 - (dx / L) * 6 }; if (!inD('suburban', e.x, e.z) || !landOK(e.x, e.z, 26) || clearOf(e.x, e.z, new Set([lr.id])) < 16) continue;
+      add([base, m, e], nextName('suburban', ' Close'), 'lane', { bulb: true }); }
+    const inner = { x: c.x + (r() - 0.5) * 10, z: c.z + (r() - 0.5) * 10 }; const b0 = sp[Math.floor(r() * sp.length)]; add([b0, { x: (b0.x + inner.x) / 2, z: (b0.z + inner.z) / 2 }, inner], nextName('suburban', ' Court'), 'lane', { bulb: true });
+  }
+}
+// ---- Luxury Hills tracers: follow the contours, climb gently, end at an estate court
+{ const r = rng(502); let hn = 0;
+  for (let wave = 0; wave < 3; wave++) for (const t of tracers) { if ((t as any).done) continue; const pts: P[] = []; let x = t.x, z = t.z, h = t.h; const own = new Set<number>(); let ok = true;
+    if (clearOf(t.x, t.z, own) < 55) { (t as any).done = true; continue; }
+    // start from the nearest road so every hillside road is connected (nearer roads first: later waves start from earlier tracers)
+    const st = closestRoad(x, z, [160, 280, 420][wave], own); if (st) (t as any).done = true; if (!st) { DBG.trNoStart++; continue; } const startRoad = st.r.id; DBG.tr++; x = st.x; z = st.z; pts.push({ x, z }); { const dx = t.x - x, dz = t.z - z; h = Math.atan2(dz, dx); }
+    for (let L = 0; L < t.len; L += 6) { let bestH = h, bestC = 1e9; const y0 = natY(x, z);
+      for (let dh = -0.42; dh <= 0.421; dh += 0.07) { const hh = h + dh; const nx = x + Math.cos(hh) * 6, nz = z + Math.sin(hh) * 6; if (!inD('hills', nx, nz) || !landOK(nx, nz, 40) || inAirportRect(nx, nz, 50)) continue;
+        const gr = (natY(nx, nz) - y0) / 6; const cst = Math.abs(gr - t.climb) * 30 + Math.abs(dh) * 1.2 + 0.4 * fbm(nx, nz, 90, 1, 7 + hn); if (cst < bestC) { bestC = cst; bestH = hh; } }
+      if (bestC > 1e8) { ok = pts.length > 20; break; } h = bestH; x += Math.cos(h) * 6; z += Math.sin(h) * 6;
+      if (L > 30 && clearOf(x, z, L < 140 ? new Set([...own, startRoad]) : own) < 30) { break; } pts.push({ x, z }); }
+    if (!ok || pts.length < 18) { DBG.trShort++; continue; } const rd = add(resample(chaikin(pts, 2, false), 5), NAMES.hills[hn++ % NAMES.hills.length], 'lane', { raw: true, bulb: true }); if (rd) own.add(rd.id);
+  }
+}
+// ---- Luxury Hills estate drives: winding branches off every hills road, each ending in a turning circle (mansion courts)
+function estates(D: DistrictId, seed: number, names: string[], minLen: number, maxStep: number, clear: number) { const r = rng(seed); let hn = 0; const base = ROADS.filter((q) => { const m = q.pts[q.pts.length >> 1]; return inD(D, m.x, m.z) && !q.minDeck; });
+  for (let pass = 0; pass < 2; pass++) for (const par of pass === 0 ? base : ROADS.filter((q) => (q as any).estate)) { cumOf(par); let side = r() < 0.5 ? 1 : -1;
+    for (let s0 = 50 + r() * 60; s0 < par.length - 40; s0 += 110 + r() * 70) { side = -side; const p0 = roadPoint0(par, s0); if (!inD(D, p0.x, p0.z) || inAirportRect(p0.x, p0.z, 40)) continue;
+      let h = Math.atan2(p0.tz, p0.tx) + side * (Math.PI / 2 + (r() - 0.5) * 0.7); let x = p0.x, z = p0.z; const pts: P[] = [{ x, z }]; const len = 130 + r() * 170; let turn = (r() - 0.5) * 0.12; const skip = new Set([par.id]);
+      for (let L = 0; L < len; L += 6) { turn = clamp(turn + (r() - 0.5) * 0.05, -0.1, 0.1); h += turn; const nx = x + Math.cos(h) * 6, nz = z + Math.sin(h) * 6;
+        const why = !inD(D, nx, nz) ? 'd' : !landOK(nx, nz, 30) ? 'l' : inAirportRect(nx, nz, 45) ? 'a' : inArea(nx, nz, ['golf', 'forest', 'park', 'beach', 'marina', 'reserved'], 0) ? 'p' : Math.abs(natY(nx, nz) - natY(x, z)) > maxStep ? 's' : L > 24 && clearOf(nx, nz, skip) < clear ? 'c' : '';
+        if (why) { (DBG as any)['x' + why] = ((DBG as any)['x' + why] ?? 0) + 1; break; } x = nx; z = nz; pts.push({ x, z }); }
+      if (pts.length < minLen) continue; const rd = add(resample(chaikin(pts, 2, false), 5), names[(hn++ + 7) % names.length].replace(/ (Road|Drive|Way|Lane)$/, '') + ' Court', 'lane', { raw: true, bulb: true }); if (rd) { (rd as any).estate = pass === 0; DBG.estate++; } } } }
+estates('hills', 503, NAMES.hills, 14, 1.5, 32); estates('island', 504, NAMES.island, 10, 1.4, 30);
+
+// ================================================================ finalise: snap T-ends, profiles, junctions, heights, district
+for (const r of ROADS) cumOf(r);
+// T-joins: a road end close to another road is joined onto it (trim/extend)
+for (const r of ROADS) { if (r.loop) continue; for (const atEnd of [false, true]) { if (atEnd && r.bulb) continue; const p = atEnd ? r.pts[r.pts.length - 1] : r.pts[0]; const q = closestRoad(p.x, p.z, 26, new Set([r.id])); if (q && q.d > 0.5) trimToward(r, atEnd, q.x, q.z); } cumOf(r); }
+for (const r of ROADS) profile(r);
+// a local road never bridges more than 70 m of water (river crossings are ~30-45 m): split it there instead
+for (let k = 0; k < ROADS.length; k++) { const r = ROADS[k]; if (r.kind === 'highway' || r.loop || r.minDeck) continue; let i = 0;
+  while (i < r.pts.length) { if (r.deck[i] !== DECK_BRIDGE) { i++; continue; } let j = i; while (j < r.pts.length && r.deck[j] === DECK_BRIDGE) j++;
+    if ((j - i) * 5 > 70) { const tail = r.pts.slice(j + 2); r.pts = r.pts.slice(0, Math.max(0, i - 2)); if (tail.length > 8) { const nr: Road = { ...r, id: ROADS.length, pts: tail, bulb: r.bulb }; r.bulb = true; ROADS.push(nr); cumOf(nr); profile(nr); } cumOf(r); if (r.pts.length > 4) profile(r); break; }
+    i = j; } }
+for (let k = ROADS.length - 1; k >= 0; k--) if (ROADS[k].pts.length < 6) ROADS.splice(k, 1);
+ROADS.forEach((r, i) => { r.id = i; });
+function buildJunctions() {
+{ const found: { x: number; z: number; a: number; sa: number; ia: number; b: number; sb: number; ib: number }[] = [];
+  for (const r of ROADS) for (let i = 0; i < r.pts.length - 1; i++) { const a = r.pts[i], b = r.pts[i + 1];
+    for (const key of SEG.query(Math.min(a.x, b.x), Math.min(a.z, b.z), Math.max(a.x, b.x), Math.max(a.z, b.z))) { const o = ROADS[Math.floor(key / 65536)], j = key % 65536; if (o.id < r.id || (o.id === r.id && Math.abs(j - i) < 3)) continue; if (o.id === r.id && r.loop && Math.abs(j - i) > r.pts.length - 4) continue;
+      const c = o.pts[j], d = o.pts[j + 1]; const x = segX(a, b, c, d); if (!x) continue; const sa = r.cum[i] + x.t * (r.cum[i + 1] - r.cum[i]), sb = o.cum[j] + x.u * (o.cum[j + 1] - o.cum[j]);
+      if (Math.abs(yAt(r, sa) - yAt(o, sb)) > 4.5 || deckAtS(r, sa) >= DECK_ELEVATED || deckAtS(o, sb) >= DECK_ELEVATED) continue; // grade separated
+      found.push({ x: a.x + (b.x - a.x) * x.t, z: a.z + (b.z - a.z) * x.t, a: r.id, sa, ia: i, b: o.id, sb, ib: j }); } }
+  // end-on-road joins (after trimming the end touches the other road: segX catches most; add the rest)
+  for (const r of ROADS) { if (r.loop) continue; for (const atEnd of [false, true]) { const p = atEnd ? r.pts[r.pts.length - 1] : r.pts[0]; for (const key of SEG.query(p.x - 3, p.z - 3, p.x + 3, p.z + 3)) { const o = ROADS[Math.floor(key / 65536)]; if (o.id === r.id) continue; const q = nearestOn(o, p.x, p.z); if (q.d < 1.5 && !found.some((f) => Math.hypot(f.x - p.x, f.z - p.z) < 6)) found.push({ x: q.x, z: q.z, a: r.id, sa: atEnd ? r.length : 0, ia: atEnd ? r.pts.length - 2 : 0, b: o.id, sb: q.s, ib: q.i }); } } }
+  for (const f of found) { let J = JUNCTIONS.find((q) => Math.hypot(q.x - f.x, q.z - f.z) < 9); if (!J) { J = { id: JUNCTIONS.length, x: f.x, z: f.z, y: 0, roads: [], signal: false }; JUNCTIONS.push(J); }
+    if (!J.roads.some((m) => m.road === f.a && Math.abs(m.s - f.sa) < 8)) J.roads.push({ road: f.a, s: f.sa, i: f.ia }); if (!J.roads.some((m) => m.road === f.b && Math.abs(m.s - f.sb) < 8)) J.roads.push({ road: f.b, s: f.sb, i: f.ib }); }
+  // junction heights: the higher-class road wins, the others blend into it over 30 m
+  for (const J of JUNCTIONS) { let top = J.roads[0]; for (const m of J.roads) if (KIND[ROADS[m.road].kind].rank > KIND[ROADS[top.road].kind].rank) top = m; J.y = yAt(ROADS[top.road], top.s);
+    J.signal = J.roads.length >= 2 && J.roads.filter((m) => KIND[ROADS[m.road].kind].rank >= 2).length >= 2 && ROADS[top.road].kind !== 'highway';
+    for (const m of J.roads) { if (m === top) continue; const r = ROADS[m.road]; for (let i = 0; i < r.pts.length; i++) { const d = Math.abs(r.cum[i] - m.s); if (d < 30) { const k = 1 - sm(4, 30, d); r.ys[i] = r.ys[i] * (1 - k) + J.y * k; } } } }
+}
+}
+for (const r of ROADS) { let best: DistrictId = r.district; const cnt: Record<string, number> = {}; for (let i = 0; i < r.pts.length; i += 4) { const d = districtOf(r.pts[i].x, r.pts[i].z); cnt[d] = (cnt[d] ?? 0) + 1; } let m = -1; for (const [k, v] of Object.entries(cnt)) if (v > m) { m = v; best = k as DistrictId; } r.district = best; }
+void coastHwy; void xway;
+
+// ================================================================ graph (GPS + traffic): nodes at junctions and road ends, edges along roads
+export interface GNode { id: number; x: number; z: number; adj: { to: number; w: number; edge: number }[] }
+export interface GEdge { id: number; road: number; s0: number; s1: number; a: number; b: number; len: number }
+export const NODES: GNode[] = []; export const EDGES: GEdge[] = [];
+function buildGraph() {
+{ const nodeAt = (x: number, z: number) => { for (const n of NODES) if (Math.abs(n.x - x) < 2 && Math.abs(n.z - z) < 2) return n.id; NODES.push({ id: NODES.length, x, z, adj: [] }); return NODES.length - 1; };
+  const jNode = new Map<number, number>(); for (const J of JUNCTIONS) { jNode.set(J.id, NODES.length); NODES.push({ id: NODES.length, x: J.x, z: J.z, adj: [] }); }
+  for (const r of ROADS) { const stops: { s: number; n: number }[] = []; for (const J of JUNCTIONS) for (const m of J.roads) if (m.road === r.id) stops.push({ s: m.s, n: jNode.get(J.id)! });
+    if (!r.loop) { if (!stops.some((q) => q.s < 6)) stops.push({ s: 0, n: nodeAt(r.pts[0].x, r.pts[0].z) }); if (!stops.some((q) => q.s > r.length - 6)) stops.push({ s: r.length, n: nodeAt(r.pts[r.pts.length - 1].x, r.pts[r.pts.length - 1].z) }); }
+    stops.sort((p, q) => p.s - q.s); const link = (a: { s: number; n: number }, b: { s: number; n: number }, len: number) => { if (a.n === b.n && len < 1) return; const e: GEdge = { id: EDGES.length, road: r.id, s0: a.s, s1: b.s, a: a.n, b: b.n, len }; EDGES.push(e); NODES[a.n].adj.push({ to: b.n, w: len, edge: e.id }); NODES[b.n].adj.push({ to: a.n, w: len, edge: e.id }); };
+    for (let k = 1; k < stops.length; k++) link(stops[k - 1], stops[k], stops[k].s - stops[k - 1].s);
+    if (r.loop && stops.length >= 2) link(stops[stops.length - 1], stops[0], r.length - stops[stops.length - 1].s + stops[0].s); }
+}
+}
+indexSegments(); buildJunctions(); buildGraph();
+// drop roads that ended up cut off from the network (every road must connect)
+{ const comp = new Int32Array(NODES.length).fill(-1); let c = 0, best = 0, bestN = 0; for (let i = 0; i < NODES.length; i++) { if (comp[i] >= 0) continue; let n = 0; const st = [i]; comp[i] = c; while (st.length) { const u = st.pop()!; n++; for (const e of NODES[u].adj) if (comp[e.to] < 0) { comp[e.to] = c; st.push(e.to); } } if (n > bestN) { bestN = n; best = c; } c++; }
+  const keep = new Set<number>(); for (const e of EDGES) if (comp[e.a] === best) keep.add(e.road);
+  if (keep.size < ROADS.length) { for (let k = ROADS.length - 1; k >= 0; k--) if (!keep.has(ROADS[k].id)) ROADS.splice(k, 1); ROADS.forEach((r, i) => { r.id = i; }); for (const r of ROADS) profile(r);
+    JUNCTIONS.length = 0; NODES.length = 0; EDGES.length = 0; SEG.clear(); indexSegments(); buildJunctions(); buildGraph(); } }
+/** point + tangent + surface y at arc length s along road r */
+export function roadPoint(r: Road, s: number): { x: number; z: number; y: number; tx: number; tz: number; deck: number } {
+  if (r.loop) s = ((s % r.length) + r.length) % r.length; s = clamp(s, 0, r.length); let lo = 0, hi = r.cum.length - 1; while (hi - lo > 1) { const m = (lo + hi) >> 1; if (r.cum[m] <= s) lo = m; else hi = m; }
+  const a = r.pts[lo], b = r.pts[hi]; const L = (r.cum[hi] - r.cum[lo]) || 1; const t = clamp((s - r.cum[lo]) / L, 0, 1);
+  return { x: a.x + (b.x - a.x) * t, z: a.z + (b.z - a.z) * t, y: r.ys[lo] + (r.ys[hi] - r.ys[lo]) * t, tx: (b.x - a.x) / L, tz: (b.z - a.z) / L, deck: Math.max(r.deck[lo], r.deck[hi]) };
+}
+export { SEG as ROAD_SEGMENTS };

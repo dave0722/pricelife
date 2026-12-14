@@ -1,0 +1,86 @@
+{
+  "throttle": 1,
+  "device": "Pixel 7 (412x915 @2.625)",
+  "overall": {
+    "frames": 2269,
+    "fps": 59.5,
+    "p50": 16.7,
+    "p95": 16.8,
+    "p99": 16.8,
+    "max": 83.3,
+    "over32": 10,
+    "over20": 10
+  },
+  "engineLoop": {
+    "frames": 1200,
+    "fps": 59.6,
+    "p50": 16.7,
+    "p95": 16.8,
+    "p99": 16.8,
+    "max": 83.3,
+    "over32": 4,
+    "over20": 4
+  },
+  "scenes": {
+    "transition:map→round": {
+      "frames": 2,
+      "fps": 59.9,
+      "p50": 16.8,
+      "p95": 16.8,
+      "p99": 16.8,
+      "max": 16.8,
+      "over32": 0,
+      "over20": 0
+    },
+    "round(timer ring, idle road)": {
+      "frames": 504,
+      "fps": 59.9,
+      "p50": 16.7,
+      "p95": 16.8,
+      "p99": 16.8,
+      "max": 33.3,
+      "over32": 1,
+      "over20": 1
+    },
+    "travel(pick→result, road moving)": {
+      "frames": 935,
+      "fps": 59.6,
+      "p50": 16.7,
+      "p95": 16.7,
+      "p99": 16.8,
+      "max": 83.3,
+      "over32": 4,
+      "over20": 4
+    },
+    "transition:result→next": {
+      "frames": 227,
+      "fps": 60,
+      "p50": 16.7,
+      "p95": 16.7,
+      "p99": 16.8,
+      "max": 16.8,
+      "over32": 0,
+      "over20": 0
+    },
+    "upgrade cutscene": {
+      "frames": 241,
+      "fps": 59.3,
+      "p50": 16.7,
+      "p95": 16.8,
+      "p99": 16.8,
+      "max": 50.1,
+      "over32": 2,
+      "over20": 2
+    },
+    "summary(end-of-day road reveal)": {
+      "frames": 360,
+      "fps": 58.9,
+      "p50": 16.7,
+      "p95": 16.8,
+      "p99": 16.8,
+      "max": 83.3,
+      "over32": 3,
+      "over20": 3
+    }
+  }
+}

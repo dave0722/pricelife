@@ -1,0 +1,19 @@
+{
+ "slug": "village-shop",
+ "name": "Village Grocery Shop",
+ "category": "buildings",
+ "description": "One-storey village grocery shop, 14 x 10 m and 5.6 m tall, with a glazed shopfront. Pale panel boards with white trim, shelves of goods behind the glass, a blank green sign board and a green canopy with lit downlights. A loading door and a heat pump at the back.",
+ "license": "CC0-1.0",
+ "version": 2,
+ "dimensions": {
+  "x": 15.075,
+  "y": 5.643,
+  "z": 13.86
+ },
+ "parts": [],
+ "source": "https://tevy.dev/models/village-shop",
+ "file": "/models/village-shop/v2/lod2.glb",
+ "lod": 2,
+ "sha256": "fd177fbf573dfad69e384f92d74c6cc6c2b5fcce8b1265f6d2aac86216ca3e38",
+ "triangles": 954
+}

@@ -7,6 +7,9 @@ import { ITEMS, Item, Difficulty, Category, registerItems } from './items';
 import { ITEMS_V3 } from './itemsV3';
 import raw from '../../supabase/showdown-pool.json';
 import pools from './itemPools.json';
+import { ROAD_EXTRA2_ITEMS } from './itemsRoadExtra2';
+import { ROAD_EXTRA3_PRICE_ITEMS } from './itemsRoadExtra3';
+import { EXTRA_ITEMS_ON } from './extraItemsGate';
 
 const CAT: Record<string, Category> = {
   tech: 'tech',
@@ -70,7 +73,8 @@ export const HOL_V3_IDS: ReadonlySet<string> = new Set((pools as { hol: string[]
 export const HOL_ITEMS_V3: Item[] = ITEMS_V3.filter((i) => HOL_V3_IDS.has(i.id));
 /** Price pool: every other catalog-v3 item. */
 export const PRICE_ITEMS_V3: Item[] = ITEMS_V3.filter((i) => !HOL_V3_IDS.has(i.id));
-export const PRACTICE_ITEMS: Item[] = PRICE_ITEMS_V3;
+/** Practice also deals the sourced extras (itemsRoadExtra2.ts + the price part of itemsRoadExtra3.ts) once their server rows exist (extraItemsGate.ts). Daily stays on PRICE_ITEMS_V3 so its date-fixed decks do not move. */
+export const PRACTICE_ITEMS: Item[] = [...PRICE_ITEMS_V3, ...(EXTRA_ITEMS_ON ? [...ROAD_EXTRA2_ITEMS, ...ROAD_EXTRA3_PRICE_ITEMS] : [])];
 
 registerItems(SHOWDOWN_PRACTICE_ITEMS);
 registerItems(ITEMS_V3);

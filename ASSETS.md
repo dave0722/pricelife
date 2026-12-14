@@ -23,3 +23,56 @@ Price data: `src/game/items.ts` (74 items). All marked `status: 'unverified'` an
 Verification worksheet: `docs/price-verification-sheet.csv` (regenerate with `node scripts/export-items.cjs`).
 
 The MIT license requires keeping the copyright notice: it is shown in Settings → Credits and in `docs/CREDITS.md`.
+
+## Road/Practice extras batch 2 (itemsRoadExtra2)
+- 30 items, `src/game/itemsRoadExtra2.ts`; prices from USDA AMS FVWRETAIL (11/28–12/10 2026, report dated 4 Dec 2026) and BLS APU average prices (Oct 2026, or latest published month). Per-item source in each row's `basis`.
+- Icons: `assets/items-extra2/beans.webp` and `poultry_leg.webp` from Microsoft Fluent Emoji 3D (https://github.com/microsoft/fluentui-emoji, MIT, © Microsoft), 384px WebP; the rest reuse existing catalog-v3 art. Registered in `src/ui/itemImagesV3.ts`.
+
+## Road/Practice extras batch 3 (itemsRoadExtra3)
+- 174 items, `src/game/itemsRoadExtra3.ts`; prices from USDA AMS FVWRETAIL (4 Dec 2026, conventional + organic), BLS average prices, USPS, NPS, Copyright Office, apple.com / store.google.com. Per-item source in each row's `basis`. Generator: `scripts/gen-road-extra2.py`.
+- Icons: 9 more files in `assets/items-extra2/` from Microsoft Fluent Emoji 3D (https://github.com/microsoft/fluentui-emoji, MIT, © Microsoft), 384px WebP; the rest reuse catalog-v3 art. Registry: `src/ui/itemImagesExtra3.ts`.
+
+## Downtown HD LODs (t1102u) - public/road/gfx-hd/
+Same tevy.dev CC0-1.0 models as public/road/gfx (which ship lod2); High/Ultra load these higher LODs.
+- billboard-tower.glb: https://tevy.dev/models/billboard-tower/v2/lod1.glb (CC0-1.0)
+- city-street-lamp.glb: https://tevy.dev/models/city-street-lamp/v1/lod0.glb (CC0-1.0)
+- concrete-overpass.glb: https://tevy.dev/models/concrete-overpass/v1/lod0.glb (CC0-1.0)
+- corner-shop-block.glb: https://tevy.dev/models/corner-shop-block/v2/lod1.glb (CC0-1.0)
+- glass-tower-crown.glb: https://tevy.dev/models/glass-tower-crown/v1/lod0.glb (CC0-1.0)
+- glass-tower-lobby-floor.glb: https://tevy.dev/models/glass-tower-lobby-floor/v1/lod0.glb (CC0-1.0)
+- glass-tower-office-floor.glb: https://tevy.dev/models/glass-tower-office-floor/v1/lod0.glb (CC0-1.0)
+- korean-apartment-tower.glb: https://tevy.dev/models/korean-apartment-tower/v1/lod1.glb (CC0-1.0)
+- mixed-tenant-block.glb: https://tevy.dev/models/mixed-tenant-block/v1/lod1.glb (CC0-1.0)
+- neon-alley-bar-front-tin.glb: https://tevy.dev/models/neon-alley-bar-front-tin/v1/lod0.glb (CC0-1.0)
+- newsstand-kiosk.glb: https://tevy.dev/models/newsstand-kiosk/v1/lod0.glb (CC0-1.0)
+- office-tower.glb: https://tevy.dev/models/office-tower/v2/lod1.glb (CC0-1.0)
+- parking-garage.glb: https://tevy.dev/models/parking-garage/v2/lod1.glb (CC0-1.0)
+- pencil-building.glb: https://tevy.dev/models/pencil-building/v1/lod1.glb (CC0-1.0)
+- roof-water-tower.glb: https://tevy.dev/models/roof-water-tower/v2/lod1.glb (CC0-1.0)
+- skyscraper-kit.glb: https://tevy.dev/models/skyscraper-kit/v2/lod1.glb (CC0-1.0)
+- storefront-module.glb: https://tevy.dev/models/storefront-module/v2/lod0.glb (CC0-1.0)
+- traffic-signal-mast.glb: https://tevy.dev/models/traffic-signal-mast/v1/lod0.glb (CC0-1.0)
+
+## Downtown variety (t1102u, round 2) - tevy.dev CC0-1.0
+- apartment-block: https://tevy.dev/models/apartment-block (CC0-1.0); public/road/gfx/apartment-block.glb + gfx-hd (lod1)
+- hospital-building: https://tevy.dev/models/hospital-building (CC0-1.0); public/road/gfx/hospital-building.glb + gfx-hd (lod1)
+- police-station: https://tevy.dev/models/police-station (CC0-1.0); public/road/gfx/police-station.glb + gfx-hd (lod1)
+- fire-station: https://tevy.dev/models/fire-station (CC0-1.0); public/road/gfx/fire-station.glb + gfx-hd (lod1)
+- glass-tower-plant-floor: https://tevy.dev/models/glass-tower-plant-floor (CC0-1.0); public/road/gfx/glass-tower-plant-floor.glb + gfx-hd (lod1)
+- glass-tower-terrace-floor: https://tevy.dev/models/glass-tower-terrace-floor (CC0-1.0); public/road/gfx/glass-tower-terrace-floor.glb + gfx-hd (lod1)
+- neon-alley-bar-front-green-tile: https://tevy.dev/models/neon-alley-bar-front-green-tile (CC0-1.0); public/road/gfx/neon-alley-bar-front-green-tile.glb + gfx-hd (lod1)
+- neon-alley-bar-front-plaster: https://tevy.dev/models/neon-alley-bar-front-plaster (CC0-1.0); public/road/gfx/neon-alley-bar-front-plaster.glb + gfx-hd (lod1)
+- neon-alley-bar-front-plaster-and-tin: https://tevy.dev/models/neon-alley-bar-front-plaster-and-tin (CC0-1.0); public/road/gfx/neon-alley-bar-front-plaster-and-tin.glb + gfx-hd (lod1)
+- izakaya-front: https://tevy.dev/models/izakaya-front (CC0-1.0); public/road/gfx/izakaya-front.glb + gfx-hd (lod1)
+- noodle-shop: https://tevy.dev/models/noodle-shop (CC0-1.0); public/road/gfx/noodle-shop.glb + gfx-hd (lod1)
+- general-store: https://tevy.dev/models/general-store (CC0-1.0); public/road/gfx/general-store.glb + gfx-hd (lod1)
+- karaoke-building: https://tevy.dev/models/karaoke-building (CC0-1.0); public/road/gfx/karaoke-building.glb + gfx-hd (lod1)
+- hatchback: https://tevy.dev/models/hatchback (CC0-1.0); public/road/gfx/hatchback.glb
+- classic-coupe: https://tevy.dev/models/classic-coupe (CC0-1.0); public/road/gfx/classic-coupe.glb
+- pickup-truck: https://tevy.dev/models/pickup-truck (CC0-1.0); public/road/gfx/pickup-truck.glb
+- family-minivan: https://tevy.dev/models/family-minivan (CC0-1.0); public/road/gfx/family-minivan.glb
+- bus-stop: https://tevy.dev/models/bus-stop (CC0-1.0); public/road/gfx/bus-stop.glb
+
+## t1102u round 3
+- public/road/models/tandem-rotor-helicopter.glb: https://tevy.dev/models/tandem-rotor-helicopter (CC0-1.0, lod1, 24k tris). Replaces the procedural 'proc:chinook' heli mesh. Same ride id, stats and collider dimensions.
+- Obstacles (src/road/gfx/obstacles.ts) now also use existing CC0 tevy files: traffic-barrel, road-barrier, temporary-mesh-fence-panel, hatchback, pickup-truck, family-minivan.

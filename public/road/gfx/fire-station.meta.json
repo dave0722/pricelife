@@ -1,0 +1,15 @@
+{
+ "slug": "fire-station",
+ "name": "Fire Station",
+ "category": "buildings",
+ "license": "CC0-1.0",
+ "version": 1,
+ "dimensions": {
+  "x": 30.835,
+  "y": 18.4,
+  "z": 32
+ },
+ "source": "https://tevy.dev/models/fire-station",
+ "file": "/models/fire-station/v1/lod2.glb",
+ "lod": 2
+}

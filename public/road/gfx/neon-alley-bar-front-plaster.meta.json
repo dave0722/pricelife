@@ -1,0 +1,15 @@
+{
+ "slug": "neon-alley-bar-front-plaster",
+ "name": "Neon Alley Bar Front with Plaster Upper Floor",
+ "category": "buildings",
+ "license": "CC0-1.0",
+ "version": 1,
+ "dimensions": {
+  "x": 5.1,
+  "y": 6.07,
+  "z": 2.14
+ },
+ "source": "https://tevy.dev/models/neon-alley-bar-front-plaster",
+ "file": "/models/neon-alley-bar-front-plaster/v1/lod2.glb",
+ "lod": 2
+}

@@ -1,0 +1,11 @@
+import { chromium } from 'playwright';
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, serviceWorkers: 'block' }); const p = await ctx.newPage();
+p.on('console', (m) => { if (m.type() === 'error' || m.type() === 'warning') console.log('CONSOLE', m.text().slice(0, 300)); });
+const S = (f, a) => p.evaluate(f, a);
+await p.goto('http://localhost:8975/?unlockAll=1'); await p.waitForFunction(() => window.__worldScene && window.__worldLoaded, null, { timeout: 1500000 }); await sleep(2000);
+await S(() => { window.__worldScene.setQuality('medium'); window.__worldScene.setTimeOfDay('night'); window.__worldScene.qaTeleport(2.2, 100, 0); }); await sleep(8000);
+const y = (await S(() => window.__worldScene.pose())).y; await S(([y]) => window.__worldScene.freeCam([-7, y + 4, 92], [3, y + 5, 55]), [y]); await sleep(6000);
+console.log('info', JSON.stringify(await S(() => window.__worldScene.qaNight())).slice(0, 600));
+await p.screenshot({ path: '/tmp/pd0.png', timeout: 300000 }); await S(() => window.__worldScene.qaNight({ depth: false, k: 0.42 })); await sleep(3000); await p.screenshot({ path: '/tmp/pd1.png', timeout: 300000 }); console.log('done'); await b.close();

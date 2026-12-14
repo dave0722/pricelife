@@ -1,0 +1,18 @@
+{
+ "slug": "scaffolding-ground-bay",
+ "name": "Scaffolding Ground Bay",
+ "category": "buildings",
+ "license": "CC0-1.0",
+ "version": 1,
+ "dimensions": {
+  "x": 2.74,
+  "y": 2.097,
+  "z": 2.7
+ },
+ "source": "https://tevy.dev/models/scaffolding-ground-bay",
+ "file": "/models/scaffolding-ground-bay/v1/lod1.glb",
+ "lod": 1,
+ "sha256": "66458f4c3e77a225e11d2d66922486a378c531970f80ff51beae6c0167b73b71",
+ "triangles": 892,
+ "bytes": 151212
+}

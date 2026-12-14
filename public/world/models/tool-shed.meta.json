@@ -1,0 +1,22 @@
+{
+ "slug": "tool-shed",
+ "name": "Tool Shed",
+ "category": "buildings",
+ "description": "Small Nordic tool shed, 3 x 2.6 m, with ledged double doors and a shed roof. Red ochre board-and-batten cladding, white trims, a green tin roof, a four-pane side window and a fieldstone plinth. The doors open onto a dark interior.",
+ "license": "CC0-1.0",
+ "version": 2,
+ "dimensions": {
+  "x": 3.56,
+  "y": 3.108,
+  "z": 3.41
+ },
+ "parts": [
+  "door_L",
+  "door_R"
+ ],
+ "source": "https://tevy.dev/models/tool-shed",
+ "file": "/models/tool-shed/v2/lod2.glb",
+ "lod": 2,
+ "sha256": "88bc89eee16410513f39aa00ed8caf85e127f311a6584566b4d887fab2492535",
+ "triangles": 174
+}

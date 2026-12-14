@@ -1,0 +1,18 @@
+{
+ "slug": "city-bus",
+ "name": "Low-Floor City Bus",
+ "category": "vehicles",
+ "license": "CC0-1.0",
+ "version": 1,
+ "dimensions": {
+  "x": 2.893,
+  "y": 3.104,
+  "z": 12.4
+ },
+ "source": "https://tevy.dev/models/city-bus",
+ "file": "/models/city-bus/v1/lod2.glb",
+ "lod": 2,
+ "sha256": "39a41f717064f7f98f7d06572ccde86bd83e349373057e88b8c80968690a827a",
+ "triangles": 4036,
+ "bytes": 95636
+}

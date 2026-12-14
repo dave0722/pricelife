@@ -1,0 +1,19 @@
+{
+ "slug": "mailbox",
+ "name": "Rural Mailbox",
+ "category": "props",
+ "description": "Rural roadside mailbox on a wooden post, the box bottom 1.03 m above the ground. A tunnel-shaped box of dark green sheet steel with a drop-down front door, on a square sawn post with a brace. Faded, chipped paint with rust runs and a few dents.",
+ "license": "CC0-1.0",
+ "version": 1,
+ "dimensions": {
+  "x": 0.247,
+  "y": 1.694,
+  "z": 0.5
+ },
+ "parts": [],
+ "source": "https://tevy.dev/models/mailbox",
+ "file": "/models/mailbox/v1/lod2.glb",
+ "lod": 2,
+ "sha256": "a4670c78dac766be2aa408d937dcc4253e5df017b32f295740ece3df2b7788df",
+ "triangles": 48
+}

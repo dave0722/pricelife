@@ -1,0 +1,19 @@
+{
+ "slug": "scots-pine",
+ "name": "Scots Pine",
+ "category": "trees",
+ "description": "Mature Scots pine, about 20 m tall, with a long bare orange upper trunk, a flat-topped crown and tufts of paired needles.",
+ "license": "CC0-1.0",
+ "version": 1,
+ "dimensions": {
+  "x": 10.857,
+  "y": 20.901,
+  "z": 10.966
+ },
+ "parts": [],
+ "source": "https://tevy.dev/models/scots-pine",
+ "file": "/models/scots-pine/v1/lod2.glb",
+ "lod": 2,
+ "sha256": "56a64a57948d13d22ed859bcee0ce5e284159a069942d2ea0e3f0d2169a41a8b",
+ "triangles": 1942
+}

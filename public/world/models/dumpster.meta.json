@@ -1,0 +1,22 @@
+{
+ "slug": "dumpster",
+ "name": "Wheeled Dumpster",
+ "category": "props",
+ "description": "Green steel wheeled dumpster, 1.3 m wide, 1.0 m deep and 1.3 m tall, on four swivel casters. A split plastic lid in two halves that open separately, dented corners, faded hazard stripes and grime runs.",
+ "license": "CC0-1.0",
+ "version": 1,
+ "dimensions": {
+  "x": 1.43,
+  "y": 1.269,
+  "z": 1.07
+ },
+ "parts": [
+  "lid_L",
+  "lid_R"
+ ],
+ "source": "https://tevy.dev/models/dumpster",
+ "file": "/models/dumpster/v1/lod2.glb",
+ "lod": 2,
+ "sha256": "b6d1dd95b56e9d0ff950b1cd38ae57000bd4041a69a89105eec38355a45bebaf",
+ "triangles": 1264
+}

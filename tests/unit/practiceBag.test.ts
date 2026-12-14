@@ -1,5 +1,9 @@
+jest.mock('../../src/game/extraItemsGate', () => ({ EXTRA_ITEMS_SERVER_READY: true, EXTRA_ITEMS_ON: true })); // t1099u: these tests describe the "extras on" pools (prod keeps them off until the SQL is applied)
 import { ITEMS, ITEM_BY_ID, Item } from '../../src/game/items';
-import { PRACTICE_ITEMS, SHOWDOWN_PRACTICE_ITEMS } from '../../src/game/practicePool';
+import { PRACTICE_ITEMS, PRICE_ITEMS_V3, SHOWDOWN_PRACTICE_ITEMS } from '../../src/game/practicePool';
+import { ROAD_EXTRA2_ITEMS } from '../../src/game/itemsRoadExtra2';
+import { ROAD_EXTRA3_PRICE_ITEMS } from '../../src/game/itemsRoadExtra3';
+const XN = ROAD_EXTRA2_ITEMS.length + ROAD_EXTRA3_PRICE_ITEMS.length;
 import { dealPracticeItems, emptyPracticeBag, practicePoolRev, PracticeBag } from '../../src/game/practiceBag';
 import { dailyItemIds } from '../../src/game/daily';
 import { mulberry32 } from '../../src/game/rng';
@@ -37,14 +41,15 @@ function dealAll(bag: PracticeBag | null, rand: () => number, items: Item[], exc
   return { runs: out, bag: b! };
 }
 
-test('practice pool is the catalog-v3 price pool (359 items); the 74 originals and 400 Showdown products stay registered', () => {
+test('practice pool is the catalog-v3 price pool (359 items) plus the batch-2 extras; the 74 originals and 400 Showdown products stay registered', () => {
   expect(ITEMS.length).toBe(74);
   expect(SHOWDOWN_PRACTICE_ITEMS.length).toBe(400);
-  expect(PRACTICE_ITEMS.length).toBe(359); // price pool only (Higher-or-Lower items have their own pool)
+  expect(PRICE_ITEMS_V3.length).toBe(359); // price pool (Higher-or-Lower items have their own pool)
+  expect(PRACTICE_ITEMS.length).toBe(359 + XN); // + the sourced batch-2 extras
   expect(PRACTICE_ITEMS.every((i) => i.id.startsWith('v3-'))).toBe(true);
   for (const i of [...ITEMS, ...SHOWDOWN_PRACTICE_ITEMS]) expect(ITEM_BY_ID[i.id]).toBe(i);
   const ids = PRACTICE_ITEMS.map((i) => i.id);
-  expect(new Set(ids).size).toBe(359);
+  expect(new Set(ids).size).toBe(359 + XN);
   for (const i of PRACTICE_ITEMS) {
     expect(i.price).toBeGreaterThan(0);
     expect(ITEM_BY_ID[i.id]).toBe(i);
@@ -161,11 +166,11 @@ test('Daily Run and Archive have no repeats within a run', () => {
 });
 
 test('practicePoolRev tracks pool size so a new catalog starts a fresh bag', () => {
-  expect(practicePoolRev(PRACTICE_ITEMS)).toBe('v3-359');
+  expect(practicePoolRev(PRACTICE_ITEMS)).toBe('v3-' + (359 + XN));
   // a bag saved against the old 474-item pool resets and never deals a stale id
   const old: PracticeBag = { remaining: ['bread', 'eggs'], last: 'bread', rev: 'v1-474' };
   const fresh = dealPracticeItems(old, mulberry32(3), [], PRACTICE_ITEMS, 10);
-  expect(fresh.bag.rev).toBe('v3-359');
+  expect(fresh.bag.rev).toBe('v3-' + (359 + XN));
   expect(fresh.itemIds.every((id) => id.startsWith('v3-'))).toBe(true);
   const stale: PracticeBag = { remaining: ['nope'], last: 'nope', rev: 'old' };
   const d = dealPracticeItems(stale, mulberry32(1), [], toy(12), 10);

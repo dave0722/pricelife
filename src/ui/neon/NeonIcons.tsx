@@ -6,7 +6,7 @@
 import React from 'react';
 import Svg, { Path, Circle, G } from 'react-native-svg';
 
-export type NeonIconName = 'garage' | 'home' | 'games';
+export type NeonIconName = 'garage' | 'home' | 'games' | 'world';
 
 const gearPath = (() => {
   const cx = 12, cy = 12, ro = 9.2, ri = 7.0, teeth = 8; let d = '';
@@ -21,6 +21,7 @@ const gearPath = (() => {
 const PATHS: Record<NeonIconName, (c: string, w: number) => React.ReactNode> = {
   garage: (c, w) => (<G><Path d={gearPath} stroke={c} strokeWidth={w} fill="none" strokeLinejoin="round" /><Circle cx={12} cy={12} r={3} stroke={c} strokeWidth={w} fill="none" /></G>),
   home: (c, w) => (<G><Path d="M3.2 11.2 L12 3.6 L20.8 11.2" stroke={c} strokeWidth={w} fill="none" strokeLinecap="round" strokeLinejoin="round" /><Path d="M5.6 9.4 V20.2 H10 V14.6 H14 V20.2 H18.4 V9.4" stroke={c} strokeWidth={w} fill="none" strokeLinecap="round" strokeLinejoin="round" /></G>),
+  world: (c, w) => (<G><Circle cx={12} cy={12} r={9} stroke={c} strokeWidth={w} fill="none" /><Path d="M3 12 H21 M12 3 C8.4 6.4 8.4 17.6 12 21 M12 3 C15.6 6.4 15.6 17.6 12 21 M4.6 7.4 H19.4 M4.6 16.6 H19.4" stroke={c} strokeWidth={w} fill="none" strokeLinecap="round" /></G>),
   games: (c, w) => (<G>
     <Path d="M7 7.5 H17 C20 7.5 21.6 10 21.9 13.4 C22.2 16.6 20.2 18.4 18.3 17.4 C17 16.7 16.4 15.2 15.2 15.2 H8.8 C7.6 15.2 7 16.7 5.7 17.4 C3.8 18.4 1.8 16.6 2.1 13.4 C2.4 10 4 7.5 7 7.5 Z" stroke={c} strokeWidth={w} fill="none" strokeLinejoin="round" />
     <Path d="M7.6 9.9 V13.5 M5.8 11.7 H9.4" stroke={c} strokeWidth={w} strokeLinecap="round" />

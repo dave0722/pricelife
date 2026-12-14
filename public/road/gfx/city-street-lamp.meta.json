@@ -1,0 +1,18 @@
+{
+ "slug": "city-street-lamp",
+ "name": "City Street Lamp",
+ "category": "road",
+ "license": "CC0-1.0",
+ "version": 1,
+ "dimensions": {
+  "x": 0.47,
+  "y": 9.117,
+  "z": 3.425
+ },
+ "source": "https://tevy.dev/models/city-street-lamp",
+ "file": "/models/city-street-lamp/v1/lod1.glb",
+ "lod": 1,
+ "sha256": "d4777d7cca6ca6e3c58434fa45d4fc7dc6b5cae035513ab15cb5a3178d0548f2",
+ "triangles": 1858,
+ "bytes": 284788
+}

@@ -13,6 +13,7 @@ import { tagForWealth } from '../game/wealthTags';
 import { nyDateKey } from '../game/time';
 import { ITEM_IMG } from '../ui/itemImages';
 import { ITEM_BY_ID } from '../game/items';
+import { readRecentItems, rememberRecentItems } from '../game/recentItems';
 import * as G from '../game/state';
 import { loadRaw, saveRaw, wipe } from './storage';
 import { IS_PREVIEW } from '../config/preview';
@@ -24,7 +25,7 @@ import { clearStalePaused, holSession, isFinishedResult, parkActiveRun, pauseRun
 export type Screen =
   | 'title' | 'character' | 'map' | 'round' | 'result' | 'upgrade' | 'summary'
   | 'challenges' | 'journey' | 'leaderboard' | 'settings' | 'legal' | 'archive' | 'challenge' | 'profile'
-  | 'showdown' | 'sdInvite' | 'sdLobby' | 'sdPlay' | 'sdResult' | 'hol' | 'ladder' | 'road' | 'templerun' | 'cityrun' | 'minigames';
+  | 'showdown' | 'sdInvite' | 'sdLobby' | 'sdPlay' | 'sdResult' | 'hol' | 'ladder' | 'road' | 'cityrun' | 'minigames' | 'world';
 
 export interface UiState {
   ready: boolean;
@@ -135,7 +136,7 @@ import { TIERS, type TravelMode } from '../game/tiers';
 import { ROAD_ECONOMY_READY } from '../road/gates';
 import { buyUpgrade, creditRoadAnswer, newRoadSave, roadKm, pickRide, roadCompletionBonus, roadLivesLeft, roadRunBoost, autoRide, type StatId, type RideId, type RideInfo } from '../road/road';
 import { t as tx } from '../i18n';
-import { shouldInstantStartRoad } from '../game/firstVisit';
+import { shouldInstantStartRoad, shouldOpenHome } from '../game/firstVisit';
 import { hasDeviceIdentity } from '../showdown/api';
 
 /**
@@ -162,7 +163,7 @@ function keptWebSearch(): string {
   if (mock) keep.set('adsMock', mock);
   if (IS_PREVIEW) { for (const k of ['ride', 'boostcoin', 'boostseed', 'roadtier', 'roadfps', 'roaddpr', 'perf']) { const v = q.get(k); if (v) keep.set(k, v); } }
   const s = keep.toString();
-  const path = /^\/challenge(\.html)?\/?$/.test(location.pathname) ? '/' : location.pathname; // the OG landing path is just the app
+  const path = /^\/challenge(\.html)?\/?$/.test(location.pathname) ? '/play' : location.pathname; // the OG landing path is just the app (the game lives at /play; '/' is the website)
   return path + (s ? '?' + s : '') + location.hash;
 }
 
@@ -173,6 +174,8 @@ export async function boot() {
   let screen: Screen = 'title';
   let openLadder = false;
   let rideLanding = false;
+  // t1076u preview QA only: ?runner=1 opens the World and starts the Road to Riches runner (IS_PREVIEW is false in the prod build)
+  const runnerQa = IS_PREVIEW && Platform.OS === 'web' && typeof location !== 'undefined' && /[?&]runner=1/.test(location.search);
   // Preview-only (?ride=rocket|jet|heli|…): seed an in-memory run with that ride and skip the Title. Production ignores this.
   const previewRide = IS_PREVIEW && Platform.OS === 'web' && typeof location !== 'undefined' ? previewRideFromSearch(location.search) : null;
   if (previewRide) {
@@ -196,6 +199,7 @@ export async function boot() {
       else if (r.ok) { setUi({ challenge: r.challenge, challengePending: true }); }
       else if (r.reason !== 'none' || h.reason !== 'none') { setUi({ challengeError: r.reason !== 'none' ? r.reason : 'invalid', challengePending: true }); }
       else if (play === 'ladder') { screen = 'map'; openLadder = true; }
+      else if (shouldOpenHome({ search: location.search, pathname: location.pathname })) { screen = 'map'; }
       else if (isRideLanding(location.search, !raw)) rideLanding = true;
     }
     try { history.replaceState(null, '', keptWebSearch()); } catch {}
@@ -212,7 +216,8 @@ export async function boot() {
     if (instant) rideLanding = true;
   }
   // ad landing (David, Nov 26 8:35 AM): skip Title + Home and drop straight into the first Price Ride round; Back goes Home
-  if (rideLanding) setUi({ ready: true, screen: 'road', history: ['map'], roadAutoStart: true });
+  if (runnerQa) { (globalThis as any).__rrRunnerStart = true; setUi({ ready: true, screen: 'road', history: ['map'] }); } // t1076u: the runner is Road to Riches' own mode
+  else if (rideLanding) setUi({ ready: true, screen: 'road', history: ['map'], roadAutoStart: true });
   else setUi({ ready: true, screen });
   if (openLadder) actions.startRun('daily');
   // pre-decode today's daily set + transition backdrops while the player is still on the title / map
@@ -323,13 +328,17 @@ export function setHolVisibilityHooks(hide: (() => void) | null, show: (() => vo
 export const actions = {
   selectCharacter(id: string, nickname: string) { setGame((g) => G.selectCharacter(g, id, nickname)); },
   /** After a guest answers a question or finishes a run: mint a Player###### row if they have no board name. */
+  /** t1099u: the Road runner deals its 10 items from a private copy of the game; it hands the advanced shuffle bag back here so the next run (runner or Classic) never starts from the same front of the bag. Only the bag fields move: run count, pay factor and everything else stay as saved. */
+  saveRoadBag(p: { bag?: string[]; last?: string; bagRev?: string; lux?: string[]; luxLast?: string; luxRev?: string }) {
+    setGame((g) => ({ ...g, practice: { ...g.practice, bag: p.bag, last: p.last, bagRev: p.bagRev, lux: p.lux, luxLast: p.luxLast, luxRev: p.luxRev } }));
+  },
   noteGuestPlayed() { void wealth().ensureBoardPlaceholder(); },
   // Screen changes render as transitions on web, so a fast second tap can reach the outgoing screen's handler
   // after the store has moved on: every action checks the store's current screen, not the one it was rendered on.
-  startRun(mode: G.RunMode, opts: { date?: string; vs?: { name: string; points: number } | null; road?: boolean; roadChallenge?: RoadChallenge; replay?: boolean } = {}) {
+  startRun(mode: G.RunMode, opts: { date?: string; vs?: { name: string; points: number } | null; road?: boolean; roadChallenge?: RoadChallenge; replay?: boolean; avoid?: readonly string[] } = {}) {
     if (IN_RUN_SCREENS.has(store.ui.screen)) return false;
     // David, Nov 25 9:43 AM: the Guess Game is gone; every practice run is a Road to Riches run (same economy, mode id 'practice').
-    if (mode === 'practice') opts = { ...opts, road: true };
+    if (mode === 'practice') opts = { ...opts, road: true, avoid: opts.avoid ?? readRecentItems() };
     try {
       const resuming = !!sessionFor(store.game, mode);
       setGame((g) => G.startRun(G.clearFinishedRun(g), mode, now(), Math.random, opts));
@@ -339,6 +348,7 @@ export const actions = {
         const rid = newRunId(); setGame((g) => ({ ...g, run: { ...g.run!, rid } })); void wealth().noteRunStart(rid, mode);
       }
       const g = store.game;
+      if (!resuming && mode === 'practice' && !opts.roadChallenge && g.run && !g.run.finished && g.run.index === 0) rememberRecentItems(g.run.itemIds); // t1099u: device-local recent list (localStorage only)
       preloadRun(g.run);
       if (!resuming && mode === 'practice') void checkin('practice');
       if (opts.road && mode === 'practice' && g.run && !g.run.road) setGame((x) => ({ ...x, run: { ...x.run!, road: true } }));
@@ -445,7 +455,7 @@ export const actions = {
       return null;
     }
   },
-  /** The ladder's 1:30 ran out. */
+  /** The ladder's 2:00 ran out. */
   ladderTimeout() {
     if (store.ui.screen !== 'ladder') return false;
     try {
@@ -917,7 +927,7 @@ export const actions = {
     void wealth().ensureBoardPlaceholder();
     if (chain && chain.dirs.length > 0) void wealth().queueWealth({ kind: 'hol', id: chain.rid, at: Date.now(), items: chain.ids.slice(0, chain.dirs.length + 1), dirs: chain.dirs });
     let newBest = false;
-    setGame((g) => { const r = G.recordHol(g, score, bestStreak); newBest = r.newBest; return r.state; });
+    setGame((g) => { const r = G.recordHol(g, score, bestStreak, chain?.ids); newBest = r.newBest; return r.state; });
     void flushSave();
     return newBest;
   },

@@ -12,6 +12,7 @@ import { C, F } from '../theme';
 import { sfx } from '../feedback';
 import { boxGlow, hexA, textGlow } from './kit';
 import { useReduced, web } from './motion';
+import { isIosWeb } from '../iosWeb';
 export {
   SLOT_SPIN_MS, SLOT_LAST_DIGIT_MS, SLOT_LAND_DECEL_MS, SLOT_REACTION_MS, SLOT_REVEAL_MS, SLOT_CLOSE_PCT,
   priceSymbols, isDigit, slotLandAt, soClose, reelOffset,
@@ -202,7 +203,7 @@ export function PriceReels({
               pointerEvents="none"
               style={[
                 { position: 'absolute', left: 0, right: 0, top: 0, height: digitH * STRIP * 10, transform: [{ translateY: y }] },
-                web && blur ? ({ filter: `blur(${blur}px)` } as any) : null,
+                web && blur && !isIosWeb() ? ({ filter: `blur(${blur}px)` } as any) : null,
               ]}
             >
               {Array.from({ length: STRIP * 10 }, (_, k) => (

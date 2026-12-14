@@ -1,0 +1,19 @@
+{
+ "slug": "container-stack-40-ft-two-high",
+ "name": "Two-High 40 ft Container Stack",
+ "category": "props",
+ "description": "Four 40 ft shipping containers stacked two side by side and two high, about 5.3 m wide, 12.2 m long and 5.2 m tall. Boxes in faded plain colours with rust streaks and grime, no text or codes.",
+ "license": "CC0-1.0",
+ "version": 1,
+ "dimensions": {
+  "x": 5.276,
+  "y": 5.202,
+  "z": 12.245
+ },
+ "parts": [],
+ "source": "https://tevy.dev/models/container-stack-40-ft-two-high",
+ "file": "/models/container-stack-40-ft-two-high/v1/lod2.glb",
+ "lod": 2,
+ "sha256": "c04f678b8facabf6294a2a015e19200dc4d9edde35dcdfbfb03b926a755151ea",
+ "triangles": 1460
+}

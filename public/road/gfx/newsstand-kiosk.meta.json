@@ -1,0 +1,18 @@
+{
+ "slug": "newsstand-kiosk",
+ "name": "Newsstand Kiosk",
+ "category": "props",
+ "license": "CC0-1.0",
+ "version": 1,
+ "dimensions": {
+  "x": 3.282,
+  "y": 2.52,
+  "z": 1.78
+ },
+ "source": "https://tevy.dev/models/newsstand-kiosk",
+ "file": "/models/newsstand-kiosk/v1/lod2.glb",
+ "lod": 2,
+ "sha256": "daf2b27906ddf1fcb0a521e451e3a67da99d1843d41479fd2069168e9599645e",
+ "triangles": 1520,
+ "bytes": 131488
+}

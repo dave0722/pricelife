@@ -1,0 +1,18 @@
+{
+ "slug": "park-bench",
+ "name": "Park Bench",
+ "category": "props",
+ "license": "CC0-1.0",
+ "version": 1,
+ "dimensions": {
+  "x": 1.8,
+  "y": 0.918,
+  "z": 0.684
+ },
+ "source": "https://tevy.dev/models/park-bench",
+ "file": "/models/park-bench/v1/lod2.glb",
+ "lod": 2,
+ "sha256": "0b949f38ee02166fda12acf6438e8f6dc344a0d8b04aa1df85acc2766c0ef694",
+ "triangles": 728,
+ "bytes": 92956
+}

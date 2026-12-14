@@ -1,0 +1,35 @@
+{
+ "slug": "delta-fighter",
+ "name": "Delta-Wing Fighter",
+ "category": "vehicles",
+ "description": "Original single-engine canard delta fighter jet, about 16 m long with its nose probe and a 10.1 m wingspan. Two-tone light grey with a darker radome and light service wear, a cranked delta wing blended into the body, a dorsal spine, close-coupled canards and a bubble canopy.",
+ "license": "CC0-1.0",
+ "version": 1,
+ "dimensions": {
+  "x": 10.098,
+  "y": 4.973,
+  "z": 16.15
+ },
+ "parts": [
+  "canopy",
+  "canard_L",
+  "canard_R",
+  "elevon_inner_L",
+  "elevon_inner_R",
+  "elevon_outer_L",
+  "elevon_outer_R",
+  "rudder",
+  "gear_nose",
+  "gear_main_L",
+  "gear_main_R",
+  "gear_door_nose_L",
+  "gear_door_nose_R",
+  "gear_door_main_L",
+  "gear_door_main_R"
+ ],
+ "source": "https://tevy.dev/models/delta-fighter",
+ "file": "/models/delta-fighter/v1/lod2.glb",
+ "lod": 2,
+ "sha256": "7891a4cea94c14f6fd244e6dac07176ef43aff9a30976bb18d86c38df3855422",
+ "triangles": 3434
+}

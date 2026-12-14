@@ -1,0 +1,25 @@
+<!doctype html><html><head><meta charset="utf-8"><style>
+body{margin:0;background:#07060f;color:#e9e6ff;font:15px/1.45 -apple-system,Segoe UI,Roboto,sans-serif;padding:18px}
+h1{font-size:19px;margin:0 0 4px;color:#fff}.sub{color:#9a94c7;font-size:12px;margin-bottom:14px}
+.card{background:#141127;border:1px solid #3b2f7a;border-radius:16px;padding:14px 16px;margin-bottom:14px;box-shadow:0 0 18px #6d3bff33}
+.tag{display:inline-block;font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;padding:2px 8px;border-radius:999px;margin-bottom:8px}
+.s{background:#2a1f5c;color:#c7b8ff}.l{background:#0f3b2c;color:#6dffb6}
+p{margin:6px 0;white-space:pre-wrap}b{color:#ffe14d}
+table{width:100%;border-collapse:collapse;font-size:13px;margin-top:6px}td{padding:4px 0;border-bottom:1px solid #241f45}td:last-child{text-align:right;color:#ffe14d;font-weight:700}
+</style></head><body>
+<h1>PriceLife daily player count</h1><div class="sub">New report format · 9 AM Eastern routine · analytics.v_report</div>
+<div class="card"><span class="tag s">Sample (synthetic rows, rolled back)</span>
+<p><b>Real players:</b> 48 since tracking started Nov 21 (17 new yesterday, 31 new today so far; 17 played yesterday).</p>
+<p><b>Where players came from:</b> yesterday TikTok 6, Google 3, Share links 3, Direct/typed 2, Reddit 2, Other sites 1; today so far TikTok 13, Direct/typed 4, Other sites 4, Reddit 4, Google 3, Share links 3.</p>
+<p><b>Filtered out:</b> 11 bots/crawlers and 4 test/QA devices. 458 devices from before tracking (mostly our automated tests) are not counted as real.</p>
+<p>Daily Runs by real players yesterday: 8. Showdown: 2 matches today, 30 total.</p></div>
+<div class="card"><span class="tag l">Live right now (Nov 21, 10:28 AM ET)</span>
+<p><b>Real players:</b> 0 since tracking started Nov 21 (new app version not deployed yet).</p>
+<p><b>Filtered out:</b> 2 bots/crawlers and 1 test/QA device (our verification check-ins). 458 devices from before tracking.</p></div>
+<div class="card"><span class="tag s">The 458 counted before tracking</span>
+<table>
+<tr><td>Automated test bursts (Playwright suites, 10:36–10:54 PM and 12:17–12:29 AM ET, ≥3 new devices/minute or a full Daily Run in under 60 s)</td><td>397</td></tr>
+<tr><td>Single quick visits, opened and left within a minute (crawlers, AdSense review, link previews, our checks, or real people who bounced)</td><td>59</td></tr>
+<tr><td>Stayed longer than a minute</td><td>2</td></tr>
+</table></div>
+</body></html>

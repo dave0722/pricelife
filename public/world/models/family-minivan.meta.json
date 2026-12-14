@@ -1,0 +1,31 @@
+{
+ "slug": "family-minivan",
+ "name": "Family Minivan",
+ "category": "vehicles",
+ "description": "Seven seat family minivan, 5.1 m long and 1.99 m wide, in pale silver with a clear coat. Sliding rear doors on visible rails, roof rails, layered lamps, a tailgate spoiler and 17 inch alloys. Fabric seats in three rows. Wheels, steering wheel, doors, sliding doors, tailgate and bonnet move.",
+ "license": "CC0-1.0",
+ "version": 1,
+ "dimensions": {
+  "x": 2.25,
+  "y": 1.736,
+  "z": 5.149
+ },
+ "parts": [
+  "wheel_FL",
+  "wheel_FR",
+  "wheel_RL",
+  "wheel_RR",
+  "steering_wheel",
+  "door_FL",
+  "door_FR",
+  "sliding_door_L",
+  "sliding_door_R",
+  "tailgate",
+  "bonnet"
+ ],
+ "source": "https://tevy.dev/models/family-minivan",
+ "file": "/models/family-minivan/v1/lod2.glb",
+ "lod": 2,
+ "sha256": "55861898a9d87666a904d6f039c0830b09fd355eddf151b38faa587d3a07df80",
+ "triangles": 10560
+}

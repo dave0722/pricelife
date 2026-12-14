@@ -1,0 +1,25 @@
+{
+ "slug": "timber-frame-house",
+ "name": "Timber-Framed House",
+ "category": "buildings",
+ "description": "Two-storey medieval timber-framed cottage about 9 x 6 m with a jettied upper floor and a steep thatched roof. Dark oak framing over lime-washed daub, a stone chimney, shuttered windows and a lean-to woodshed; the ground floor is one furnished room you can walk into.",
+ "license": "CC0-1.0",
+ "version": 1,
+ "dimensions": {
+  "x": 13.097,
+  "y": 10.44,
+  "z": 7.484
+ },
+ "parts": [
+  "door",
+  "shutter_1",
+  "shutter_2",
+  "shutter_3",
+  "shutter_4"
+ ],
+ "source": "https://tevy.dev/models/timber-frame-house",
+ "file": "/models/timber-frame-house/v1/lod1.glb",
+ "lod": 1,
+ "sha256": "af65b1e616111561edc80ac7ec96bc38c48e0fddc0535020fef2692fca3d156d",
+ "triangles": 10946
+}

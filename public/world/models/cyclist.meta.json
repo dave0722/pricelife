@@ -1,0 +1,19 @@
+{
+ "slug": "cyclist",
+ "name": "Cyclist",
+ "category": "people",
+ "description": "Woman in cycling kit: close-fitting jersey, black bib shorts, cycling helmet and trainers (no bicycle). Rigged with a 56-bone humanoid skeleton and four looping animations (idle, walk, wave, look_around). Origin on the ground between the feet, facing +Z.",
+ "license": "CC0-1.0",
+ "version": 1,
+ "dimensions": {
+  "x": 1.233,
+  "y": 1.688,
+  "z": 0.366
+ },
+ "parts": [],
+ "source": "https://tevy.dev/models/cyclist",
+ "file": "/models/cyclist/v1/lod2.glb",
+ "lod": 2,
+ "sha256": "41f5451687bb1b4f6f3d7b8e92b99343de134a6f9c2f9e650a4ee60ae7ae563d",
+ "triangles": 1799
+}

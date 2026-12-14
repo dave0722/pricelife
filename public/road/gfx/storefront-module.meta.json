@@ -1,0 +1,18 @@
+{
+ "slug": "storefront-module",
+ "name": "Storefront Base Module",
+ "category": "buildings",
+ "license": "CC0-1.0",
+ "version": 2,
+ "dimensions": {
+  "x": 12,
+  "y": 6,
+  "z": 2.71
+ },
+ "source": "https://tevy.dev/models/storefront-module",
+ "file": "/models/storefront-module/v2/lod1.glb",
+ "lod": 1,
+ "sha256": "aac73cda4b5741e0ab009caec8413667c68eab598f4171c064c8330ebd339cd1",
+ "triangles": 1128,
+ "bytes": 122344
+}

@@ -1,0 +1,18 @@
+{
+ "slug": "power-pylon",
+ "name": "High-Voltage Pylon",
+ "category": "buildings",
+ "license": "CC0-1.0",
+ "version": 2,
+ "dimensions": {
+  "x": 16.3,
+  "y": 45.5,
+  "z": 65.152
+ },
+ "source": "https://tevy.dev/models/power-pylon",
+ "file": "/models/power-pylon/v2/lod2.glb",
+ "lod": 2,
+ "sha256": "9b274d3415c1492ae91c85797f2ee6ee852a671fa06f8612030e804ccbca94a4",
+ "triangles": 2780,
+ "bytes": 98704
+}

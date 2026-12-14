@@ -1,0 +1,61 @@
+/**
+ * WORLD REBUILD: the landscape round the playable land. The whole mainland + Billionaire Island now lie inside the terrain
+ * chunk grid (INNER, 256 m chunks streamed by cityScene.ts), surrounded by an OCEAN to the horizon: one opaque plane with
+ * depth-tinted water (turquoise shallows -> deep blue), shore foam and animated wave normals, all in one cheap shader (no
+ * reflection pass, no transparency sorting). The seabed outside INNER is never visible under the opaque ocean, so there is no
+ * outer terrain ring any more. Pure procedural geometry: nothing to download.
+ */
+import * as THREE from 'three';
+import { natY, WATER_Y } from './geo/region';
+import { sm } from './geo/math';
+import { areaAt } from './geo/region';
+
+/** the terrain chunk grid (256 m chunks) covering every bit of land */
+export const CHUNK = 256;
+export const INNER = { x0: -2048, x1: 2048, z0: -2304, z1: 1536 };
+/** the ocean plane / depth texture bounds */
+export const OUTER = { x0: -6000, x1: 6000, z0: -6200, z1: 5400 };
+/** ground height anywhere outside the chunk grid (open sea: natural seabed) */
+export function outerY(x: number, z: number): number { return natY(x, z); }
+
+// WORLD POLISH: tuned for the neutral lawn detail map (linear mean 0.55): a maintained lawn green, drier on high ground
+const C = { grass: new THREE.Color('#8aa95e'), dry: new THREE.Color('#b0a96a'), rock: new THREE.Color('#8f877d'), sand: new THREE.Color('#dccb9c'), park: new THREE.Color('#7cb257'), forest: new THREE.Color('#5b8a42'), paved: new THREE.Color('#b9b2a6'), port: new THREE.Color('#9a958c'), wetSand: new THREE.Color('#b8a679'), seabed: new THREE.Color('#7d8c7a') };
+/** ground colour from height + slope + land use */
+export function groundColor(out: THREE.Color, x: number, z: number, y: number, slope: number): THREE.Color {
+  out.copy(C.grass).lerp(C.dry, sm(8, 60, y) * 0.5); out.lerp(C.rock, Math.max(sm(0.45, 0.9, slope), sm(85, 110, y) * 0.6));
+  out.lerp(C.sand, sm(1.6, 0.2, y) * sm(0.9, 0.2, slope)); out.lerp(C.wetSand, sm(-0.6, -1.6, y)); out.lerp(C.seabed, sm(-2.5, -6, y));
+  if (y > 0.3) { const a = areaAt(x, z); if (a) { const k = a.kind; if (k === 'park' || k === 'golf') out.lerp(C.park, 0.8); else if (k === 'forest') out.lerp(C.forest, 0.7); else if (k === 'beach' || k === 'marina') out.lerp(C.sand, 0.85); else if (k === 'plaza') out.lerp(C.paved, 0.85); else if (k === 'port' || k === 'industrial') out.lerp(C.port, 0.75); } }
+  return out;
+}
+
+/** ocean: depth-tinted, foamy at the shore, animated normals; one draw, opaque */
+export function buildOcean(heightAt: (x: number, z: number) => number): { mesh: THREE.Mesh; tick(t: number): void; dispose(): void } {
+  const W = 384, H = 384; const data = new Uint8Array(W * H * 4);
+  const bx = INNER.x0 - 300, bz = INNER.z0 - 300, bw = INNER.x1 - INNER.x0 + 600, bh = INNER.z1 - INNER.z0 + 600;
+  for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) { const x = bx + ((i + 0.5) / W) * bw, z = bz + ((j + 0.5) / H) * bh; const inner = x > INNER.x0 && x < INNER.x1 && z > INNER.z0 && z < INNER.z1;
+    const d = Math.max(0, WATER_Y - heightAt(x, z)); const k = (j * W + i) * 4; data[k] = Math.min(255, Math.round((d / 40) * 255)); data[k + 1] = inner ? 255 : 0; data[k + 3] = 255; }
+  const depthT = new THREE.DataTexture(data, W, H, THREE.RGBAFormat); depthT.magFilter = THREE.LinearFilter; depthT.minFilter = THREE.LinearFilter; depthT.needsUpdate = true;
+  const g = new THREE.PlaneGeometry(OUTER.x1 - OUTER.x0, OUTER.z1 - OUTER.z0, 1, 1); g.rotateX(-Math.PI / 2); g.translate((OUTER.x0 + OUTER.x1) / 2, WATER_Y, (OUTER.z0 + OUTER.z1) / 2);
+  const m = new THREE.MeshStandardMaterial({ color: '#1e6f93', roughness: 0.12, metalness: 0.0, envMapIntensity: 1.2 });
+  const uni = { uTime: { value: 0 }, uDepth: { value: depthT }, uB: { value: new THREE.Vector4(bx, bz, bw, bh) } };
+  m.onBeforeCompile = (sh) => {
+    Object.assign(sh.uniforms, uni);
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWPos;').replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvWPos = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vWPos; uniform float uTime; uniform sampler2D uDepth; uniform vec4 uB;')
+      .replace('vec4 diffuseColor = vec4( diffuse, opacity );', `vec2 duv = (vWPos.xz - uB.xy) / uB.zw; vec4 dd = texture2D(uDepth, clamp(duv, 0.0, 1.0)); float dep = (duv.x < 0.0 || duv.x > 1.0 || duv.y < 0.0 || duv.y > 1.0) ? 40.0 : dd.r * 40.0;
+        vec3 shallow = vec3(0.24, 0.66, 0.68), mid = vec3(0.09, 0.42, 0.55), deep = vec3(0.03, 0.17, 0.30);
+        vec3 wc = mix(shallow, mid, smoothstep(0.3, 4.0, dep)); wc = mix(wc, deep, smoothstep(4.0, 26.0, dep));
+        float fo = (1.0 - smoothstep(0.05, 0.9, dep)) * (0.55 + 0.45 * sin(uTime * 1.6 + vWPos.x * 0.35 + vWPos.z * 0.27)); wc = mix(wc, vec3(0.93, 0.96, 0.97), clamp(fo, 0.0, 1.0) * 0.85);
+        vec4 diffuseColor = vec4(wc, opacity);`)
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+        { vec2 p = vWPos.xz; float t = uTime; vec2 gr = vec2(0.0);
+          gr += vec2(0.13, 0.05) * cos(dot(p, vec2(0.13, 0.05)) * 1.0 + t * 1.3) * 0.9;
+          gr += vec2(-0.07, 0.17) * cos(dot(p, vec2(-0.07, 0.17)) + t * 1.7) * 0.7;
+          gr += vec2(0.31, -0.23) * cos(dot(p, vec2(0.31, -0.23)) + t * 2.6) * 0.35;
+          gr += vec2(-0.52, -0.41) * cos(dot(p, vec2(-0.52, -0.41)) + t * 3.4) * 0.18;
+          float fade = 1.0 - smoothstep(150.0, 1400.0, length(vWPos - cameraPosition)); vec3 nw = normalize(vec3(-gr.x * fade, 1.0, -gr.y * fade));
+          normal = normalize((viewMatrix * vec4(nw, 0.0)).xyz); }`);
+  };
+  const mesh = new THREE.Mesh(g, m); mesh.name = 'ocean'; mesh.receiveShadow = false; mesh.renderOrder = 1; mesh.userData.keep = true;
+  return { mesh, tick: (t) => { uni.uTime.value = t; }, dispose: () => { g.dispose(); m.dispose(); depthT.dispose(); } };
+}

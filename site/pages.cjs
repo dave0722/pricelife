@@ -7,14 +7,14 @@ const pages = [
   {
     path: '/how-to-play', file: 'how-to-play.html', nav: 'How to Play',
     title: 'How to Play PriceLife: Rules for Every Mode',
-    description: 'Full rules for PriceLife: Road to Riches, the Daily Price Ladder, Higher or Lower and Showdown 1v1. Timers, lives, scoring bands and how your virtual fortune grows.',
+    description: 'Full rules for PriceLife: Road to Riches, the Daily Price Ladder, Higher or Lower, Showdown 1v1 and the Open World. Timers, lives, scoring bands and how your virtual fortune grows.',
     h1: 'How to play PriceLife',
     body: `
 <p class="lead">PriceLife is a free price-guessing game you play in your browser. You look at an everyday item, a gadget, a car or something wildly expensive, and you guess what it really costs. The closer you get, the more virtual money you earn, and that money moves you up a ten-level road from <em>Broke</em> to <em>Trillionaire</em>. Nothing is ever charged, and all money in the game is pretend.</p>
-<nav class="toc" aria-label="On this page"><a href="#road">Road to Riches</a><a href="#ladder">Daily Price Ladder</a><a href="#hol">Higher or Lower</a><a href="#showdown">Showdown 1v1</a><a href="#scoring">Scoring</a><a href="#fortune">Your fortune</a></nav>
+<nav class="toc" aria-label="On this page"><a href="#road">Road to Riches</a><a href="#ladder">Daily Price Ladder</a><a href="#hol">Higher or Lower</a><a href="#showdown">Showdown 1v1</a><a href="#world">Open World</a><a href="#scoring">Scoring</a><a href="#fortune">Your fortune</a></nav>
 
 <h2 id="road">Road to Riches (the main game)</h2>
-<p>Road to Riches is the mode on the big tile of the home screen, labelled <strong>Main game · Type the price</strong>. A run has <strong>10 items</strong>. For each one you type the price you think it sells for, in whole dollars, using the number pad.</p>
+<p>Road to Riches is the mode on the big tile of the home screen, labelled <strong>Road to Riches · Type the price</strong>. A run has <strong>10 items</strong>. For each one you type the price you think it sells for, in whole dollars, using the number pad.</p>
 <ul>
 <li><strong>Clock:</strong> 15 seconds per item. The garage's Time Boost upgrade adds one second per level, up to five extra seconds.</li>
 <li><strong>Range hint:</strong> each item shows a price range that always contains the real price. The real price is deliberately not in the middle of the range, so the hint narrows things down without giving the answer away.</li>
@@ -29,7 +29,7 @@ const pages = [
 <ul>
 <li>You get <strong>6 items</strong> in a tray and a ladder with 6 steps. Drag each item onto a step so the cheapest is at the bottom and the most expensive at the top.</li>
 <li>You can tap <strong>Submit</strong> as soon as one item is placed. Only placed items are checked. An item on its exact step locks in place and its price is revealed. Items on the wrong step fly back to the tray.</li>
-<li>Any submit with a wrong step costs one of your <strong>3 hearts</strong>. The game ends after three misses or when the 1:30 clock runs out. The clock pauses for about a second on each reveal.</li>
+<li>Any submit with a wrong step costs one of your <strong>3 hearts</strong>. The game ends after three misses or when the 2:00 clock runs out. The clock pauses for about a second on each reveal.</li>
 <li><strong>Points:</strong> a step that locks on your first submit is worth 150, on the second 100, and on the third or later 50. Getting all six right on the very first submit adds a 100-point perfect bonus, so the maximum is 1,000.</li>
 </ul>
 <p>Daily play earns double fortune and builds your day streak. Your score goes on the public daily leaderboard under your profile name (you can hide yourself or delete your leaderboard data at any time).</p>
@@ -52,6 +52,9 @@ const pages = [
 
 <h2 id="more">Archive and challenges</h2>
 <p>The <strong>Archive</strong> lets you replay past daily sets with the same items. Replays never change your streak. Every day also brings three <strong>daily challenges</strong> (one easy, one medium, one hard) drawn from a rotating pool; each pays once per day.</p>
+
+<h2 id="world">PriceLife Open World</h2>
+<p>PriceLife Open World is a free 3D area you can walk and drive around, separate from the price-guessing modes. You open it from the World tile on the map or the World button on the Road to Riches screen. You start in the Starter Neighborhood and can explore on foot or get into a vehicle. Further districts stay locked until your virtual net worth is high enough, and once you unlock one it stays unlocked. Vehicles unlock as your virtual wealth grows. Everything in the Open World uses the same virtual money as the rest of the game: nothing in it can be bought with real money, and nothing has cash value.</p>
 
 <h2 id="scoring">How scoring works for typed guesses</h2>
 <p>When you type a price, PriceLife measures how far off you were as a percentage of the real price: the difference between your guess and the real price, divided by the real price. Points follow these bands:</p>
@@ -219,7 +222,7 @@ const pages = [
     description: 'Strategy for the PriceLife Daily Price Ladder: where to start, when to submit, how to use your three hearts and how scoring rewards getting it right early.',
     h1: 'Daily Price Ladder strategy',
     body: `
-<p class="lead">The Daily Price Ladder gives you six items and asks one question: which order do their prices go in, cheapest at the bottom? You have 1:30, three hearts, and the points reward getting steps right early. Here's how to approach it.</p>
+<p class="lead">The Daily Price Ladder gives you six items and asks one question: which order do their prices go in, cheapest at the bottom? You have 2:00, three hearts, and the points reward getting steps right early. Here's how to approach it.</p>
 <h2>Know how the points work</h2>
 <p>A step that locks on your first submit scores 150. On the second submit it scores 100, and on the third or later, 50. Placing all six correctly on the very first submit adds a 100-point bonus, for a maximum of 1,000. So the ladder rewards confidence, but every wrong submit also costs a heart, and three wrong submits end the game.</p>
 <h2>Start with the extremes</h2>

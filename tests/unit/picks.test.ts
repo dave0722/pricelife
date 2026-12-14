@@ -49,9 +49,9 @@ describe('pick-only rounds', () => {
     expect(G.runPenalty(s.run!)).toBe(25);
   });
 
-  test('typed guesses score by band: 8% off = +60 (a hit), 30% off = +20, 45% off = 0, 3x = -25; the record keeps % off', () => {
+  test('typed guesses score by band: 8% off = +60 (a hit), 30% off = +20, 45% off = 10, 3x = -25; the record keeps % off', () => {
     let s = G.startRun(G.newSave(T), 'daily', T);
-    const cases: [number, number, boolean][] = [[1.08, 60, true], [1.3, 20, false], [1.45, 0, false], [0.75, 20, false], [3, -25, false], [0.97, 80, true]];
+    const cases: [number, number, boolean][] = [[1.08, 60, true], [1.3, 20, false], [1.45, 10, false], [0.75, 20, false], [3, -25, false], [0.97, 80, true]];
     s = G.submitPick(s, G.currentItem(s)!.price, T); s = G.nextQuestion(s, T); // bank 100 first
     for (const [k, pts, hit] of cases) {
       const p = G.currentItem(s)!.price;

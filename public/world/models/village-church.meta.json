@@ -1,0 +1,19 @@
+{
+ "slug": "village-church",
+ "name": "White Village Church",
+ "category": "buildings",
+ "description": "Plain white Nordic village church, 24 x 11 m, with a west tower and spire 30 m tall. Lime-rendered walls on a granite plinth, a steep black roof, round-arched leaded windows and a wooden door with iron hinges. The black spire ends in a gilt ball and an iron cross.",
+ "license": "CC0-1.0",
+ "version": 2,
+ "dimensions": {
+  "x": 25.305,
+  "y": 30.3,
+  "z": 12
+ },
+ "parts": [],
+ "source": "https://tevy.dev/models/village-church",
+ "file": "/models/village-church/v2/lod2.glb",
+ "lod": 2,
+ "sha256": "f7cbd1aaebdd57e921cb88fc13c4dded9b8bdd49e4b64c9dcc0ed76df64c7d32",
+ "triangles": 1332
+}

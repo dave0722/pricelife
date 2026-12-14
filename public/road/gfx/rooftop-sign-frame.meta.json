@@ -1,0 +1,18 @@
+{
+ "slug": "rooftop-sign-frame",
+ "name": "Rooftop Sign Frame",
+ "category": "buildings",
+ "license": "CC0-1.0",
+ "version": 2,
+ "dimensions": {
+  "x": 10.36,
+  "y": 5.1,
+  "z": 3.88
+ },
+ "source": "https://tevy.dev/models/rooftop-sign-frame",
+ "file": "/models/rooftop-sign-frame/v2/lod2.glb",
+ "lod": 2,
+ "sha256": "352ffa0d79dcbe8ed10826c6cf476605e3fd4c1575ee939378410d7302b915d5",
+ "triangles": 1902,
+ "bytes": 70320
+}

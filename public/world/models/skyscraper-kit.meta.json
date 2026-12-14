@@ -1,0 +1,21 @@
+{
+ "slug": "skyscraper-kit",
+ "name": "Skyscraper Kit",
+ "category": "buildings",
+ "description": "Modular glass and steel tower kit on a 24 x 24 m footprint: a 7.2 m glazed lobby with a revolving door and canopy, a 3.6 m office floor, a louvred plant floor, a terrace floor with a set-back glass line and a crown with roof plant and a mast. Pieces stack to any height.",
+ "license": "CC0-1.0",
+ "version": 2,
+ "dimensions": {
+  "x": 25.2,
+  "y": 40.45,
+  "z": 29.1
+ },
+ "parts": [
+  "revolving_door"
+ ],
+ "source": "https://tevy.dev/models/skyscraper-kit",
+ "file": "/models/skyscraper-kit/v2/lod2.glb",
+ "lod": 2,
+ "sha256": "4be9d3839030e08bd63209772dabdc2c7bb46b6c13faa85bf4aea019c3060d5c",
+ "triangles": 939
+}

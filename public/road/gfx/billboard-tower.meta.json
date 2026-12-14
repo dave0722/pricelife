@@ -1,0 +1,18 @@
+{
+ "slug": "billboard-tower",
+ "name": "Highway Billboard",
+ "category": "buildings",
+ "license": "CC0-1.0",
+ "version": 2,
+ "dimensions": {
+  "x": 13.448,
+  "y": 14.27,
+  "z": 3.886
+ },
+ "source": "https://tevy.dev/models/billboard-tower",
+ "file": "/models/billboard-tower/v2/lod2.glb",
+ "lod": 2,
+ "sha256": "924452ed4193e3fa807abee8661cdbbb56fd56900836f05d684f3c14659efa10",
+ "triangles": 2462,
+ "bytes": 108856
+}

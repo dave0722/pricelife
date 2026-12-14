@@ -1,0 +1,23 @@
+{
+ "slug": "control-tower",
+ "name": "Airport Control Tower",
+ "category": "buildings",
+ "description": "Airport control tower about 42 m tall: a glazed twelve sided cab on a flared concrete shaft over a one storey base. The outward sloping tinted glass shows lit consoles and chairs inside, and the roof carries a radar dome, antenna masts and red obstruction lights.",
+ "license": "CC0-1.0",
+ "version": 2,
+ "dimensions": {
+  "x": 20.48,
+  "y": 44.13,
+  "z": 16.84
+ },
+ "parts": [
+  "door_L",
+  "door_R",
+  "door_service"
+ ],
+ "source": "https://tevy.dev/models/control-tower",
+ "file": "/models/control-tower/v2/lod2.glb",
+ "lod": 2,
+ "sha256": "401056e53084c370c3da90610e15a9154277b02874e96899b8be16ca98194406",
+ "triangles": 2398
+}

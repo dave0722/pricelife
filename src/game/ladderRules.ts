@@ -5,7 +5,7 @@
  *  - The player drags items onto the 6 steps (cheapest at the bottom) and taps Submit as soon as 1 is placed (David
  *    t275u: "check as you're doing it"). Only placed items are checked; prices stay hidden until a step locks. Every
  *    item on its exact step locks (its price counts up); wrong ones fly back to the tray.
- *  - A submit with any wrong step costs 1 heart. 3 hearts: 3 misses (or the 1:30 clock) end the game.
+ *  - A submit with any wrong step costs 1 heart. 3 hearts: 3 misses (or the 2:00 clock) end the game.
  *  - Points: a step that locks on submit 1 / 2 / 3+ scores 150 / 100 / 50, plus 100 for a perfect first try (all 6 on submit 1). Max 1000, so
  *    the Daily's 1000-point day, the 2x reward, the wealth formula and the pacing stay the same (David: "Points systems
  *    stays the same").
@@ -13,12 +13,12 @@
  * Server copy: supabase/migrations/20261122100000_daily_ladder.sql (leaderboard.ladder_days + leaderboard.ladder_steps).
  */
 import { Item } from './items';
-import { HOL_POOL } from './holPool';
+import { HOL_BASE_POOL as HOL_POOL } from './holPool'; // frozen Ladder pool: new Higher or Lower items never change a scheduled or fallback ladder
 import { hashString, mulberry32, seededShuffle } from './rng';
 import frozen from './ladderDays.json';
 
 export const LADDER_RUNGS = 6;
-export const LADDER_MS = 90_000;
+export const LADDER_MS = 120_000;
 export const LADDER_LIVES = 3;
 /** points for a step that locks on submit 1, 2, 3 */
 export const STEP_POINTS = [150, 100, 50] as const;
@@ -250,7 +250,7 @@ export function ladderRungRecap(answer: readonly string[], attempts: readonly La
   });
 }
 
-/** Ms left on the clock: 90 s from the start, + 1 s per reveal already shown. */
+/** Ms left on the clock: 120 s from the start, + 1 s per reveal already shown. */
 export function ladderTimeLeft(startedAt: number, submits: number, now: number): number {
   return Math.max(0, startedAt + LADDER_MS + submits * REVEAL_PAUSE_MS - now);
 }

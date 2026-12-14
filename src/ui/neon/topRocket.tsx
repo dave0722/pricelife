@@ -30,7 +30,7 @@ export function TopRocket({ k, reduced, player, onPlayerPress }: { k: number; re
       <View testID="top-rocket-hover" style={reduced ? null : (hoverAnim as any)}>
         {/* exhaust flame (flickers) */}
         <View style={[{ position: 'absolute', left: w * 0.3, width: w * 0.4, top: h * 0.86, height: h * 0.45, borderRadius: 999, transformOrigin: 'top' } as any,
-          web ? { backgroundImage: 'radial-gradient(ellipse at 50% 15%, #fff 0%, #FFE38A 25%, #FF8A1F 55%, rgba(255,63,208,0) 80%)', filter: 'blur(1.5px)' } as any : { backgroundColor: '#FF9A1F' }, flame]} />
+          web ? { backgroundImage: 'radial-gradient(ellipse at 50% 15%, #fff 0%, #FFE38A 25%, #FF8A1F 55%, rgba(255,63,208,0) 80%)' } as any : { backgroundColor: '#FF9A1F' }, flame]} />
         <Image source={MODE_IMG.rocket} style={{ width: w, height: h }} resizeMode="contain" />
       </View>
     </View>

@@ -1,0 +1,10 @@
+import { chromium } from 'playwright';
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block' });
+await ctx.route('**/*', (r) => (/^http:\/\/(127\.0\.0\.1|localhost)/.test(r.request().url()) ? r.continue() : r.abort()));
+const p = await ctx.newPage(); let n = 0; p.on('pageerror', (e) => { if (n++ < 2) console.log('PAGEERR', e.stack?.slice(0, 900)); });
+await p.goto('http://127.0.0.1:8191/'); await p.waitForFunction(() => typeof window.__goQA === 'function', null, { timeout: 120000 }); await sleep(800);
+await p.evaluate(() => window.__goQA('world')); await p.waitForFunction(() => window.__worldScene && !document.querySelector('[data-testid="world-loading"]'), null, { timeout: 400000 }); await sleep(3000);
+console.log('errors so far', n); await p.evaluate(() => window.__worldScene.qaTeleport(60, -60, 0)); await sleep(5000); console.log('errors after tp', n);
+await b.close();

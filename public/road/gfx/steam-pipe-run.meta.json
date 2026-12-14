@@ -1,0 +1,18 @@
+{
+ "slug": "steam-pipe-run",
+ "name": "Steam Pipe Run",
+ "category": "props",
+ "license": "CC0-1.0",
+ "version": 1,
+ "dimensions": {
+  "x": 3.355,
+  "y": 2.02,
+  "z": 0.35
+ },
+ "source": "https://tevy.dev/models/steam-pipe-run",
+ "file": "/models/steam-pipe-run/v1/lod2.glb",
+ "lod": 2,
+ "sha256": "a84f2c1e5996a4febc7ca23a2b0ceea7231ae43daae5a6a62009d1fda82ac658",
+ "triangles": 864,
+ "bytes": 51532
+}

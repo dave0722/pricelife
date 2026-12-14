@@ -1,0 +1,19 @@
+{
+ "slug": "casual-walker",
+ "name": "Casual Walker",
+ "category": "people",
+ "description": "Young man in a grey hoodie, jeans and white trainers. Rigged with a 56-bone humanoid skeleton and four looping animations (idle, walk, wave, look_around). Origin on the ground between the feet, facing +Z.",
+ "license": "CC0-1.0",
+ "version": 1,
+ "dimensions": {
+  "x": 1.367,
+  "y": 1.788,
+  "z": 0.38
+ },
+ "parts": [],
+ "source": "https://tevy.dev/models/casual-walker",
+ "file": "/models/casual-walker/v1/lod2.glb",
+ "lod": 2,
+ "sha256": "9ae23cac191eb57ca75750b9af94afb0c909ab257b6868843a4de6cf16004734",
+ "triangles": 1799
+}

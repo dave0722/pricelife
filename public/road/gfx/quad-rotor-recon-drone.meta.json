@@ -1,0 +1,18 @@
+{
+ "slug": "quad-rotor-recon-drone",
+ "name": "Quad-Rotor Recon Drone",
+ "category": "props",
+ "license": "CC0-1.0",
+ "version": 1,
+ "dimensions": {
+  "x": 1.041,
+  "y": 0.401,
+  "z": 0.865
+ },
+ "source": "https://tevy.dev/models/quad-rotor-recon-drone",
+ "file": "/models/quad-rotor-recon-drone/v1/lod2.glb",
+ "lod": 2,
+ "sha256": "e45bbf31cb08864b038805d5075b7aa8bf36202cb8447be53c04219d6b5f9ec9",
+ "triangles": 2412,
+ "bytes": 152236
+}

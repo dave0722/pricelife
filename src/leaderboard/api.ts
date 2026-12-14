@@ -24,8 +24,13 @@ export interface SubmitResult { status: 'ok' | 'already'; day: string; points: n
 
 /** Server wealth (supabase/migrations/20261122000000_wealth_ledger.sql): total wealth + wealth earned today / this week / all time. */
 export interface ServerWealth { wealth: number; seeded: boolean; today: number; week: number; all: number; pot_left?: number; sd_paid_today?: number; day: string; server_now?: string; status?: string; earned?: number; registered?: boolean }
+export interface WorldWallet extends Partial<ServerWealth> { registered: boolean; hunts: string[]; collections: string[]; deliveries: string[]; vehicles: string[]; day_points: number; day_cap: number }
+export interface WorldHuntResult { status: 'ok' | 'duplicate' | 'locked' | 'day_cap'; hunt?: string; price?: number; pct?: number; points?: number; earned?: number; collection_earned?: number; found?: number; total?: number }
 export interface WealthRow { rank: number; name: string; tag?: number | null; character: string; outfit?: number; value: number; wealth: number; tier: number; me: boolean }
 export interface WealthBoard { period: Period; day: string; week: string; count: number; top: WealthRow[]; me: { value: number; rank: number | null; wealth: number; listed: boolean } | null; profile: LbProfile | null }
+
+/** World net worth + permanent district unlocks (server-computed: wealth + garage-upgrade book value). */
+export interface WorldStatus { registered: boolean; spendable: number; assets: number; net_worth: number; lifetime_earned: number; unlocked: string[]; districts?: { id: string; ord: number; name: string; required: number }[] }
 
 export class LbError extends Error { constructor(public code: string) { super(code); } }
 
@@ -72,6 +77,18 @@ export const lbApi = {
   deleteMe: () => rpc<{ deleted: boolean }>('lb_delete_me', {}),
   // ---- server wealth ledger ----
   wealth: () => rpc<ServerWealth>('lb_wealth', {}),
+  /** PRICELIFE WORLD (supabase/pending/20261203150000_world_districts.sql; gated by src/world/server.ts WORLD_SERVER_READY) */
+  worldStatus: () => rpc<WorldStatus>('lb_world_status', {}),
+  worldUnlock: (district: string) => rpc<WorldStatus & { status: 'ok' | 'already' | 'short' | 'order'; district: string; remaining?: number }>('lb_world_unlock', { p_district: district }),
+  /** World money on the board (supabase/pending/20261203190000_world_economy.sql + 20261204090000_world_wealth_sync.sql; gated by src/world/economy.ts WORLD_MONEY_LIVE) */
+  worldWallet: () => rpc<WorldWallet>('lb_world_wallet', {}),
+  worldHuntClaim: (hunt: string, guess: number) => rpc<ServerWealth & WorldHuntResult>('lb_world_hunt_claim', { p_hunt: hunt, p_guess: guess }),
+  worldDeliveryStart: (contract: string) => rpc<{ status: 'ok' | 'locked' | 'done_today'; contract?: string; day?: string }>('lb_world_delivery_start', { p_contract: contract }),
+  worldDeliveryFinish: (contract: string, condition: number, carBonus: number) => rpc<ServerWealth & { status: 'ok' | 'not_started' | 'too_fast' | 'duplicate' | 'day_cap'; points?: number; seconds?: number }>('lb_world_delivery_finish', { p_contract: contract, p_condition: Math.round(condition), p_car_bonus: carBonus }),
+  worldSpendRepair: (ref: string, amount: number) => rpc<ServerWealth & { status: 'ok' | 'duplicate' | 'insufficient'; spent: number }>('lb_world_spend_repair', { p_ref: ref, p_amount: Math.round(amount) }),
+  /** t1025u/t1026u speedway (supabase/migrations/20261205120000_world_race.sql; gated by src/world/raceConfig.ts WORLD_RACE_SERVER): the server recomputes the prize from format / place, applies the 600 World-points/day cap, checks the race time and the day's paid-race count, and books it once per race id */
+  worldRaceClaim: (a: { race: string; format: string; difficulty?: string; place: number; seconds: number; bestLap: number | null; expectPoints?: number }) => rpc<ServerWealth & { status: 'ok' | 'duplicate' | 'too_fast' | 'locked' | 'bad' | 'stale'; base_points?: number; full_points?: number; format?: string; place?: number; prize?: number; factor?: number; earned?: number; points?: number; capped?: boolean }>('lb_world_race_claim', { p_race: a.race, p_format: a.format, p_difficulty: a.difficulty ?? 'easy', p_place: Math.round(a.place), p_seconds: Math.round(a.seconds * 1000) / 1000, p_best_lap: a.bestLap == null ? null : Math.round(a.bestLap * 1000) / 1000, ...(a.expectPoints != null ? { p_expect_points: Math.round(a.expectPoints) } : {}) }),
+  worldBuyVehicle: (vehicle: string) => rpc<ServerWealth & { status: 'ok' | 'owned' | 'insufficient' | 'level'; vehicle?: string; price?: number; remaining?: number }>('lb_world_buy_vehicle', { p_vehicle: vehicle }),
   seedWealth: (local: number) => rpc<ServerWealth>('lb_wealth_seed', { p_local: Math.max(0, Math.floor(local)) }),
   runStart: (run: string, mode: 'practice' | 'archive' | 'hol') => rpc<{ run_id: string; started_at: string }>('lb_run_start', { p_run: run, p_mode: mode }),
   runSubmit: (run: string, mode: 'practice' | 'archive' | 'hol', a: { day?: string; items?: string[]; picks?: (number | null)[]; dirs?: (string | null)[]; points?: number[] }) =>

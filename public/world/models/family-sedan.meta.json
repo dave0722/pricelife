@@ -1,0 +1,33 @@
+{
+ "slug": "family-sedan",
+ "name": "Family Sedan",
+ "category": "vehicles",
+ "description": "Generic mid-size four-door family sedan, 4.85 m long and 1.84 m wide, in dark blue-grey metallic paint. A smooth modern body with a sloping roofline, slim lights, 18 inch alloy wheels and a full cabin seen through tinted glass. The doors, bonnet and boot open.",
+ "license": "CC0-1.0",
+ "version": 1,
+ "dimensions": {
+  "x": 2.1,
+  "y": 1.445,
+  "z": 4.906
+ },
+ "parts": [
+  "wheel_FL",
+  "wheel_FR",
+  "wheel_RL",
+  "wheel_RR",
+  "steer_FL",
+  "steer_FR",
+  "steering_wheel",
+  "door_FL",
+  "door_FR",
+  "door_RL",
+  "door_RR",
+  "bonnet",
+  "boot"
+ ],
+ "source": "https://tevy.dev/models/family-sedan",
+ "file": "/models/family-sedan/v1/lod2.glb",
+ "lod": 2,
+ "sha256": "5bc150a22f9363ab1551c773282bd5da286cad2534304e2b24f12fbbca1e9d38",
+ "triangles": 5632
+}

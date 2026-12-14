@@ -1,0 +1,10 @@
+import { chromium } from 'playwright';
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms)); const L = (...a) => console.log(new Date().toTimeString().slice(0, 8), ...a); const O = '/workspace/world-proof/v4/t966c/';
+const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, serviceWorkers: 'block' }); const p = await ctx.newPage();
+const S = (f, a) => p.evaluate(f, a); p.on('pageerror', (e) => L('PAGEERR', e.message)); p.on('console', (m) => { if (m.type() === 'error') L('CONSOLE', m.text().slice(0, 200)); });
+await p.goto('https://pricelife-preview-2f6f0adbfa.pricelife.workers.dev/?unlockAll=1'); L('goto'); for (let i = 0; i < 12; i++) { await sleep(10000); L('state', await S(() => JSON.stringify({ ws: !!window.__worldScene, loaded: !!window.__worldLoaded, txt: document.body.innerText.slice(0, 80) }))); if (await S(() => !!window.__worldLoaded)) break; } await p.waitForFunction(() => window.__worldScene && window.__worldLoaded, null, { timeout: 1200000 }); await sleep(3000); L('READY');
+await S(() => window.__worldScene.setQuality('high')); await S(() => window.__worldScene.qaTeleport(-120, -330, 0)); await sleep(5000);
+await S(() => window.__worldScene.freeCam([-60, 45, -250], [-120, 0, -312])); await sleep(8000); await p.screenshot({ path: O + '1-maple-bridge-high-no-trees.png', timeout: 300000 }); L('shot1');
+await S(() => window.__worldScene.freeCam([-95, 14, -280], [-120, 2, -320])); await sleep(8000); await p.screenshot({ path: O + '2-maple-bridge-low-angle.png', timeout: 300000 }); L('shot2');
+await b.close(); L('DONE');

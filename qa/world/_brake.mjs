@@ -1,0 +1,18 @@
+import { chromium } from 'playwright';
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms)); const O = '/workspace/world-proof/v4/t953/';
+const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, serviceWorkers: 'block' });
+const p = await ctx.newPage(); p.on('pageerror', (e) => console.log('PAGEERR', e.message));
+await p.goto('http://127.0.0.1:8193/'); await p.waitForFunction(() => typeof window.__goQA === 'function', null, { timeout: 120000 }); await sleep(1000);
+await p.evaluate(() => window.__goQA('map')); await p.waitForSelector('[data-testid="btn-world"]', { timeout: 90000 }); await sleep(500);
+await p.evaluate(() => document.querySelector('[data-testid="btn-world"]').click()); await p.waitForSelector('[data-testid="world-loading"]', { timeout: 60000 }); await sleep(300);
+await p.screenshot({ path: '/workspace/world-proof/v4/t951/3-loading-open-world.png', timeout: 240000 }); console.log('loading shot');
+await p.waitForFunction(() => window.__worldScene && window.__worldLoaded, null, { timeout: 700000 }); await sleep(2000);
+await p.evaluate(() => window.__worldScene.setVehicle('hatchback')); await sleep(4000); await p.evaluate(() => window.__worldScene.qaTeleport(-238.6, 20, 0)); await sleep(1500);
+const behind = () => p.evaluate(() => { const s = window.__worldScene; const q = s.pose(); s.freeCam([q.x + Math.sin(q.heading) * 7 + 1.2, q.y + 2.2, q.z + Math.cos(q.heading) * 7], [q.x, q.y + 0.8, q.z]); });
+await p.keyboard.down('KeyW'); await sleep(4000); await behind(); await sleep(1200); console.log('driving', JSON.stringify(await p.evaluate(() => window.__worldScene.pose())));
+await p.screenshot({ path: O + '1-hatchback-accelerating-lights-off.png', timeout: 240000 });
+await p.keyboard.up('KeyW'); await sleep(600); await behind(); await sleep(900); console.log('released', JSON.stringify(await p.evaluate(() => window.__worldScene.pose())));
+await p.screenshot({ path: O + '2-hatchback-released-brake-lights-on.png', timeout: 240000 });
+await p.evaluate(() => window.__worldScene.freeCam(null));
+await b.close();

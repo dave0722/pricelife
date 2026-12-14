@@ -1,0 +1,14 @@
+import { chromium } from 'playwright';
+const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+const ctx = await b.newContext({ viewport: { width: 300, height: 600 }, serviceWorkers: 'block' });
+await ctx.route('**/*', (r) => (/^http:\/\/127\.0\.0\.1/.test(r.request().url()) ? r.continue() : r.abort()));
+const p = await ctx.newPage();
+await p.goto(`http://127.0.0.1:${process.env.PORT||8151}/?ride=${process.env.RIDE||'skate'}&perf=1&roadtier=${process.env.TIER||"low"}`, { waitUntil: 'domcontentloaded' });
+await p.waitForSelector('[data-testid="road-submit"]', { timeout: 240000 });
+await new Promise((r) => setTimeout(r, 4000));
+const w = await p.evaluate(() => window.__roadDebug.scene().worldStats());
+const rows = Object.entries(w.used).map(([k, [n, t]]) => [k, n, Math.round(t), Math.round(n * t)]).sort((a, b) => b[3] - a[3]);
+console.log(JSON.stringify({ travel: w.travel, instances: w.instances, drawCalls: w.drawCalls, total: rows.reduce((s, r) => s + r[3], 0) }));
+for (const r of rows.slice(0, 25)) console.log(r.join('\t'));
+console.log(JSON.stringify(await p.evaluate(() => window.__roadPerf.info()))); for (const r of await p.evaluate(() => window.__roadPerf.breakdown())) console.log(r.join("\t"));
+await b.close();

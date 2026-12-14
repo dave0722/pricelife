@@ -94,7 +94,7 @@ test('hydrate keeps a running (unpaused) clock, matching the old no-free-time re
   expect(G.timeLeftMs(re, T + 6000)).toBe(QUESTION_MS - 6000);
 });
 
-test('ladder pause freezes the 1:30 clock', () => {
+test('ladder pause freezes the 2:00 clock', () => {
   // Find a ladder day at or after launch if 2026-11-19 is not one.
   const date = nyDateKey(T);
   if (!isLadderDay(date)) {

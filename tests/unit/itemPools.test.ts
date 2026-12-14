@@ -5,12 +5,15 @@
  */
 import * as fs from 'fs';
 import * as path from 'path';
-import { HOL_POOL, EXOTIC_ITEMS } from '../../src/game/holPool';
+import { HOL_POOL, EXOTIC_ITEMS, HOL_NEW_ITEMS } from '../../src/game/holPool';
 import { PRACTICE_ITEMS, PRICE_ITEMS_V3, HOL_ITEMS_V3 } from '../../src/game/practicePool';
 import { ITEMS_V3 } from '../../src/game/itemsV3';
 import { V3_SLOT_IDS } from '../../src/game/itemsV3Slots';
 import { dailyItemIds, dailyCatalogFor, CONTENT_V4_START } from '../../src/game/daily';
 import { ITEM_BY_ID } from '../../src/game/items';
+import { ROAD_EXTRA2_ITEMS } from '../../src/game/itemsRoadExtra2';
+import { ROAD_EXTRA3_ITEMS } from '../../src/game/itemsRoadExtra3';
+const X2 = new Set([...ROAD_EXTRA2_ITEMS, ...ROAD_EXTRA3_ITEMS].map((i) => i.id));
 
 const src = ['itemImages.ts', 'itemImagesV3.ts'].map((f) => fs.readFileSync(path.join(__dirname, '../../src/ui', f), 'utf8')).join('\n');
 const fileOf = new Map([...src.matchAll(/^\s*([a-z0-9_]+):\s*require\('([^']+)'\)/gm)].map((m) => [m[1], m[2]]));
@@ -22,7 +25,7 @@ test('pool sizes: Higher or Lower 150+, price pool big enough for Daily / Practi
   expect(HOL_POOL.length).toBeGreaterThanOrEqual(150);
   expect(PRACTICE_ITEMS.length).toBeGreaterThanOrEqual(300);
   expect(HOL_ITEMS_V3.length + PRICE_ITEMS_V3.length).toBe(ITEMS_V3.length);
-  expect(HOL_POOL.length).toBe(HOL_ITEMS_V3.length + EXOTIC_ITEMS.length);
+  expect(HOL_POOL.length).toBe(HOL_ITEMS_V3.length + EXOTIC_ITEMS.length + HOL_NEW_ITEMS.length);
   console.log(`pools: Higher or Lower ${HOL_POOL.length} (${HOL_ITEMS_V3.length} catalog + ${EXOTIC_ITEMS.length} exotic), price ${PRICE_ITEMS_V3.length}`);
 });
 
@@ -37,7 +40,7 @@ test('0 items, 0 names and 0 pictures in common between the two pools', () => {
 
 test('inside each pool: 0 shared pictures, 0 duplicate items', () => {
   for (const pool of [HOL_POOL, PRACTICE_ITEMS]) {
-    const ids = pool.map((i) => i.id), names = pool.map((i) => norm(i.name)), files = pool.map((i) => file(i.image));
+    const ids = pool.map((i) => i.id), names = pool.map((i) => norm(i.name)), files = pool.filter((i) => !X2.has(i.id)).map((i) => file(i.image)); // batch-2 extras may share matching art (e.g. all apple varieties), like itemsRoadExtra.ts
     for (const list of [ids, names, files]) expect(list.filter((x, i) => list.indexOf(x) !== i)).toEqual([]);
   }
 });

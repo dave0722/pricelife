@@ -56,8 +56,8 @@ export const VEHICLES: Record<RideId, VehicleDef> = {
   sports: { mode: 'sports', file: 'supercar.glb', w: 2.32, h: 1.16, len: 4.6, paint: ['paint'], spin: WHEELS4, wheelR: 0.35, tail: [[-0.7, 0.78, -2.25], [0.7, 0.78, -2.25]] },
   limo: { mode: 'limo', file: 'family-sedan.glb', w: 2.1, h: 1.45, len: 7.4, paint: ['paint', 'paint_body'], spin: WHEELS4, wheelR: 0.33, stretch: 1.55, tail: [[-0.68, 0.86, -3.7], [0.68, 0.86, -3.7]] },
   // CH-47 Chinook (David, Nov 28 11:40 PM): procedural (chinook.ts), tandem rotors turning opposite ways; same ride id / stats
-  heli: { mode: 'heli', file: 'proc:chinook', w: 6.9, h: 3.5, len: 13.2, air: 26, paint: ['paint_navy'], chaseFit: 1.35, pitch: 0.06, bank: 0.06, scale: 0.8,
-    spin: [{ name: 'rotor_front', axis: 'y', rate: 8 }, { name: 'rotor_rear', axis: 'y', rate: -8 }] },
+  heli: { mode: 'heli', file: 'tandem-rotor-helicopter.glb', w: 6.9, h: 3.5, len: 13.2, air: 26, paint: ['paint_slate'], chaseFit: 1.35, pitch: 0.06, bank: 0.06, scale: 0.6, /* t1102u: real CC0 tandem-rotor GLB (tevy.dev, lod1) replaces the procedural chinook; same ride id / stats / collider dims */
+    spin: [{ name: 'front_rotor', axis: 'y', rate: 8 }, { name: 'rear_rotor', axis: 'y', rate: -8 }] },
   jet: { mode: 'jet', file: 'business-jet.glb', w: 18.43, h: 5.59, len: 20.67, air: 60, paint: ['paint_white', 'paint_white_2s'], hide: GEAR, bank: 0.1, contrail: [[-2.1, 2.4, -6], [2.1, 2.4, -6]],
     spin: [{ name: 'fan_L', axis: 'z', rate: 14 }, { name: 'fan_R', axis: 'z', rate: 14 }], tail: [[-2.1, 2.4, -6], [2.1, 2.4, -6]] },
   rocket: { mode: 'rocket', file: 'launch-rocket.glb', w: 8.96, h: 4.6, len: 59.9, air: 70, paint: ['white_paint'], goldOnly: ['skin', 'fairing_inner'], scale: 0.2, rot: [Math.PI / 2, 0, 0] /* nose forward like a missile (the file stands it on end) */, bank: 0.08, tail: [[0, 0, -4.9]] },

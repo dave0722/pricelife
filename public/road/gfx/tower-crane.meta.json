@@ -1,0 +1,18 @@
+{
+ "slug": "tower-crane",
+ "name": "Tower Crane",
+ "category": "buildings",
+ "license": "CC0-1.0",
+ "version": 2,
+ "dimensions": {
+  "x": 6.4,
+  "y": 50.2,
+  "z": 67.12
+ },
+ "source": "https://tevy.dev/models/tower-crane",
+ "file": "/models/tower-crane/v2/lod2.glb",
+ "lod": 2,
+ "sha256": "83d93f181eabcea7f10aa93dfb5e42a756e5411d82bd03e045c61b6db91f984c",
+ "triangles": 8986,
+ "bytes": 253608
+}

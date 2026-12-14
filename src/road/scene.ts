@@ -24,14 +24,18 @@ import { IS_PREVIEW } from '../config/preview';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { KTX2Loader } from './vendor/KTX2Loader.js';
+import { setObstacleLoader } from './gfx/obstacles';
+import { setAirLoader } from '../runner/airObstacles';
 import { HDRLoader } from 'three/examples/jsm/loaders/HDRLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { createWorld } from './world';
+import { createDowntown } from './downtown/downtown';
 import { mergeStatic, type MergeResult } from './merge';
 import { HANDLING, AIR_HANDLING, createBody, gust, type Body } from './handling';
 import { createPost } from './post';
 import { TIER_CONFIG, type RoadTier } from './quality';
-import { PATH_MIN_L, fillPath, pathPoint, pathHeading, headingRate, gradeAt, elevAt, type PathShape } from './path';
+import { canvasDpr } from '../ui/iosWeb';
+import { PATH_MIN_L, PATH_N, PATH_BEHIND, fillPath, pathPoint, pathHeading, headingRate, gradeAt, elevAt, type PathShape } from './path';
 import { createMarkers, markerLayout, type MarkerStop } from './markers';
 import { createSky } from './sky';
 import { goldPlan, GOLD_TRIM_RE, boostSpeedMul, type GoldPlan } from './upgrades';
@@ -141,7 +145,7 @@ function cloudTexture() {
 const PLATE_VS = `varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }`;
 const PLATE_FS = `uniform sampler2D map; uniform vec2 cover; uniform float zoom; uniform float opacity; uniform vec2 anchor; uniform float dim;
 uniform float time; uniform float cloudY;
-uniform float bgMode; uniform float panX; uniform vec3 bgFog; uniform float flyK; uniform float hzU; uniform float scaleU; uniform float ph; uniform float spaceU; uniform float hgtU; uniform float cloudU; uniform float scrollU; uniform float aspU; uniform float w3d; uniform vec4 water[2]; uniform vec4 falls[2]; uniform float live; varying vec2 vUv;
+uniform float bgMode; uniform float panX; uniform vec3 bgFog; uniform float flyK; uniform float hzU; uniform float scaleU; uniform float ph; uniform float spaceU; uniform float hgtU; uniform float cloudU; uniform float scrollU; uniform float aspU; uniform float runGlow; uniform float w3d; uniform vec4 water[2]; uniform vec4 falls[2]; uniform float live; varying vec2 vUv;
 float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float noise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
   return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y); }
@@ -241,6 +245,8 @@ void main(){
       c = mix(c, c * 0.8 + vec3(0.78, 0.5, 0.95) * 0.22, cl * 0.42);
     }
   }
+  // t1076u RR runner only (runGlow 0 in Classic RR / menu): the painted district's lit windows, street lamps and neon get a warm emissive lift (a few ALU ops in the plate pass, no extra draw)
+  if (runGlow > 0.0) { float Lg = luma(c); float lit = smoothstep(0.38, 0.8, Lg) * (1.0 - smoothstep(0.8, 0.98, p.y)); c += mix(vec3(1.0, 0.74, 0.36), c, 0.35) * lit * 0.34 * runGlow + c * lit * 0.18 * runGlow; }
   if (bgMode > 0.5) {
     // HD painted backdrop behind the real 3D world (David 6:50 PM): the painting's sky, skyline and horizon lights are
     // the far layer; near space the procedural sky takes over
@@ -288,7 +294,7 @@ export async function createRoadScene(o: RoadSceneOpts) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: aaCanvas, alpha: thumb, powerPreference: 'high-performance', preserveDrawingBuffer: !!o.still || thumb });
   if (thumb) renderer.setClearColor(0x000000, 0);
   renderer.localClippingEnabled = true;
-  const maxDpr = Math.min(o.maxDpr ?? 2, window.devicePixelRatio || 1);
+  const maxDpr = canvasDpr(o.maxDpr ?? 2);
   const maxAniso = renderer.capabilities.getMaxAnisotropy();
   // Ultra honours the selected maximum-quality pixel-ratio cap immediately; High retains its conservative 1.75x
   // startup and runtime governor. Ultra remains subject to the existing governor so sustained frame drops can recover.
@@ -317,7 +323,7 @@ export async function createRoadScene(o: RoadSceneOpts) {
   const mkLayer = () => { const m = new THREE.ShaderMaterial({ vertexShader: PLATE_VS, fragmentShader: PLATE_FS, transparent: true, depthTest: false, depthWrite: false,
     uniforms: { map: { value: null }, cover: { value: new THREE.Vector2(1, 1) }, zoom: { value: 1 }, opacity: { value: 0 }, anchor: { value: new THREE.Vector2(0.5, 1 - PLATE_HORIZON) }, dim: { value: 1 },
       time: timeU, cloudY: { value: 0 }, water: { value: [new THREE.Vector4(-1, -1, -1, -1), new THREE.Vector4(-1, -1, -1, -1)] }, falls: { value: [new THREE.Vector4(-1, -1, -1, -1), new THREE.Vector4(-1, -1, -1, -1)] },
-      live: { value: 1 },
+      live: { value: 1 }, runGlow: { value: 0 },
       bgMode: { value: 0 }, panX: { value: 0 }, bgFog: { value: new THREE.Color() }, flyK: { value: 0 }, hzU: { value: PLATE_HORIZON }, scaleU: { value: 1 }, ph: { value: PLATE_HORIZON }, spaceU: { value: 0 }, hgtU: { value: 3 }, cloudU: { value: 0 }, scrollU: { value: 0 }, w3d: { value: 0 }, aspU: { value: 0.46 } } });
     const mesh = new THREE.Mesh(quad, m); mesh.frustumCulled = false; plateScene.add(mesh); return m; };
   const layers = [mkLayer(), mkLayer()];
@@ -355,6 +361,7 @@ export async function createRoadScene(o: RoadSceneOpts) {
   const camera = new THREE.PerspectiveCamera(44, 1, 0.1, 1500); camera.rotation.order = 'YXZ';
   const ktx2 = new KTX2Loader().setTranscoderPath(`${base}libs/`).detectSupport(renderer);
   const gltfLoader = new GLTFLoader().setKTX2Loader(ktx2 as any).setMeshoptDecoder(MeshoptDecoder);
+  if (!thumb) { setObstacleLoader((u) => gltfLoader.loadAsync(u), base); setAirLoader((u) => gltfLoader.loadAsync(u), base); } /* rr-gfx: runner obstacle GLBs share this KTX2 loader */
   const models = new Map<string, Promise<any>>();
   // a file the Map's idle prefetch (preload.ts) is still downloading is awaited, not fetched a second time
   const loadModel = (file: string) => { if (!models.has(file)) { const u = `${base}models/${file}`; models.set(file, Promise.all([prefetchSettled(file.startsWith('runner/') ? `${base}models/runner/` : u), prefetchSettled(`${base}libs/`)]).then(() => gltfLoader.loadAsync(u))); } return models.get(file)!; };
@@ -426,6 +433,10 @@ export async function createRoadScene(o: RoadSceneOpts) {
   const additive = (color: THREE.Color, map = glowTex, opacity = 1) => new THREE.SpriteMaterial({ map, color, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, transparent: true, opacity });
   // the real 3D world you fly over (streamed chunks, instanced CC0 + procedural props, the neon road, fog)
   const world = createWorld((u) => gltfLoader.loadAsync(u), base, renderer.capabilities.getMaxAnisotropy(), tcfg.detail, !!lowTier); scene.add(world.group);
+  // rr-gfx: the Downtown street (real CC0 assets, lazy, only in Downtown zones; ?dt=1 forces it on for QA)
+  const dtForce = (typeof location !== 'undefined' && /[?&]dt=1/.test(location.search)) || !!(globalThis as any).__dtForce;
+  const downtown = ((typeof location !== 'undefined' && /[?&]gfx=0/.test(location.search)) || (globalThis as any).__gfxOff) ? null : createDowntown(world, (u) => gltfLoader.loadAsync(u), base, new THREE.TextureLoader(), { maxAniso: renderer.capabilities.getMaxAnisotropy(), lowTier: !!lowTier, hd: tier === 'high' || tier === 'ultra' });
+  if (!thumb) (globalThis as any).__downtown = downtown; if (!thumb) (globalThis as any).__roadDbg = () => ({ renderer, scene, runRim, runFill, snapCam: () => { camEaseT = 1; camBaseP.copy(camToP); camBaseR.copy(camToR); } }); /* QA: lighting hot-swap (qa/_rr-asphalt.mjs) */
   // 3D mile markers (David, Nov 25 6:43 PM): roadside posts on the ground, floating signs for aircraft
   const markers = createMarkers(world.bendMat); world.group.add(markers.group);
   let trip: { end: number; k: number; acc: number; done: () => void; stops: MarkerStop[]; dTo?: number; pass?: boolean } | null = null;
@@ -548,6 +559,14 @@ export async function createRoadScene(o: RoadSceneOpts) {
   }
   let steerNodes: THREE.Object3D[] = []; let steeringWheel: THREE.Object3D | null = null; let pedals: THREE.Object3D[] = []; let cranks: THREE.Object3D | null = null;
   let hidden: THREE.Object3D[] = []; let tilt: THREE.Group | null = null; let body: THREE.Object3D | null = null;
+  // t1076u RR RUNNER: the road as a 3-lane endless runner. The runner module (src/runner/rrRunner.ts) owns the round; the scene
+  // only draws the ride at the runner's lane / jump height / slide crouch, freezes for the price question, and calls the
+  // runner's per-frame tick (after travel, before the draw) so its road-space items sit on this frame's path.
+  // v2 polish (City Run look): on an obstacle hit the runner flashes dark red and the chase camera shakes briefly; decayed per frame
+  let runHitT = 0, runShake = 0, runShakeOff = 0; const runHitMats = new Map<THREE.MeshStandardMaterial, [number, number]>();
+  const RUN_HIT_S = 0.34, RUN_SHAKE_S = 0.3;
+  const runHitMatsRestore = () => { for (const [m, [h, i]] of runHitMats) { m.emissive.setHex(h); m.emissiveIntensity = i; } runHitMats.clear(); };
+  let runOn = false, runX = 0, runY = 0, runCrouch = 0, runSlide = 0, runLean = 0, runPitch = 0, runFrozen = false, runManual = false, runStepping = false, runExpo = 1.12; const runRim = new THREE.DirectionalLight('#dfe9ff', 0); const runFill = new THREE.HemisphereLight('#b9c6e6', '#2b2622', 0) /* stage 3: neutral fill, no purple cast */; let runTick: ((dt: number) => void) | null = null; const runLayer = new THREE.Group(); runLayer.name = 'runner';
   const glows: THREE.Sprite[] = []; const flames: THREE.Sprite[] = [];
   let paintColor = new THREE.Color(0x5b16c9); let gold = false; let goldLevel = 0;
   let view: RoadView = 'chase'; let power = 0; let cruiseRef = 0; let speed = 0; let targetSpeed = 0; let boost = 0; let t = 0; let rushT = 1, rush = 1; let dbMul = 1; /* boost coin: the drive's extra speed (eased) */
@@ -640,6 +659,7 @@ export async function createRoadScene(o: RoadSceneOpts) {
   let coinPunch = 0; let lastDist = 0;
   // LOW-ALTITUDE FLIGHT (David, Nov 28 7:08 PM): aircraft hold a height above the ground under them (flyAgl, eased by the
   // shared altitude hold in coins.ts), follow the terrain / fly over the neon gantries, and climb / skim with the controls
+  let runAirCamY: number | null = null; const RUN_AIR_LAT = 0.25; const RUN_AIR_FOLLOW = 0.2, RUN_AIR_REF = 9; /* t1100u */
   let aglSm = -1, climbC = 0, flyAgl: number = AIR_AGL.def, flyV = 0, floorSm = 0, aglNow: number = AIR_AGL.def, flyY: number = AIR_AGL.def, camAlt = -1, flyBase: number = AIR_AGL.def, gantryW = 30;
   const lowAir = () => !!def.air && view !== 'garage' && worldOn && !groundWorld;
   /** the floor (m) an aircraft holding `h` m AGL must clear at road-space (x, z): the terrain, or a gantry's beam unless it fits under */
@@ -655,7 +675,7 @@ export async function createRoadScene(o: RoadSceneOpts) {
     const live = lowAir() && !!vehicle && !lowTier && fxQ > 0.5 && !coinReduced && view !== 'menu' && dt > 0;
     const heli = mode === 'heli', reach = heli ? 14 : 9; // rotor wash reaches ~45 ft; a jet / rocket wake ~30 ft
     if (live && aglNow < reach && routeV > 1) {
-      const sx = root.position.x + (coinPhase ? coinSteerX : 0), k = 1 - aglNow / reach;
+      const sx = root.position.x + (coinPhase || runOn ? coinSteerX : 0), k = 1 - aglNow / reach;
       dustAcc += dt * (heli ? 34 : 20) * k;
       while (dustAcc >= 1) { dustAcc -= 1; const d = dust.find((q) => !q.on); if (!d) { dustAcc = 0; break; }
         const a = Math.random() * Math.PI * 2, r = heli ? Math.max(1.2, dim.w * 0.35) : Math.max(0.6, dim.w * 0.18), out = heli ? 5 + Math.random() * 6 : 1.5 + Math.random() * 2;
@@ -744,7 +764,7 @@ export async function createRoadScene(o: RoadSceneOpts) {
       if (b.life <= 0) b.s.visible = false;
     }
     // flyers: arc up and into the ride, spinning faster, shrinking as they are absorbed
-    const tx = root.position.x + (coinPhase ? coinSteerX : 0), ty = groundWorld ? Math.max(0.8, dim.h * 0.7) : alt + dim.h * 0.5, tz = 0;
+    const tx = root.position.x + (coinPhase || runOn ? coinSteerX : 0), ty = groundWorld ? Math.max(0.8, dim.h * 0.7) : alt + dim.h * 0.5, tz = 0;
     flyers.forEach((f, i) => {
       if (!f.on) return; f.k += dt / 0.42; f.from.z += lastDist;
       if (f.k >= 1) { f.on = false; setCoinBody(COIN_POOL + i, coinP, 0, 0); const n = fxQ > 0.5 ? 10 : 0; for (let j = 0; j < n; j++) { const a = Math.random() * Math.PI * 2; spark(tx, ty, tz, Math.cos(a) * 2.2, 1 + Math.random() * 2, Math.sin(a) * 2.2, 0.35, 2.8, 2.2, 0.8); } return; }
@@ -774,7 +794,7 @@ export async function createRoadScene(o: RoadSceneOpts) {
     const done = new Map<THREE.Material, THREE.Material>(); blinkers = [];
     const fix = (m0: any): any => {
       if (!m0 || m0.userData?.fin) return m0; const hit = done.get(m0); if (hit) return hit;
-      const nm: string = m0.name ?? ''; const c = m0.clone(); c.userData = { ...m0.userData, fin: true };
+      const nm: string = m0.name ?? ''; const c = m0.clone(); ownedMats.add(c); c.userData = { ...m0.userData, fin: true };
       const lamp = !m0.emissive || /screen|display|instrument/i.test(nm) ? null : LAMP_NAV_RE.test(nm) ? 'nav' : /thruster_glow/.test(nm) ? 'glow' : LAMP_TAIL_RE.test(nm) ? 'tail' : /amber/i.test(nm) ? 'amber' : LAMP_HEAD_RE.test(nm) ? 'head' : null;
       if (c.transmission) { c.transmission = 0; c.thickness = 0; c.transparent = true; c.depthWrite = false; c.opacity = Math.min(c.opacity ?? 1, 0.45); }
       if (lamp) {
@@ -964,6 +984,25 @@ export async function createRoadScene(o: RoadSceneOpts) {
   }
   let pose: Record<string, V3> = {};
   const resetBones = () => { for (const n in bones) bones[n].quaternion.copy(bones[n].userData.q0); };
+  /** t1080u stage 3: the runner's procedural jump tuck, landing knee-bend and a real baseball slide (body leans back from the hips,
+   *  lead leg out straight in front, trail leg folded under) layered on the jog clip; the slide hitbox in rrRunner is 1.0 m */
+  const _pq = new THREE.Quaternion(), _rq = new THREE.Quaternion(), _ax = new THREE.Vector3(); let pb: Record<string, THREE.Object3D> = {}; let pbOf: THREE.Object3D | null = null;
+  function boneRot(b: THREE.Object3D | undefined, ang: number) { if (!b || !b.parent || !ang) return; b.parent.getWorldQuaternion(_pq); _rq.setFromAxisAngle(_ax, ang); b.quaternion.premultiply(_pq.clone().invert().multiply(_rq).multiply(_pq)); b.updateMatrixWorld(true); }
+  function runnerPose() {
+    if (!rider || !tilt || !vehicle) return;
+    placeBackPatch();
+    if (pbOf !== rider) { pbOf = rider; pb = {}; rider.traverse((n) => { if (/^(pelvis|spine_0[123]|neck_01|thigh_[lr]|calf_[lr]|foot_[lr]|upperarm_[lr]|lowerarm_[lr])$/.test(n.name) && !(n as any).isMesh) pb[n.name] = n; }); }
+    const B = pb; const g = (globalThis as any).__pose ?? {}; const sl = runSlide * runSlide * (3 - 2 * runSlide); const land = Math.max(0, runCrouch - runSlide); const tuck = runSlide > 0 ? 0 : Math.min(1, Math.max(0, (runY - 0.08) / 0.5));
+    const hp = g.hp ?? 0.98, th = (g.th ?? 1.05) * sl; // lean back about the hips; the hips drop to 0.3 m
+    tilt.rotation.x = -th * (g.sx ?? 1); tilt.position.set(0, (0.3 - hp * Math.cos(th)) * sl - 0.16 * land, hp * Math.sin(th) * (g.sx ?? 1));
+    tilt.updateMatrixWorld(true); _ax.set(1, 0, 0).applyQuaternion(tilt.getWorldQuaternion(_rq)).normalize(); if (g.ax) _ax.multiplyScalar(-1);
+    // legs: a negative angle swings the foot forward
+    boneRot(B.thigh_r, -(0.3 * sl + 0.85 * tuck + 0.35 * land)); boneRot(B.calf_r, 0.05 * sl + 1.35 * tuck + 0.7 * land);
+    boneRot(B.thigh_l, -(-0.35 * sl + 0.55 * tuck + 0.35 * land)); boneRot(B.calf_l, 1.6 * sl + 1.1 * tuck + 0.7 * land); boneRot(B.foot_l, -0.4 * sl);
+    // torso curls forward a little so he looks ahead; arms back for balance (slide) / up (jump)
+    boneRot(B.spine_02, 0.28 * sl + 0.12 * tuck + 0.1 * land); boneRot(B.neck_01, 0.45 * sl);
+    boneRot(B.upperarm_l, 0.5 * sl - 0.4 * tuck); boneRot(B.upperarm_r, 0.5 * sl - 0.4 * tuck);
+  }
   const applyDeltas = (extra?: Record<string, V3>) => {
     const over = (globalThis as any).__poseOverride as Record<string, V3> | undefined;
     const all = { ...pose, ...(extra || {}), ...(over || {}) };
@@ -1033,9 +1072,11 @@ export async function createRoadScene(o: RoadSceneOpts) {
   const RUNNER = { dir: 'runner/', height: 1.8 };
   let qRun: { idle: THREE.AnimationAction; run: THREE.AnimationAction; sprint: THREE.AnimationAction | null; dur: number; sdur: number; cycle: number; scycle: number; w: number; sk?: number } | null = null;
   const outfitU = { goldBody: { value: 0 }, goldShoe: { value: 0 }, goldGlow: { value: 0 } };
+  /** t1080u stage 3: the runner wears natural materials (no magenta / cyan rim outline, no neon piping); Classic RR keeps its look (0) */
+  const natU = { value: 0 };
   const rimify = (m: THREE.MeshStandardMaterial, k = 1) => {
     m.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
-{ float rimF = pow(1.0 - clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0), 3.0); totalEmissiveRadiance += mix(mix(vec3(1.0, 0.2, 0.75), vec3(0.12, 0.85, 1.0), step(0.0, normal.x)), vec3(1.6, 1.05, 0.25), rimGold) * rimF * ${(0.85 * k).toFixed(2)} * (1.0 + rimGold); }`).replace('#include <common>', '#include <common>\nuniform float rimGold;'); sh.uniforms.rimGold = rimGoldU; };
+{ float rimF = pow(1.0 - clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0), 3.0); totalEmissiveRadiance += mix(mix(vec3(1.0, 0.2, 0.75), vec3(0.12, 0.85, 1.0), step(0.0, normal.x)), vec3(1.6, 1.05, 0.25), rimGold) * rimF * ${(0.85 * k).toFixed(2)} * (1.0 + rimGold) * (1.0 - natural * (1.0 - step(0.01, rimGold))); }`).replace('#include <common>', '#include <common>\nuniform float rimGold; uniform float natural;'); sh.uniforms.rimGold = rimGoldU; sh.uniforms.natural = natU; };
     m.customProgramCacheKey = () => 'rim' + k; return m;
   };
   /** which part of the outfit each vertex wears, from the bones that move it: x jacket, y jeans, z sneakers, w skin */
@@ -1056,18 +1097,18 @@ export async function createRoadScene(o: RoadSceneOpts) {
   }
   const tailor = (m: THREE.MeshStandardMaterial) => {
     m.onBeforeCompile = (sh) => {
-      Object.assign(sh.uniforms, outfitU, { rimGold: rimGoldU });
+      Object.assign(sh.uniforms, outfitU, { rimGold: rimGoldU, natural: natU });
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aCloth; varying vec4 vCloth; varying vec3 vBind;')
         .replace('#include <begin_vertex>', '#include <begin_vertex>\nvCloth = aCloth; vBind = position; transformed += normal * (aCloth.x * (0.038 + 0.014 * smoothstep(1.0, 1.25, position.y) * (1.0 - smoothstep(0.18, 0.3, abs(position.x))) + 0.01 * sin(position.y * 38.0 + position.x * 21.0) * 0.5) + aCloth.y * (0.024 + 0.014 * (1.0 - smoothstep(0.15, 0.5, position.y))) + aCloth.z * 0.02); // a relaxed fit (David 6:50 PM: less skin-tight): a roomy jacket with soft folds, straight-leg jeans');
-      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec4 vCloth; varying vec3 vBind; uniform float goldBody; uniform float goldShoe; uniform float goldGlow; uniform float rimGold;')
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec4 vCloth; varying vec3 vBind; uniform float goldBody; uniform float goldShoe; uniform float goldGlow; uniform float rimGold; uniform float natural;')
         .replace('#include <map_fragment>', `#include <map_fragment>
 float jk = smoothstep(0.3, 0.7, vCloth.x), dk = smoothstep(0.3, 0.7, vCloth.y), sk = smoothstep(0.3, 0.7, vCloth.z); float cl = clamp(jk + dk + sk, 0.0, 1.0);
 vec3 gold = vec3(1.0, 0.66, 0.16);
-vec3 jacket = mix(vec3(0.05, 0.035, 0.16), gold, goldBody) * (0.92 + 0.08 * sin(vBind.y * 420.0)) * mix(1.0, 0.62 + 0.38 * smoothstep(-0.7, 0.7, sin(vBind.y * 75.0)), goldBody); // gold: a quilted lame bomber, so it reads as cloth
+vec3 jacket = mix(mix(vec3(0.05, 0.035, 0.16), vec3(0.016, 0.016, 0.019), natural), gold, goldBody) * (0.92 + 0.08 * sin(vBind.y * 420.0)) * mix(1.0, 0.62 + 0.38 * smoothstep(-0.7, 0.7, sin(vBind.y * 75.0)), goldBody); // gold: a quilted lame bomber, so it reads as cloth
 float twill = 0.88 + 0.12 * sin((vBind.x + vBind.y) * 520.0) * sin(vBind.y * 90.0 + vBind.x * 40.0);
-vec3 denim = vec3(0.035, 0.05, 0.1) * twill * (0.9 + 0.25 * smoothstep(0.35, 0.6, vBind.y) * step(0.0, vBind.z));
+vec3 denim = mix(vec3(0.035, 0.05, 0.1), vec3(0.02, 0.02, 0.023), natural) * twill * (0.9 + 0.25 * smoothstep(0.35, 0.6, vBind.y) * step(0.0, vBind.z));
 float sole = 1.0 - smoothstep(0.022, 0.03, vBind.y);
-vec3 shoe = mix(mix(vec3(0.86, 0.86, 0.9), vec3(1.0, 0.18, 0.7), sole), gold, goldShoe);
+vec3 shoe = mix(mix(vec3(0.86, 0.86, 0.9) + natural * 0.08, mix(vec3(1.0, 0.18, 0.7), vec3(0.93, 0.93, 0.95), natural), sole), gold, goldShoe);
 float fold = 0.86 + 0.14 * smoothstep(-0.6, 0.9, sin(vBind.y * 46.0 + sin(vBind.x * 30.0) * 1.6)); // soft fabric folds
 diffuseColor.rgb = mix(diffuseColor.rgb * vec3(1.12, 1.06, 1.0), (jacket * jk + denim * dk) * fold + shoe * sk, cl);`)
         .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, jk * mix(0.55, 0.25, goldBody) + dk * 0.8 + sk * mix(0.45, 0.25, goldShoe), cl);')
@@ -1076,9 +1117,9 @@ diffuseColor.rgb = mix(diffuseColor.rgb * vec3(1.12, 1.06, 1.0), (jacket * jk + 
         .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
 { float zip = (1.0 - smoothstep(0.004, 0.007, abs(vBind.x))) * step(0.02, vBind.z) * step(0.98, vBind.y) * step(vBind.y, 1.47) * jk;
   float pipe = (1.0 - smoothstep(0.004, 0.008, abs(abs(vBind.x) - 0.2) - 0.0)) * step(1.3, vBind.y) * jk + (1.0 - smoothstep(0.004, 0.008, abs(vBind.y - 0.985))) * jk;
-  totalEmissiveRadiance += mix(vec3(0.1, 0.8, 1.0), gold, goldBody) * zip * 1.6 + mix(vec3(1.0, 0.15, 0.7), gold, goldBody) * pipe * 1.2 + vec3(1.0, 0.15, 0.65) * sole * sk * (1.0 - goldShoe) * 0.8 + gold * goldGlow * 0.12 * cl;
+  float neonK = 1.0 - natural * (1.0 - goldBody) * 0.92; totalEmissiveRadiance += neonK * mix(vec3(0.1, 0.8, 1.0), gold, goldBody) * zip * 1.6 + mix(vec3(1.0, 0.15, 0.7), gold, goldBody) * pipe * 1.2 * neonK + vec3(1.0, 0.15, 0.65) * sole * sk * (1.0 - goldShoe) * 0.8 * neonK + gold * goldGlow * 0.12 * cl;
   float rimF = pow(1.0 - clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0), 3.0);
-  totalEmissiveRadiance += mix(mix(vec3(1.0, 0.2, 0.75), vec3(0.12, 0.85, 1.0), step(0.0, normal.x)), vec3(1.6, 1.05, 0.25), rimGold) * rimF * 0.45 * (1.0 + rimGold); }`);
+  totalEmissiveRadiance += mix(mix(vec3(1.0, 0.2, 0.75), vec3(0.12, 0.85, 1.0), step(0.0, normal.x)), vec3(1.6, 1.05, 0.25), rimGold) * rimF * 0.45 * (1.0 + rimGold) * (1.0 - natural * (1.0 - step(0.01, rimGold))); }`);
     };
     m.customProgramCacheKey = () => 'tailor'; return m;
   };
@@ -1098,7 +1139,7 @@ diffuseColor.rgb = mix(diffuseColor.rgb * vec3(1.12, 1.06, 1.0), (jacket * jk + 
     let host: THREE.Object3D | null = null;
     r.traverse((n: any) => {
       if (!n.isMesh) return; n.frustumCulled = false; host ??= n.parent;
-      const m0 = n.material as THREE.MeshStandardMaterial; const m = m0.clone();
+      const m0 = n.material as THREE.MeshStandardMaterial; const m = m0.clone(); ownedMats.add(m);
       for (const k of ['map', 'normalMap', 'roughnessMap', 'metalnessMap'] as const) { const t = (m as any)[k]; if (t) t.anisotropy = maxAniso; }
       if (/Superhero/.test(m0.name)) { outfitWeights(n); n.material = tailor(m); }
       else if (/Hair/.test(m0.name)) n.material = blond(m);
@@ -1106,13 +1147,48 @@ diffuseColor.rgb = mix(diffuseColor.rgb * vec3(1.12, 1.06, 1.0), (jacket * jk + 
     });
     // the hairstyle is rigged to the head bone: rebind it to this rig by bone name
     hair.scene.traverse((n: any) => {
-      if (!n.isSkinnedMesh || !host) return; const sm = new THREE.SkinnedMesh(n.geometry, blond((n.material as THREE.MeshStandardMaterial).clone())); sm.frustumCulled = false;
+      if (!n.isSkinnedMesh || !host) return; const sm = new THREE.SkinnedMesh(n.geometry, blond(ownedClone(n.material as THREE.MeshStandardMaterial))); sm.frustumCulled = false;
       n.updateMatrix(); sm.matrix.copy(n.matrix); sm.matrix.decompose(sm.position, sm.quaternion, sm.scale); (host as THREE.Object3D).add(sm);
       sm.bind(new THREE.Skeleton(n.skeleton.bones.map((b: THREE.Bone) => byName[b.name] ?? b), n.skeleton.boneInverses.map((x: THREE.Matrix4) => x.clone())), n.bindMatrix.clone());
     });
     r.scale.multiplyScalar(RUNNER.height / 1.81);
+    addBackPatch(r, byName['spine_03'] ?? null);
     return r;
   }
+  /** v2 polish (City Run): a small PriceLife crown patch on the runner's back. It hangs from the runner root (not a bone: the
+   *  rig's bones carry their own axes) and is re-placed every frame on the upper spine, facing straight back, so it follows the
+   *  run, jump and slide. Two textured triangles, no lights. */
+  let backPatch: THREE.Mesh | null = null, backPatchHost: THREE.Object3D | null = null, backSpine: THREE.Object3D | null = null, backSign = 1;
+  const _bp = new THREE.Vector3(), _bq = new THREE.Quaternion();
+  function addBackPatch(r: THREE.Object3D, bone: THREE.Bone | null) {
+    backPatch = null; if (!bone || typeof document === 'undefined') return;
+    try {
+      const c = document.createElement('canvas'); c.width = 256; c.height = 96; const g = c.getContext('2d'); if (!g) return;
+      const grad = g.createLinearGradient(0, 0, 256, 96); grad.addColorStop(0, '#090d20'); grad.addColorStop(0.55, '#17102f'); grad.addColorStop(1, '#080d1d');
+      g.fillStyle = grad; g.fillRect(0, 0, 256, 96); g.strokeStyle = '#b34cff'; g.lineWidth = 6; g.strokeRect(4, 4, 248, 88);
+      g.shadowColor = '#b34cff'; g.shadowBlur = 10; g.fillStyle = '#ffd45b'; g.font = 'bold 52px Arial'; g.fillText('\u265B', 12, 66);
+      g.fillStyle = '#ffffff'; g.font = 'bold 44px Arial'; g.fillText('PriceLife', 62, 64);
+      const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = maxAniso;
+      r.updateMatrixWorld(true);
+      let faceZ: number | null = null; const v = new THREE.Vector3();
+      r.traverse((n: any) => { if (n.isMesh && /^Face/.test(n.name) && faceZ == null) faceZ = new THREE.Box3().setFromObject(n).getCenter(v).z; });
+      const bp = bone.getWorldPosition(new THREE.Vector3());
+      backSign = faceZ != null && (faceZ as number) < bp.z ? 1 : -1;
+      const patch = new THREE.Mesh(new THREE.PlaneGeometry(0.3, 0.3 * 96 / 256), new THREE.MeshBasicMaterial({ map: tex, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
+      patch.name = 'pricelife-back-patch'; patch.frustumCulled = false;
+      r.add(patch); backPatch = patch; backPatchHost = r; backSpine = bone;
+      placeBackPatch();
+    } catch (e) { console.warn('back patch', e); }
+  }
+  function placeBackPatch() {
+    const patch = backPatch, host = backPatchHost, bone = backSpine; if (!patch || !host || !bone) return;
+    bone.getWorldPosition(_bp); host.updateMatrixWorld(true);
+    const lp = host.worldToLocal(_bp.clone());
+    // upper back: a little above the spine_03 joint, out on the back surface of the shirt
+    patch.position.set(lp.x, lp.y + 0.07, lp.z + backSign * 0.165);
+    patch.quaternion.setFromAxisAngle(new THREE.Vector3(0, 1, 0), backSign > 0 ? 0 : Math.PI);
+  }
+
   /** metres the body travels per run cycle: two strides, each the planted foot's front-to-back sweep in the clip */
   function measureStride(r: THREE.Object3D, clip: THREE.AnimationClip): number {
     const mx = new THREE.AnimationMixer(r); const act = mx.clipAction(clip); act.play(); let foot: THREE.Object3D | null = null;
@@ -1140,7 +1216,21 @@ diffuseColor.rgb = mix(diffuseColor.rgb * vec3(1.12, 1.06, 1.0), (jacket * jk + 
   }
   /** the whole-scene warm-up in small slices (load perf, Nov 30): one mesh per material / mesh kind, every layer and fog
    *  state, yielding to the page every ~30 ms, so the shader compiles never land as one 1-2 s main-thread block */
-  async function warmUpSliced(obj: THREE.Object3D) {
+  /** runner preload: every distinct material/mesh kind compiled once, with the run's fog only (the no-fog variants
+   *  doubled the compile), through compileAsync so KHR_parallel_shader_compile can build them side by side */
+  async function warmUpRun(obj: THREE.Object3D) {
+    const R: any = renderer; if (typeof R.compileAsync !== 'function') return warmUpSliced(obj);
+    const reps = new Map<string, any>();
+    obj.traverse((n: any) => { if (!n.material) return; const ms = Array.isArray(n.material) ? n.material : [n.material]; const k = ms.map((m: any) => m?.uuid).join() + (n.isInstancedMesh ? 'i' : '') + (n.isSkinnedMesh ? 's' : '') + (n.isPoints ? 'p' : '') + (n.isLine ? 'l' : '') + (n.isSprite ? 'S' : ''); if (!reps.has(k)) reps.set(k, n); });
+    const mask = camera.layers.mask; const jobs: Promise<unknown>[] = []; const shown: any[] = [];
+    try {
+      for (const n of reps.values()) { if (!n.visible) { n.visible = true; shown.push(n); } for (const m of Array.isArray(n.material) ? n.material : [n.material]) for (const k of ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'emissiveMap', 'aoMap']) { const tx = m?.[k]; if (tx?.isTexture && tx.image) { try { renderer.initTexture(tx); } catch { /* first use */ } } } }
+      for (const lay of [0, RIDE_LAYER]) { camera.layers.set(lay); jobs.push(R.compileAsync(obj, camera, scene)); }
+    } catch (e) { console.warn('warm-up', e); }
+    finally { camera.layers.mask = mask; for (const n of shown) n.visible = false; }
+    await Promise.all(jobs).catch(() => {});
+  }
+  async function warmUpSliced(obj: THREE.Object3D, fogs: (THREE.Fog | THREE.FogExp2 | null)[] = [fog, null]) {
     const R: any = renderer; if (typeof R.compile !== 'function') return;
     const reps = new Map<string, any>();
     obj.traverse((n: any) => { if (!n.material) return; const ms = Array.isArray(n.material) ? n.material : [n.material]; const k = ms.map((m: any) => m?.uuid).join() + (n.isInstancedMesh ? 'i' : '') + (n.isSkinnedMesh ? 's' : '') + (n.isPoints ? 'p' : '') + (n.isLine ? 'l' : '') + (n.isSprite ? 'S' : ''); if (!reps.has(k)) reps.set(k, n); });
@@ -1150,7 +1240,7 @@ diffuseColor.rgb = mix(diffuseColor.rgb * vec3(1.12, 1.06, 1.0), (jacket * jk + 
       try {
         for (const m of Array.isArray(n.material) ? n.material : [n.material]) for (const k of ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'emissiveMap', 'aoMap', 'bumpMap', 'alphaMap']) { const tx = m?.[k]; if (tx?.isTexture && tx.image) { try { renderer.initTexture(tx); } catch { /* uploads on first use */ } } }
         n.visible = true;
-        for (const lay of [0, RIDE_LAYER]) for (const f of [fog, null]) { camera.layers.set(lay); scene.fog = f; R.compile(n, camera, scene); }
+        for (const lay of [0, RIDE_LAYER]) for (const f of fogs) { camera.layers.set(lay); scene.fog = f; R.compile(n, camera, scene); }
       } catch (e) { /* a mesh that cannot compile yet compiles on first use */ }
       finally { n.visible = vis; camera.layers.mask = mask; scene.fog = f0; }
       if (performance.now() - t0 > 30) { await new Promise((r) => setTimeout(r, 0)); t0 = performance.now(); }
@@ -1160,6 +1250,24 @@ diffuseColor.rgb = mix(diffuseColor.rgb * vec3(1.12, 1.06, 1.0), (jacket * jk + 
   let rideBody: Body | null = null;
   let shadowDirty = true; // a new ride / view redraws its shadow on the very next frame
   let lastMerge: (MergeResult & { ride: string }) | null = null;
+  /** t1080u: a replaced ride is dropped from the graph; free what only it owned, or every switch leaks GPU memory.
+   *  - merged static geometry (made per build by mergeStatic)
+   *  - skeleton bone textures of its skinned meshes
+   *  - materials cloned per build for this ride (glass tint, runner outfit / hair / eyes); their textures are shared with the cached model and stay
+   *  Shared source geometry and the shared gold-glow group (goldG, moved to the new ride) are kept. Classic RR switches rides rarely; the runner switches every ride token. */
+  const ownedMats = new WeakSet<THREE.Material>(); const ownedClone = <T extends THREE.Material>(m: T): T => { const c = m.clone() as T; ownedMats.add(c); return c; };
+  function releaseRide(old: THREE.Object3D) {
+    old.traverse((n: any) => {
+      if (n === goldG || n.parent === goldG) return;
+      if (!n.isMesh) return;
+      if (typeof n.name === 'string' && n.name.startsWith('merged:')) n.geometry?.dispose();
+      if (n.isSkinnedMesh && n.skeleton) n.skeleton.dispose();
+      const ms = Array.isArray(n.material) ? n.material : [n.material]; for (const m of ms) if (m && ownedMats.has(m)) m.dispose();
+    });
+  }
+  // t1080u: the procedural helicopter is built once and cloned per ride (clones share its geometry); rebuilding it on every switch leaked its geometries
+  let chinookSrc: THREE.Object3D | null = null;
+  const chinookClone = () => { chinookSrc ??= buildChinook(); return chinookSrc.clone(true); };
   async function setVehicle(m: RideId, look: { paint?: number; gold?: boolean; goldLevel?: number } = {}) {
     const token = ++vehicleToken; const d = VEHICLES[m] ?? VEHICLES.walk;
     if (look.paint != null) paintColor = new THREE.Color(look.paint); gold = !!look.gold; goldLevel = look.goldLevel ?? (gold ? 3 : 0);
@@ -1169,7 +1277,7 @@ diffuseColor.rgb = mix(diffuseColor.rgb * vec3(1.12, 1.06, 1.0), (jacket * jk + 
     const runner = m === 'walk' ? await buildRunner().catch((e) => { console.warn('runner', e); return null; }) : null; if (token !== vehicleToken) return;
     // riders on boards / bikes / scooters are the same detailed character (seated: UAL Driving_Loop, standing: Idle_Loop)
     const riderBody = (d.rider || CREW[m]) && m !== 'walk' ? await buildRunner().catch((e) => { console.warn('rider', e); return null; }) : null; if (token !== vehicleToken) return;
-    const g = runner ? { scene: runner } : d.file === 'proc:chinook' ? { scene: buildChinook() } : await loadModel(d.file); if (token !== vehicleToken) return;
+    const g = runner ? { scene: runner } : d.file === 'proc:chinook' ? { scene: chinookClone() } : await loadModel(d.file); if (token !== vehicleToken) return;
     const w = d.rider && !runner && !riderBody ? await loadModel(VEHICLES.walk.file) : null; if (token !== vehicleToken) return;
     def = d; mode = m; rideBody = HANDLING[m] ? createBody(HANDLING[m]!) : AIR_HANDLING[m] ? createBody(AIR_HANDLING[m]!) : null;
     const group = new THREE.Group(); const tiltG = new THREE.Group(); group.add(tiltG);
@@ -1188,7 +1296,7 @@ diffuseColor.rgb = mix(diffuseColor.rgb * vec3(1.12, 1.06, 1.0), (jacket * jk + 
     finishVehicle(b); paintVehicle(b);
     if (CREW[m]) b.traverse((n: any) => { // tinted (cars too, so the SUV / limo driver shows): see-through canopy / cockpit glass so the pilot shows
       if (!n.isMesh || !/canopy|glass/i.test(n.name + ' ' + (n.parent?.name || ''))) return;
-      const tint = (m0: THREE.Material) => { const c = m0.clone() as THREE.MeshStandardMaterial; c.transparent = true; c.opacity = 0.32; c.depthWrite = false; if (c.color) c.color.lerp(new THREE.Color(0x9ab8ff), 0.5); c.metalness = Math.min(c.metalness ?? 0, 0.3); return c; };
+      const tint = (m0: THREE.Material) => { const c = m0.clone() as THREE.MeshStandardMaterial; ownedMats.add(c); c.transparent = true; c.opacity = 0.32; c.depthWrite = false; if (c.color) c.color.lerp(new THREE.Color(0x9ab8ff), 0.5); c.metalness = Math.min(c.metalness ?? 0, 0.3); return c; };
       n.material = Array.isArray(n.material) ? n.material.map(tint) : tint(n.material); });
     spinners = (def.spin ?? []).map((s) => ({ o: b.getObjectByName(s.name)!, axis: s.axis, rate: s.rate, wheel: /wheel|crank/.test(s.name) })).filter((s) => s.o);
     crankArm = m === 'bike' || m === 'roadbike' ? b.getObjectByName('cranks') ?? null : null; if (crankArm) { crankArm.userData.rx0 = crankArm.rotation.x; spinners = spinners.filter((s) => s.o !== crankArm); } // bikes: the crank arms turn with the legs (crank), not the wheels
@@ -1286,10 +1394,12 @@ diffuseColor.rgb = mix(diffuseColor.rgb * vec3(1.12, 1.06, 1.0), (jacket * jk + 
     // BEFORE it is shown, in every fog / light state it will be drawn in, so a first appearance or the first drive after a
     // switch never compiles mid-frame; the old ride stays on screen meanwhile
     await warmUp(group, false); if (token !== vehicleToken) return;
-    if (vehicle) root.remove(vehicle);
-    if (shadowOn) setShadowExtent(dim.len);
-    vehicle = group; root.add(group); shadowDirty = true;
-    frameCamera(true); frame(0);
+    if (swapOld) swapEnd();
+    const old = vehicle, oldMode = vehicleMode;
+    if (old && runOn && camInit) { /* t1094u: no hard swap: the old ride stays and animates out while the new one animates in (swapTick) */ swapOld = old; swapOldMode = oldMode; swapOldS = old.scale.x; swapNewS = group.scale.x; swapT = 0; }
+    else if (old) { root.remove(old); releaseRide(old); }
+    vehicle = group; vehicleMode = m; root.add(group); shadowDirty = true;
+    frameCamera(!(runOn && camInit)); if (shadowOn) setShadowExtent(dim.len); /* after frameCamera: the extent of the NEW ride (the car's extent left a dark square under the runner) */ frame(0);
     // once, after the first ride is up: every effect that only appears mid-drive (coins, the boost coin, bursts, flyers,
     // sparks, nitro, warp lines, glows) gets its shaders compiled now, on the menu / first question, not on first use
     if (!warmedFx) { warmedFx = true; setTimeout(() => { void warmUpSliced(scene); }, 400); }
@@ -1335,6 +1445,21 @@ diffuseColor.rgb = mix(diffuseColor.rgb * vec3(1.12, 1.06, 1.0), (jacket * jk + 
   }
   // Smooth hand-offs (question <-> chase, menu <-> question, garage): the framing the layout asks for is a TARGET; the base camera, the
   // ride's yaw and its centring offset ease to it over ~0.65 s (smoothstep, driven by dt: frame-rate independent, no allocations per frame)
+  // runner chase on a full-width multi-lane road (7 x 3.57 m foot / car, 5 x 5 m heli): the camera follows the runner only part of the
+  // way across and stands far enough back that the whole carriageway (+-12.5 m) fits a portrait phone a short way ahead of the ride
+  const RUN_CAM = { follow: 0.9, edge: 12.5, aheadAir: 18, thH: 0.4, foot: { dd: 5.9, h: 2.63, pitch: 0.088, fov: 58 } as { dd: number; h: number; pitch: number; fov?: number } /* t1102u: low shoulder-height chase, horizon ~42%, runner ~27% of the screen, no 80-degree portrait widening */, car: { dd: 19, h: 14, pitch: 0.55 } /* t1095u: higher / further back: rows readable 1-1.5 s ahead at 160-270 m/s */, ...((globalThis as any).__runCam || {}) };
+  // portrait phones: widen the runner's vertical FOV so the horizontal half-angle reaches tan = RUN_CAM.thH (the 25 m road fits near the ride)
+  const runFov = () => (RUN_CAM.foot.fov && ((def as any)?.rider || mode === 'walk') ? RUN_CAM.foot.fov : Math.min(80, Math.max(44, (2 * Math.atan(RUN_CAM.thH / Math.max(0.3, camera.aspect)) * 180) / Math.PI)));
+  // t1094u ride swap: one ease-in-out over SWAP_S. walk -> ride: the ride rolls in under the runner from behind while the runner
+  // shrinks into it; ride -> walk: the runner grows out of it while a car accelerates away ahead / a heli lifts off and away;
+  // ride -> ride: the old one peels off ahead and up, the new one rolls in. Pure transforms: no material or shader change mid-blend.
+  let swapT = 1, swapOld: THREE.Object3D | null = null, swapOldMode: RideId | null = null, swapOldS = 1, swapNewS = 1, vehicleMode: RideId | null = null; const SWAP_S = 1.2;
+  const isWalkM = (mm: RideId | null) => mm === 'walk' || !!(mm && (VEHICLES as any)[mm]?.rider);
+  function swapEnd() { if (swapOld) { root.remove(swapOld); releaseRide(swapOld); } swapOld = null; swapT = 1; if (vehicle) vehicle.scale.setScalar(swapNewS); }
+  function swapTick(dt: number) { if (swapT >= 1 || !vehicle) return; swapT = Math.min(1, swapT + dt / SWAP_S); const k = swapT * swapT * (3 - 2 * swapT); const inWalk = isWalkM(vehicleMode), outWalk = isWalkM(swapOldMode);
+    if (inWalk) { vehicle.scale.setScalar(swapNewS * Math.max(0.02, Math.min(1, k * 1.25))); } else { const airIn = !!(VEHICLES as any)[vehicleMode as any]?.air; if (airIn) { vehicle.scale.setScalar(swapNewS * (0.3 + 0.7 * k)); /* t1095u: the heli grows out of the runner's spot while the camera pulls back (a full-size heli 3 m in front of the foot camera filled the screen) */ } else { vehicle.position.z += 3.5 * (1 - k) * (1 - k); /* rolls in from just behind the runner (never through the camera) */ vehicle.scale.setScalar(swapNewS); } }
+    if (swapOld) { const air = !!swapOldMode && !!(VEHICLES as any)[swapOldMode]?.air; swapOld.position.set(vehicle.position.x, outWalk ? vehicle.position.y + 0.6 * k : (air ? runY + 22 * k * k : vehicle.position.y), outWalk ? 0 : -70 * k * k); if (outWalk) swapOld.scale.setScalar(swapOldS * Math.max(0.02, 1 - k * 1.3)); }
+    if (swapT >= 1) swapEnd(); }
   const CAM_EASE_S = 0.65; let camEaseT = 1, camInit = false, rootXT = 0, carYawV = Number.NaN;
   const camFromP = new THREE.Vector3(), camToP = new THREE.Vector3(), camFromR = new THREE.Euler(0, 0, 0, 'YXZ'), camToR = new THREE.Euler(0, 0, 0, 'YXZ');
   function frameCamera(hard = false) {
@@ -1347,11 +1472,12 @@ diffuseColor.rgb = mix(diffuseColor.rgb * vec3(1.12, 1.06, 1.0), (jacket * jk + 
     if (dt <= 0) { if (camEaseT >= 1) { root.position.x = rootXT; carYawV = carYaw; } return; }
     const kx = 1 - Math.exp(-dt * 6); root.position.x += (rootXT - root.position.x) * kx;
     if (Number.isNaN(carYawV)) carYawV = carYaw; { let d = carYaw - carYawV; d = ((d + Math.PI) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI) - Math.PI; carYawV += d * (1 - Math.exp(-dt * 5)); }
-    if (camEaseT < 1) { camEaseT = Math.min(1, camEaseT + dt / CAM_EASE_S); const k = camEaseT * camEaseT * (3 - 2 * camEaseT); camBaseP.lerpVectors(camFromP, camToP, k); camBaseR.set(camFromR.x + (camToR.x - camFromR.x) * k, camFromR.y + (camToR.y - camFromR.y) * k, camFromR.z + (camToR.z - camFromR.z) * k, 'YXZ'); }
+    if (camEaseT < 1) { camEaseT = Math.min(1, camEaseT + dt / (runOn ? SWAP_S : CAM_EASE_S)); const k = camEaseT * camEaseT * (3 - 2 * camEaseT); camBaseP.lerpVectors(camFromP, camToP, k); camBaseR.set(camFromR.x + (camToR.x - camFromR.x) * k, camFromR.y + (camToR.y - camFromR.y) * k, camFromR.z + (camToR.z - camFromR.z) * k, 'YXZ'); }
   };
   function frameCamera0() {
     if (worldOn || camera.near !== 0.1) { worldOn = false; camera.near = 0.1; camera.far = 1500; camera.updateProjectionMatrix(); }
     groundWorld = false;
+    if (runOn && view === 'chase') { camera.fov = runFov(); camera.updateProjectionMatrix(); }
     const aspect = camera.aspect, fovV = (camera.fov * Math.PI) / 180, th = Math.tan(fovV / 2), thH = th * aspect;
     if (view === 'garage') {
       const hy = 0.24, pitch = Math.atan((0.5 - hy) * 2 * th);
@@ -1377,11 +1503,11 @@ diffuseColor.rgb = mix(diffuseColor.rgb * vec3(1.12, 1.06, 1.0), (jacket * jk + 
       // idle / start screens (menu, finale): the aircraft sits in the upper part of the clear band, smaller, so it stays clear above the bottom
       // HUD (zone label, RESUME / PLAY) and the side cards, the way cars stand clear above it. Low flight only matters during the drive.
       const idleAir = view === 'menu' || view === 'finale';
-      const hf = idleAir ? Math.min(0.27, (b0 - t0) * 0.6) : Math.min(0.34, (b0 - t0) * 0.78), e = fc.e; const cyA = idleAir ? t0 + (b0 - t0) * 0.42 : cy;
+      const hf = idleAir ? Math.min(0.27, (b0 - t0) * 0.6) : Math.min(0.34, (b0 - t0) * 0.78), e = runOn ? Math.max(fc.e, 0.36) : fc.e; /* t1080u runner: a higher chase angle, so obstacles ahead in the heli's own lane show above it, not behind it */ const cyA = idleAir ? t0 + (b0 - t0) * 0.42 : cy;
       const wProj = dim.w * (1 - side) + dim.len * side;
       const hProj = dim.h * Math.cos(e) + dim.len * Math.sin(e) * (1 - side);
-      const wf = view === 'question' ? fc.wf * 0.8 : idleAir ? fc.wf * 0.82 : fc.wf;
-      const D = Math.max(wProj / (2 * thH * wf), hProj / (2 * th * hf), 2, mode === 'rocket' ? dim.len * 1.6 : 0); // a long thin missile: stand well back so it reads as a small arrow, not a wall
+      const wf = view === 'question' ? fc.wf * 0.8 : idleAir ? fc.wf * 0.82 : runOn ? Math.min(fc.wf, 0.58) : fc.wf;
+      const D = Math.max(wProj / (2 * thH * wf), hProj / (2 * th * hf), 2, mode === 'rocket' ? dim.len * 1.6 : 0, runOn ? (RUN_CAM.edge * (1 + RUN_CAM.follow * 0.8)) / thH - RUN_CAM.aheadAir : 0); // a long thin missile: stand well back so it reads as a small arrow, not a wall
       const pitch = e - Math.atan((cyA - 0.5) * 2 * th);
       alt = fc.alt ?? FLY_ALT; flyBase = alt; root.position.set(0, alt, 0); worldOn = !!fc.alt;
       // low flight: a ground-like view distance (the camera rides ~10-20 m up, not 560 m)
@@ -1400,13 +1526,15 @@ diffuseColor.rgb = mix(diffuseColor.rgb * vec3(1.12, 1.06, 1.0), (jacket * jk + 
     const wProj = dim.w * (1 - side) + dim.len * side;
     const wf = def.rider || mode === 'walk' ? 0.3 : view === 'menu' ? 0.62 : 0.46;
     const hProj = dim.h + dim.len * (1 - side) * 0.22; // its height plus the roof / length seen from just above
-    const dd = Math.max(wProj / (2 * thH * wf), hProj / (2 * th * hf), dim.len * 0.6) * (view === 'menu' ? 1 : def.chaseFit ?? 1); // chaseFit: drive / chase only (garage + idle keep their fit)
+    const dd = Math.max(Math.max(wProj / (2 * thH * wf), hProj / (2 * th * hf), dim.len * 0.6) * (view === 'menu' ? 1 : def.chaseFit ?? 1)); // chaseFit: drive / chase only (garage + idle keep their fit)
     const pitch = Math.atan((0.5 - H) * 2 * th);
     const h = Math.max(0.3, (contact - H) * 2 * th * dd);
     alt = 0; camH = h;
-    camera.position.set(0, h, dd); camera.rotation.set(-pitch, 0, 0);
+    if (runOn && view === 'chase') { const rc = def.rider || mode === 'walk' ? RUN_CAM.foot : RUN_CAM.car; camera.position.set(0, rc.h, rc.dd); camera.rotation.set(-rc.pitch, 0, 0); camH = rc.h; } // runner: a fixed high chase, road filling the portrait frame
+    else { camera.position.set(0, h, dd); camera.rotation.set(-pitch, 0, 0); }
     root.position.set(0, 0, 0);
     Object.assign(flyT, { k: 0, hz: H, sc: (1 - H) / (1 - PLATE_HORIZON), cloud: 0, space: 0 });
+    if (runOn && view === 'chase') { const rc = def.rider || mode === 'walk' ? RUN_CAM.foot : RUN_CAM.car; const hz = 0.5 - Math.tan(rc.pitch) / (2 * th); Object.assign(flyT, { hz, sc: (1 - hz) / (1 - PLATE_HORIZON) }); } // backdrop horizon follows the runner camera's pitch
     // the ride travels down the real 3D road (world.ts) instead of in front of the painting: your lane is under you
     worldOn = true; groundWorld = true; camera.near = 0.1; camera.far = 12000; camera.updateProjectionMatrix(); fog.near = 70; fog.far = 1300;
   }
@@ -1433,6 +1561,15 @@ diffuseColor.rgb = mix(diffuseColor.rgb * vec3(1.12, 1.06, 1.0), (jacket * jk + 
     if (vehicle) frame(0); // setSize clears the canvas: draw now so a resolution step never shows a black frame
   }
 
+  // ---- runner district crossfade (t1089u)
+  type ZbSnap = [any, any][]; const ZB_SKY = ['zenith', 'mid', 'haze', 'sunCol', 'mtnCol', 'sunDir', 'clouds', 'mountains', 'islands', 'city', 'stars'], ZB_WORLD = ['ground0', 'ground1', 'town', 'lights']; let ZB_S = 1.6;
+  let zb: null | { t: number; fromS: ZbSnap; toS: ZbSnap; fromW: ZbSnap; toW: ZbSnap; fromE: any[]; toE: any[] } = null;
+  const skyU = () => (sky.mesh.material as THREE.ShaderMaterial).uniforms as any;
+  const zbSnap = (U: any, keys: string[]): ZbSnap => keys.filter((k) => U[k]).map((k) => { const v = U[k].value; return [U[k], v && v.clone ? v.clone() : v]; });
+  const zbEnv = () => [fog.color.clone(), world.env.skyHaze.value.clone(), world.env.skyMid.value.clone(), world.env.sunCol.value.clone(), world.env.sunDir.value.clone()];
+  const zbLerp = (A: ZbSnap, B: ZbSnap, k: number) => A.forEach(([uu, a], i) => { const b = B[i][1]; if (a && a.isColor) uu.value.copy(a).lerp(b, k); else if (a && a.isVector3) { uu.value.copy(a).lerp(b, k); if (uu.value.lengthSq() > 1e-6) uu.value.normalize(); } else if (typeof a === 'number') uu.value = a + (b - a) * k; });
+  function zbApply(k: number) { if (!zb) return; zbLerp(zb.fromS, zb.toS, k); zbLerp(zb.fromW, zb.toW, k); sky.hazeColor.copy(skyU().haze.value); syncEnv();
+    const tgt = [fog.color, world.env.skyHaze.value, world.env.skyMid.value, world.env.sunCol.value, world.env.sunDir.value]; tgt.forEach((c: any, i) => { c.copy(zb!.fromE[i]).lerp(zb!.toE[i], k); }); }
   async function setZone(name: string, instant = false) {
     if (name === plateName) return; const tex = await loadPlate(name); plateName = name; sampleTone(name, tex);
     const [a, b] = layers; // a = current, b = incoming
@@ -1440,7 +1577,11 @@ diffuseColor.rgb = mix(diffuseColor.rgb * vec3(1.12, 1.06, 1.0), (jacket * jk + 
     zoneFx = PLATE_FX[name] ?? zoneFx;
     // a zone switch dips the 3D world to black (the ride stays lit), swaps the zone under the dip and lays the new chunks
     // a few per frame, then fades back: no popping props, no terrain snap, no single-frame hitch (David 12:40 PM)
-    if (!instant && world.group.visible && !coinReduced) zonePending = name; else { zonePending = null; world.setZone(name); sky.setZone(name); syncEnv(); }
+    if (!instant && runOn && world.group.visible) { /* t1089u: the runner crossfades districts (no dip to black): sky, fog, light and ground tint blend over ZB_S while the new zone's scenery streams in ahead */
+      const t0 = performance.now(); const fromS = zbSnap(skyU(), ZB_SKY), fromW = zbSnap(world.zoneU as any, ZB_WORLD), fromE = zbEnv(); zonePending = null; dimFast = 0;
+      world.setZoneSoft(name); const t1 = performance.now(); downtown?.setZone(name, dtForce); const t2 = performance.now(); sky.setZone(name); syncEnv(); (globalThis as any).__rrZoneMs = { world: +(t1 - t0).toFixed(2), downtown: +(t2 - t1).toFixed(2), sky: +(performance.now() - t2).toFixed(2) }; /* QA: sync cost of the switch frame */
+      zb = { t: 0, fromS, toS: zbSnap(skyU(), ZB_SKY), fromW, toW: zbSnap(world.zoneU as any, ZB_WORLD), fromE, toE: zbEnv() }; zbApply(0); }
+    else if (!instant && world.group.visible && !coinReduced) zonePending = name; else { zonePending = null; world.setZone(name); downtown?.setZone(name, dtForce); sky.setZone(name); syncEnv(); }
     if (instant) a.uniforms.opacity.value = 0;
     fadeFrom = instant ? null : a; fade = instant ? 1 : 0; layers.reverse(); zoom = 1; resize();
   }
@@ -1460,6 +1601,8 @@ diffuseColor.rgb = mix(diffuseColor.rgb * vec3(1.12, 1.06, 1.0), (jacket * jk + 
   const perf: PerfMon | null = (IS_PREVIEW && perfQS) || (globalThis as any).__roadQA ? createPerfMon(renderer, { ride: () => mode, phase: () => (coinPhase ? 'drive' : view), tier: () => tier, dpr: () => dpr, objects: hudObjects, texMB: hudTexMB, loadMs: hudLoadMs }, { hud: IS_PREVIEW && perfQS }) : null;
   let perfSimEnd = 0, perfRenMs = 0;
   if (perf) (globalThis as any).__roadPerf = { summary: perf.summary, longFrames: perf.longFrames, reset: perf.reset, model: () => (vehicle ? modelStats(vehicle) : null), renderer, scene, breakdown: () => { const rows: [string, number, number][] = []; scene.traverseVisible((o: any) => { if (!o.isMesh && !o.isPoints) return; const g = o.geometry; const c = g.index ? g.index.count : g.attributes.position?.count ?? 0; const n = o.isInstancedMesh ? o.count : 1; rows.push([(o.name || o.parent?.name || o.type) + (o.isInstancedMesh ? '[i]' : ''), Math.round(c / 3), Math.round((c / 3) * n)]); }); return rows.sort((a, b) => b[2] - a[2]).slice(0, 30); }, info: () => ({ calls: renderer.info.render.calls, tris: renderer.info.render.triangles, geometries: renderer.info.memory.geometries, textures: renderer.info.memory.textures, programs: renderer.info.programs?.length ?? 0 }) };
+  let deferBg = false; /* runner preload: next-zone plates wait for backgroundLoad */
+  let readyRes: () => void = () => {}; const readyP = new Promise<void>((r) => { readyRes = r; });
   let readyMarked = false; const platesLater: string[] = [];
   let raf = 0, last = 0, frames = 0, statFrames = 0, statT0 = 0, frameMsAvg = 16, lastFps = 0, slowWindows = 0, fastWindows = 0;
   let roadDist = 0, lagV = 0, camSx = 0, camSxV = 0, camBank = 0;
@@ -1497,6 +1640,8 @@ diffuseColor.rgb = mix(diffuseColor.rgb * vec3(1.12, 1.06, 1.0), (jacket * jk + 
     }
   }
   function frame(dt: number) {
+    if (runFrozen || (runManual && !runStepping)) dt = 0; // manual = QA fixed-step clock (runner.step) only // runner price question: the whole road holds exactly where it is
+    if (runOn && !coinPhase) coinSteerX = runX;
     t += dt; timeU.value = t; renderer.info.reset();
     easeCamera(dt);
     speed += (targetSpeed - speed) * (1 - Math.exp(-dt * (targetSpeed > speed ? 2 : 1.6))); // stall <-> resume eases both ways
@@ -1527,21 +1672,21 @@ diffuseColor.rgb = mix(diffuseColor.rgb * vec3(1.12, 1.06, 1.0), (jacket * jk + 
       const chase = view === 'chase' || view === 'question' || view === 'finale';
       const calmAir = !!def.air && !coinPhase; /* aircraft in the question / idle cruise hold perfectly steady: no sway, bank or bob */ const sway = chase && moving && !calmAir ? Math.sin(t * 0.7) : 0; const swayV = chase && moving && !calmAir ? Math.cos(t * 0.7) * 0.7 : 0;
       vehicle.rotation.y = Math.PI + carYawV + sway * (def.air ? 0.03 : 0.02) + ((globalThis as any).__roadYaw ?? 0);
-      vehicle.position.set(coinPhase ? coinSteerX : 0, 0, 0); tilt.rotation.set(0, 0, 0); tilt.position.set(0, 0, 0);
+      vehicle.position.set(coinPhase || runOn ? coinSteerX : 0, runOn ? runY : 0, 0); tilt.rotation.set(0, 0, 0); tilt.position.set(0, 0, 0); tilt.scale.set(1, runOn && !qRun ? 1 - 0.42 * runCrouch : 1, 1); if (runOn) { tilt.rotation.z = runLean; tilt.rotation.x = runPitch; swapTick(dt); }
       const inFlight = !!def.air && view !== 'garage';
       const hover = view === 'garage'; // the garage: character + ride float with a gentle bob, nothing else moves (David 9:41 PM)
       for (const n of hidden) n.visible = !inFlight && !thumb;
       if (inFlight) {
         // aircraft: heli flies nose-down; planes bank into the gentle turns; slight altitude bob in the air
         tilt.rotation.x = (def.pitch ?? 0) * (moving ? 1 : 0.4); tilt.rotation.z = -(def.bank ?? 0.05) * swayV;
-        vehicle.position.y = 0; // level on the flight plane: no hover bob (question, idle or drive)
+        vehicle.position.y = runOn ? runY : 0; // level on the flight plane: no hover bob (question, idle or drive); t1100u: the runner's heli really climbs / dives (this line pinned it to the road while the camera rose)
       } else if (hover && !thumb) {
         const amp = Math.max(0.035, dim.h * 0.03); vehicle.position.y = amp * (1.2 + Math.sin(t * 1.5)); tilt.rotation.z = 0.025 * Math.sin(t * 0.9); tilt.rotation.x = 0.015 * Math.sin(t * 1.5 + 0.8);
       } else if (def.lean) {
         tilt.rotation.z = -0.14 * swayV * Math.min(1, speed / 8); // two-wheelers lean into the sway (rider leans with the bike)
       } else if (!def.rider) {
         tilt.rotation.z = 0.012 * swayV * Math.min(1, speed / 10); tilt.rotation.x = -0.004 * Math.min(1, Math.max(boost, fxB) * 3); // body roll + squat
-        vehicle.position.y = Math.sin(t * 11) * 0.004 * Math.min(1, speed / 10);
+        vehicle.position.y = (runOn ? runY : 0) + Math.sin(t * 11) * 0.004 * Math.min(1, speed / 10); /* t1098u: the car's road bob wiped the runner pose height, so a ramp jump never lifted the car on screen */
       }
       // coin-phase steering you can feel: the ride leans and noses into the lane change (eased, after the pose above)
       { const dv = ((coinPhase && !hover ? coinSteer : 0) - steerVis) * (1 - Math.exp(-dt * 6)), cv = 3.2 * dt; steerVis += dv > cv ? cv : dv < -cv ? -cv : dv; } // lean / bank follow the steer, rate-capped (3.2 units/s)
@@ -1557,12 +1702,12 @@ diffuseColor.rgb = mix(diffuseColor.rgb * vec3(1.12, 1.06, 1.0), (jacket * jk + 
       // handling feel (handling.ts, visual only): the sprung body squats / dives with the real travel speed, rolls out of
       // lane changes and curves with a little overshoot, and sporty rides step the tail out in a quick lane change
       if (rideBody && groundWorld && !inFlight && !hover && view !== 'menu' && !thumb) {
-        rideBody.step(dt, dt > 0 ? lastDist / dt : 0, coinPhase ? coinSteerX : 0, moving ? pathTurn * 0.1 : 0);
+        rideBody.step(dt, dt > 0 ? lastDist / dt : 0, coinPhase || runOn ? coinSteerX : 0, moving ? pathTurn * 0.1 : 0);
         const bs = rideBody.s; tilt.rotation.z += bs.roll; tilt.rotation.x -= bs.pitch; vehicle.position.y += bs.heave; vehicle.rotation.y -= bs.slip;
       } else if (rideBody && inFlight && !hover && view !== 'menu' && !thumb && AIR_HANDLING[mode]) {
         // flight feel: bank into the sideways move with momentum (overshoot, settle), the heli's nose dips as it speeds up,
         // lift lags speed changes; gusts sway it during a drive only (the question cruise holds steady: David)
-        rideBody.step(dt, dt > 0 ? lastDist / dt : 0, coinPhase ? coinSteerX : 0, moving ? pathTurn * 0.1 : 0);
+        rideBody.step(dt, dt > 0 ? lastDist / dt : 0, coinPhase || runOn ? coinSteerX : 0, moving ? pathTurn * 0.1 : 0);
         const bs = rideBody.s, wa = coinPhase ? AIR_HANDLING[mode]!.wind : 0;
         tilt.rotation.z -= bs.roll + wa * gust(t, 1.3); tilt.rotation.x += (mode === 'heli' ? bs.pitch : -bs.pitch * 0.5) + wa * 0.5 * gust(t * 0.8, 4.1);
         vehicle.position.y += Math.max(-0.4, Math.min(0.4, bs.heave + wa * 6 * gust(t * 0.6, 2.7))); vehicle.rotation.y -= bs.slip + wa * 0.4 * gust(t * 0.7, 5.9);
@@ -1592,8 +1737,8 @@ diffuseColor.rgb = mix(diffuseColor.rgb * vec3(1.12, 1.06, 1.0), (jacket * jk + 
           // idle <-> jog crossfade by speed, jog -> sprint while boosting; each clip's rate = its cycles per second at this ground speed
           const v = Math.max(0, speed) * boostSpeedMul(boost) * rush * dbMul; qRun.w += ((v > 0.4 ? 1 : 0) - qRun.w) * Math.min(1, dt * 3.5); // eased crossfades (David 8:58 PM: no pops)
           const skT = qRun.sprint ? Math.min(1, Math.max(boost * 1.5, rushK * 1.5)) : 0; qRun.sk = (qRun.sk ?? skT) + (skT - (qRun.sk ?? skT)) * Math.min(1, dt * 3); const sk = qRun.sk;
-          qRun.run.setEffectiveWeight(qRun.w * (1 - sk)); qRun.sprint?.setEffectiveWeight(qRun.w * sk); qRun.idle.setEffectiveWeight(1 - qRun.w);
-          qRun.run.timeScale = v > 0.4 ? Math.min(v / qRun.cycle, 4.5) * LEG_SLOW * qRun.dur : 1; if (qRun.sprint) qRun.sprint.timeScale = v > 0.4 ? Math.min(v / qRun.scycle, 4.5) * LEG_SLOW * qRun.sdur : 1; /* on foot (Lamborfeeties) the legs cycle at 1/5 the old rate (cap 4.5 -> 0.9 strides/s) */ mixer.update(dt);
+          const rw = qRun.w * (runOn ? 1 - 0.85 * runSlide : 1); qRun.run.setEffectiveWeight(rw * (1 - sk)); qRun.sprint?.setEffectiveWeight(rw * sk); qRun.idle.setEffectiveWeight(1 - rw);
+          qRun.run.timeScale = v > 0.4 ? Math.min(v / qRun.cycle, 4.5) * LEG_SLOW * qRun.dur : 1; if (qRun.sprint) qRun.sprint.timeScale = v > 0.4 ? Math.min(v / qRun.scycle, 4.5) * LEG_SLOW * qRun.sdur : 1; /* on foot (Lamborfeeties) the legs cycle at 1/5 the old rate (cap 4.5 -> 0.9 strides/s) */ mixer.update(dt); if (runOn) runnerPose();
         } else mixer.update(dt);
         if (qRun) { /* clip-driven */ } else if (mode === 'walk') {
           // stride: cycles per second = ground speed / metres per cycle (measured from the planted foot's sweep)
@@ -1640,7 +1785,7 @@ diffuseColor.rgb = mix(diffuseColor.rgb * vec3(1.12, 1.06, 1.0), (jacket * jk + 
     }
     // BOOST you can see: a field-of-view kick and speed lines while it lasts (plus the ride's own flames / squat)
     coinPunch = Math.max(0, coinPunch - dt * 3.5);
-    { const fov = 44 + 9 * Math.max(boost, fxB * 0.8) + 8 * rushK + 4 * bdK + 2.2 * coinPunch + (coinPhase && !coinReduced ? 4 : 0); /* a subtle speed push while you drive */ if (Math.abs(camera.fov - fov) > 0.01) { camera.fov += (fov - camera.fov) * Math.min(1, dt * (coinPunch > 0.01 ? 9 : 4)); camera.updateProjectionMatrix(); } }
+    { const fov = (runOn && view === 'chase' ? runFov() : 44) + 9 * Math.max(boost, fxB * 0.8) + 8 * rushK + 4 * bdK + 2.2 * coinPunch + (coinPhase && !coinReduced ? 4 : 0); /* a subtle speed push while you drive */ if (Math.abs(camera.fov - fov) > 0.01) { camera.fov += (fov - camera.fov) * Math.min(1, dt * (coinPunch > 0.01 ? 9 : 4)); camera.updateProjectionMatrix(); } }
     // warp lines + boost light pool + boost sparks off the back of the ride (ground and air, never in the garage / menu)
     { const want = view !== 'garage' && view !== 'menu' && !coinReduced ? Math.max(boost, fxB, rushK * 0.8, bdK * 0.75) : 0; boostVis += (want - boostVis) * Math.min(1, dt * 5);
       const wOn = boostVis > 0.02 && fxQ > 0.5; warp.visible = wOn;
@@ -1652,9 +1797,9 @@ diffuseColor.rgb = mix(diffuseColor.rgb * vec3(1.12, 1.06, 1.0), (jacket * jk + 
         warp.instanceMatrix.needsUpdate = true;
       }
       const onRoad = groundWorld && !def.air; boostPool.visible = onRoad && boostVis > 0.02;
-      if (boostPool.visible) { const pulse = 0.8 + 0.2 * Math.sin(t * 18); boostPool.position.set(root.position.x + (coinPhase ? coinSteerX : 0), 0.04, -dim.len * 0.1); boostPool.scale.set(Math.max(dim.w, 0.8) * 3.4, 1, Math.max(dim.len, 0.8) * 2.6); (boostPool.material as THREE.MeshBasicMaterial).opacity = boostVis * 0.7 * pulse; }
+      if (boostPool.visible) { const pulse = 0.8 + 0.2 * Math.sin(t * 18); boostPool.position.set(root.position.x + (coinPhase || runOn ? coinSteerX : 0), 0.04, -dim.len * 0.1); boostPool.scale.set(Math.max(dim.w, 0.8) * 3.4, 1, Math.max(dim.len, 0.8) * 2.6); (boostPool.material as THREE.MeshBasicMaterial).opacity = boostVis * 0.7 * pulse; }
       if (boostVis > 0.15 && fxQ > 0.5 && !coinReduced && view !== 'garage' && view !== 'menu') {
-        sparkAcc += dt * 70 * boostVis * fxQ; const bx = root.position.x + (coinPhase ? coinSteerX : 0), by = (def.air ? alt : 0.12) + (def.air ? dim.h * 0.4 : 0), bz = dim.len * 0.5;
+        sparkAcc += dt * 70 * boostVis * fxQ; const bx = root.position.x + (coinPhase || runOn ? coinSteerX : 0), by = (def.air ? alt : 0.12) + (def.air ? dim.h * 0.4 : 0), bz = dim.len * 0.5;
         while (sparkAcc >= 1) { sparkAcc -= 1; const side = Math.random() < 0.5 ? -1 : 1; spark(bx + side * Math.max(0.25, dim.w * 0.35) * Math.random(), by + Math.random() * 0.2, bz, (Math.random() - 0.5) * 1.5, onRoad ? 0.5 + Math.random() * 1.5 : (Math.random() - 0.5), 1 + Math.random() * 2, 0.16 + Math.random() * 0.12, Math.random() < 0.5 ? 0.6 : 2.2, 1.8, 2.6); }
       } else sparkAcc = 0;
     }
@@ -1662,7 +1807,7 @@ diffuseColor.rgb = mix(diffuseColor.rgb * vec3(1.12, 1.06, 1.0), (jacket * jk + 
     { const live = view !== 'garage' && view !== 'menu' && !coinReduced && !!vehicle;
       const nOn = live && fxB > 0.03 && !NITRO_OFF.has(mode) && flames.length === 0 && mode !== 'rocket' && mode !== 'spaceplane'; nitro.visible = nOn;
       if (nOn) {
-        const nx = root.position.x + (coinPhase ? coinSteerX : 0), ny = def.air ? alt + dim.h * 0.35 : Math.max(0.26, dim.h * 0.2), nz = dim.len * 0.5 + 0.05, off = Math.max(0.3, dim.w * 0.28);
+        const nx = root.position.x + (coinPhase || runOn ? coinSteerX : 0), ny = def.air ? alt + dim.h * 0.35 : Math.max(0.26, dim.h * 0.2), nz = dim.len * 0.5 + 0.05, off = Math.max(0.3, dim.w * 0.28);
         for (let i = 0; i < 4; i++) { const inner = i >= 2, side = i % 2 ? 1 : -1; const fl = 0.8 + 0.2 * Math.sin(t * 55 + i * 2.1) + 0.12 * Math.random();
           const L = (inner ? 0.55 : 1) * (1.6 + 2.2 * fxB) * fl * Math.max(0.8, dim.len * 0.3), Wd = (inner ? 0.14 : 0.3) * (0.7 + 0.5 * fxB) * Math.max(0.8, dim.w * 0.6);
           nitroM.compose(nitroP.set(nx + side * off, ny, nz), nitroQ, nitroS.set(Wd, 1, L)); nitro.setMatrixAt(i, nitroM); }
@@ -1671,7 +1816,7 @@ diffuseColor.rgb = mix(diffuseColor.rgb * vec3(1.12, 1.06, 1.0), (jacket * jk + 
       const wantM = live ? Math.max(cashGlow * (coinPhase ? 1 : 0), rushK * 0.85, fxB * 0.7) : 0; multVis += (wantM - multVis) * Math.min(1, dt * 4);
       const mOn = multVis > 0.02; multAura.visible = mOn;
       if (mOn) {
-        const size = Math.max(dim.h, dim.w, dim.len * 0.6), pulse = 0.85 + 0.15 * Math.sin(t * 6.5), mx = root.position.x + (coinPhase ? coinSteerX : 0), my = (def.air ? alt : 0) + dim.h * 0.5;
+        const size = Math.max(dim.h, dim.w, dim.len * 0.6), pulse = 0.85 + 0.15 * Math.sin(t * 6.5), mx = root.position.x + (coinPhase || runOn ? coinSteerX : 0), my = (def.air ? alt : 0) + dim.h * 0.5;
         multAura.position.set(mx, my, dim.len * 0.2); multAura.scale.set(size * 3, size * 2.4, 1); (multAura.material as THREE.SpriteMaterial).opacity = Math.min(0.55, multVis * 0.55) * pulse;
         const mp = groundWorld && !def.air; multPool.visible = mp;
         if (mp) { multPool.position.set(mx, 0.045, 0); multPool.scale.set(Math.max(dim.w, 0.8) * 3.6, 1, Math.max(dim.len, 0.8) * 2.4); (multPool.material as THREE.MeshBasicMaterial).opacity = Math.min(0.6, multVis * 0.6) * pulse; }
@@ -1682,17 +1827,17 @@ diffuseColor.rgb = mix(diffuseColor.rgb * vec3(1.12, 1.06, 1.0), (jacket * jk + 
     shadow.scale.set(sw, sl, 1); (shadow.material as THREE.MeshBasicMaterial).opacity = def.air && view !== 'garage' ? 0.22 : 0.85;
     const flying = !!def.air && view !== 'garage';
     // low flight: a ground shadow under the aircraft that tightens and darkens as it skims (fades out by ~130 ft)
-    const lowShadow = flying && lowAir() && aglNow < 40; const gy = lowShadow ? world.groundAt(root.position.x + (coinPhase ? coinSteerX : 0), 0) : 0;
-    shadow.position.set(root.position.x + (coinPhase ? coinSteerX : 0), gy + 0.01, 0); shadow.visible = !thumb && (!flying || lowShadow);
+    const lowShadow = flying && lowAir() && aglNow < 40; const gy = lowShadow ? world.groundAt(root.position.x + (coinPhase || runOn ? coinSteerX : 0), 0) : 0;
+    shadow.position.set(root.position.x + (coinPhase || runOn ? coinSteerX : 0), gy + 0.01, 0); shadow.visible = !thumb && (!flying || lowShadow);
     if (lowShadow) { const k = 1 - aglNow / 40; shadow.scale.set(sw * (1.9 - k * 0.5), sl * (1.9 - k * 0.5), 1); (shadow.material as THREE.MeshBasicMaterial).opacity = 0.62 * k; }
     { const real = shadowOn && (!flying || lowShadow) && !!vehicle; catcher.visible = real; shadowReal = real; /* castShadow stays constant: toggling it recompiles every lit material */
-      if (real) { const sx = root.position.x + (coinPhase ? coinSteerX : 0);
+      if (real) { const sx = root.position.x + (coinPhase || runOn ? coinSteerX : 0);
         if (flying) shadowLight.position.set(sx - 2.5, alt + 16, -1.2); else shadowLight.position.set(sx - 8, 7, -1.5);
         shadowLight.target.position.set(sx, gy, 0); shadowLight.target.updateMatrixWorld(); catcher.position.set(sx, gy + 0.02, 0);
         (shadow.material as THREE.MeshBasicMaterial).opacity = flying ? 0.3 * (1 - aglNow / 40) : 0.4; } } // the soft blob stays as contact darkening under the real shadow
     updateDust(dt);
     headPool.visible = !flying && !!def.wheelR && mode !== 'walk' && view !== 'garage' && view !== 'menu';
-    if (headPool.visible) { const hl = Math.max(dim.len, 0.8); onPath(hl * 0.5 + 3.2, root.position.x + (coinPhase ? coinSteerX : 0), 0.035); headPool.position.set(pp.x, pp.y, pp.z); headPool.rotation.y = -pathHeading(world.path.tab, pathD, hl * 0.5 + 3.2); headPool.scale.set(Math.max(dim.w, 0.7) * 2.4, 1, 6.5); (headPool.material as THREE.MeshBasicMaterial).opacity = 0.26 + 0.04 * Math.sin(t * 0.9); }
+    if (headPool.visible) { const hl = Math.max(dim.len, 0.8); onPath(hl * 0.5 + 3.2, root.position.x + (coinPhase || runOn ? coinSteerX : 0), 0.035); headPool.position.set(pp.x, pp.y, pp.z); headPool.rotation.y = -pathHeading(world.path.tab, pathD, hl * 0.5 + 3.2); headPool.scale.set(Math.max(dim.w, 0.7) * 2.4, 1, 6.5); (headPool.material as THREE.MeshBasicMaterial).opacity = 0.26 + 0.04 * Math.sin(t * 0.9); }
     // streaks: lane dashes on the road surface at exactly the ground speed
     streakGroup.visible = !flying && ground > 3 && view !== 'garage' && view !== 'menu';
     if (streakGroup.visible) for (const m of streaks) { m.userData.z += dt * ground * (1 + boost + 0.5 * fxB) * rush; if (m.userData.z > camera.position.z + 2) m.userData.z = -90 - Math.random() * 20; m.position.set(m.userData.lane * 1.6, 0.02, m.userData.z); (m.material as THREE.MeshBasicMaterial).opacity = Math.min(1, ground / 25) * 0.8; }
@@ -1764,7 +1909,7 @@ diffuseColor.rgb = mix(diffuseColor.rgb * vec3(1.12, 1.06, 1.0), (jacket * jk + 
     if (bgNow !== bgOn) { bgOn = bgNow; syncEnv(); }
     sky.mesh.visible = !thumb && world.group.visible && !bgOn; world.setBgFade(bgOn ? 1 : 0);
     if (world.group.visible) {
-      world.setGround(groundWorld);
+      world.setGround(groundWorld); downtown?.setGround(groundWorld);
       // flight: the ride's cruise speed (Power upgrades raise it) scales how fast the world streams below
       // flight: the ladder's stream speed (road.ts AIR_STREAM) times Power (speed / stock cruise); stalled = hanging still
       const baseV = (groundWorld ? ground : speed) * boostSpeedMul(boost); // aircraft: speed is already how fast the world streams below (RoadScreen sets streamMps / driveMps)
@@ -1781,7 +1926,7 @@ diffuseColor.rgb = mix(diffuseColor.rgb * vec3(1.12, 1.06, 1.0), (jacket * jk + 
         else rushT = Math.max(1.3, Math.min(trip.k, (baseV + Math.sqrt(2 * trip.acc * rem)) / Math.max(0.1, baseV)));
       }
       const dist = baseV * rush * dbMul * dt; lastDist = dist;
-      roadDist += dist; world.update(dt, dist, t);
+      roadDist += dist; world.update(dt, dist, t); downtown?.update(); if (runOn && runRim.parent) { const tgt = downtown?.isActive() ? 0.35 : 1.6; runRim.intensity = runManual || Math.abs(tgt - runRim.intensity) < 0.02 ? tgt : runRim.intensity + (tgt - runRim.intensity) * Math.min(1, dt * 4); } /* the runner's white rim lit the whole Downtown asphalt pale grey (3x its luminance): keep it for the character only off-Downtown */
       markers.update(world.travel(), !groundWorld, groundWorld ? 0 : alt, 11.6, Math.max(dim.w, dim.h, dim.len));
       // the road is a fixed path along the distance travelled (path.ts): real turns and hills you drive through, one
       // drive's worth (L) per path unit so every ride sweeps a turn and a hill in its 8 s; aircraft: banked turns and a
@@ -1807,11 +1952,12 @@ diffuseColor.rgb = mix(diffuseColor.rgb * vec3(1.12, 1.06, 1.0), (jacket * jk + 
       simV = dt > 0 ? dist / dt : 0; simAcc += dt;
       while (simAcc >= SIM_H) { simAcc -= SIM_H; simStep(); }
       simAlpha = simAcc / SIM_H; coinSteerX = simSteerP + (simSteer - simSteerP) * simAlpha;
+      if (runOn && !coinPhase) coinSteerX = runX;
       if (vehicle && coinPhase) vehicle.position.x = coinSteerX; // the ride is drawn at this frame's steer (it was placed above with last frame's: a frame behind the coins)
       if (lowAir()) {
         // terrain following: hold the chosen height above the floor (looking a quarter / half second ahead so a gantry is
         // cleared before it arrives), never below the hard clearance; smooth, no raycasts (analytic ground + gantry list)
-        const sx = root.position.x + (coinPhase ? coinSteerX : 0), look = Math.max(6, routeV * 0.5); gantryW = 12 + routeV * 0.7; // look ahead 0.5 s / 1 s at any speed, so arches are eased over early, never snapped
+        const sx = root.position.x + (coinPhase || runOn ? coinSteerX : 0), look = Math.max(6, routeV * 0.5); gantryW = 12 + routeV * 0.7; // look ahead 0.5 s / 1 s at any speed, so arches are eased over early, never snapped
         flyAgl = simAglP + (simAgl - simAglP) * simAlpha; // fixed-step climb (simStep), interpolated to this frame // question / idle cruise: the default height (~25 ft), whatever the last drive's climb input was
         const raw = floorFor(sx, 0, flyAgl), fl = Math.max(raw, floorFor(sx, -look, flyAgl), floorFor(sx, -look * 2, flyAgl));
         floorSm += (fl - floorSm) * (dt > 0 ? 1 - Math.exp(-dt * (fl > floorSm ? 5 : 1.6)) : 1); // frame-rate independent, gentler rise over arches / hills
@@ -1835,7 +1981,7 @@ diffuseColor.rgb = mix(diffuseColor.rgb * vec3(1.12, 1.06, 1.0), (jacket * jk + 
     // change reads as the ride moving across the frame and the camera catching up; it banks a touch with the sideways
     // speed and the lag is tighter the faster you go. The ride never leaves its spot by more than ~40% of its width.
     if (!dbg) {
-      { const tx = coinPhase ? coinSteerX : 0; if (!(dt > 0) || view === 'menu' || view === 'garage') { camSx = tx; camSxV = 0; }
+      { const tx = runOn ? coinSteerX * (def.air ? RUN_CAM.follow * RUN_AIR_LAT : RUN_CAM.follow) : coinPhase ? coinSteerX : 0; /* t1100u: the flying vehicle moves across the screen, the camera follows gently */ if (!(dt > 0) || view === 'menu' || view === 'garage') { camSx = tx; camSxV = 0; }
         else { const wv = 5.5 + Math.min(4, (dt > 0 ? lastDist / dt : 0) / 25); // rad/s: snappier at speed
           let left = Math.min(dt, 0.1); while (left > 1e-6) { const d = Math.min(left, 1 / 120); left -= d; camSxV += (wv * wv * (tx - camSx) - 2 * wv * camSxV) * d; camSx += camSxV * d; }
           const lim = Math.max(0.25, dim.w * 0.4); if (camSx < tx - lim) camSx = tx - lim; else if (camSx > tx + lim) camSx = tx + lim; }
@@ -1848,12 +1994,19 @@ diffuseColor.rgb = mix(diffuseColor.rgb * vec3(1.12, 1.06, 1.0), (jacket * jk + 
         camera.rotation.y = yaw; camera.rotation.z = -look * 0.35;
         // low flight: the chase camera follows the climb / descent smoothly (a touch behind, so a climb reads as one)
         if (camAlt < 0 || dt <= 0) camAlt = alt; else camAlt += (alt - camAlt) * (1 - Math.exp(-dt * 4.5));
-        camera.position.y += camAlt - flyBase; camera.rotation.x += Math.max(-0.08, Math.min(0.08, (camAlt - alt) * 0.02));
+        if (runOn) { /* t1100u: the camera height is mostly fixed; it follows the heli's altitude only a little (20 %), heavily damped, and pitches slightly toward it, so climbing / diving moves the heli on screen */
+          const tgt = (runY - RUN_AIR_REF) * RUN_AIR_FOLLOW; if (runAirCamY === null || dt <= 0) { if (runAirCamY === null) runAirCamY = tgt; } else runAirCamY += (tgt - runAirCamY) * (1 - Math.exp(-dt * 1.1));
+          camera.position.y += runAirCamY; const rel = runY - RUN_AIR_REF - runAirCamY; camera.rotation.x += Math.max(-0.1, Math.min(0.1, rel * 0.006));
+        } else { camera.position.y += camAlt - flyBase; camera.rotation.x += Math.max(-0.08, Math.min(0.08, (camAlt - alt) * 0.02)); }
         camera.position.x += camSx + Math.tan(yaw) * D; camera.rotation.z -= camBank; // the line of sight passes through the ride (spring-followed)
+
         if (vehicle) vehicle.rotation.y -= Math.atan(look) * 0.12;
         // no clipping into a hill behind you in low flight: the camera keeps 2 m over the analytic ground under it
         if (lowAir()) { const gc = world.groundAt(camera.position.x, camera.position.z) + 2; if (camera.position.y < gc) camera.position.y = gc; }
       }
+      if (runOn && (runShake > 0 || runHitT > 0)) { // v2 polish: City Run hit shake (fades over 0.3 s) + damage tint decay, on the finished chase camera
+        if (runShake > 0) { runShake = Math.max(0, runShake - (dt > 0 ? dt : 0)); const k = runShake / RUN_SHAKE_S; runShakeOff = (Math.random() - 0.5) * 0.22 * k; camera.position.x += runShakeOff; camera.position.y += (Math.random() - 0.5) * 0.12 * k; }
+        if (runHitT > 0) { runHitT = Math.max(0, runHitT - (dt > 0 ? dt : 0)); if (runHitT === 0) runHitMatsRestore(); } }
       if (groundWorld && vehicle) {
         lagV += (ground - lagV) * (dt > 0 ? 1 - Math.exp(-dt * 1.6) : 1); const lag = Math.max(-0.6, Math.min(1.2, (ground - lagV) * 0.12));
         const look = Math.tan(Math.max(-0.5, Math.min(0.5, pathLook))) * 0.55; // the road's heading a second or so ahead: the camera looks into the turn
@@ -1871,7 +2024,8 @@ diffuseColor.rgb = mix(diffuseColor.rgb * vec3(1.12, 1.06, 1.0), (jacket * jk + 
     }
     sky.update(camera, t, flyC.k > 0.5 ? Math.min(0.04, alt / 20000) : 0);
     dimC += ((zonePending ? 0 : dimTarget) - dimC) * Math.min(1, dt > 0 ? dt * (zonePending || dimFast > 0 ? 8 : 4) : 1); dimFast = Math.max(0, dimFast - dt);
-    if (zonePending && dimC < 0.1) { const zn = zonePending; zonePending = null; world.setZone(zn, true); sky.setZone(zn); syncEnv(); dimFast = 0.9; }
+    if (zb) { zb.t += dt; const k0 = Math.min(1, zb.t / ZB_S); zbApply(k0 * k0 * (3 - 2 * k0)); if (k0 >= 1) zb = null; }
+    if (zonePending && dimC < 0.1) { const zn = zonePending; zonePending = null; world.setZone(zn, true); downtown?.setZone(zn, dtForce); sky.setZone(zn); syncEnv(); dimFast = 0.9; }
     dimMat.opacity = world.group.visible ? 1 - dimC : 0;
     if (bgOn) {
       // line the painting's horizon up with the 3D horizon on screen, pan it as the road curves / the camera yaws
@@ -1886,12 +2040,15 @@ diffuseColor.rgb = mix(diffuseColor.rgb * vec3(1.12, 1.06, 1.0), (jacket * jk + 
     } else for (const L of layers) { L.uniforms.bgMode.value = 0; L.uniforms.ph.value = PLATE_HORIZON; }
     if (carClipL && tilt) { tilt.updateWorldMatrix(true, false); carClipW.copy(carClipL).applyMatrix4(tilt.matrixWorld); }
     const r0 = perf ? performance.now() : 0; perfSimEnd = r0;
+    if (runOn && runTick) runTick(dt); // t1076u runner (before either draw path)
+    if (runStepping) return; // QA fixed-step clock: simulate only (the normal frame loop keeps drawing)
     if (postWanted()) { const p = ensurePost(); if (p) { p.render(); if (perf) perfRenMs = performance.now() - r0; return; } }
     drawLayers(); if (perf) perfRenMs = performance.now() - r0;
   }
   function drawLayers() {
     renderer.clear();
     if (!thumb && !sky.mesh.visible) { renderer.render(plateScene, plateCam); renderer.clearDepth(); }
+    if ((globalThis as any).__rrQaScene) { scene.updateMatrixWorld(true); camera.updateMatrixWorld(true); const nodes: number[] = []; root.traverse((n) => { nodes.push(n.position.x, n.position.y, n.position.z, n.quaternion.x, n.quaternion.y, n.quaternion.z, n.quaternion.w, n.scale.x, n.visible ? 1 : 0); }); (globalThis as any).__rrQaScene = { nodes, cam: [camera.position.x, camera.position.y, camera.position.z, camera.quaternion.x, camera.quaternion.y, camera.quaternion.z, camera.quaternion.w, camera.fov], frozen: runFrozen, t }; }
     camera.layers.set(0); renderer.render(scene, camera);
     if (!thumb && dimMat.opacity > 0.002) renderer.render(dimScene, plateCam);
     renderer.clearDepth(); camera.layers.set(RIDE_LAYER); if (shadowOn && shadowReal && (tier === 'ultra' || (frames & 1) === 0 || shadowDirty)) { renderer.shadowMap.needsUpdate = true; shadowDirty = false; } /* High: the ride's shadow map is redrawn every other frame (3D upgrade perf); Ultra every frame */ renderer.render(scene, camera); camera.layers.set(0);
@@ -1911,12 +2068,13 @@ diffuseColor.rgb = mix(diffuseColor.rgb * vec3(1.12, 1.06, 1.0), (jacket * jk + 
   function loop(now: number) {
     raf = requestAnimationFrame(loop);
     if (!last) { last = now; statT0 = now; }
+    if (runShakeOff !== 0) { camera.position.x -= runShakeOff; runShakeOff = 0; } // v2 polish: undo last frame's hit shake before the camera is placed
     const el = now - last; if (el < minInterval) return;
     // QA frame stepping (qa/power-shots.mjs): with __roadStepDt set, advance exactly one fixed step per granted frame
     const QA = globalThis as any; if (QA.__roadStepDt) { if (!(QA.__roadSteps > 0)) { last = now; return; } QA.__roadSteps--; }
     let dt = QA.__roadStepDt; if (!dt) { rawDtS = Math.min(0.5, el / 1000); const raw = Math.min(coinPhase ? 0.25 : 0.1, rawDtS); /* in a drive a slow device (< 10 fps) still gets the drive in real time: the 60 Hz sim substeps up to 0.25 s a frame */ dtSm = dtSm <= 0 || raw > dtSm * 1.9 || raw < dtSm * 0.5 ? raw : dtSm + (raw - dtSm) * 0.4; dt = dtSm; } last = now;
     const f0 = performance.now(); frame(dt); const work = performance.now() - f0;
-    if (!readyMarked && vehicle && plateName) { readyMarked = true; loadMark('ready'); world.loadProps(); void loadHdr(); for (const n of platesLater.splice(0)) void loadPlate(n); }
+    if (!readyMarked && vehicle && plateName) { readyMarked = true; readyRes(); loadMark('ready'); world.loadProps(); void loadHdr(); if (!deferBg) for (const n of platesLater.splice(0)) void loadPlate(n); }
     if (perf) perf.record(now, el, Math.max(0, perfSimEnd - f0), perfRenMs);
     frameMsAvg = frameMsAvg * 0.9 + work * 0.1; frames++; statFrames++;
     if (!QA.__roadStepDt) { winFrames++; if (el > (1000 / effCap) * 1.45) winMiss++; if (el > winMax) winMax = el; }
@@ -1991,6 +2149,66 @@ diffuseColor.rgb = mix(diffuseColor.rgb * vec3(1.12, 1.06, 1.0), (jacket * jk + 
   if (!o.still && !(typeof document !== 'undefined' && document.hidden)) raf = requestAnimationFrame(loop);
 
   return {
+    /** t1076u RR runner hooks (see runOn above) */
+    runner: {
+      /** rr-gfx loading screen: everything the run needs, with real progress (tasks done / total). Rejects on a failed or
+       *  stalled asset (240 s) so the screen can offer Retry; finishes with a sliced shader warm-up of the whole scene. */
+      async preload(extra: [string, () => Promise<unknown>][], onProg: (done: number, total: number, label: string) => void) {
+        deferBg = true; (world as any).deferLate?.();
+        const tasks: [string, () => Promise<unknown>][] = [
+          ['City', () => readyP], ['Streets', () => { world.loadProps(); return world.ready; }], ...extra,
+        ]; // load time (t1090u follow-up): only what the first minute needs. The sky HDR follows the first frame on its own;
+        // Downtown + the rides stream in the background once the run is on (backgroundLoad) and are gated until ready.
+        const mi0 = minInterval; void readyP.then(() => { minInterval = Math.max(minInterval, 1000); }); // behind the opaque loading screen: 1 fps is plenty, the CPU goes to parsing
+        const total = tasks.length + 1; let done = 0; onProg(0, total, tasks[0][0]);
+        const lim = <T,>(p: Promise<T>, label: string) => Promise.race([p, new Promise<T>((_, rej) => setTimeout(() => rej(new Error(label + ' timed out')), 240000)) /* stall guard: Fast 3G needs ~2-3 min for the full set */]);
+        const pending = tasks.map((t) => t[0]); // the label names what is still loading, not what just finished
+        await Promise.all(tasks.map(([label, f]) => lim(Promise.resolve().then(f), label).then(() => { done++; pending.splice(pending.indexOf(label), 1); onProg(done, total, pending[0] ?? 'Shaders'); })));
+        minInterval = mi0; onProg(done, total, 'Shaders');
+        // the run adds 2 lights + its layer; three.js rebuilds every program when the light set changes, so compile with them in (was a ~2.6 s hitch at run start)
+        if (!runLayer.parent) scene.add(runLayer); const lit = !runRim.parent; if (lit) scene.add(runRim, runRim.target, runFill);
+        await warmUpSliced(scene, [scene.fog ?? fog]); void lit; /* the run keeps its fog: one variant, not two */ /* kept in: the run starts right after (on(true) sets their intensity) */ onProg(total, total, 'Ready');
+      },
+      /** after the run starts: Downtown's models stream in (hidden until a Downtown zone is entered with them ready), then shaders for them */
+      backgroundLoad() { deferBg = false; (world as any).loadLate?.(); for (const n of platesLater.splice(0)) void loadPlate(n); const p = downtown?.preload(); return p ? p.then(() => { (globalThis as any).__rrDtLoadedAt = Math.round(performance.now()); return warmUp(downtown!.group, true); }).catch(() => {}) : Promise.resolve(); },
+      /** files of a ride (GLB + textures) fetched + parsed now, so a ride pickup mid-run doesn't stall */
+      preloadRide(id: RideId) { return Promise.all(rideModelFiles(id).filter((f) => /\.(gltf|glb)$/.test(f)).map((f) => loadModel(f))); },
+      on(v: boolean, tick: ((dt: number) => void) | null = null) { if ((globalThis as any).__runLog) (globalThis as any).__runLog.push({ e: 'on', v, at: Math.round(performance.now()) }); runOn = v; runTick = v ? tick : null; runFrozen = false; runManual = false;
+        // night kept, visibility raised for the run: a touch more exposure, a cool sky/ground fill and a cyan rim on the runner (2 cheap lights, no shadows / post)
+        if (v) { if (!runLayer.parent) scene.add(runLayer); runExpo = renderer.toneMappingExposure; renderer.toneMappingExposure = runExpo * 1.18; runRim.intensity = 1.6; runFill.intensity = 0.55; for (const L of layers) L.uniforms.runGlow.value = 1; natU.value = 1; world.setRoadside(1); scene.add(runRim, runRim.target, runFill); }
+        else { runHitT = 0; runShake = 0; runHitMatsRestore(); runX = runY = runCrouch = runSlide = runLean = runPitch = 0; natU.value = 0; world.setRoadside(0); world.setRunLanes(0); downtown?.setLanes(0); coinSteerX = 0; scene.remove(runLayer, runRim, runRim.target, runFill); for (const L of layers) L.uniforms.runGlow.value = 0; renderer.toneMappingExposure = runExpo; tilt?.scale.set(1, 1, 1); } },
+      lean(v: number) { runLean = v; },
+      /** runner: district crossfade length (s); 0..1 progress of the blend in flight (-1 = none) */
+      zoneBlend(s?: number) { if (s != null) ZB_S = s; return zb ? Math.min(1, zb.t / ZB_S) : -1; },
+      /** runner flight: nose pitch (rad, + = nose up) */
+      pitch(v: number) { runPitch = v; },
+      view: () => view,
+      rim(ax: number, ay: number, az: number, bx: number, by: number, bz: number) { runRim.position.set(ax, ay, az); runRim.target.position.set(bx, by, bz); runRim.target.updateMatrixWorld(); },
+      alt: () => (def.air ? alt : 0), air: () => !!def.air,
+      /** QA only: the road runs on this fixed-step clock instead of the frame clock (deterministic tests) */
+      manual(v: boolean) { runManual = v; },
+      step(n: number, dt: number) { runStepping = true; try { for (let i = 0; i < n; i++) frame(dt); } finally { runStepping = false; } },
+      pose(x: number, y: number, crouch: number, slide = 0) { runX = x; runY = y; runCrouch = Math.max(0, Math.min(1, crouch)); runSlide = Math.max(0, Math.min(1, slide)); },
+      freeze(v: boolean) { if ((globalThis as any).__runLog && v !== runFrozen) (globalThis as any).__runLog.push({ e: 'freeze', v, at: Math.round(performance.now()), st: new Error().stack?.split('\n').slice(2, 4).join(' | ') }); runFrozen = v; },
+      dist: () => roadDist,
+      lanes(w: number) { world.setRunLanes(w); downtown?.setLanes(w); },
+      /** metres of road path ahead of the ride (path table reach: PATH_N samples x spacing) */
+      reach() { return (PATH_N - PATH_BEHIND - 2) * pathD; },
+      /** runner: push the fog out so a fast ride sees its reaction distance (never nearer than the ride's normal fog) */
+      fogFar(f: number) { if (groundWorld || worldOn) fog.far = Math.max(fog.near + 50, f); },
+      point(a: number, x: number, y: number, out: THREE.Vector3) { onPath(a, x, y); return out.copy(pp); },
+      yaw: (a: number) => -pathHeading(world.path.tab, pathD, a),
+      layer: runLayer, camera,
+      /** v2 polish: hit feedback (damage tint on the runner + camera shake). Visual only: lives / collisions are untouched. shake=false for reduced motion */
+      hitFx(shake = true) { if (!runOn) return; runHitT = RUN_HIT_S; if (shake) runShake = RUN_SHAKE_S; if (!runHitMats.size && vehicle) vehicle.traverse((o: any) => { const ms = o.isMesh ? (Array.isArray(o.material) ? o.material : [o.material]) : []; for (const m of ms) if (m && m.isMeshStandardMaterial && !runHitMats.has(m)) { runHitMats.set(m, [m.emissive.getHex(), m.emissiveIntensity]); m.emissive.setHex(0x8b092c); m.emissiveIntensity = 0.8; } }); },
+      hitFxState: () => ({ hit: +runHitT.toFixed(3), shake: +runShake.toFixed(3), mats: runHitMats.size }),
+      coinLook: () => ({ rimGeo: coinRimGeo, rimMat: coinRimMat, faceGeo: coinFaceGeo, faceMat: coinFaceMat, glowTex }),
+      rideDims: () => ({ w: dim.w, h: dim.h, len: dim.len }),
+      /** QA only: where the ride is, where the camera is and where the ride lands on screen (NDC) */
+      probe() { const v = new THREE.Vector3(); const rp = vehicle ? vehicle.getWorldPosition(v.clone()) : null; const c = camera.getWorldPosition(new THREE.Vector3()); const n = rp ? rp.clone().add(new THREE.Vector3(0, Math.max(0.5, dim.h * 0.5), 0)).project(camera) : null;
+        let meshes = 0, hiddenM = 0, culled = 0; vehicle?.traverse((o: any) => { if (o.isMesh) { meshes++; if (!o.visible) hiddenM++; if (o.frustumCulled) culled++; } });
+        return { camLocal: camera.position.toArray().map((x) => +x.toFixed(2)), base: camBaseP.toArray().map((x) => +x.toFixed(2)), pathLook: +pathLook.toFixed(3), par: camera.parent?.type ?? null, gw: groundWorld, view, veh: rp?.toArray().map((x) => +x.toFixed(2)), cam: c.toArray().map((x) => +x.toFixed(2)), ndc: n?.toArray().map((x) => +x.toFixed(2)), vis: !!vehicle?.visible, rootVis: root.visible, meshes, hiddenM, culled, camSx: +camSx.toFixed(2), runX, steer: +coinSteerX.toFixed(2), clip: renderer.clippingPlanes.length, fov: camera.fov, near: camera.near, far: camera.far, rotY: +camera.rotation.y.toFixed(3) }; },
+    },
     setZone, setVehicle, worldStats: () => world.stats(), mergeStats: () => lastMerge,
     setView(v: RoadView) { view = v; streakGroup.visible = false; dimTarget = thumb ? 1 : v === 'question' ? 0.55 : v === 'garage' ? 0.35 : 1; resize(); },
     /** the clear screen band (fractions of the height) the UI leaves for the ride in the current screen state */
@@ -2029,7 +2247,7 @@ diffuseColor.rgb = mix(diffuseColor.rgb * vec3(1.12, 1.06, 1.0), (jacket * jk + 
     /** render n frames synchronously (stills for screenshots) */
     step(n = 1, dt = 1 / 30) { for (let i = 0; i < n; i++) frame(dt); },
     stats(): RoadStats { return { fps: Math.round(lastFps * 10) / 10, frameMs: Math.round(frameMsAvg * 100) / 100, dpr, frames, drawCalls: renderer.info.render.calls, triangles: renderer.info.render.triangles, dim: { ...dim }, alt: Math.round(alt * 10) / 10, foot: mode === 'walk' && bones.foot_L ? (() => { const v = new THREE.Vector3().setFromMatrixPosition(bones.foot_L.matrixWorld); const w = new THREE.Vector3().setFromMatrixPosition(bones.foot_R.matrixWorld); return [v.y, v.z, w.y, w.z].map((x) => Math.round(x * 1000) / 1000); })() : undefined, runHz: mode === 'walk' && speed > 0.3 ? Math.round((speed / runCycleM) * 100) / 100 : 0, slip } as RoadStats; },
-    preload(names: string[]) { names.forEach((n) => { if (readyMarked || n === plateName) void loadPlate(n); else if (!platesLater.includes(n)) platesLater.push(n); }); }, // the next zone's plate waits for the first frame
+    preload(names: string[]) { names.forEach((n) => { if ((readyMarked && !deferBg) || n === plateName) void loadPlate(n); else if (!platesLater.includes(n)) platesLater.push(n); }); }, // the next zone's plate waits for the first frame
     startCoinPhase(opts: { spacing: number; value: number; speedMps?: number; boost?: boolean; reducedMotion?: boolean; onCollect?: (cash: number, n: number) => void; onEnd?: (passed: number, got: number) => void; /** seeded layout (friend challenges) */ rand?: () => number }): string {
       hideCoins(); coinWall = newDriveWall(); /* stamped on the drive's first frame */
       coinReduced = !!opts.reducedMotion;
@@ -2052,7 +2270,7 @@ diffuseColor.rgb = mix(diffuseColor.rgb * vec3(1.12, 1.06, 1.0), (jacket * jk + 
     agl(): number | null { return lowAir() ? (aglSm < 0 ? aglNow : aglSm) : null; },
     setCoinPaused(on: boolean) { coinPaused = !!on; },
     coinPhase: () => (coinPhase ? { active: true, t: coinPhase.elapsedMs, collected: coinPhase.collectedIds.length, cash: coinPhase.collectedValue, spawning: coinPhase.spawning, rideX: coinPhase.x, next: coinPhase.coins.slice(0, 3).map((c) => [Math.round(c.travel - coinPhase!.travel), +c.x.toFixed(2)]), coins: coinPhase.coins.map((c) => [Math.round(c.travel - coinPhase!.travel), +c.x.toFixed(1), c.y ?? null, c.boost ? 1 : 0]), rideY: coinPhase.y ?? null, phaseMs: coinPhase.phaseMs, hasBoost: coinPhase.hasBoost, boosted: coinPhase.boosted } : { active: false, t: 0, collected: 0, cash: 0, spawning: false }),
-    dispose() { disposed = true; perf?.dispose(); if (raf) cancelAnimationFrame(raf); raf = 0; window.removeEventListener('resize', onResize); if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', onVisibility); post?.dispose(); renderer.dispose(); ktx2.dispose(); },
+    dispose() { disposed = true; downtown?.dispose(); perf?.dispose(); if (raf) cancelAnimationFrame(raf); raf = 0; window.removeEventListener('resize', onResize); if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', onVisibility); post?.dispose(); renderer.dispose(); ktx2.dispose(); },
   };
 }
 export type RoadScene = Awaited<ReturnType<typeof createRoadScene>>;

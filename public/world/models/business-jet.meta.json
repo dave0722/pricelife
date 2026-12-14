@@ -1,0 +1,39 @@
+{
+ "slug": "business-jet",
+ "name": "Business Jet",
+ "category": "vehicles",
+ "description": "Sleek mid-size business jet, about 20 m long with a 18.5 m wingspan. White with a charcoal belly and a thin bronze pinstripe, swept wings with winglets, two rear-mounted engines, a T-tail and a forward airstair door. Shipped with the gear down.",
+ "license": "CC0-1.0",
+ "version": 1,
+ "dimensions": {
+  "x": 18.425,
+  "y": 5.591,
+  "z": 20.67
+ },
+ "parts": [
+  "aileron_L",
+  "aileron_R",
+  "door_airstair",
+  "elevator_L",
+  "elevator_R",
+  "fan_L",
+  "fan_R",
+  "flap_inner_L",
+  "flap_inner_R",
+  "flap_outer_L",
+  "flap_outer_R",
+  "gear_door_main_L",
+  "gear_door_main_R",
+  "gear_door_nose_L",
+  "gear_door_nose_R",
+  "gear_main_L",
+  "gear_main_R",
+  "gear_nose",
+  "rudder"
+ ],
+ "source": "https://tevy.dev/models/business-jet",
+ "file": "/models/business-jet/v1/lod2.glb",
+ "lod": 2,
+ "sha256": "db34e72a64ac447b9854c20f73a3728698aef812805953c7a4c35b30aa912a24",
+ "triangles": 5378
+}

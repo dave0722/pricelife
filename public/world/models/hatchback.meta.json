@@ -1,0 +1,25 @@
+{
+ "slug": "hatchback",
+ "name": "Five-Door Hatchback",
+ "category": "vehicles",
+ "description": "Generic five-door hatchback, 4.10 m long and 1.80 m wide, in solid red paint. A compact body with a short hood, a raked tailgate with a roof spoiler and 16 inch wheels. Wheels and the left-hand-drive steering wheel turn.",
+ "license": "CC0-1.0",
+ "version": 1,
+ "dimensions": {
+  "x": 2.03,
+  "y": 1.465,
+  "z": 4.099
+ },
+ "parts": [
+  "wheel_FL",
+  "wheel_FR",
+  "wheel_RL",
+  "wheel_RR",
+  "steering_wheel"
+ ],
+ "source": "https://tevy.dev/models/hatchback",
+ "file": "/models/hatchback/v1/lod1.glb",
+ "lod": 1,
+ "sha256": "51816627382232b5d7f0582e2aaff6c5f63c482bd6c859e05022fa129ebdfce0",
+ "triangles": 10512
+}

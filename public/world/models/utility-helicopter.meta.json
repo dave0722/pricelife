@@ -1,0 +1,37 @@
+{
+ "slug": "utility-helicopter",
+ "name": "Twin-Engine Utility Helicopter",
+ "category": "vehicles",
+ "description": "Medium twin-engine rescue helicopter, 14.2 m long with a 13.9 m four-blade main rotor. Plain red and white with a rescue hoist over the right cabin door, a stretcher in the cabin and retractable wheels. Rotors spin, cockpit doors open, cabin doors slide and the gear retracts.",
+ "license": "CC0-1.0",
+ "version": 1,
+ "dimensions": {
+  "x": 9.975,
+  "y": 4.803,
+  "z": 15.09
+ },
+ "parts": [
+  "main_rotor",
+  "main_rotor_hub",
+  "main_rotor_blades",
+  "tail_rotor",
+  "tail_rotor_hub",
+  "tail_rotor_blades",
+  "door_cockpit_L",
+  "door_cockpit_R",
+  "door_cabin_L",
+  "door_cabin_R",
+  "gear_nose",
+  "gear_door_nose_L",
+  "gear_door_nose_R",
+  "gear_main_L",
+  "gear_main_R",
+  "gear_door_main_L",
+  "gear_door_main_R"
+ ],
+ "source": "https://tevy.dev/models/utility-helicopter",
+ "file": "/models/utility-helicopter/v1/lod2.glb",
+ "lod": 2,
+ "sha256": "73e5305a28b09db9d2b3dba72b4c2a85fad6eacfa5d469451416f034d22c6e68",
+ "triangles": 4634
+}

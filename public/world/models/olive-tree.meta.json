@@ -1,0 +1,19 @@
+{
+ "slug": "olive-tree",
+ "name": "Olive Tree",
+ "category": "trees",
+ "description": "Old olive tree, about 6 m tall, with a massive, leaning trunk of pale grey bark, deeply fluted, twisted and split open where it is hollowing. Crooked limbs carry an open crown of small silver-green leaves and a few olives.",
+ "license": "CC0-1.0",
+ "version": 1,
+ "dimensions": {
+  "x": 7.943,
+  "y": 6.262,
+  "z": 7.429
+ },
+ "parts": [],
+ "source": "https://tevy.dev/models/olive-tree",
+ "file": "/models/olive-tree/v1/lod2.glb",
+ "lod": 2,
+ "sha256": "c7b9be21aac05b0e49fce02b1456e758be62cf37a1af078e7a75db8907541ff9",
+ "triangles": 1062
+}

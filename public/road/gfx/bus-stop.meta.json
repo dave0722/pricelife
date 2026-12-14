@@ -1,0 +1,15 @@
+{
+ "slug": "bus-stop",
+ "name": "Rural Bus Stop",
+ "category": "road",
+ "license": "CC0-1.0",
+ "version": 1,
+ "dimensions": {
+  "x": 0.4,
+  "y": 2.93,
+  "z": 0.141
+ },
+ "source": "https://tevy.dev/models/bus-stop",
+ "file": "/models/bus-stop/v1/lod2.glb",
+ "lod": 2
+}

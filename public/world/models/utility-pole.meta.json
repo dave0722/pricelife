@@ -1,0 +1,19 @@
+{
+ "slug": "utility-pole",
+ "name": "Wooden Utility Pole",
+ "category": "road",
+ "description": "Creosoted wooden power pole, 9 m tall, with a cross arm and three brown glazed insulators. A weathered pine pole with a timber arm on steel braces and a guy wire with a yellow guard to a ground anchor. No wires between poles; games can string them.",
+ "license": "CC0-1.0",
+ "version": 1,
+ "dimensions": {
+  "x": 2,
+  "y": 9.545,
+  "z": 3.923
+ },
+ "parts": [],
+ "source": "https://tevy.dev/models/utility-pole",
+ "file": "/models/utility-pole/v1/lod2.glb",
+ "lod": 2,
+ "sha256": "9185921353fe50c7cc54e7cbb3bd969cb505af6dd6a1f2c36999b5fdbaf72e98",
+ "triangles": 404
+}

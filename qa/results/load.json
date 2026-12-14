@@ -1,0 +1,20 @@
+{
+ "fast-3g": {
+  "playButtonVisibleMs": 5159,
+  "domContentLoaded": 3596,
+  "fcp": null,
+  "transferKB": 471
+ },
+ "slow-4g": {
+  "playButtonVisibleMs": 3648,
+  "domContentLoaded": 2593,
+  "fcp": 3324,
+  "transferKB": 486
+ },
+ "4g": {
+  "playButtonVisibleMs": 1462,
+  "domContentLoaded": 853,
+  "fcp": 1132,
+  "transferKB": 536
+ }
+}

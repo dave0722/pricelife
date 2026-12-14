@@ -1,0 +1,19 @@
+{
+ "slug": "ski-lodge",
+ "name": "Ski Lodge",
+ "category": "buildings",
+ "description": "Alpine ski lodge, 12 x 20 m, with a fieldstone ground floor under dark stained timber and a steep roof deep in snow. A glazed front gable looks over a raised sun deck with railings and stairs, beside a ski rack and a stone chimney.",
+ "license": "CC0-1.0",
+ "version": 1,
+ "dimensions": {
+  "x": 15.995,
+  "y": 13.502,
+  "z": 27.999
+ },
+ "parts": [],
+ "source": "https://tevy.dev/models/ski-lodge",
+ "file": "/models/ski-lodge/v1/lod1.glb",
+ "lod": 1,
+ "sha256": "5d350a9eb4d3081ab428b8cbf495e9ba331432707179b0447fc1bc62127807cf",
+ "triangles": 11968
+}

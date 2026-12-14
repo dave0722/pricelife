@@ -1,0 +1,30 @@
+// t928u-t933u + RR regression: home tile, on-foot HUD, wide Use pop-up, cash pop after the reveal, map, then Road to Riches still plays.
+import { chromium } from 'playwright';
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const H = '/workspace/world-proof/v3/hud/', E = '/workspace/world-proof/v3/econ/';
+const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, serviceWorkers: 'block' });
+await ctx.route('**/*', (r) => (/^http:\/\/(127\.0\.0\.1|localhost)/.test(r.request().url()) ? r.continue() : r.abort()));
+const p = await ctx.newPage(); p.on('pageerror', (e) => console.log('PAGEERR', e.message));
+const shot = async (f) => { await p.screenshot({ path: f, timeout: 240000 }); console.log('shot', f); };
+const txt = async (id) => p.evaluate((id) => document.querySelector(`[data-testid="${id}"]`)?.innerText?.replace(/\n/g, ' ') ?? null, id);
+const tap = async (id) => { await p.evaluate((id) => document.querySelector(`[data-testid="${id}"]`).click(), id); };
+const waitId = (id, t = 240000) => p.waitForFunction((id) => !!document.querySelector(`[data-testid="${id}"]`), id, { timeout: t });
+await p.goto('http://127.0.0.1:8191/'); await p.waitForFunction(() => typeof window.__goQA === 'function', null, { timeout: 120000 }); await sleep(1200);
+await p.evaluate(() => window.__goQA('map')); await waitId('btn-world', 60000); await sleep(2500); await shot(H + '0-home-world-tile-glow.png');
+await p.evaluate(() => window.__goQA('world')); await p.waitForFunction(() => window.__worldScene && !document.querySelector('[data-testid="world-loading"]'), null, { timeout: 400000 }); await sleep(2000);
+await p.evaluate(() => window.__worldScene.exitVehicle()); await p.waitForFunction(() => /JUMP/.test(document.querySelector('[data-testid="world-jump"]')?.innerText ?? ''), null, { timeout: 240000 }); await sleep(6000);
+await shot(H + '1-hud-on-foot.png');
+const D = await p.evaluate(() => ({ board: window.__worldData.board('starter'), h: window.__worldData.hunts.find((h) => h.district === 'starter') }));
+await p.evaluate(([x, z]) => window.__worldScene.qaTeleport(x, z, 0), [D.board.x, D.board.z + 1.5]); await p.waitForFunction(() => /DELIVERY/.test(document.querySelector('[data-testid="world-interact"]')?.innerText ?? ''), null, { timeout: 240000 }); await sleep(2500);
+await shot(H + '2-use-popup-delivery-jobs.png');
+await p.evaluate(([x, z]) => window.__worldScene.qaTeleport(x, z, 0), [D.h.x ?? D.h.spot.x, (D.h.z ?? D.h.spot.z) + 1.5]); await p.waitForFunction(() => /HUNT/.test(document.querySelector('[data-testid="world-interact"]')?.innerText ?? ''), null, { timeout: 240000 }); await sleep(2000);
+await shot(H + '2b-use-popup-price-hunt.png');
+await tap('world-interact'); await waitId('world-hunt-sheet'); await p.fill('[data-testid="world-hunt-input"]', String(D.h.price)); await tap('world-hunt-submit'); await waitId('world-hunt-tier'); await sleep(800);
+console.log('reveal:', await txt('world-hunt-reveal')); await shot(E + '1-hunt-complete-accuracy-cash.png'); await tap('world-hunt-done'); await waitId('world-cash-pop', 30000); await sleep(300); await shot(E + '1b-cash-reward-animation.png');
+await sleep(2500); await tap('world-map'); await waitId('world-map-canvas'); await sleep(1500); await p.mouse.click(250, 330); await sleep(2500); console.log('route:', await txt('world-map-myroute'), await txt('world-map-title')); await shot(H + '3-full-map-waypoint.png'); await tap('world-map-close');
+await tap('world-menu-btn'); await waitId('world-menu'); await sleep(400); await shot(H + '4-menu.png'); await p.mouse.click(30, 700);
+// Road to Riches (the price game) still works
+await p.evaluate(() => window.__goQA('map')); await waitId('btn-world', 60000); await sleep(1500);
+const rr = await p.evaluate(() => [...document.querySelectorAll('[data-testid]')].map((e) => e.dataset.testid).filter((t) => /road|play/i.test(t)).slice(0, 12)); console.log('rr ids', rr);
+await b.close();

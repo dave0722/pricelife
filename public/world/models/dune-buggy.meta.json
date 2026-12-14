@@ -1,0 +1,27 @@
+{
+ "slug": "dune-buggy",
+ "name": "Dune Buggy",
+ "category": "vehicles",
+ "description": "Generic two-seat tube-frame sand buggy, 3.8 m long, with a full roll cage and an exposed engine at the back. Bright orange tubes dusted with sand, long-travel suspension, paddle rear tyres, bucket seats with harnesses and a tall whip flag.",
+ "license": "CC0-1.0",
+ "version": 1,
+ "dimensions": {
+  "x": 1.984,
+  "y": 3.253,
+  "z": 3.942
+ },
+ "parts": [
+  "wheel_FL",
+  "wheel_FR",
+  "wheel_RL",
+  "wheel_RR",
+  "steer_FL",
+  "steer_FR",
+  "steering_wheel"
+ ],
+ "source": "https://tevy.dev/models/dune-buggy",
+ "file": "/models/dune-buggy/v1/lod2.glb",
+ "lod": 2,
+ "sha256": "f5aa9db2f3efc8121cda504816019acb2c2f29691a1812b23c58d166f41750d7",
+ "triangles": 4937
+}

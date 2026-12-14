@@ -4,6 +4,7 @@
  * answer (same items, points, pay and server ledger), and the metres shown are what that real fortune gain moved you.
  * Look: painted night plates + a live three.js PBR ride (src/road/scene.ts), home-style neon glass UI (v2 mockups).
  */
+import { enterWorldPressed } from '../leaderboard/wealthSync';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 /** a layout mark for the ride's clear band: 't' = UI above the ride (its bottom edge counts), 'b' = UI below it (its top edge) */
@@ -15,6 +16,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import Svg, { Circle, Path, Defs, LinearGradient as SvgLinear, Stop } from 'react-native-svg';
 import { useStore, actions, go, getStore, setUi, setRoadBackHook } from '../store/game';
 import { now, IS_E2E } from '../store/clock';
+import { bonusRoom } from '../game/payouts';
 import * as G from '../game/state';
 import { ROAD_QUESTION_MS, ROAD_QUESTION_SECONDS, questionMsFor, wholePrice } from '../game/scoring';
 import { ITEM_BY_ID } from '../game/items';
@@ -53,6 +55,7 @@ import { boostFor } from '../road/upgrades';
 import { RIDE_THUMB } from '../road/thumbs';
 import { NeonIcon, type NeonIconName } from '../ui/neon/NeonIcons';
 import type { RoadScene, RoadView } from '../road/scene';
+import { useRoadRunner } from '../runner/rrRunner';
 import { t as tx } from '../i18n';
 
 type Phase = 'menu' | 'drive' | 'question' | 'locked' | 'reveal' | 'reward' | 'checkpoint' | 'summary' | 'garage';
@@ -211,7 +214,62 @@ function LiveSpeedo({ scene, mph, alt }: { scene: { speedFactor?: () => number; 
  * The question countdown, ticking on its own (3D upgrade perf, Nov 30): the 200 ms clock used to re-render the whole
  * RoadScreen 5x a second while the 3D road kept drawing under it; now only this ring re-renders.
  */
-function QuestionTimer({ active, leftAt, totalMs, onTimeout }: { active: boolean; leftAt: () => number; totalMs: number; onTimeout: () => void }) {
+/** RR's price question (Classic and the runner render this same component): QUESTION n OF 10 + dots, product image + name, the price prompt, the $ field with the RANGE hint, the 1-9 / 000 / 0 / backspace keypad and the gold SUBMIT; 'locked' shows ANSWER LOCKED IN */
+export interface RoadQuestionProps { top: number; bandMark: (side: 't' | 'b', id: string) => any; qIndex: number; small: boolean; itemQ: { id: string; name: string; image: string; price: number }; W: number; potNote: React.ReactNode; phase: string; ins: { bottom: number }; typed: string; press: (k: string) => void; typedValue: number; submit: (atBuzzer: boolean) => void; last: { rec: { pick: number | null } } | null }
+export function RoadQuestionPanel({ top, bandMark, qIndex, small, itemQ, W, potNote, phase, ins, typed, press, typedValue, submit, last }: RoadQuestionProps) {
+  return (
+      <View style={StyleSheet.absoluteFill} pointerEvents="box-none">
+        <View {...bandMark('t', 'q-card')} style={{ position: 'absolute', top: top + 46, left: 0, right: 0, alignItems: 'center' }} pointerEvents="none">
+          <Text style={{ fontFamily: F.hud, fontSize: 11, letterSpacing: 2, color: '#E6DCFF' }}>{tx('QUESTION {n} OF {total}', { n: qIndex, total: 10 })}</Text>
+          <View style={{ flexDirection: 'row', gap: 6, marginTop: 6 }}>
+            {Array.from({ length: 10 }).map((_, i) => (
+              <View key={i} style={{ width: i === qIndex - 1 ? 18 : 7, height: 7, borderRadius: 4, backgroundColor: i < qIndex - 1 ? CYAN : i === qIndex - 1 ? GOLD : 'rgba(255,255,255,0.25)' }} />
+            ))}
+          </View>
+          <View style={{ marginTop: small ? 4 : 10, alignItems: 'center' }}>
+            <Image testID="road-itemQ-img" source={ITEM_IMG[itemQ.image]} style={{ width: small ? 104 : 132, height: small ? 104 : 132 }} resizeMode="contain" />
+          </View>
+          <Text testID="road-itemQ-name" style={[{ fontFamily: F.display, fontSize: fit(itemQ.name, W - 40, 19, 15, 0.55), color: CYAN, marginTop: 6, textAlign: 'center', paddingHorizontal: 20 }, textGlow(CYAN, 8, 0.8)]}>{itemQ.name}</Text>
+          <Text style={{ fontFamily: F.bodyHeavy, fontSize: 13, color: '#fff', marginTop: 2 }}>{PRICE_PROMPT}</Text>
+          {potNote}
+        </View>
+        {phase === 'question' ? (
+          <View {...bandMark('b', 'q-keypad')} style={{ position: 'absolute', left: 16, right: 16, bottom: ins.bottom + 14 }}>
+            <Glass color={CYAN} style={{ height: 58, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 14, marginBottom: 10 }}>
+              <Text testID="road-typed" style={[{ fontFamily: F.black, fontSize: 30, color: '#fff' }, textGlow(CYAN, 6, 0.5)]}>${typed ? Number(typed).toLocaleString('en-US') : ''}</Text>
+              <View style={{ width: 2, height: 30, backgroundColor: CYAN, marginLeft: 2 }} />
+              <View style={{ flex: 1 }} />
+              {/* input help (David 6:38 PM): a range that always holds the real price (nudge buttons removed 8:58 PM) */}
+              {(() => { const [lo, hi] = priceHint(wholePrice(itemQ.price), itemQ.id); return <Text testID="road-hint" style={{ fontFamily: F.hud, fontSize: 9.5, letterSpacing: 1, color: '#CFC4F2', textAlign: 'right' }} numberOfLines={2}>{tx('RANGE') + '\n'}{whole(lo)}–{whole(hi)}</Text>; })()}
+            </Glass>
+            {[['1', '2', '3'], ['4', '5', '6'], ['7', '8', '9'], ['000', '0', '⌫']].map((row, ri) => (
+              <View key={ri} style={{ flexDirection: 'row', gap: 8, marginBottom: 7 }}>
+                {row.map((k) => (
+                  <Pressable key={k} testID={`road-key-${k === '⌫' ? 'del' : k}`} accessibilityRole="button" accessibilityLabel={k === '⌫' ? tx('Delete') : k} onPress={() => press(k)}
+                    style={({ pressed }) => [{ flex: 1, height: small ? 40 : 46, borderRadius: 10, borderWidth: 1.2, borderColor: hexA(PURPLE, 0.8), backgroundColor: pressed ? 'rgba(80,40,160,0.9)' : 'rgba(26,12,64,0.88)', alignItems: 'center', justifyContent: 'center' }]}>
+                    <Text style={{ fontFamily: F.hud, fontSize: 19, color: '#fff' }}>{k}</Text>
+                  </Pressable>
+                ))}
+              </View>
+            ))}
+            <View style={{ flexDirection: 'row', gap: 8, marginTop: 2 }}>
+              <View style={{ flex: 1, opacity: typedValue > 0 ? 1 : 0.5 }}><BigButton testID="road-submit" title={tx('SUBMIT')} gold small={small} onPress={() => submit(false)} /></View>
+            </View>
+          </View>
+        ) : (
+          <View {...bandMark('b', 'q-locked')} style={{ position: 'absolute', left: 24, right: 24, bottom: ins.bottom + 120, alignItems: 'center' }} pointerEvents="none">
+            <Glass color={'#4CD07D'} testID="road-locked" style={{ width: '100%', paddingVertical: 22, alignItems: 'center' }}>
+              <View style={[{ width: 54, height: 54, borderRadius: 27, backgroundColor: '#2BD46A', alignItems: 'center', justifyContent: 'center' }, boxGlow('#2BD46A', 16, 0.9)]}><Text style={{ fontSize: 30, color: '#fff', fontFamily: F.black }}>✓</Text></View>
+              <Text style={{ fontFamily: F.black, fontSize: 22, color: '#fff', marginTop: 10 }}>{tx('ANSWER LOCKED IN!')}</Text>
+              <Text style={{ fontFamily: F.black, fontSize: 34, color: '#7CFFB0', marginTop: 4 }}>{last?.rec.pick != null ? whole(last.rec.pick) : tx('Time!')}</Text>
+            </Glass>
+          </View>
+        )}
+      </View>
+  );
+}
+
+export function QuestionTimer({ active, leftAt, totalMs, onTimeout }: { active: boolean; leftAt: () => number; totalMs: number; onTimeout: () => void }) {
   const [, tick] = useState(0); const fired = useRef(false); const cb = useRef(onTimeout); cb.current = onTimeout;
   useEffect(() => { fired.current = false; if (!active) return; const t = setInterval(() => tick((x) => x + 1), 200); return () => clearInterval(t); }, [active, leftAt]);
   const leftMs = active ? leftAt() : totalMs;
@@ -252,6 +310,11 @@ export function RoadScreen() {
   // a run saved by leaving (back to Home) waits in pausedModes: the menu still offers RESUME for it
   const resumable = (!!run && !run.finished) || (!run && !!g.pausedModes?.practice && !g.pausedModes.practice.finished && !!g.pausedModes.practice.road);
   const { scene, failed, host } = useRoadScene(quality, shakeRef, mode);
+  // t1076u: Road to Riches as a 3-lane endless runner in RR's own scene (src/runner/rrRunner.tsx); Classic stays one tap away
+  const [rrRide, setRrRide] = useState<RideId>('walk'); // the runner's BORROWED ride (never owned: stock look, nothing saved)
+  const rrRun = useRoadRunner({ scene, top: ins.top + 10, bottom: ins.bottom, homePlate: zoneFor(g.fortune).plate, ui: { Glass, Hearts, Pill, BigButton, Headline, RoadQuestionPanel, QuestionTimer, RevealCard }, onExit: () => {}, onRide: setRrRide });
+  const rrOk = web && !failed;
+  useEffect(() => { if (scene && (globalThis as any).__rrRunnerStart) { (globalThis as any).__rrRunnerStart = false; rrRun.start(); } }, [scene]);
   const [phase, setPhase] = useState<Phase>(() => (run?.finished ? 'summary' : 'menu')); // arriving (back from Games, Home tile, history) never drops you into a live question: the menu's RESUME does (David, Nov 26 12:45 AM)
   const [typed, setTyped] = useState('');
   const [last, setLast] = useState<{ rec: G.GuessRecord; before: number; after: number; km: number; tier: RarityTier; real: RealRarity | null } | null>(null);
@@ -296,8 +359,8 @@ export function RoadScreen() {
   useEffect(() => { const i = ZONES.findIndex((z) => z.plate === zone.plate); scene?.preload(ZONES.slice(Math.max(0, i), i + 2).map((z) => z.plate)); }, [scene, zone.plate]);
   useEffect(() => { shakeRef.current = g.settings.cameraShake !== false; scene?.setShake(shakeRef.current); }, [scene, g.settings.cameraShake]);
   useEffect(() => { scene?.setLive(!g.settings.reducedMotion); }, [scene, g.settings.reducedMotion]); // reduced motion: still plates
-  useEffect(() => { void scene?.setZone(zone.plate, phase === 'menu'); }, [scene, zone.plate]);
-  const showMode = phase === 'garage' ? garageMode : mode;
+  useEffect(() => { if (!rrRun.active) void scene?.setZone(zone.plate, phase === 'menu'); }, [scene, zone.plate]);
+  const showMode: RideId = rrRun.active ? rrRide : phase === 'garage' ? garageMode : mode; // the runner runs on foot (RR's rigged runner)
   const stalled = !!run && !run.finished && isStalled(run) && phase !== 'menu' && phase !== 'garage';
   // the ride's run perks onto the run: Time Boost on every question's clock, Cash Boost at the end (David, 6:31 PM)
   const perks = lend ? { boostPct: 0, timeMs: timeBonusMs(lend.time), ride: mode } : ridePerks(road, mode);
@@ -308,7 +371,7 @@ export function RoadScreen() {
   const look = lookFor(road, showMode);
   useEffect(() => { void scene?.setVehicle(showMode, look); }, [scene, showMode, look.paint, look.goldLevel]);
   useEffect(() => {
-    if (!scene) return;
+    if (!scene || rrRun.active) return; // t1076u: the runner drives view / speed itself
     const view: RoadView = phase === 'menu' ? 'menu' : phase === 'garage' ? 'garage' : phase === 'question' || phase === 'locked' || phase === 'reveal' ? 'question' : phase === 'summary' && !st.next ? 'finale' : 'chase';
     scene.setView(view);
     // real travel speed for the ride (m/s): feet / wheels in the scene are synced to it; slower while you think
@@ -325,7 +388,7 @@ export function RoadScreen() {
     scene.setCashGlow?.(driving ? boostPct(lvOf(mode, 'turbo')) > 0 ? Math.min(1, 0.35 + lvOf(mode, 'turbo') * 0.13) : 0 : 0); // gold glow for an owned Cash Boost while the coin drive runs (visual only)
     scene.setRush(!stop && driving ? DRIVE_RUSH : 1);
     scene.setCoinPaused?.(!!paused || dest);
-  }, [scene, phase, stalled, paused, dest, mode, lvOf(mode, 'engine'), lvOf(mode, 'turbo'), last?.tier.id, last?.rec.pctOff]);
+  }, [rrRun.active, scene, phase, stalled, paused, dest, mode, lvOf(mode, 'engine'), lvOf(mode, 'turbo'), last?.tier.id, last?.rec.pctOff]);
 
   // ---- keep the ride centred in the band the UI leaves clear (David, Nov 25 1:11 PM: nothing blocking / overlapping it):
   // every screen state marks what sits above and below the ride, we measure it on screen and hand the band to the scene
@@ -524,6 +587,9 @@ export function RoadScreen() {
   const qIndex = run ? Math.min(run.index + 1, run.itemIds.length) : 0;
   const lives = roadLivesLeft(run);
   const style = travelStyle(mode); const copy = TRAVEL_COPY[style]; const alt = style === 'fly' ? CRUISE_ALT_FT[mode] : undefined;
+  // the daily bonus pot (payouts.ts, 1,200 paid points per NY day, shared with practice / archive / solo Higher or Lower) is used up: Road questions keep coming, they just pay $0 until NY midnight, so say so
+  const potEmpty = !!run ? run.paid !== false && bonusRoom(g.bonusPot, now()) <= 0 : bonusRoom(g.bonusPot, now()) <= 0;
+  const potNote = potEmpty ? <Text testID="road-limit-note" style={{ fontFamily: F.bodyHeavy, fontSize: 11, color: '#FFD23F', textAlign: 'center', paddingHorizontal: 20, marginTop: 4 }}>{tx("Daily earning limit reached: keep playing, cash pays again after midnight ET")}</Text> : null;
   const inRun = !!run && !run.finished && ['drive', 'question', 'locked', 'reveal', 'reward', 'checkpoint'].includes(phase);
 
   const hud = (
@@ -538,9 +604,10 @@ export function RoadScreen() {
   return (
     <View testID="screen-road" style={{ flex: 1, backgroundColor: '#05020F' }}>
       {failed ? <Sky style={StyleSheet.absoluteFill} /> : host}
-      <View testID="road-ui" pointerEvents="box-none" style={frame.tablet ? { position: 'absolute', top: 0, bottom: 0, left: Math.round((frame.width - frame.col) / 2), width: frame.col } : StyleSheet.absoluteFill}>
+      <View testID="road-ui" pointerEvents="box-none" style={rrRun.active ? { display: 'none' } : frame.tablet ? { position: 'absolute', top: 0, bottom: 0, left: Math.round((frame.width - frame.col) / 2), width: frame.col } : StyleSheet.absoluteFill}>
       <LinearGradient pointerEvents="none" colors={['rgba(5,2,15,0.55)', 'rgba(5,2,15,0)']} style={{ position: 'absolute', left: 0, right: 0, top: 0, height: 140 }} />
       {hud}
+      {potEmpty && ['menu', 'drive', 'reveal', 'reward'].includes(phase) ? <View pointerEvents="none" style={{ position: 'absolute', top: top + 44, left: 0, right: 0, alignItems: 'center' }}>{potNote}</View> : null}
       {inRun && phase !== 'checkpoint' ? (
         <View style={{ position: 'absolute', top: top + 46, left: 12, flexDirection: 'row', alignItems: 'center', gap: 6 }} pointerEvents="box-none">
           <Pressable testID="road-pause" accessibilityRole="button" accessibilityLabel={tx('Pause')} onPress={pauseRun} hitSlop={10}
@@ -568,6 +635,7 @@ export function RoadScreen() {
             <SideButton testID="road-btn-home" icon="home" color={MAG} label={tx('HOME')} onPress={() => go('map', { reset: true })} />
             <SideButton testID="road-btn-games" icon="games" color={GOLD} label={tx('GAMES')} onPress={() => go('minigames')} />
             <SideButton testID="road-btn-cityrun" icon="games" color="#FF9D3D" label="CITY RUN" onPress={() => go('cityrun')} />
+            <SideButton testID="road-btn-world" icon="world" color={CYAN} label={tx('WORLD')} onPress={() => { enterWorldPressed(); go('world'); }} />
           </View>
           <AnchorPress testID="road-goal-btn" accessibilityRole="button" accessibilityLabel={tx('Next stop: show all destinations')} onOpen={openDest} style={{ position: 'absolute', right: 12, top: top + 150, width: 104 }}>
           <Glass color={GOLD} testID="road-goal" style={{ padding: 8, alignItems: 'center' }}>
@@ -588,7 +656,7 @@ export function RoadScreen() {
             </View>
             <ProgressRoad fortune={fortune} onPress={openDest} />
             <View style={{ height: 12 }} />
-            <BigButton testID="road-play" title={resumable ? tx('RESUME') + ' ▸' : tx('PLAY') + ' ▸'} onPress={() => { if (resumable) { actions.startRoad(); actions.resumeClockIfPlaying(); setRunStart({ fortune, km: spot.km }); setPhase(G.awaitingNext(getStore().game) ? 'reveal' : 'question'); } else startRun(); }} />
+            {(() => { const playClassic = () => { if (resumable) { actions.startRoad(); actions.resumeClockIfPlaying(); setRunStart({ fortune, km: spot.km }); if (G.awaitingNext(getStore().game)) { if (lastRef.current) setPhase('reveal'); else proceed(); /* a reload (iOS closes background tabs) lost the reveal card: that answer is already counted, so go on to the next question instead of a blank road */ } else setPhase('question'); } else startRun(); }; return <><BigButton testID="road-play" title={resumable ? tx('RESUME') + ' ▸' : tx('PLAY') + ' ▸'} onPress={() => { if (!resumable && rrOk) { rrRun.start(); return; } playClassic(); }} />{!resumable && rrOk ? <Pressable testID="road-play-classic" accessibilityRole="button" onPress={playClassic} hitSlop={8} style={{ alignSelf: 'center', marginTop: 8 }}><Text style={{ fontFamily: F.hud, fontSize: 11, letterSpacing: 1.5, color: CYAN }}>{tx('CLASSIC ROAD TO RICHES')} ›</Text></Pressable> : null}</>; })()}
             <Text style={{ fontFamily: F.body, fontSize: 11, color: '#CFC4F2', textAlign: 'center', marginTop: 8 }}>{tx('10 questions · 3 lives · {s} s each · virtual money only', { s: ROAD_QUESTION_SECONDS })}</Text>
           </View>
         </View>
@@ -610,53 +678,7 @@ export function RoadScreen() {
       )} />
 
       <Fade show={(phase === 'question' || phase === 'locked') && !!item} render={() => (
-        <View style={StyleSheet.absoluteFill} pointerEvents="box-none">
-          <View {...bandMark('t', 'q-card')} style={{ position: 'absolute', top: top + 46, left: 0, right: 0, alignItems: 'center' }} pointerEvents="none">
-            <Text style={{ fontFamily: F.hud, fontSize: 11, letterSpacing: 2, color: '#E6DCFF' }}>{tx('QUESTION {n} OF {total}', { n: qIndex, total: 10 })}</Text>
-            <View style={{ flexDirection: 'row', gap: 6, marginTop: 6 }}>
-              {Array.from({ length: 10 }).map((_, i) => (
-                <View key={i} style={{ width: i === qIndex - 1 ? 18 : 7, height: 7, borderRadius: 4, backgroundColor: i < qIndex - 1 ? CYAN : i === qIndex - 1 ? GOLD : 'rgba(255,255,255,0.25)' }} />
-              ))}
-            </View>
-            <View style={{ marginTop: small ? 4 : 10, alignItems: 'center' }}>
-              <Image testID="road-itemQ-img" source={ITEM_IMG[itemQ.image]} style={{ width: small ? 104 : 132, height: small ? 104 : 132 }} resizeMode="contain" />
-            </View>
-            <Text testID="road-itemQ-name" style={[{ fontFamily: F.display, fontSize: fit(itemQ.name, W - 40, 19, 15, 0.55), color: CYAN, marginTop: 6, textAlign: 'center', paddingHorizontal: 20 }, textGlow(CYAN, 8, 0.8)]}>{itemQ.name}</Text>
-            <Text style={{ fontFamily: F.bodyHeavy, fontSize: 13, color: '#fff', marginTop: 2 }}>{PRICE_PROMPT}</Text>
-          </View>
-          {phase === 'question' ? (
-            <View {...bandMark('b', 'q-keypad')} style={{ position: 'absolute', left: 16, right: 16, bottom: ins.bottom + 14 }}>
-              <Glass color={CYAN} style={{ height: 58, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 14, marginBottom: 10 }}>
-                <Text testID="road-typed" style={[{ fontFamily: F.black, fontSize: 30, color: '#fff' }, textGlow(CYAN, 6, 0.5)]}>${typed ? Number(typed).toLocaleString('en-US') : ''}</Text>
-                <View style={{ width: 2, height: 30, backgroundColor: CYAN, marginLeft: 2 }} />
-                <View style={{ flex: 1 }} />
-                {/* input help (David 6:38 PM): a range that always holds the real price (nudge buttons removed 8:58 PM) */}
-                {(() => { const [lo, hi] = priceHint(wholePrice(itemQ.price), itemQ.id); return <Text testID="road-hint" style={{ fontFamily: F.hud, fontSize: 9.5, letterSpacing: 1, color: '#CFC4F2', textAlign: 'right' }} numberOfLines={2}>{tx('RANGE') + '\n'}{whole(lo)}–{whole(hi)}</Text>; })()}
-              </Glass>
-              {[['1', '2', '3'], ['4', '5', '6'], ['7', '8', '9'], ['000', '0', '⌫']].map((row, ri) => (
-                <View key={ri} style={{ flexDirection: 'row', gap: 8, marginBottom: 7 }}>
-                  {row.map((k) => (
-                    <Pressable key={k} testID={`road-key-${k === '⌫' ? 'del' : k}`} accessibilityRole="button" accessibilityLabel={k === '⌫' ? tx('Delete') : k} onPress={() => press(k)}
-                      style={({ pressed }) => [{ flex: 1, height: small ? 40 : 46, borderRadius: 10, borderWidth: 1.2, borderColor: hexA(PURPLE, 0.8), backgroundColor: pressed ? 'rgba(80,40,160,0.9)' : 'rgba(26,12,64,0.88)', alignItems: 'center', justifyContent: 'center' }]}>
-                      <Text style={{ fontFamily: F.hud, fontSize: 19, color: '#fff' }}>{k}</Text>
-                    </Pressable>
-                  ))}
-                </View>
-              ))}
-              <View style={{ flexDirection: 'row', gap: 8, marginTop: 2 }}>
-                <View style={{ flex: 1, opacity: typedValue > 0 ? 1 : 0.5 }}><BigButton testID="road-submit" title={tx('SUBMIT')} gold small={small} onPress={() => submit(false)} /></View>
-              </View>
-            </View>
-          ) : (
-            <View {...bandMark('b', 'q-locked')} style={{ position: 'absolute', left: 24, right: 24, bottom: ins.bottom + 120, alignItems: 'center' }} pointerEvents="none">
-              <Glass color={'#4CD07D'} testID="road-locked" style={{ width: '100%', paddingVertical: 22, alignItems: 'center' }}>
-                <View style={[{ width: 54, height: 54, borderRadius: 27, backgroundColor: '#2BD46A', alignItems: 'center', justifyContent: 'center' }, boxGlow('#2BD46A', 16, 0.9)]}><Text style={{ fontSize: 30, color: '#fff', fontFamily: F.black }}>✓</Text></View>
-                <Text style={{ fontFamily: F.black, fontSize: 22, color: '#fff', marginTop: 10 }}>{tx('ANSWER LOCKED IN!')}</Text>
-                <Text style={{ fontFamily: F.black, fontSize: 34, color: '#7CFFB0', marginTop: 4 }}>{last?.rec.pick != null ? whole(last.rec.pick) : tx('Time!')}</Text>
-              </Glass>
-            </View>
-          )}
-        </View>
+        <RoadQuestionPanel top={top} bandMark={bandMark} qIndex={qIndex} small={small} itemQ={itemQ} W={W} potNote={potNote} phase={phase} ins={ins} typed={typed} press={press} typedValue={typedValue} submit={submit} last={last} />
       )} />
 
       {phase === 'reveal' && last && (
@@ -784,6 +806,7 @@ export function RoadScreen() {
         <Garage road={road} current={mode} selected={garageMode} onSelect={setGarageMode} unlocked={ridesUnlocked(g.fortune, levelMode, reachedRide(road)).map((r) => r.id)} fortune={g.fortune} bottom={ins.bottom} top={top} onBack={() => setPhase('menu')} />
       )}
       </View>
+      {rrRun.view}
     </View>
   );
 }
@@ -805,7 +828,7 @@ function RewardTile({ icon, title, sub }: { icon: any; title: string; sub: strin
  * explainer sits behind the (i). A life lost (way off / time's up) gets the same layout with a red -1 LIFE chip.
  * The card is marked as UI above the ride so the ride stays visible and centred below it; DRIVE/FLY at the bottom.
  */
-function RevealCard({ last, item, price, onDrive, bottom, top, small, lives, go, mark, onLanded }: { mark: BandMark; onLanded: () => void; last: { rec: G.GuessRecord; km: number; tier: RarityTier; real: RealRarity | null }; item: { name: string; image: string } | null; price: number; onDrive: () => void; bottom: number; top: number; small: boolean; lives: number; go: string }) {
+export function RevealCard({ last, item, price, onDrive, bottom, top, small, lives, go, mark, onLanded }: { mark: BandMark; onLanded: () => void; last: { rec: G.GuessRecord; km: number; tier: RarityTier; real: RealRarity | null }; item: { name: string; image: string } | null; price: number; onDrive: () => void; bottom: number; top: number; small: boolean; lives: number; go: string }) {
   const t = last.tier;
   const lost = isWayOff(last.rec);
   const timedOut = last.rec.pick == null;

@@ -1,0 +1,19 @@
+{
+ "slug": "hiker",
+ "name": "Hiker",
+ "category": "people",
+ "description": "Woman on a day hike: two-tone outdoor jacket, walking trousers, leather hiking boots and a day pack. Rigged with a 56-bone humanoid skeleton and four looping animations (idle, walk, wave, look_around). Origin on the ground between the feet, facing +Z.",
+ "license": "CC0-1.0",
+ "version": 1,
+ "dimensions": {
+  "x": 1.249,
+  "y": 1.702,
+  "z": 0.568
+ },
+ "parts": [],
+ "source": "https://tevy.dev/models/hiker",
+ "file": "/models/hiker/v1/lod2.glb",
+ "lod": 2,
+ "sha256": "faafc8e6a6bb577cf2f945334ce9b8e863d31eac44841fbf046f5ae7e3f33406",
+ "triangles": 1800
+}

@@ -1,0 +1,26 @@
+{
+ "slug": "pickup-truck",
+ "name": "Crew-Cab Pickup",
+ "category": "vehicles",
+ "description": "Generic mid-size four-door pickup truck, 5.30 m long and 1.90 m wide, in plain white. A tall flat bonnet, crew cab, open load bed, step bumper, black fender flares and 17 inch all-terrain tires. Wheels, steering wheel and tailgate move.",
+ "license": "CC0-1.0",
+ "version": 1,
+ "dimensions": {
+  "x": 2.21,
+  "y": 1.82,
+  "z": 5.3
+ },
+ "parts": [
+  "wheel_FL",
+  "wheel_FR",
+  "wheel_RL",
+  "wheel_RR",
+  "tailgate",
+  "steering_wheel"
+ ],
+ "source": "https://tevy.dev/models/pickup-truck",
+ "file": "/models/pickup-truck/v1/lod1.glb",
+ "lod": 1,
+ "sha256": "d3d4a6692263e82a3a05beb10bde995849a488d8e14502a033567c493d912fb5",
+ "triangles": 11702
+}

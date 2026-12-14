@@ -1,0 +1,18 @@
+{
+ "slug": "road-roller",
+ "name": "Road Roller",
+ "category": "vehicles",
+ "license": "CC0-1.0",
+ "version": 1,
+ "dimensions": {
+  "x": 2.28,
+  "y": 3.284,
+  "z": 5.28
+ },
+ "source": "https://tevy.dev/models/road-roller",
+ "file": "/models/road-roller/v1/lod2.glb",
+ "lod": 2,
+ "sha256": "3f5e19d9ceee8cd19197d759381702bb50e26ed55f206d4a0a0f41ef921a7551",
+ "triangles": 3712,
+ "bytes": 190272
+}

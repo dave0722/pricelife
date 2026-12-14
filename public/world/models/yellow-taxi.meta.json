@@ -1,0 +1,25 @@
+{
+ "slug": "yellow-taxi",
+ "name": "Yellow Taxi Cab",
+ "category": "vehicles",
+ "description": "Generic full-size four-door sedan taxi, 5.05 m long and 1.87 m wide, in taxi yellow. A black checker band along the doors, a blank light box on the roof and a plain door panel for a fleet number. Wheels and the left-hand-drive steering wheel turn.",
+ "license": "CC0-1.0",
+ "version": 1,
+ "dimensions": {
+  "x": 2.13,
+  "y": 1.665,
+  "z": 5.05
+ },
+ "parts": [
+  "wheel_FL",
+  "wheel_FR",
+  "wheel_RL",
+  "wheel_RR",
+  "steering_wheel"
+ ],
+ "source": "https://tevy.dev/models/yellow-taxi",
+ "file": "/models/yellow-taxi/v1/lod1.glb",
+ "lod": 1,
+ "sha256": "23518a861cc6f2ca6e69aa1cff0141061f2eca29b64f09aa9383b2b7f73b07ad",
+ "triangles": 10092
+}

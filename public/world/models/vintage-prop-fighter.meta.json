@@ -1,0 +1,34 @@
+{
+ "slug": "vintage-prop-fighter",
+ "name": "Vintage Propeller Fighter",
+ "category": "vehicles",
+ "description": "Original 1940s-style single-seat piston fighter, about 9.5 m long with an 11.1 m wingspan. Worn olive drab over light grey with chipped paint and exhaust stains, a rounded elliptical wing, a framed sliding canopy and a three-blade propeller. It rests nose-up on its tailwheel.",
+ "license": "CC0-1.0",
+ "version": 1,
+ "dimensions": {
+  "x": 11.011,
+  "y": 3.856,
+  "z": 9.261
+ },
+ "parts": [
+  "propeller",
+  "canopy",
+  "flap_L",
+  "flap_R",
+  "aileron_L",
+  "aileron_R",
+  "elevator_L",
+  "elevator_R",
+  "rudder",
+  "gear_main_L",
+  "gear_main_R",
+  "gear_tail",
+  "gear_door_main_L",
+  "gear_door_main_R"
+ ],
+ "source": "https://tevy.dev/models/vintage-prop-fighter",
+ "file": "/models/vintage-prop-fighter/v1/lod2.glb",
+ "lod": 2,
+ "sha256": "9316139e9be7094632ee76629dc3072da44cb63d52b93942d2f624d56d9f4fb2",
+ "triangles": 3348
+}

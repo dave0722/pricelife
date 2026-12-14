@@ -1,0 +1,429 @@
+/**
+ * PRICELIFE WORLD (David, Dec 3 2026 t905u), first playable milestone: drive the Starter Neighborhood, see Suburban
+ * Heights behind its security gate (and Downtown's skyline beyond), read your net worth vs. the gate's requirement, and
+ * unlock it for good once you are rich enough (server-validated: src/world/server.ts). 12 World vehicles, 2 per district.
+ * Preview-only entry (Mini Games > PriceLife World) until David approves it for pricelife.app.
+ * HUD (t928u-t932u): minimap top-left, objective, small top-centre buttons + menu, clock / cash / wealth stars top-right,
+ * joystick bottom-left, Use (contextual pop-up) / Run / JUMP bottom-right. Activities (t926u): worldActivities.ts.
+ * iPad (t1014u): the 3D view fills the window; HUD, controls, wallet and other sheets sit in a centred column like Road.
+ */
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { View, Text, Pressable, Platform, ScrollView, StyleSheet } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useStore, go, back, toast, actions } from '../store/game';
+import { WORLD_MONEY_LIVE } from '../world/economy';
+import { formatMoney, formatShort } from '../game/format';
+import { C, F } from '../ui/theme';
+import { useFrame } from '../ui/frame';
+import { hexA, boxGlow, textGlow, Sky } from '../ui/neon/kit';
+import { sfx, haptic } from '../ui/feedback';
+import { IS_PREVIEW, UNLOCK_ALL, UNLOCK_ALL_NET_WORTH } from '../config/preview';
+import { DISTRICTS, DISTRICT_BY_ID, gateInfo, wealthRank, nextDistrict, canClaim, netWorthOf, type NetWorth } from '../world/districts';
+import { WORLD_VEHICLE_BY_ID, DEFAULT_WORLD_VEHICLE, vehicleUnlocked, statBars, tierTable, vehiclesFor, WORLD_VEHICLES as ALL_WV } from '../world/vehicles';
+import { isExtra, extraPrice, loadOwnedExtras, saveOwnedExtra } from '../world/vehicleExtras';
+import { WorldMap } from './WorldMap';
+import { Minimap, SmallBtn, RoundBtn, CashPopView, HuntSheet, JobBoard, WalletSheet, Menu, PauseMenu, HC } from './WorldHud';
+import { useWorldActivities } from './worldActivities';
+import { useWorldRace } from './worldRace';
+import { useWorldRunner } from '../runner/useWorldRunner';
+import { STATIONS, AIRPORT_GATE, inAirport, curveNameAt } from '../world/layout';
+import { FOUNTAIN } from '../world/fountainSpec';
+import { DEALERS, SPAWN, SUMMIT, BRIDGE_POI, TUNNEL_POI, PARK, RUNWAY_POI, MARINA, districtAt } from '../world/layout';
+import { route as roadRoute } from '../world/route';
+import { fmtDist, type MapState, type Poi } from '../world/mapDraw';
+import { HUNTS, RARITY } from '../world/hunts';
+import { BOARD_SPOT } from '../world/spots';
+import { repairCost, componentLevels, componentCost, componentMinutes, groupCost, REPAIR_GROUPS, type RepairKind } from '../world/damage';
+import { WORLD_VEHICLES } from '../world/vehicles';
+import { loadWorld, claimDistrict, claimPlace, localPrefs, saveLocalPrefs, WORLD_SERVER_READY } from '../world/server';
+import type { WorldScene, WorldHud, WorldQuality, TimeOfDay, CamMode } from '../world/scene';
+import { roadConfigFor } from '../road/quality';
+import { detectProfile } from '../world/netProfile';
+import { t as tx } from '../i18n';
+
+const web = Platform.OS === 'web';
+const CYAN = '#22E6FF', MAG = '#FF3FD0', GOLD = '#FFD23F', PURPLE = '#B07BFF', GREEN = '#4CD07D';
+const money = (v: number) => (v >= 1_000_000 ? formatShort(v) : formatMoney(v, { cents: false }));
+
+function Glass({ children, color = PURPLE, style, testID }: { children: React.ReactNode; color?: string; style?: any; testID?: string }) {
+  return <View testID={testID} style={[{ borderRadius: 16, borderWidth: 1.5, borderColor: hexA(color, 0.85), backgroundColor: 'rgba(12,6,34,0.84)', overflow: 'hidden' }, boxGlow(color, 12, 0.5), style]}>{children}</View>;
+}
+function Btn({ title, onPress, color = MAG, testID, small, disabled }: { title: string; onPress: () => void; color?: string; testID?: string; small?: boolean; disabled?: boolean }) {
+  return <Pressable testID={testID} accessibilityRole="button" disabled={disabled} onPress={onPress} style={({ pressed }) => [{ paddingHorizontal: small ? 12 : 18, paddingVertical: small ? 7 : 12, borderRadius: 999, borderWidth: 1.5, borderColor: color, backgroundColor: hexA(color, pressed ? 0.45 : 0.22), opacity: disabled ? 0.45 : 1, alignItems: 'center' }, boxGlow(color, 8, 0.45)]}>
+    <Text style={[{ fontFamily: F.black, fontSize: small ? 12 : 15, color: '#fff', letterSpacing: 0.6 }, textGlow(color, 6)]}>{title}</Text></Pressable>;
+}
+/** hold-to-drive pad (touch); writes straight into the scene's input object, no React state per touch */
+function Pad({ label, onDown, onUp, testID, color = CYAN, w = 64 }: { label: string; onDown: () => void; onUp: () => void; testID: string; color?: string; w?: number }) {
+  return <Pressable testID={testID} onPressIn={onDown} onPressOut={onUp} accessibilityRole="button" accessibilityLabel={label}
+    style={({ pressed }) => [{ width: w, height: 64, borderRadius: 20, borderWidth: 1.5, borderColor: hexA(color, 0.9), backgroundColor: hexA(color, pressed ? 0.5 : 0.18), alignItems: 'center', justifyContent: 'center' }, web ? ({ userSelect: 'none', touchAction: 'none' } as any) : null]}>
+    <Text style={{ fontFamily: F.black, fontSize: 20, color: '#fff' }}>{label}</Text></Pressable>;
+}
+/** Virtual joystick (bottom-left): writes throttle/steer onto the scene input, no React state per move. */
+/** t967u: one joystick component for both sticks. `kind` 'move' = left stick (throttle / steer, unchanged for ground and
+ * on foot); 'lift' = right stick while flying (vertical only: up = climb, down = descend, proportional; centre = hold).
+ * Each stick tracks ITS OWN pointer id (true multitouch: both at once), releases on up / cancel / lost capture. */
+function Stick({ getInput, kind = 'move', size = 128, testID = 'world-joystick' }: { getInput: () => { throttle: number; steer: number; climb: number } | undefined; kind?: 'move' | 'lift'; size?: number; testID?: string }) {
+  const root = React.useRef<any>(null);
+  const knob = React.useRef<any>(null); const pid = React.useRef<number | null>(null);
+  const max = Math.round(size * 0.41); const kn = Math.round(size * 0.375);
+  const apply = (cx: number, cy: number, x: number, y: number, reset = false) => {
+    const inp = getInput(); if (!inp) return;
+    if (reset) { if (kind === 'lift') inp.climb = 0; else { inp.throttle = 0; inp.steer = 0; } if (knob.current?.style) knob.current.style.transform = 'translate(0px, 0px)'; return; }
+    let dx = x - cx, dy = y - cy; if (kind === 'lift') dx = 0; const d = Math.hypot(dx, dy) || 1; const k = d > max ? max / d : 1; dx *= k; dy *= k;
+    if (kind === 'lift') { const c = -dy / max; inp.climb = Math.abs(c) < 0.1 ? 0 : (c - Math.sign(c) * 0.1) / 0.9; }
+    else { inp.steer = -dx / max; const th = -dy / max; inp.throttle = Math.abs(th) < 0.12 ? 0 : th; } // t966u: small deadzone so a sideways steer never reads as pulling back
+    if (knob.current?.style) knob.current.style.transform = `translate(${dx}px, ${dy}px)`;
+  };
+  const pos = (el: any) => el?.getBoundingClientRect?.() as DOMRect | undefined;
+  const down = (e: any) => { if (pid.current !== null && pid.current !== e.pointerId) return; pid.current = e.pointerId; const r = pos(root.current) ?? pos(e.currentTarget); if (!r) return; e.currentTarget.setPointerCapture?.(e.pointerId); e.preventDefault?.(); apply(r.left + r.width / 2, r.top + r.height / 2, e.clientX, e.clientY); };
+  const move = (e: any) => { if (pid.current !== e.pointerId) return; const r = pos(root.current) ?? pos(e.currentTarget); if (!r) return; e.preventDefault?.(); apply(r.left + r.width / 2, r.top + r.height / 2, e.clientX, e.clientY); };
+  const up = (e: any) => { if (pid.current !== null && e?.pointerId !== undefined && e.pointerId !== pid.current) return; pid.current = null; apply(0, 0, 0, 0, true); };
+  React.useEffect(() => () => { const inp = getInput(); if (inp) { if (kind === 'lift') inp.climb = 0; } }, []); // hidden (landed in a car / exited): never leave a stuck climb
+  const col = kind === 'lift' ? '#7CF0FF' : CYAN;
+  return <View testID={testID} ref={root} {...{ onPointerDown: down, onPointerMove: move, onPointerUp: up, onPointerCancel: up, onLostPointerCapture: up } as any}
+    style={[{ width: kind === 'lift' ? Math.round(size * 0.72) : size, height: size, borderRadius: size / 2, borderWidth: 1.5, borderColor: hexA(col, 0.85), backgroundColor: 'rgba(12,6,34,0.45)', alignItems: 'center', justifyContent: 'center' }, boxGlow(col, 10, 0.35), web ? ({ touchAction: 'none', userSelect: 'none', WebkitUserSelect: 'none', WebkitTouchCallout: 'none' } as any) : null]}>
+    {kind === 'lift' ? <Text pointerEvents="none" style={{ position: 'absolute', top: 6, fontFamily: F.black, fontSize: 11, color: hexA(col, 0.9) }}>▲</Text> : null}
+    {kind === 'lift' ? <Text pointerEvents="none" style={{ position: 'absolute', bottom: 6, fontFamily: F.black, fontSize: 11, color: hexA(col, 0.9) }}>▼</Text> : null}
+    <View ref={knob} pointerEvents="none" style={{ width: kn, height: kn, borderRadius: kn / 2, backgroundColor: hexA(col, 0.85), borderWidth: 1, borderColor: '#fff' }} />
+  </View>;
+}
+
+
+const TIPS = ['Your net worth opens the district gates. Grow it in price rounds.', 'Press E (or tap Exit) to hop out and walk. Lamborfeeties are always free.', 'Hold Boost to sprint past traffic, but red lights still matter.', 'Open the Map to see locked districts and what they cost.', 'Dealerships along the roads show every car you can drive at your wealth level.', 'Press T to switch between day, sunset and night.'];
+function VehicleTier({ t, nw, vehicle, pick, owned, cash, buy, shop }: { t: ReturnType<typeof tierTable>[number]; nw: number; vehicle: string; pick: (id: string) => void; owned: ReadonlySet<string>; cash: number; buy: (id: string) => void; shop: boolean }) {
+  const open = nw >= t.threshold;
+  return <View style={{ marginBottom: 10 }}>
+    <Text style={{ fontFamily: F.black, fontSize: 12, color: open ? GOLD : '#a89fc8', letterSpacing: 1 }}>{t.name.toUpperCase()} · {t.threshold ? money(t.threshold) : tx('Free')}</Text>
+    {vehiclesFor(t.tier).map((v) => { const ok = vehicleUnlocked(v, nw, owned); const b = statBars(v); const on = v.id === vehicle; const forSale = isExtra(v) && !owned.has(v.id); const price = forSale ? extraPrice(v) : 0;
+      return <View key={v.id}><Pressable key={v.id} testID={`world-veh-${v.id}`} disabled={!ok} onPress={() => pick(v.id)} style={{ flexDirection: 'row', alignItems: 'center', marginTop: 6, padding: 8, borderRadius: 12, borderWidth: 1, borderColor: on ? GOLD : 'rgba(255,255,255,0.12)', backgroundColor: on ? 'rgba(255,210,63,0.12)' : 'rgba(255,255,255,0.04)', opacity: ok ? 1 : 0.5 }}>
+        <View style={{ flex: 1 }}><Text style={{ fontFamily: F.black, fontSize: 14, color: '#fff' }}>{v.name}{ok ? '' : '  🔒'}{v.source === 'new' ? '  ✦' : ''}</Text><Text style={{ fontFamily: F.body, fontSize: 11, color: '#CFC4F2' }}>{v.blurb}</Text></View>
+        <Text style={{ fontFamily: F.body, fontSize: 10, color: '#E6DCFF', textAlign: 'right' }}>{tx('Speed')} {b.speed} · {tx('Accel')} {b.accel}{'\n'}{tx('Handling')} {b.handling} · {tx('Brakes')} {b.braking}</Text>
+      </Pressable>
+      {forSale ? <View testID={`world-price-${v.id}`} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 4, paddingHorizontal: 6 }}>
+        <Text style={{ fontFamily: F.black, fontSize: 12, color: GOLD }}>🔒 {tx('Unlock price')} {money(price)}{nw < v.threshold ? `  ·  ${tx('needs {tier}', { tier: t.name })}` : ''}</Text>
+        {shop && nw >= v.threshold ? <Btn small testID={`world-buy-${v.id}`} title={tx('UNLOCK · {amount}', { amount: money(price) })} color={GREEN} disabled={cash < price} onPress={() => buy(v.id)} /> : !shop ? <Text style={{ fontFamily: F.body, fontSize: 10, color: '#CFC4F2' }}>{tx('Sold at dealerships')}</Text> : null}
+      </View> : null}</View>; })}
+  </View>;
+}
+
+
+const STAR_OF = (idx: number) => Math.min(5, Math.floor(idx / 2) + 1);
+const USE_GLYPH: Record<string, string> = { car: '🚗', garage: '🏠', dealer: '🏬', repair: '🔧', hunt: '🔍', board: '📋', pickup: '📦', drop: '📍', race: '🏁', kiosk: '🏁' };
+const REPAIR_LABEL: Record<RepairKind, string> = { body: 'Body panels & paint', glass: 'Glass', lights: 'Lights', parts: 'Mirrors, doors, hood', engine: 'Engine', tires: 'Tires', wheels: 'Wheels & alignment', suspension: 'Suspension' };
+const DMG_KEY = 'pricelife.world.dmgmode.v2'; // t947u: realistic damage (handling effects) is the default; the setting can switch to cosmetic
+function streetAt(x: number, z: number): string { if (inAirport(x, z, 0)) return 'Private Airport'; return curveNameAt(x, z) ?? ''; }
+
+export function WorldScreen() {
+  const ins = useSafeAreaInsets();
+  const fortune = useStore((s) => s.game.fortune);
+  const quality = useStore((s) => s.game.settings.quality);
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const [scene, setScene] = useState<WorldScene | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  const [fatal, setFatal] = useState<string | null>(null);
+  const [load, setLoad] = useState(0);
+  const [loadLabel, setLoadLabel] = useState('');
+  const [cam, setCam] = useState<CamMode>((localPrefs().cam as CamMode) || 'regular');
+  const [tod, setTod] = useState<TimeOfDay>('day');
+  const [tip] = useState(() => TIPS[Math.floor(Math.random() * TIPS.length)]);
+  const [hud, setHud] = useState<WorldHud | null>(null);
+  const qaNW = UNLOCK_ALL ? UNLOCK_ALL_NET_WORTH : IS_PREVIEW ? Number((globalThis as any).__worldNetWorth) : NaN; // preview QA only (t964u: ?unlockAll=1)
+  const baseCash = Number.isFinite(qaNW) ? qaNW : fortune;
+  const [nwBase, setNw] = useState<NetWorth>(() => netWorthOf(baseCash, 0));
+  const [unlocked, setUnlocked] = useState<Set<string>>(new Set());
+  const [server, setServer] = useState<'live' | 'off' | 'error'>('off');
+  const prefs = useMemo(() => localPrefs(), []);
+  const [ownedExtras, setOwnedExtras] = useState<Set<string>>(() => loadOwnedExtras(ALL_WV));
+  // t974u: a ✦ extra you have not bought is never your car: fall back to the free starter ride (kick scooter / on foot)
+  const [vehicle, setVehicle] = useState<string>(() => { const id = prefs.vehicle && WORLD_VEHICLE_BY_ID[prefs.vehicle] ? prefs.vehicle : DEFAULT_WORLD_VEHICLE; const v = WORLD_VEHICLE_BY_ID[id];
+    return isExtra(v) && !ownedExtras.has(id) ? (ALL_WV.find((w) => w.source === 'rr' && !w.foot && w.threshold <= 0)?.id ?? ALL_WV.find((w) => w.foot)?.id ?? id) : id; });
+  const [q, setQ] = useState<WorldQuality>(() => { const auto = ((): WorldQuality => { const t = roadConfigFor(quality).tier; const cap = detectProfile().maxQuality; const ord = ['low', 'medium', 'high', 'ultra']; return (ord.indexOf(t) > ord.indexOf(cap) ? cap : t) as WorldQuality; })(); return (prefs.qualityManual && prefs.quality ? prefs.quality : auto) as WorldQuality; });
+  const [sheet, setSheet] = useState<'none' | 'garage' | 'map' | 'wallet' | 'menu' | 'pause'>('none');
+  const [atShop, setAtShop] = useState(false); const [, setRepTick] = useState(0); const [dealerOpen, setDealerOpen] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [banner, setBanner] = useState<string | null>(null);
+  const [northUp, setNorthUp] = useState(false);
+  const [dmgMode, setDmgMode] = useState<'cosmetic' | 'performance'>(() => { try { return (globalThis as any).localStorage?.getItem(DMG_KEY) === 'cosmetic' ? 'cosmetic' : 'performance'; } catch { return 'performance'; } });
+  const [wp, setWp] = useState<{ x: number; z: number } | null>(null);
+  const [routes, setRoutes] = useState<{ my: [number, number][] | null; myLen: number; mission: [number, number][] | null; missionLen: number }>({ my: null, myLen: 0, mission: null, missionLen: 0 });
+
+  const act = useWorldActivities(scene, baseCash, unlocked, (m) => toast(tx(m)));
+  const actRef = useRef(act); actRef.current = act;
+  // t1025u Speedway (own modules: src/world/race*.ts, src/world/track*.ts, src/screens/worldRace.tsx)
+  const race = useWorldRace({ scene, hud, quality: q, unlocked, toast: (m) => toast(m), top: ins.top + 10, tablet: useFrame().tablet, ins: ins.bottom, ledger: act.ledger, cash: act.wallet.cash, bookRace: act.bookRace });
+  // t1076u Road to Riches runner (src/runner/*): one long run on the real World roads; started from Road to Riches or ?runner=1
+  const runner = useWorldRunner({ scene, unlocked, top: ins.top + 10, bottom: ins.bottom, onExit: (to) => { if (to === 'road') go('road'); else if (to === 'map') go('map'); } });
+  const runnerAuto = useRef(false);
+  useEffect(() => { if (!scene || runnerAuto.current) return; const g = globalThis as any; const want = IS_PREVIEW && (g.__worldRunnerStart || (typeof location !== 'undefined' && /[?&]worldrunner=1/.test(location.search))); /* the shipped runner is RR (rrRunner.tsx); this World prototype is preview QA only */ if (!want) return; runnerAuto.current = true; g.__rrRunnerStart = false; setTimeout(() => runner.start(), 400); }, [scene]);
+  const raceRef = useRef(race); raceRef.current = race;
+  // the World ledger is part of cash, so it counts toward net worth (and the district gates) like any other cash
+  const nw: NetWorth = useMemo(() => ({ ...nwBase, spendable: nwBase.spendable + act.ledger.balance, netWorth: Math.max(0, nwBase.netWorth + act.ledger.balance) }), [nwBase, act.ledger.balance]);
+  const wallet = useMemo(() => ({ ...act.wallet, assets: nwBase.assets, netWorth: nw.netWorth }), [act.wallet, nwBase.assets, nw.netWorth]);
+
+  // server sync (net worth + permanent unlocks), graceful when the World RPCs are not live
+  useEffect(() => { let alive = true; loadWorld(baseCash).then((w) => { if (!alive) return; setNw(Number.isFinite(qaNW) ? netWorthOf(qaNW, 0) : w.nw); setUnlocked(w.unlocked); setServer(w.server); }); return () => { alive = false; }; }, [fortune]);
+
+  // minimap: painted from the scene's own frame hook (every 3rd frame), from refs - no React state per frame
+  const painter = useRef<((st: MapState) => void) | null>(null);
+  const mapPois = useMemo<Poi[]>(() => {
+    const o: Poi[] = [{ x: SPAWN.x + 12, z: SPAWN.z, glyph: '🏠', color: '#5BC0EB', label: tx('Garage · Repair'), kind: 'garage', pill: true }];
+    for (const d of DEALERS) o.push({ x: d.x, z: d.z, glyph: '🏬', color: '#B07BFF', label: d.name, kind: 'dealer' });
+    for (const st of STATIONS) o.push({ x: st.x, z: st.z, glyph: st.kind === 'fire' ? '🚒' : st.kind === 'police' ? '🚓' : '🏥', color: st.kind === 'police' ? '#3a66ff' : '#ff3344', label: st.name, kind: 'station' });
+    o.push({ x: SUMMIT.x, z: SUMMIT.z, glyph: '🗼', color: '#22A6FF', label: tx('Observation tower'), kind: 'sight' }, { x: BRIDGE_POI.x, z: BRIDGE_POI.z, glyph: '🌉', color: '#FF6B4A', label: tx('Crown Bridge'), kind: 'sight' },
+      { x: TUNNEL_POI.x, z: TUNNEL_POI.z, glyph: '🚇', color: '#666C80', label: tx('Ridge tunnel'), kind: 'sight' }, { x: (PARK.x0 + PARK.x1) / 2, z: (PARK.z0 + PARK.z1) / 2, glyph: '🌳', color: '#3FAF5F', label: PARK.name, kind: 'sight' },
+      { x: RUNWAY_POI.x, z: RUNWAY_POI.z, glyph: '✈️', color: '#8890a8', label: tx('Airport'), kind: 'sight' }, { x: FOUNTAIN.x, z: FOUNTAIN.z, glyph: '⛲', color: '#4FC3F7', label: tx('Meridian Fountain'), kind: 'sight' }, { x: MARINA.x, z: MARINA.z, glyph: '⚓', color: '#3a7bd5', label: tx('Marina'), kind: 'sight' });
+    for (const h of HUNTS) { const open = DISTRICT_BY_ID[h.district].ord === 0 || unlocked.has(h.district); if (!open) continue; const got = !!act.ledger.claimed[`price_hunt:${h.id}`];
+      o.push({ x: h.spot.x, z: h.spot.z, glyph: got ? '✓' : '🔍', color: RARITY[h.rarity].color, kind: 'hunt', dim: got }); }
+    for (const d of DISTRICTS) if (d.ord === 0 || unlocked.has(d.id)) { const b = BOARD_SPOT(d.id); o.push({ x: b.x, z: b.z, glyph: '📋', color: '#C9A100', label: tx('Delivery jobs'), kind: 'board', pill: true }); }
+    return o; }, [unlocked, act.ledger]);
+  const sceneP = useRef<{ x: number; z: number; heading: number }>({ x: SPAWN.x, z: SPAWN.z, heading: 0 });
+  const frameState = useRef<() => MapState>(() => ({ player: sceneP.current, unlocked, netWorth: 0, pois: [] }));
+  frameState.current = () => { const p = scene?.pose(); if (p) sceneP.current = { x: p.x, z: p.z, heading: p.heading };
+    const t = act.target; const jobPoi: Poi[] = t && act.job ? [{ x: t.x, z: t.z, glyph: act.job.stage === 'pickup' ? '📦' : '📍', color: act.job.stage === 'pickup' ? '#4CD07D' : '#FF3FD0', label: act.job.stage === 'pickup' ? tx('Pickup') : tx('Drop-off'), kind: 'job', pill: true }] : [];
+    return { player: sceneP.current, car: hud?.car ?? null, unlocked, netWorth: nw.netWorth, pois: [...mapPois, ...race.pois, ...jobPoi, ...race.upcoming()], route: routes.my, mission: routes.mission,
+      target: wp ? { x: wp.x, z: wp.z, color: '#FF4FD8' } : race.target ? race.target : t ? { x: t.x, z: t.z, color: '#FFC93C' } : null }; };
+  const frameFn = useRef<() => void>(() => {}); frameFn.current = () => { if (painter.current) painter.current(frameState.current()); };
+
+  // the 3D scene: created once; quality / vehicle / gate changes go through its API (one loop, no remount)
+  useEffect(() => {
+    if (!web || !canvasRef.current) { setFailed(true); return; }
+    let alive = true; let made: WorldScene | null = null;
+    import('../world/scene').then(({ createWorldScene }) => createWorldScene({ canvas: canvasRef.current!, quality: q, vehicle, unlocked, camera: (prefs.cam as CamMode) || 'regular', onCamera: (m) => { setCam(m); saveLocalPrefs({ cam: m }); }, soundOn: () => (globalThis as any).__sound !== false,
+      onHud: (h) => setHud(h), onLoad: (p, l) => { setLoad(p); setLoadLabel(l); }, onFatal: (r) => { if (alive) setFatal(r); }, onBump: () => haptic('tap'), onFrame: () => frameFn.current(), onImpact: (lv) => actRef.current.impact(lv),
+      onInteract: (k, id) => { if (k === 'kiosk') { raceRef.current.openKiosk(true); return; } if (actRef.current.onInteract(k, id)) { haptic('tap'); return; } if (k === 'dealer') { setDealerOpen(id ?? null); haptic('tap'); return; } if (k === 'garage' || k === 'repair') { setAtShop(true); setSheet('garage'); haptic('tap'); } } }))
+      .then((s) => { if (!alive) { s.dispose(); return; } made = s; setScene(s); (globalThis as any).__worldStats = () => s.stats(); (globalThis as any).__worldScene = s; })
+      .catch((e) => { console.warn('world', e); if (alive) { setFailed(true); setFatal(String((e && e.message) || e).slice(0, 160)); } });
+    return () => { alive = false; made?.dispose(); delete (globalThis as any).__worldStats; delete (globalThis as any).__worldScene; };
+  }, [attempt]);
+  const retry3d = (lower: boolean) => { if (lower) { setQ('low'); saveLocalPrefs({ quality: 'low' }); } setFatal(null); setFailed(false); setScene(null); setLoad(0); setLoadLabel(''); (globalThis as any).__worldLoaded = false; (globalThis as any).__worldPlayable = false; setAttempt((a) => a + 1); };
+  useEffect(() => { if (IS_PREVIEW) { (globalThis as any).__worldAct = actRef; (globalThis as any).__worldData = { hunts: HUNTS, contracts: act.contracts, board: BOARD_SPOT }; } }, []);
+  useEffect(() => { if (scene) for (const d of DISTRICTS) scene.setDistrictOpen(d.id, d.ord === 0 || unlocked.has(d.id), false); }, [scene, unlocked]);
+  // t946u: the airport gate opens for good once net worth reaches $20B (server-validated in production once the pending migration is applied)
+  const apAsk = useRef(false);
+  useEffect(() => { scene?.setAirportOpen(unlocked.has('airport'), false); }, [scene, unlocked]);
+  useEffect(() => { if (!scene || unlocked.has('airport') || apAsk.current || nw.netWorth < AIRPORT_GATE.required) return; apAsk.current = true;
+    claimPlace('airport', AIRPORT_GATE.required, nw.netWorth).then((r) => { if (!r.ok) { apAsk.current = false; return; } const u = new Set(unlocked); u.add('airport'); setUnlocked(u); scene.setAirportOpen(true, true); sfx('fanfare');
+      setBanner(r.preview ? tx('Private airport cleared (preview: not saved to your account)') : tx('Private airport cleared for good!')); setTimeout(() => setBanner(null), 4200); }); }, [scene, nw.netWorth, unlocked]);
+  const todClicked = useRef(false); useEffect(() => { if (todClicked.current) scene?.setTimeOfDay(tod); }, [tod, scene]);
+  useEffect(() => { scene?.setQuality(q); saveLocalPrefs({ quality: q }); }, [q, scene]);
+  useEffect(() => { saveLocalPrefs({ vehicle }); }, [vehicle]);
+  const pickVehicle = (id: string) => { setVehicle(id); saveLocalPrefs({ vehicle: id }); void scene?.setVehicle(id); sfx('tap'); };
+  useEffect(() => { scene?.setPaused(sheet === 'pause'); }, [sheet, scene]);
+  const leave = (fn: () => void) => { scene?.savePose(); setSheet('none'); fn(); };
+  useEffect(() => { scene?.setDamageMode(dmgMode); try { (globalThis as any).localStorage?.setItem(DMG_KEY, dmgMode); } catch {} }, [dmgMode, scene]);
+  useEffect(() => { if (!act.jobMsg) return; const id = setTimeout(() => act.setJobMsg(null), 4500); return () => clearTimeout(id); }, [act.jobMsg]);
+
+  // routes: waypoint ("My route") + the active job's target ("Mission route"), along the road graph; refreshed as you move
+  const bucket = hud ? `${Math.round(hud.x / 30)}:${Math.round(hud.z / 30)}` : '';
+  const tgt = act.target ? `${act.target.x}:${act.target.z}` : '';
+  useEffect(() => { const p = sceneP.current; const my = wp ? roadRoute(p.x, p.z, wp.x, wp.z) : null; const t = act.target; const td = t ? districtAt(t.z, t.x) : null; const mi = t ? roadRoute(p.x, p.z, t.x, t.z, td && td === districtAt(p.z, p.x) ? td : undefined) : null; // same district: guide along its own roads (never through a locked one)
+    setRoutes({ my: my?.pts ?? null, myLen: my?.length ?? 0, mission: mi?.pts ?? null, missionLen: mi?.length ?? 0 }); }, [wp, bucket, tgt]);
+  useEffect(() => { if (wp && hud && Math.hypot(hud.x - wp.x, hud.z - wp.z) < 14) { setWp(null); toast(tx('Waypoint reached')); } }, [bucket]);
+
+  const sub = DISTRICT_BY_ID[hud?.gate?.district ?? 'suburban']; const gi = gateInfo(sub, nw.netWorth);
+  const rank = wealthRank(nw.netWorth); const next = nextDistrict(unlocked);
+  const claimable = canClaim(sub, unlocked, nw.netWorth);
+  // t980u: the dealer panel opens only when you tap DEALERSHIP on the pad, never just by walking / driving past
+  const dealer = hud?.dealer && dealerOpen === hud.dealer.id ? hud.dealer : null;
+  useEffect(() => { if (dealerOpen && hud?.dealer?.id !== dealerOpen) setDealerOpen(null); }, [hud?.dealer?.id]);
+  async function unlock() {
+    if (busy) return; setBusy(true);
+    const r = await claimDistrict(sub.id, nw.netWorth); setBusy(false);
+    if (r.ok) { const u = new Set(unlocked); u.add(sub.id); setUnlocked(u); scene?.setDistrictOpen(sub.id, true, true); scene?.celebrate(sub.id); sfx('fanfare'); haptic('success');
+      setBanner(r.preview ? tx('{place} unlocked (preview: not saved to your account)', { place: sub.name }) : tx('{place} unlocked for good!', { place: sub.name })); setTimeout(() => setBanner(null), 4200); }
+    else if (r.reason === 'soon') toast(tx('District unlocks open soon. Your net worth already qualifies.'));
+    else if (r.reason === 'short') toast(tx('{amount} to go', { amount: money(r.remaining ?? gi.remaining) }));
+    else toast(tx('Could not reach the server. Try again.'));
+  }
+  useEffect(() => { if (!web || typeof document === 'undefined') return; const b = document.body.style, h = document.documentElement.style; const ob = b.overscrollBehavior, oh = h.overscrollBehavior, ov = b.overflow; b.overscrollBehavior = 'none'; h.overscrollBehavior = 'none'; b.overflow = 'hidden'; return () => { b.overscrollBehavior = ob; h.overscrollBehavior = oh; b.overflow = ov; }; }, []);
+  const inp = scene?.input;
+  const frame = useFrame(); // iPad: the 3D view fills the window, every panel sits in the centred column
+  const top = ins.top + 10;
+  const stickSize = frame.tablet ? 148 : 128;
+  const liftSize = frame.tablet ? 128 : 112;
+  const host = web ? React.createElement('canvas', { key: attempt, ref: canvasRef, 'data-testid': 'world-canvas', style: { position: 'absolute', left: 0, top: 0, width: '100%', height: '100%', display: 'block', touchAction: 'none' } }) : null;
+  const district = DISTRICT_BY_ID[hud?.district ?? districtAt(SPAWN.z, SPAWN.x)];
+  const street = hud ? streetAt(hud.x, hud.z) : '';
+  const tgtDist = hud ? (wp ? Math.hypot(hud.x - wp.x, hud.z - wp.z) : race.target ? Math.hypot(hud.x - race.target.x, hud.z - race.target.z) : act.target ? Math.hypot(hud.x - act.target.x, hud.z - act.target.z) : null) : null;
+  const timeLeft = act.job && act.contract?.timeLimit ? Math.max(0, Math.ceil(act.contract.timeLimit - (Date.now() - act.job.startedAt) / 1000)) : null;
+  const objective = race.objective ?? act.jobMsg ?? act.objective ?? (wp ? tx('Follow your route') : tx('Find a Price Hunt beam or a Delivery board'));
+  const vNow = WORLD_VEHICLE_BY_ID[hud?.vehicle ?? vehicle] ?? WORLD_VEHICLE_BY_ID[vehicle];
+  const dmg = scene && sheet === 'garage' ? scene.damage() : null;
+  const repairPrice = dmg ? repairCost(dmg, vNow?.tier ?? 0) : 0;
+  useEffect(() => { if (act.serverVehicles.length) setOwnedExtras((o) => new Set([...o, ...act.serverVehicles])); }, [act.serverVehicles]);
+  const doRepair = async (kinds: RepairKind[] | null, cost: number, what: string) => { if (!vNow) return; if (await act.spend(cost, `${vNow.id}:${kinds ? kinds.join('+') : 'full'}:${Date.now()}`, tx('Repair: {v}', { v: `${vNow.name} (${what})` }))) { scene?.repair(kinds ?? undefined); sfx('coin'); toast(tx('Repaired!')); setRepTick((n) => n + 1); if (!kinds) { setSheet('none'); setAtShop(false); } } };
+  const ownedVehicles = WORLD_VEHICLES.filter((v) => vehicleUnlocked(v, nw.netWorth, ownedExtras));
+  const buyExtra = (id: string) => { const v = WORLD_VEHICLE_BY_ID[id]; if (!v || !isExtra(v) || ownedExtras.has(id) || nw.netWorth < v.threshold) return; const price = extraPrice(v);
+    void act.buyVehicle(id, price, tx('Unlocked: {v}', { v: v.name })).then((r) => { if (r === 'ok') { saveOwnedExtra(id); setOwnedExtras((o) => new Set([...o, id])); sfx('coin'); haptic('success'); toast(tx('{v} is yours!', { v: v.name })); } else toast(r === 'error' ? tx('Could not reach the server. Try again.') : tx('Not enough cash')); }); };
+  const stars = STAR_OF(rank.index);
+  const drive = hud?.mode === 'drive';
+  const btnBoost = frame.tablet ? (drive ? 88 : 72) : (drive ? 78 : 64);
+  const btnJump = frame.tablet ? 88 : 78;
+  const btnExit = frame.tablet ? 60 : 52;
+  const ik = hud?.interact?.kind;
+
+  return (
+    <View testID="screen-world" style={{ flex: 1, backgroundColor: '#0b0618' }}>
+      {failed || fatal ? <Sky /> : host}
+      {runner.view /* t1076u: the runner HUD replaces the World HUD while a run is on */}
+
+      <View testID="world-ui" pointerEvents="box-none" style={runner.active ? { display: 'none' } : frame.tablet ? { position: 'absolute', top: 0, bottom: 0, left: Math.round((frame.width - frame.col) / 2), width: frame.col } : StyleSheet.absoluteFill}>
+      {/* top-left: circular minimap (+ distance pill, condition bar) and the objective line */}
+      <View pointerEvents="box-none" style={{ position: 'absolute', top, left: 10, width: 150 }}>
+        <Minimap painter={painter} northUp={northUp} distance={tgtDist != null ? fmtDist(tgtDist) : null} condition={hud?.condition ?? 100} onPress={() => setSheet('map')} size={frame.tablet ? 136 : 118} />
+      </View>
+      <View pointerEvents="none" style={{ position: 'absolute', top: top + 140, left: 10, right: 110 }}>
+        <Text testID="world-objective" numberOfLines={2} style={{ fontFamily: F.black, fontSize: 12.5, color: '#fff', textShadowColor: '#000', textShadowRadius: 5 }}>{objective}{timeLeft != null ? `  ⏱ ${timeLeft}s` : ''}{act.job && act.job.stage === 'drop' && act.contract && act.contract.type !== 'standard' ? `  · ${tx('Cargo')} ${Math.round(act.job.condition)}%` : ''}</Text>
+        <Text style={{ fontFamily: F.body, fontSize: 11, color: '#C9D2EA', textShadowColor: '#000', textShadowRadius: 4 }}>{district.name}{street ? ` · ${street}` : ''}</Text>
+      </View>
+
+      {/* top-centre small buttons */}
+      <View pointerEvents="box-none" style={{ position: 'absolute', top, left: 0, right: 0, alignItems: 'center' }}>
+        <View style={{ flexDirection: 'row', gap: 6, marginLeft: 36 }}>
+          <SmallBtn testID="world-back" glyph="🏠" label={tx('Home / Pause')} onPress={() => setSheet('pause')} />
+          <SmallBtn testID="world-map" glyph="🗺" label={tx('Map')} onPress={() => setSheet(sheet === 'map' ? 'none' : 'map')} />
+          <SmallBtn testID="world-cam" glyph={cam === 'regular' ? '🎥' : cam === 'far' ? '🔭' : '👁'} label={tx('Camera')} onPress={() => { scene?.cycleCamera(); }} />
+          <SmallBtn testID="world-menu-btn" glyph="☰" label={tx('Menu')} active={sheet === 'menu'} onPress={() => setSheet(sheet === 'menu' ? 'none' : 'menu')} />
+        </View>
+      </View>
+
+      {/* top-right: clock, big cash, net worth, wealth stars */}
+      <Pressable testID="world-cash-box" onPress={() => setSheet('wallet')} hitSlop={frame.tablet ? 12 : 0} style={{ position: 'absolute', top, right: 10, alignItems: 'flex-end' }}>
+        <Text testID="world-clock" style={{ fontFamily: F.black, fontSize: 13, color: '#fff', textShadowColor: '#000', textShadowRadius: 4 }}>{hud?.clock ?? ''} {hud ? (hud.phase === 'Night' || hud.phase === 'Pre-dawn' ? '🌙' : hud.phase === 'Dusk' || hud.phase === 'Sunset' || hud.phase === 'Sunrise' ? '🌇' : '☀') : ''}</Text>
+        <Text testID="world-cash" style={{ fontFamily: F.black, fontSize: 24, color: '#5BE38A', textShadowColor: '#000', textShadowRadius: 6 }}>{money(wallet.cash)}</Text>
+        <Text testID="world-networth-value" style={{ fontFamily: F.black, fontSize: 11, color: HC.gold, textShadowColor: '#000', textShadowRadius: 4 }}>{tx('Net worth')} {money(nw.netWorth)}</Text>
+        <Text testID="world-stars" accessibilityLabel={tx('Wealth level {n} of 5: {rank}', { n: stars, rank: rank.name })} style={{ fontSize: 13, color: HC.gold, letterSpacing: 1 }}>{'★'.repeat(stars)}<Text style={{ color: 'rgba(255,255,255,0.3)' }}>{'★'.repeat(5 - stars)}</Text></Text>
+        <Text style={{ fontFamily: F.body, fontSize: 10, color: rank.color, textShadowColor: '#000', textShadowRadius: 3 }}>{rank.name}</Text>
+      </Pressable>
+      {UNLOCK_ALL ? <View pointerEvents="none" testID="world-preview-unlockall" style={{ position: 'absolute', top: top + 52, left: 0, right: 0, alignItems: 'center' }}><Text style={{ fontFamily: F.black, fontSize: 10, color: '#111', backgroundColor: '#FFD23F', paddingHorizontal: 8, paddingVertical: 3, borderRadius: 6, overflow: 'hidden', letterSpacing: 0.5 }}>PREVIEW: ALL UNLOCKED</Text></View> : null}
+
+      {banner ? <View pointerEvents="none" testID="world-unlock-banner" style={{ position: 'absolute', top: top + 120, left: 20, right: 20, alignItems: 'center' }}><Glass color={GOLD} style={{ paddingHorizontal: 16, paddingVertical: 12 }}><Text style={[{ fontFamily: F.black, fontSize: 16, color: GOLD, textAlign: 'center' }, textGlow(GOLD, 10)]}>{banner}</Text></Glass></View> : null}
+      <CashPopView pop={act.pop} />
+      {race.view}
+
+      {/* the gate panel: district, required, yours, remaining, progress %, preview, unlock */}
+      {hud?.gate && !unlocked.has(hud.gate.district) ? (
+        <View pointerEvents="box-none" style={{ position: 'absolute', left: 12, right: 12, bottom: ins.bottom + 170, alignItems: 'center' }}>
+          <Glass testID="world-gate-panel" color={gi.eligible ? GOLD : PURPLE} style={{ width: '100%', maxWidth: 420, padding: 14 }}>
+            <Text style={[{ fontFamily: F.black, fontSize: 20, color: '#fff', letterSpacing: 1 }, textGlow(sub.color, 8)]}>{sub.name.toUpperCase()}</Text>
+            <Text style={{ fontFamily: F.body, fontSize: 11.5, color: '#CFC4F2', marginTop: 2 }}>{sub.preview}</Text>
+            {[[tx('Required net worth'), money(gi.required), '#fff'], [tx('Your net worth'), money(gi.current), GOLD], [tx('Remaining'), money(gi.remaining), gi.remaining ? MAG : GREEN]].map(([k, v, c]) => (
+              <View key={k} style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 6 }}><Text style={{ fontFamily: F.body, fontSize: 13, color: '#E6DCFF' }}>{k}</Text><Text style={{ fontFamily: F.black, fontSize: 14, color: c }}>{v}</Text></View>))}
+            <View style={{ height: 10, borderRadius: 6, backgroundColor: 'rgba(255,255,255,0.1)', marginTop: 10, overflow: 'hidden' }}><View testID="world-gate-progress" style={{ width: `${gi.pct}%`, height: '100%', backgroundColor: gi.eligible ? GOLD : CYAN }} /></View>
+            <Text testID="world-gate-pct" style={{ fontFamily: F.black, fontSize: 12, color: '#fff', marginTop: 4 }}>{tx('{n}% unlocked progress', { n: gi.pct })}</Text>
+            {nw.source === 'local' ? <Text style={{ fontFamily: F.body, fontSize: 10, color: '#9f94c8', marginTop: 2 }}>{tx('Upgrade value syncs when you are online.')}</Text> : null}
+            <View style={{ marginTop: 10 }}>{claimable
+              ? <Btn testID="world-unlock" title={busy ? '…' : (WORLD_SERVER_READY || IS_PREVIEW) ? tx('UNLOCK {place}', { place: sub.name.toUpperCase() }) : tx('UNLOCKS OPEN SOON')} color={GOLD} disabled={busy || (!WORLD_SERVER_READY && !IS_PREVIEW)} onPress={unlock} />
+              : <Text style={{ fontFamily: F.body, fontSize: 12, color: '#E6DCFF', textAlign: 'center' }}>{tx('Play price rounds, Price Hunts and deliveries to grow your net worth.')}</Text>}</View>
+            {IS_PREVIEW ? <Text style={{ fontFamily: F.body, fontSize: 9.5, color: '#9f94c8', marginTop: 6, textAlign: 'center' }}>{tx('Preview build: unlocks here are not saved to your account.')}</Text> : null}
+          </Glass>
+        </View>) : null}
+
+      {/* bottom-left joystick (+ climb pads when flying); bottom-right Use / Run / JUMP (Brake when driving) */}
+      <View pointerEvents="box-none" style={{ position: 'absolute', left: 12, right: 12, bottom: ins.bottom + 16, flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between' }}>
+        <View style={{ alignItems: 'center', gap: 8 }}>
+          {hud?.flying ? <View testID="world-flight-mode" style={{ paddingHorizontal: 8, paddingVertical: 2, borderRadius: 8, backgroundColor: 'rgba(10,14,30,0.6)', borderWidth: 1, borderColor: hexA('#7CF0FF', 0.5) }}><Text style={{ fontFamily: F.black, fontSize: 10, color: '#7CF0FF', letterSpacing: 0.6 }}>{tx('FLIGHT')} · {hud.alt ?? 0} m</Text></View> : null}
+          {drive ? <View style={{ paddingHorizontal: 10, paddingVertical: 3, borderRadius: 10, backgroundColor: 'rgba(10,14,30,0.7)' }}><Text testID="world-speed" style={{ fontFamily: F.black, fontSize: 15, color: '#fff' }}>{hud?.speedKmh ?? 0} km/h</Text></View> : null}
+          <Stick getInput={() => scene?.input} size={stickSize} />
+        </View>
+        <View style={{ width: 172, height: 190 }}>
+          {/* t967u: right stick (vertical) only while flying: replaces the old up / down buttons; left of BOOST, clear of EXIT */}
+          {hud?.flying ? <View style={{ position: 'absolute', right: 88, bottom: 0 }}><Stick kind="lift" size={liftSize} testID="world-lift-stick" getInput={() => scene?.input} /></View> : null}
+          {hud?.msg ? <View style={{ position: 'absolute', right: 0, top: -34, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 10, backgroundColor: 'rgba(10,14,30,0.85)' }}><Text testID="world-msg" style={{ fontFamily: F.body, fontSize: 12, color: '#fff' }}>{tx(hud.msg)}</Text></View> : null}
+          {/* Use: pops up only next to something you can use, labelled for it */}
+          {hud?.interact ? <View style={{ position: 'absolute', left: -30, top: 10 }}><RoundBtn testID="world-interact" glyph={USE_GLYPH[ik ?? 'car'] ?? '✋'} label={tx(hud.interact.label)} glow={ik === 'hunt' ? '#FFD23F' : ik === 'pickup' || ik === 'drop' || ik === 'board' ? '#FF3FD0' : '#4CD07D'} size={70} wide={118} onPress={() => { scene?.interact(); haptic('tap'); }} /></View> : null}
+          <View style={{ position: 'absolute', right: drive ? 0 : 84, bottom: 0 }}>
+            <RoundBtn testID="world-boost" glyph={drive ? '🔥' : '🏃'} label={drive && (hud?.coolLeft ?? 0) > 0 ? `${Math.ceil(hud!.coolLeft)}s` : drive ? tx('BOOST') : tx('RUN')} size={btnBoost} glow={(hud?.boostLeft ?? 0) > 0 ? GOLD : undefined}
+              onDown={() => { if (inp) inp.boost = true; }} onUp={() => { if (inp) inp.boost = false; }} /></View>
+          <View style={{ position: 'absolute', right: 0, bottom: 0 }}>
+            {/* t943u: no BRAKE button: letting go of the stick (or pulling it back) slows the car */}
+            {drive ? null : <RoundBtn testID="world-jump" glyph="⤒" label={tx('JUMP')} size={btnJump} glow={CYAN} onDown={() => { if (inp) inp.jump = true; }} />}</View>
+          {drive ? <View style={{ position: 'absolute', right: 4, bottom: frame.tablet ? 102 : 92 }}><RoundBtn testID="world-exit" glyph="🚪" label={tx('EXIT')} size={btnExit} onPress={() => scene?.exitVehicle()} /></View> : null}
+          {drive && hud?.dead ? <View style={{ position: 'absolute', left: 150, bottom: 40 }}><Btn testID="world-tow" title={tx('ENGINE WRECKED · TOW TO GARAGE')} color={MAG} onPress={() => { scene?.tow(); haptic('tap'); }} /></View> : null}
+          {drive && hud?.police ? <View style={{ position: 'absolute', right: 4, bottom: frame.tablet ? 172 : 158 }}><RoundBtn testID="world-siren" glyph={hud.siren === 1 ? '🚨' : hud.siren === 2 ? '🔇' : hud.emergency === 'fire' ? '🚒' : hud.emergency === 'ambulance' ? '🚑' : '🚓'} label={hud.siren === 1 ? tx('ON') : hud.siren === 2 ? tx('MUTED') : tx('SIREN')} size={52} glow={hud.siren ? '#ff3344' : undefined} onPress={() => scene?.toggleSiren()} /></View> : null}
+        </View>
+      </View>
+
+      {sheet === 'garage' ? (
+        <View style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(6,3,18,0.72)', paddingTop: top + 40, paddingHorizontal: 12, paddingBottom: ins.bottom + 12, zIndex: 40 }]}>
+          <Glass testID="world-garage-sheet" color={CYAN} style={{ flex: 1, padding: 12 }}>
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}><Text style={{ fontFamily: F.black, fontSize: 18, color: '#fff' }}>{tx('World Garage')}</Text><Btn small title={tx('Close')} color={PURPLE} onPress={() => { setSheet('none'); setAtShop(false); }} /></View>
+            {dmg && vNow && drive ? <View testID="world-condition" style={{ marginTop: 8, padding: 10, borderRadius: 12, backgroundColor: 'rgba(255,255,255,0.05)' }}>
+              <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><Text style={{ fontFamily: F.black, fontSize: 13, color: '#fff' }}>{vNow.name} · {tx('Condition')}</Text><Text testID="world-condition-value" style={{ fontFamily: F.black, fontSize: 14, color: dmg.condition > 60 ? GREEN : dmg.condition > 30 ? GOLD : MAG }}>{Math.round(dmg.condition)}%</Text></View>
+              <View style={{ height: 8, borderRadius: 4, backgroundColor: 'rgba(255,255,255,0.12)', marginTop: 6, overflow: 'hidden' }}><View style={{ width: `${dmg.condition}%`, height: '100%', backgroundColor: dmg.condition > 60 ? GREEN : dmg.condition > 30 ? GOLD : MAG }} /></View>
+              <Text style={{ fontFamily: F.body, fontSize: 11, color: '#CFC4F2', marginTop: 4 }}>{dmgMode === 'performance' ? tx('Damage affects handling') : tx('Cosmetic damage only')}</Text>
+              {(Object.keys(REPAIR_LABEL) as RepairKind[]).filter((k) => componentLevels(dmg)[k] > 0.001).map((k) => { const c = componentCost(dmg, k, vNow.tier ?? 0), m = componentMinutes(dmg, k), l = componentLevels(dmg)[k];
+                return <View key={k} testID={`world-dmg-${k}`} style={{ flexDirection: 'row', alignItems: 'center', marginTop: 6 }}>
+                  <Text style={{ flex: 1, fontFamily: F.body, fontSize: 11.5, color: '#fff' }}>{tx(REPAIR_LABEL[k])} <Text style={{ color: l > 0.6 ? MAG : l > 0.25 ? GOLD : '#CFC4F2' }}>{Math.round(l * 100)}%</Text> <Text style={{ color: '#9C92C4' }}>· {money(c)} · {m} {tx('min')}</Text></Text>
+                  {atShop ? <Btn small testID={`world-repair-${k}`} title={tx('FIX')} color={CYAN} disabled={wallet.cash < c} onPress={() => doRepair([k], c, tx(REPAIR_LABEL[k]))} /> : null}</View>; })}
+              {repairPrice > 0 ? (atShop ? <View style={{ marginTop: 8, flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+                  {(['cosmetic', 'mechanical'] as const).map((g) => { const c = groupCost(dmg, g, vNow.tier ?? 0); return c > 0 ? <Btn key={g} small testID={`world-repair-${g}`} title={tx(g === 'cosmetic' ? 'COSMETIC · {amount}' : 'MECHANICAL · {amount}', { amount: money(c) })} color={PURPLE} disabled={wallet.cash < c} onPress={() => doRepair(REPAIR_GROUPS[g], c, tx(g === 'cosmetic' ? 'Cosmetic repair' : 'Mechanical repair'))} /> : null; })}
+                  <Btn testID="world-repair" title={tx('FULL FACTORY REPAIR · {amount}', { amount: money(repairPrice) })} color={GREEN} disabled={wallet.cash < repairPrice} onPress={() => doRepair(null, repairPrice, tx('Full repair'))} /></View>
+                : <Text style={{ fontFamily: F.body, fontSize: 11, color: GOLD, marginTop: 6 }}>{tx('Drive to your garage or a repair shop to fix it (full repair {amount}).', { amount: money(repairPrice) })}</Text>) : <Text style={{ fontFamily: F.body, fontSize: 11, color: GREEN, marginTop: 6 }}>{tx('Showroom fresh')}</Text>}
+            </View> : null}
+            <ScrollView style={{ marginTop: 8 }}>{tierTable().map((t) => <VehicleTier key={t.tier} t={t} nw={nw.netWorth} vehicle={vehicle} pick={pickVehicle} owned={ownedExtras} cash={wallet.cash} buy={buyExtra} shop={!!dealer} />)}</ScrollView>
+          </Glass>
+        </View>) : null}
+      {dealer && sheet === 'none' ? (
+        <View pointerEvents="box-none" style={{ position: 'absolute', left: 12, right: 12, bottom: ins.bottom + 210, alignItems: 'center' }}>
+          <Glass testID="world-dealer-panel" color={GOLD} style={{ width: '100%', maxWidth: 440, padding: 12, maxHeight: 260 }}>
+            <Text style={[{ fontFamily: F.black, fontSize: 17, color: GOLD }, textGlow(GOLD, 6)]}>{dealer.name.toUpperCase()}</Text>
+            <Text style={{ fontFamily: F.body, fontSize: 11, color: '#CFC4F2', marginBottom: 4 }}>{tx('Showroom: inspect the cars, then take an unlocked one for a drive.')}</Text>
+            <ScrollView>{dealer.tiers.map((ti) => tierTable().filter((t) => t.tier === ti).map((t) => <VehicleTier key={ti} t={t} nw={nw.netWorth} vehicle={vehicle} pick={pickVehicle} owned={ownedExtras} cash={wallet.cash} buy={buyExtra} shop />))}</ScrollView>
+          </Glass>
+        </View>) : null}
+      {act.hunt ? <HuntSheet hunt={act.hunt} reveal={act.reveal} ledger={act.ledger} top={top} onGuess={(g) => act.guess(act.hunt!, g)} onClose={() => { act.setHunt(null); act.setReveal(null); }} /> : null}
+      {act.board ? <JobBoard district={act.board} vehicle={vNow} owned={ownedVehicles} ledger={act.ledger} active={act.job?.id ?? null} top={top} onAccept={(c) => { if (act.accept(c)) sfx('tap'); }} onClose={() => act.setBoard(null)} /> : null}
+      {sheet === 'wallet' ? <WalletSheet wallet={wallet} ledger={act.ledger} top={top} nwSource={WORLD_MONEY_LIVE ? tx('World earnings count on the leaderboard. Spending lowers your cash, never your lifetime earnings.') : IS_PREVIEW ? tx('Preview: World earnings are kept on this device and never sent to the live leaderboard.') : tx('World earnings are saved on this device.')} onClose={() => setSheet('none')} /> : null}
+      {sheet === 'menu' ? <Menu top={top - 40} onClose={() => setSheet('none')} items={[
+        { id: 'garage', glyph: '🚗', label: tx('Garage'), onPress: () => { setAtShop(false); setSheet('garage'); } },
+        { id: 'map', glyph: '🗺', label: tx('Map'), onPress: () => setSheet('map') },
+        { id: 'wallet', glyph: '💰', label: tx('Wallet & history'), onPress: () => setSheet('wallet') },
+        { id: 'camera', glyph: '🎥', label: tx('Camera'), value: cam === 'regular' ? tx('Chase') : cam === 'far' ? tx('Far') : tx('Close'), onPress: () => { scene?.cycleCamera(); } },
+        { id: 'time', glyph: tod === 'day' ? '☀' : tod === 'sunset' ? '🌇' : '🌙', label: tx('Time of day'), value: tx(tod === 'day' ? 'Day' : tod === 'sunset' ? 'Sunset' : 'Night'), onPress: () => { todClicked.current = true; setTod(tod === 'day' ? 'sunset' : tod === 'sunset' ? 'night' : 'day'); } },
+        { id: 'quality', glyph: '⚙', label: tx('Quality'), value: q === 'low' ? tx('Low') : q === 'medium' ? tx('Medium') : q === 'high' ? tx('High') : tx('Ultra'), onPress: () => { setQ(q === 'low' ? 'medium' : q === 'medium' ? 'high' : q === 'high' ? 'ultra' : 'low'); saveLocalPrefs({ qualityManual: true }); } },
+        { id: 'north', glyph: '🧭', label: tx('Minimap'), value: northUp ? tx('North up') : tx('Heading up'), onPress: () => setNorthUp(!northUp) },
+        { id: 'damage', glyph: '🔧', label: tx('Damage'), value: dmgMode === 'performance' ? tx('Affects handling') : tx('Cosmetic'), onPress: () => setDmgMode(dmgMode === 'performance' ? 'cosmetic' : 'performance') },
+        ...(race.active ? [] : [{ id: 'race', glyph: '🏁', label: tx('Speedway'), onPress: () => { setSheet('none'); race.openKiosk(false); } }]),
+        ...(race.active || runner.active ? [] : [{ id: 'runner', glyph: '🏃', label: tx('Road to Riches Run'), onPress: () => { setSheet('none'); runner.start(); } }]),
+        ...(act.job ? [{ id: 'cancel-job', glyph: '✖', label: tx('Cancel delivery job'), onPress: () => { act.cancel(); setSheet('none'); } }] : []),
+      ]} /> : null}
+      {sheet === 'pause' ? <PauseMenu top={top} onResume={() => setSheet('none')} items={[
+        { id: 'home', glyph: '🏠', label: tx('Home'), sub: tx('Road map + all modes'), color: HC.purple, onPress: () => leave(() => go('map', { reset: true })) },
+        { id: 'road', glyph: '🛣', label: tx('Road to Riches'), sub: tx('Type the price'), color: HC.mag, onPress: () => leave(() => go('road')) },
+        { id: 'daily', glyph: '📅', label: tx('Daily Ladder'), sub: tx("Today's run"), color: HC.gold, onPress: () => leave(() => actions.startRun('daily')) },
+        { id: 'hol', glyph: '↕', label: tx('Higher or Lower'), sub: tx('Mini game'), color: HC.green, onPress: () => leave(() => go('hol')) },
+        { id: 'showdown', glyph: '⚡', label: tx('Showdown 1v1'), sub: tx('Play a friend'), color: HC.gold, onPress: () => leave(() => go('showdown')) },
+        { id: 'challenges', glyph: '🏆', label: tx('Challenges'), sub: tx("Today's set"), color: HC.cyan, onPress: () => leave(() => go('challenges')) },
+        { id: 'minigames', glyph: '🎲', label: tx('Mini Games'), sub: tx('Every other mode'), color: HC.cyan, onPress: () => leave(() => go('minigames')) },
+        { id: 'garage', glyph: '🚗', label: tx('Garage'), sub: tx('Your World cars'), color: HC.cyan, onPress: () => { setAtShop(false); setSheet('garage'); } },
+        { id: 'settings', glyph: '⚙', label: tx('Settings'), color: HC.purple, onPress: () => leave(() => go('settings')) },
+      ]} /> : null}
+      {sheet === 'map' ? <WorldMap top={top} title={district.name} street={street || tx('Off-road')} cash={money(wallet.cash)} state={() => frameState.current()} onClose={() => setSheet('none')}
+        onWaypoint={(p) => setWp(p)} myRoute={wp ? { dist: routes.myLen || (hud ? Math.hypot(hud.x - wp.x, hud.z - wp.z) : 0) } : null}
+        mission={act.target && act.objective ? { label: act.objective, dist: routes.missionLen } : null} onBackToMission={() => { setWp(null); setSheet('none'); }} /> : null}
+      </View>
+      {/* t983u: no in-game 'loading more of the city' bar: the loading screen holds until the spawn area is ready, far cells stream silently */}
+      {fatal ? (
+        <View testID="world-fatal" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, backgroundColor: 'rgba(7,3,26,0.92)', alignItems: 'center', justifyContent: 'center', padding: 28, zIndex: 90 }}>
+          <Text style={[{ fontFamily: F.black, fontSize: 24, color: '#fff', textAlign: 'center' }, textGlow(PURPLE, 14)]}>{tx('The 3D view could not start')}</Text>
+          <Text testID="world-fatal-reason" style={{ fontFamily: F.body, fontSize: 13, color: '#CFC4F2', textAlign: 'center', marginTop: 10, maxWidth: 360 }}>{fatal}</Text>
+          <Text style={{ fontFamily: F.body, fontSize: 12.5, color: '#CFC4F2', textAlign: 'center', marginTop: 8, maxWidth: 360 }}>{tx('Your progress is safe. Try again, or use lower graphics (best for older phones and weak connections).')}</Text>
+          <Pressable testID="world-fatal-retry" onPress={() => retry3d(false)} style={{ marginTop: 16, paddingVertical: 12, paddingHorizontal: 28, borderRadius: 16, borderWidth: 2, borderColor: HC.green, backgroundColor: hexA(HC.green, 0.25) }}><Text style={{ fontFamily: F.black, fontSize: 16, color: '#fff' }}>{tx('TRY AGAIN')}</Text></Pressable>
+          <Pressable testID="world-fatal-low" onPress={() => retry3d(true)} style={{ marginTop: 10, paddingVertical: 12, paddingHorizontal: 28, borderRadius: 16, borderWidth: 2, borderColor: HC.cyan, backgroundColor: hexA(HC.cyan, 0.2) }}><Text style={{ fontFamily: F.black, fontSize: 16, color: '#fff' }}>{tx('LOWER GRAPHICS')}</Text></Pressable>
+          <Pressable testID="world-fatal-home" onPress={() => go('map', { reset: true })} style={{ marginTop: 10, padding: 10 }}><Text style={{ fontFamily: F.black, fontSize: 13, color: '#CFC4F2' }}>{tx('Back to Home')}</Text></Pressable>
+        </View>) : null}
+      {!scene && !fatal ? (
+        <View testID="world-loading" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, backgroundColor: '#07031a', alignItems: 'center', justifyContent: 'center', padding: 28, zIndex: 80 }}>
+          <Text style={[{ fontFamily: F.black, fontSize: 38, color: '#fff', letterSpacing: 4 }, textGlow(PURPLE, 18)]}>PRICELIFE</Text>
+          <Text style={[{ fontFamily: F.black, fontSize: 22, color: GOLD, letterSpacing: 6, marginBottom: 26 }, textGlow(GOLD, 10)]}>OPEN WORLD</Text>
+          <View style={{ width: '100%', maxWidth: 420, height: 14, borderRadius: 8, backgroundColor: 'rgba(255,255,255,0.1)', overflow: 'hidden', borderWidth: 1, borderColor: hexA(PURPLE, 0.7) }}>
+            <View testID="world-loading-bar" style={[{ width: `${Math.round(Math.min(1, load) * 100)}%`, height: '100%' }, { backgroundImage: 'linear-gradient(90deg,#B07BFF,#22A6FF,#FFD23F)' } as any]} />
+          </View>
+          <Text testID="world-loading-pct" style={{ fontFamily: F.black, fontSize: 14, color: '#fff', marginTop: 10 }}>{Math.round(Math.min(1, load) * 100)}%  ·  {loadLabel || tx('Starting…')}</Text>
+          <Text style={{ fontFamily: F.body, fontSize: 12.5, color: '#CFC4F2', marginTop: 22, textAlign: 'center', maxWidth: 380 }}>{tx('Tip')}: {tx(tip)}</Text>
+        </View>) : null}
+    </View>
+  );
+}

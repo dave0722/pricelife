@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 50 31" width="50" height="31">
+  <!-- Exact copy of the in-app wordmark crown (src/ui/neon/icons.tsx, Crown). Keep in sync. -->
+  <defs>
+    <linearGradient id="crg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFF1A8"/><stop offset="0.45" stop-color="#FFC53D"/><stop offset="1" stop-color="#E07A0E"/></linearGradient>
+    <radialGradient id="crj" cx="0.5" cy="0.4" r="0.6"><stop offset="0" stop-color="#FFB3F0"/><stop offset="1" stop-color="#C21FA8"/></radialGradient>
+  </defs>
+  <path d="M4 27.5 2 8.5l11 8L25 2l12 14.5 11-8-2 19Z" fill="url(#crg)" stroke="#A85A06" stroke-width="1.2" stroke-linejoin="round"/>
+  <rect x="4" y="24.5" width="42" height="5" rx="1.5" fill="#E8950F" stroke="#A85A06" stroke-width="1"/>
+  <circle cx="2.2" cy="7.6" r="2.2" fill="#FFE58A"/><circle cx="25" cy="2.4" r="2.4" fill="#FFE58A"/><circle cx="47.8" cy="7.6" r="2.2" fill="#FFE58A"/>
+  <circle cx="25" cy="18" r="3" fill="url(#crj)"/><circle cx="13.5" cy="20" r="2" fill="#22E6FF"/><circle cx="36.5" cy="20" r="2" fill="#22E6FF"/>
+</svg>

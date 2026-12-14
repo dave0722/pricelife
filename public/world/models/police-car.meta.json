@@ -1,0 +1,1 @@
+{ "slug": "police-car", "name": "Police Cruiser", "category": "vehicles", "license": "CC0-1.0", "source": "Kenney Car Kit (kenney.nl), police.glb, via https://github.com/auraoneai/aura3d-cc0-assets/tree/main/kenney/car-kit", "notes": "colormap embedded, wheels renamed wheel_FL/FR/RL/RR, scaled x1.48 to ~4.6 m, meshopt" }

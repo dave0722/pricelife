@@ -4,9 +4,9 @@ import {
 } from '../../src/game/scoring';
 
 describe('pick-only scoring', () => {
-  test('bands: 0-1% = 100, >1-5% = 80, >5-10% = 60, >10-20% = 40, >20-35% = 20, >35-50% = 0, >50% = -25', () => {
+  test('bands: 0-1% = 100, >1-5% = 80, >5-10% = 60, >10-20% = 40, >20-35% = 20, >35-50% = 10, >50% = -25', () => {
     expect(percentError(115, 100)).toBeCloseTo(15); expect(percentError(50, 100)).toBe(50);
-    const cases: [number, number][] = [[100, 100], [101, 100], [101.5, 80], [105, 80], [94, 60], [110, 60], [111, 40], [80, 40], [79, 20], [135, 20], [136, 0], [150, 0], [50, 0], [151, -25], [49, -25], [1000, -25]];
+    const cases: [number, number][] = [[100, 100], [101, 100], [101.5, 80], [105, 80], [94, 60], [110, 60], [111, 40], [80, 40], [79, 20], [135, 20], [136, 10], [150, 10], [50, 10], [151, -25], [49, -25], [1000, -25]];
     for (const [g, p] of cases) expect([g, pointsForGuess(g, 100).raw]).toEqual([g, p]);
     expect(closenessPoints(0)).toBe(100); expect(closenessPoints(35)).toBe(20);
     expect(accuracyPct(15)).toBe(85); expect(accuracyPct(250)).toBe(0);

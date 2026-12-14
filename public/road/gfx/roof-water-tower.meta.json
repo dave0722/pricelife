@@ -1,0 +1,18 @@
+{
+ "slug": "roof-water-tower",
+ "name": "Rooftop Water Tower",
+ "category": "buildings",
+ "license": "CC0-1.0",
+ "version": 2,
+ "dimensions": {
+  "x": 4.282,
+  "y": 7.58,
+  "z": 5.053
+ },
+ "source": "https://tevy.dev/models/roof-water-tower",
+ "file": "/models/roof-water-tower/v2/lod2.glb",
+ "lod": 2,
+ "sha256": "aaba5f31a33df73fd9856212a63c33bc6775a3b86f0370cbd400421a8ed058af",
+ "triangles": 670,
+ "bytes": 58940
+}

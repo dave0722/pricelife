@@ -1,0 +1,28 @@
+{
+ "slug": "tugboat",
+ "name": "Harbour Tug",
+ "category": "vehicles",
+ "description": "Harbour tug about 30 m long and 11 m wide with twin steerable stern thrusters. Dark navy hull with heavy black rubber fenders, a cream deckhouse and tall glazed wheelhouse, mustard funnels and mast, and the rust streaks and scuffs of daily ship handling. It floats with the origin at the waterline.",
+ "license": "CC0-1.0",
+ "version": 1,
+ "dimensions": {
+  "x": 12.04,
+  "y": 19.72,
+  "z": 32.198
+ },
+ "parts": [
+  "thruster_L",
+  "thruster_R",
+  "propeller_L",
+  "propeller_R",
+  "winch_drum",
+  "radar_scanner",
+  "door_L",
+  "door_R"
+ ],
+ "source": "https://tevy.dev/models/tugboat",
+ "file": "/models/tugboat/v1/lod2.glb",
+ "lod": 2,
+ "sha256": "d12e9dda3931a22e5a4397e892be276bd89013d47fc27ac76d6bc0bb8964be1b",
+ "triangles": 5570
+}

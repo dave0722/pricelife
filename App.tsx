@@ -32,6 +32,8 @@ import { LadderDragScreen as LadderScreen } from './src/screens/LadderDragScreen
 import { RoadScreen } from './src/screens/RoadScreen';
 import { CityRunScreen } from './src/screens/CityRunScreen';
 import { MiniGamesScreen } from './src/screens/MiniGamesScreen';
+import { WorldScreen } from './src/screens/WorldScreen';
+import { IS_PREVIEW, UNLOCK_ALL } from './src/config/preview';
 import { ShowdownHubScreen, ShowdownInviteScreen, ShowdownLobbyScreen, ShowdownPlayScreen, ShowdownResultScreen } from './src/screens/ShowdownScreens';
 import { cssAnim } from './src/ui/cssAnim';
 import Animated, { useSharedValue, useAnimatedStyle, withTiming, Easing } from 'react-native-reanimated';
@@ -41,7 +43,7 @@ import { PushPrompt } from './src/push/PushPrompt';
 import { ErrorBoundary, CrashProbe, installGlobalErrorGuards } from './src/ui/ErrorBoundary';
 import { C, MAX_W, applyTheme, THEME_DARK } from './src/ui/theme';
 import { useWindowDimensions as useRNDims } from 'react-native';
-import { FrameContext, frameFor } from './src/ui/frame';
+import { FrameContext, frameFor, WIDE_SCREENS } from './src/ui/frame';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
 installGlobalErrorGuards();
@@ -58,12 +60,20 @@ if (Platform.OS === 'web' && typeof document !== 'undefined' && !document.getEle
 const SCREENS = {
   title: TitleScreen, character: CharacterScreen, map: MapScreen, round: RoundScreen, result: ResultScreen, upgrade: UpgradeScreen,
   summary: SummaryScreen, challenges: ChallengesScreen, journey: JourneyScreen, leaderboard: LeaderboardScreen, settings: SettingsScreen, legal: LegalScreen, archive: ArchiveScreen, challenge: ChallengeScreen, profile: ProfileScreen,
-  showdown: ShowdownHubScreen, sdInvite: ShowdownInviteScreen, sdLobby: ShowdownLobbyScreen, sdPlay: ShowdownPlayScreen, sdResult: ShowdownResultScreen, hol: HigherLowerScreen, ladder: LadderScreen, road: RoadScreen, cityrun: CityRunScreen, minigames: MiniGamesScreen,
+  showdown: ShowdownHubScreen, sdInvite: ShowdownInviteScreen, sdLobby: ShowdownLobbyScreen, sdPlay: ShowdownPlayScreen, sdResult: ShowdownResultScreen, hol: HigherLowerScreen, ladder: LadderScreen, road: RoadScreen, cityrun: CityRunScreen, minigames: MiniGamesScreen, world: WorldScreen,
 };
+
+// PriceLife World is preview-only until David approves it for pricelife.app; QA opens it with __openWorld()
+if (IS_PREVIEW && typeof globalThis !== 'undefined') (globalThis as any).__openWorld = () => go('world');
+if (IS_PREVIEW && typeof globalThis !== 'undefined') (globalThis as any).__goQA = (r: string) => go(r as any);
+// t964u: preview-only ?unlockAll=1 opens World straight away (UNLOCK_ALL is false on pricelife.app builds)
+let unlockAllOpened = false;
 
 function Router() {
   const screen = useStore((s) => s.ui.screen);
   const Cmp = (SCREENS as any)[screen] ?? MapScreen;
+  useEffect(() => { if (!UNLOCK_ALL || unlockAllOpened) return; unlockAllOpened = true; let n = 0; // retry past boot hydration, stop once World is up
+    const t = setInterval(() => { if (getStore().ui.screen === 'world' || ++n > 20) { clearInterval(t); return; } go('world' as any); }, 600); return () => clearInterval(t); }, []);
   return <EdgeSwipeBack renderUnder={renderUnder}><ScreenFade key={screen}><CrashProbe /><Cmp /></ScreenFade></EdgeSwipeBack>;
 }
 /** What shows underneath while a screen is swiped away: the previous screen if it is a plain one, else the sky. */
@@ -105,8 +115,8 @@ export default function App() {
   const win = useRNDims();
   const screen = useStore((s) => s.ui.screen);
   const frame = React.useMemo(() => frameFor(win.width, win.height, screen), [win.width, win.height, screen]);
-  // iPad: the Road 3D view runs edge to edge (its panels sit in a centred column, RoadScreen.tsx); every other screen is a centred column.
-  const wide = frame.tablet && screen === 'road';
+  // iPad: Road and World 3D views run edge to edge (their panels sit in a centred column); every other screen is a centred column.
+  const wide = frame.tablet && (WIDE_SCREENS as readonly string[]).includes(screen);
   useEffect(() => { boot().then(() => { initLeaderboardSync(); initWealthSync(); initSaveTransfer(); void probeWelcomeBack(); }).catch(() => {}); }, []);
   useEffect(() => {
     if ((fontsLoaded || fontError) && ready) SplashScreen.hideAsync().catch(() => {});
@@ -143,6 +153,7 @@ export default function App() {
       if (ui.screen === 'title') return false; // exit app
       if (ui.screen === 'result' || ui.screen === 'upgrade') return true; // finish the flow with the on-screen button
       if (ui.screen === 'road') { inAppBack(); return true; } // its menu first, then Home
+      if (ui.screen === 'world') { if (!back()) go('map', { reset: true }); return true; }
       if (ui.screen === 'round') {
         const run = getStore().game.run;
         if (run?.mode === 'practice') actions.quitPractice(); else go('map', { reset: true });

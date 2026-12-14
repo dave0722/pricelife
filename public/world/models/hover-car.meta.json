@@ -1,0 +1,28 @@
+{
+ "slug": "hover-car",
+ "name": "Hover Car",
+ "category": "vehicles",
+ "description": "Four-seat city hover car, 4.6 m long, riding on four ducted thruster pods instead of wheels. Pearl white faceted wedge body over a graphite skirt, a dark glass canopy, a full-width lamp strip at the nose, a red light bar at the tail and glowing cyan pods.",
+ "license": "CC0-1.0",
+ "version": 1,
+ "dimensions": {
+  "x": 2.374,
+  "y": 1.422,
+  "z": 4.646
+ },
+ "parts": [
+  "door_FL",
+  "door_FR",
+  "door_RL",
+  "door_RR",
+  "thruster_FL",
+  "thruster_FR",
+  "thruster_RL",
+  "thruster_RR"
+ ],
+ "source": "https://tevy.dev/models/hover-car",
+ "file": "/models/hover-car/v1/lod1.glb",
+ "lod": 1,
+ "sha256": "3b66aa082c0238e4c3211532325f9250acb7e52272c5c576d3fb1dd8438cdefd",
+ "triangles": 10362
+}

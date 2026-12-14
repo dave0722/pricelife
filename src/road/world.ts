@@ -37,7 +37,7 @@ export const WORLD_ZONES: Record<string, ZoneWorld> = {
   island: { life: 'estate', poles: false, fences: false, docks: 6, ground: [0x1d1912, 0x26301c], water: 'islands', town: 0.42, lights: 1.2, olive: 2, pine: 0, palm: 42, houses: 15, mansions: 13, towers: 0, towerH: [0, 0], boats: 12, lamps: true },
   riches: { life: 'estate', poles: false, fences: false, docks: 5, ground: [0x1b1710, 0x262012], water: 'lakes', town: 0.5, lights: 1.5, olive: 8, pine: 0, palm: 29, houses: 0, mansions: 20, towers: 7, towerH: [70, 150], boats: 7, lamps: true },
 };
-const CHUNK = 150, SLOTS = 12, SPREAD = 420, PERIOD = 30000, ROAD_HALF = 15;
+const CHUNK = 150, SLOTS = 14, /* t1093u: 2.1 km of scenery ahead covers the ~270 m/s rides (6.5 s of lookahead ~1.75 km) */ SPREAD = 420, PERIOD = 30000, ROAD_HALF = 15;
 /** river: x = RIV_A sin(2 pi z / RIV_L), RIV_W m wide (crosses the road every RIV_L / 2 m, on a bridge); highway centre x */
 const RIV_A = 230, RIV_L = 2500, RIV_W = 24, HWY_X = -78, HWY_HALF = 9;
 
@@ -145,7 +145,11 @@ export function createWorld(load: (url: string) => Promise<any>, base: string, m
   // the CC0 glTF props download only once the scene asks (loadProps: after the first frame with the ride on screen),
   // so on a slow link they never compete with the ride, the light map and the backdrop (load-time fix, Nov 29 2026)
   let openProps: () => void = () => {}; const propsGate = new Promise<void>((r) => { openProps = r; });
-  const loadProp = (u: string) => propsGate.then(() => load(u));
+  // runner load time: the beach set (boats, loungers...) can wait behind a second gate while the start district loads;
+  // Classic never defers it (lateGate opens with the props unless deferLate() was called first)
+  let openLate: () => void = () => {}; const lateGate = new Promise<void>((r) => { openLate = r; }); let lateDeferred = false;
+  const LATE = /speedboat|sailing-yacht|lifeguard|beach-umbrella|sun-lounger|surfboard|mailbox|bus-stop|oak-plank-bench|storefront-module|village-shop|parked-|fire-hydrant|step-through|casual-walker|hiker|dog-walker/; // not in the farm start district
+  const loadProp = (u: string) => propsGate.then(() => (LATE.test(u) ? lateGate : null)).then(() => load(u));
   const group = new THREE.Group(); group.visible = false;
   const props = new THREE.Group(); group.add(props);
   const travelU = { value: 0 }; const timeU = { value: 0 };
@@ -295,10 +299,11 @@ void main(){
   const ground = new THREE.Mesh(groundGeo, groundMat); ground.frustumCulled = false; group.add(ground);
 
   // ---- the neon road ribbon (asphalt, magenta / cyan edge lines, dashes, moving headlights + tail lights)
+  const runLaneWU = { value: 0 };
   const roadMat = new THREE.ShaderMaterial({
     fog: true, uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, {}]),
     vertexShader: `${FOG_PARS_V}\n${BEND_GLSL}varying vec3 vW; void main(){ vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; w.xyz = bend(w.xyz); vec4 mvPosition = viewMatrix * w; gl_Position = projectionMatrix * mvPosition;\n#include <fog_vertex>\n}`,
-    fragmentShader: `${FOG_PARS_F}\nuniform float travel; uniform float time; uniform float lampsOn; uniform float wetness; uniform vec3 off; uniform vec3 skyHaze; varying vec3 vW;
+    fragmentShader: `${FOG_PARS_F}\nuniform float travel; uniform float time; uniform float lampsOn; uniform float wetness; uniform vec3 off; uniform vec3 skyHaze; uniform float runLaneW; varying vec3 vW;
 float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); float a = fract(sin(dot(i, vec2(127.1, 311.7))) * 43758.5453), b = fract(sin(dot(i + vec2(1.0, 0.0), vec2(127.1, 311.7))) * 43758.5453), c = fract(sin(dot(i + vec2(0.0, 1.0), vec2(127.1, 311.7))) * 43758.5453), d = fract(sin(dot(i + vec2(1.0, 1.0), vec2(127.1, 311.7))) * 43758.5453); return mix(mix(a, b, f.x), mix(c, d, f.x), f.y); }
 float hash11(float n){ return fract(fract(n * 0.1031) * (fract(n * 0.1031) + 33.33) * 1.7); }
 void main(){
@@ -322,9 +327,10 @@ void main(){
   float edge = abs(abs(x) - 12.5); vec3 neon = x < 0.0 ? vec3(1.0, 0.9, 0.78) : vec3(0.88, 0.92, 1.0); // 3D upgrade: painted white edge lines, not neon tubes
   col += neon * (1.0 - smoothstep(0.0, 0.22 + px, edge)) * 0.75;
   float dash = (1.0 - smoothstep(0.0, 0.07 + px, abs(abs(x) - 0.2))); // double solid yellow centre line
-  col += vec3(1.0, 0.72, 0.18) * dash * 0.75;
+  col += vec3(1.0, 0.72, 0.18) * dash * 0.75 * (runLaneW > 0.0 ? 0.0 : 1.0); // the runner hides the double yellow (its 7 lanes cross the centre)
   // white lane dashes between the two lanes each way, asphalt grain and wheel-worn tracks
   float ldash = step(0.62, fract(z / 9.0)) * (1.0 - smoothstep(0.0, 0.1 + px, abs(abs(x) - 6.0)));
+  if (runLaneW > 0.0) { ldash = step(0.55, fract(z / 9.0)) * step(abs(x), 12.3) * (1.0 - smoothstep(0.0, 0.1 + px, abs(fract(x / runLaneW) - 0.5) * runLaneW)); } // runner: lane dashes on the runner's own lane boundaries (7 x 3.57 m / 5 x 5 m)
   col += vec3(0.75, 0.75, 0.85) * ldash * 0.55;
   // street lamp light pools on the asphalt under every lamp (both sides, every 37.5 m, like the lamp props)
   { float lz = (fract((z - 18.75) / 37.5 + 0.5) - 0.5) * 37.5; float dx = 12.0 - abs(x); col += lampsOn * vec3(1.0, 0.62, 0.32) * 0.22 * exp(-lz * lz / 40.0 - dx * dx / 30.0); }
@@ -351,7 +357,7 @@ void main(){
 }` });
   const lampsU = { value: 1 };
   const wetnessU = { value: 0 };
-  Object.assign(roadMat.uniforms, { travel: travelU, time: timeU, bendTex: bendTexU, bendD: bendDU, lampsOn: lampsU, wetness: wetnessU, off: offU, skyHaze: envU.skyHaze });
+  Object.assign(roadMat.uniforms, { runLaneW: runLaneWU, travel: travelU, time: timeU, bendTex: bendTexU, bendD: bendDU, lampsOn: lampsU, wetness: wetnessU, off: offU, skyHaze: envU.skyHaze });
   const roadGeo = (() => { // rows 1.5 m apart for the first 150 m, growing to ~150 m at the horizon: a curve is smooth where you see it, and fewer rows overall (~330) than the old uniform 600
     const zs: number[] = []; let z = 100; while (z > -12000) { zs.push(z); const a = Math.max(0, -z); z -= Math.max(1.5, Math.min(150, 1.5 + a * 0.045)); } zs.push(-12000);
     const pos: number[] = [], uv: number[] = [], idx: number[] = []; zs.forEach((zz, i) => { pos.push(-14, 0.15, zz, 14, 0.15, zz); uv.push(0, i, 1, i); if (i) { const a = (i - 1) * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); } });
@@ -738,7 +744,8 @@ void main(){
     ['barn', 'hay-barn.glb', 1], ['silos', 'grain-silos.glb', 1], ['bale', 'square-straw-bale.glb', 12], ['scarecrow', 'scarecrow.glb', 1], ['windmill', 'windmill.glb', 1], ['tractor', 'farm-tractor.glb', 1],
     ['sedan', 'parked-family-sedan.glb', 4], ['suv', 'parked-suv.glb', 4], ['bike', 'step-through-shopping-bicycle.glb', 4], ['hydrant', 'fire-hydrant.glb', 3],
   ];
-  const lifeReady = Promise.all(LIFE.map(([n, f, per]) => glbKind(n, f, per).catch((e) => console.warn('life prop', n, e))));
+  const lifeReady = Promise.all(LIFE.filter(([, f]) => !LATE.test(f)).map(([n, f, per]) => glbKind(n, f, per).catch((e) => console.warn('life prop', n, e))));
+  const lifeLate = Promise.all(LIFE.filter(([, f]) => LATE.test(f)).map(([n, f, per]) => glbKind(n, f, per).catch((e) => console.warn('life prop', n, e))));
   // pedestrians: tevy's rigged CC0 walkers, their walk cycle baked into PED_FRAMES static poses (instanced, no skinning
   // cost); each walker steps through the poses as it strolls along the sidewalk
   const PED_FRAMES = 4, PEDS = ['casual-walker', 'hiker', 'dog-walker'];
@@ -887,8 +894,11 @@ void main(){
   let extrasOn = false, liteNow = lite; const ridgeNearIdx = ridgeGeo.index!.count / 2;
   let bgOnNow = false; const ridgeVis = () => { const h = RIDGE_H[zone.life ?? 'town'] ?? 0.6; ridgeU.hScale.value = h; ridge.visible = extrasOn && h > 0; const sh = SKY_H[zone.life ?? 'town'] ?? 0.3; skyU.sScale.value = sh; skyline.visible = extrasOn && sh > 0; ridgeGeo.setDrawRange(0, liteNow ? ridgeNearIdx : Infinity); };
   ridgeVis();
-  const propsReady = Promise.all([glbKind('olive', 'tree-olive.glb', 18, 1.3), glbKind('pine', 'tree-pine.glb', 18, 1), glbKind('speedboat', 'speedboat.glb', 6, 1.6), glbKind('yacht', 'sailing-yacht.glb', 3, 1.4)])
-    .then(() => Promise.all([lifeReady, pedReady])).then(() => { regenAll(); }).catch((e) => console.warn('world props', e));
+  const lateReady = Promise.all([glbKind('speedboat', 'speedboat.glb', 6, 1.6), glbKind('yacht', 'sailing-yacht.glb', 3, 1.4), lifeLate]);
+  const propsReady = Promise.all([glbKind('olive', 'tree-olive.glb', 18, 1.3), glbKind('pine', 'tree-pine.glb', 18, 1)])
+    .then((): Promise<unknown> => (lateDeferred ? lifeReady : Promise.all([lifeReady, pedReady, lateReady]))).then(() => { regenAll(); }).catch((e) => console.warn('world props', e));
+  // the beach set lands later (runner: in the background during the first seconds of the run, well before a beach zone)
+  void Promise.all([propsReady, lateReady, pedReady]).then(() => { if (lateDeferred) regenAll(); }).catch(() => {});
 
   // ---- chunk streaming
   const slotK = new Array<number>(SLOTS).fill(Number.NaN); const slotNear = new Array<boolean>(SLOTS).fill(false);
@@ -913,6 +923,9 @@ void main(){
     for (const im of k.meshes) { im.count = n; im.instanceMatrix.needsUpdate = true; }
   }
   const flush = () => { for (const kd of dirty) rebuild(kd); dirty.clear(); };
+  /** t1080u: runner-only roadside density (0 = Classic RR, untouched: same counts, same random sequence). Estate / beach zones pull
+   *  mansions, palms and houses in close to the road and add more of them (within each kind's instance pool) */
+  let roadside = 0;
   function regen(slot: number, kIndex: number, near: boolean) {
     slotK[slot] = kIndex; slotNear[slot] = near; const g = near ? 1 : 0; const wm = zone.river ? -1 : WATER_MODE[zone.water];
     const z0 = -(kIndex + 1) * CHUNK; // pattern z range [z0, z0 + CHUNK)
@@ -981,9 +994,11 @@ void main(){
       return [x, z, R() * Math.PI * 2, scale, scale * (0.7 + R() * 0.55), scale];
     });
     fill('tower', Math.round(zone.towers * (cityK > 0.3 ? 0.45 : 1)), () => { const w = 18 + R() * 24; const p = cityAt(xs(30), z0 + R() * CHUNK, w / 2 + 4); if (!p) return null; const x = p[0], z = p[1]; const h = zone.towerH[0] + R() * (zone.towerH[1] - zone.towerH[0]); return [x, z, Math.round(R() * 4) * Math.PI / 2, w, h, 16 + R() * 20]; });
-    fill('house', zone.houses, () => { const w = 9 + R() * 6; const p = cityAt(xs(life === 'suburb' || life === 'town' ? 48 : 24), z0 + R() * CHUNK, w / 2); if (!p) return null; return [p[0], p[1], (R() < 0.5 ? 0 : Math.PI / 2), w, 5 + R() * 4, w * 0.8]; });
-    fill('mansion', zone.mansions, () => { const x = xs(40), z = z0 + R() * CHUNK; if (!land(x, z)) return null; const w = 34 + R() * 26; return [x, z, R() * Math.PI * 2, w, w * 0.4, w]; });
-    fill('palm', zone.palm, () => { const x = xs(16), z = z0 + R() * CHUNK; if (!land(x, z)) return null; const s = 0.8 + R() * 0.6; return [x, z, R() * 6.28, s, s, s]; });
+    const rsK = roadside > 0 && (life === 'estate' || life === 'beach') ? roadside : 0; const xsN = (near: number, far: number) => { const sd = R() < 0.5 ? -1 : 1; return sd * (near + Math.pow(R(), 1.4) * (far - near)); };
+    fill('house', zone.houses + Math.round(rsK * zone.houses * 0.6), () => { const w = 9 + R() * 6; const p = cityAt(rsK ? xsN(24, 110) : xs(life === 'suburb' || life === 'town' ? 48 : 24), z0 + R() * CHUNK, w / 2); if (!p) return null; return [p[0], p[1], (R() < 0.5 ? 0 : Math.PI / 2), w, 5 + R() * 4, w * 0.8]; });
+    fill('mansion', zone.mansions + Math.round(rsK * 5), () => { if (rsK) { const w = 30 + R() * 22; const x = xsN(20 + w * 0.72, 150), z = z0 + R() * CHUNK; if (!land(x, z)) return null; return [x, z, (x < 0 ? 1 : -1) * Math.PI / 2 + (R() - 0.5) * 0.3, w, w * 0.4, w]; }
+      const x = xs(40), z = z0 + R() * CHUNK; if (!land(x, z)) return null; const w = 34 + R() * 26; return [x, z, R() * Math.PI * 2, w, w * 0.4, w]; });
+    fill('palm', zone.palm + Math.round(rsK * 12), () => { const x = rsK ? xsN(16.5, 70) : xs(16), z = z0 + R() * CHUNK; if (!land(x, z)) return null; const s = 0.8 + R() * 0.6; return [x, z, R() * 6.28, s, s, s]; });
     // countryside trees in loose natural clumps (2-6 around a centre) plus a quarter scattered loners, never a grid
     let cc: [number, number] | null = null, left = 0;
     const cl = (near: number): [number, number] => {
@@ -1130,9 +1145,15 @@ void main(){
   };
   const weatherProfile = () => weatherProfiles[zoneName] ?? weatherProfiles.suburbs;
   return {
-    group, ready, setZone, env: envU, bendMat, travel: () => travel, weatherProfile,
+    group, ready, setZone, weatherProfile, /** runner district crossfade (t1089u): switch the zone with no re-lay; chunks already laid keep their props and
+     *  every chunk streamed in from now on is laid in the new zone, so the buildings change continuously along the road; hills, water and
+     *  highway stay as they are (they reshape the whole terrain at once: a snap) */
+    setZoneSoft(name: string) { const z = WORLD_ZONES[name]; if (!z || name === zoneName) return; zone = z; zoneName = name; zoneU.ground0.value.setHex(z.ground[0]); zoneU.ground1.value.setHex(z.ground[1]); zoneU.town.value = z.town; zoneU.lights.value = z.lights; lampsU.value = z.lamps ? 1 : 0; ridgeVis(); },
+    zoneU, /** rr-gfx Downtown: hide the procedural city blocks the real buildings replace */ setCity(hide: boolean) { for (const n of ['house', 'tower', 'towerT', 'towerS', 'mid6', 'mid10', 'strip', 'lamp', 'walk', 'fronthouse', 'gantry']) { const kd = kinds[n]; if (kd) for (const m of kd.meshes) m.visible = !hide; } road.visible = !hide; /* the ribbon drifted above Downtown's PBR road at range (pale band) */ }, setRoadside(k: number) { if (k === roadside) return; roadside = k; regenAll(); }, setRunLanes(w: number) { runLaneWU.value = w; }, env: envU, bendMat, travel: () => travel,
     /** start the props' downloads (once; later calls do nothing) */
-    loadProps() { openProps(); if (!extrasOn) { extrasOn = true; ridgeVis(); } },
+    /** runner preload: hold the beach set until loadLate() (call before loadProps) */ deferLate() { lateDeferred = true; },
+    loadLate() { openLate(); },
+    loadProps() { openProps(); if (!lateDeferred) openLate(); if (!extrasOn) { extrasOn = true; ridgeVis(); } },
     /** the governor's last notch (or Low): no traffic, one mountain ring; no recompiles */
     setLite(on: boolean) { liteNow = on || lite; ridgeVis(); },
     /** 1 = the far ground fades out into the painted backdrop behind it */

@@ -1,0 +1,19 @@
+{
+ "slug": "traffic-light",
+ "name": "Traffic Light",
+ "category": "road",
+ "description": "Pedestrian crossing traffic light, 3.5 m tall, with a black three-lamp signal head on a yellow-bordered backplate. A galvanized pole on a bolted flange with a yellow push-button box at hand height. The lamps glow and can be switched one by one; the model shows red.",
+ "license": "CC0-1.0",
+ "version": 1,
+ "dimensions": {
+  "x": 0.58,
+  "y": 3.512,
+  "z": 0.726
+ },
+ "parts": [],
+ "source": "https://tevy.dev/models/traffic-light",
+ "file": "/models/traffic-light/v1/lod2.glb",
+ "lod": 2,
+ "sha256": "423cdca5ff589af67ddbfe2f65a0325e26f22f4e17cd7057e96cd7d9f7d31181",
+ "triangles": 560
+}

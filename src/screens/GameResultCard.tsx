@@ -24,7 +24,10 @@ export function GameResultCard({
   namePercentile,
   onNameVisibleChange,
   onShare,
+  onAgain,
   onHome,
+  againTestID,
+  againTitle,
   shareTestID = 'btn-share',
   homeTestID = 'btn-summary-continue',
   countdown,
@@ -46,7 +49,10 @@ export function GameResultCard({
   namePercentile: number | null;
   onNameVisibleChange?: (visible: boolean) => void;
   onShare: () => void | Promise<void>;
+  onAgain?: () => void;
   onHome: () => void;
+  againTestID?: string;
+  againTitle?: string;
   shareTestID?: string;
   homeTestID?: string;
   countdown?: string | null;
@@ -91,10 +97,20 @@ export function GameResultCard({
           onClose={() => setOpen(false)}
         />
       ) : null}
+      {onAgain ? (
+        <NeonButton
+          testID={againTestID ?? 'btn-play-again'}
+          title={againTitle ?? t('PLAY AGAIN')}
+          variant="gold"
+          size={compact ? 'md' : 'lg'}
+          style={{ alignSelf: 'stretch', marginTop: packed ? 10 : compact ? 14 : 20 }}
+          onPress={() => { sfx('tap'); onAgain(); }}
+        />
+      ) : null}
       {shareTitle ? (
         // "Challenge a friend" gets its own full-width row (David's 390px screenshot: it broke mid-word beside Home):
         // one line, never wrapped, the font shrinks to fit the longest language
-        <View style={{ marginTop: packed ? 10 : compact ? 16 : 28, alignSelf: 'stretch', gap: 10 }} onLayout={(e) => setRowW(e.nativeEvent.layout.width)}>
+        <View style={{ marginTop: packed ? 10 : compact ? (onAgain ? 10 : 16) : (onAgain ? 14 : 28), alignSelf: 'stretch', gap: 10 }} onLayout={(e) => setRowW(e.nativeEvent.layout.width)}>
           <NeonButton testID={shareTestID} title={shareTitle} icon="bolt" lines={1} fontSize={fitLabel(shareTitle, rowW, compact ? 15 : 18)} variant="green" size={compact ? 'md' : 'lg'} style={{ alignSelf: 'stretch' }} onPress={() => { void onShare(); }} />
           <NeonButton testID={homeTestID} title={t('Home')} icon="home" size="md" variant="ghost" style={{ alignSelf: 'stretch' }} onPress={onHome} />
         </View>

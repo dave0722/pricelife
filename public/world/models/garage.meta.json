@@ -1,0 +1,21 @@
+{
+ "slug": "garage",
+ "name": "Wooden Garage",
+ "category": "buildings",
+ "description": "Single wooden garage, 3.6 x 6 m, with a wide up-and-over door. Red ochre board-and-batten cladding, a black standing-seam gable roof, white trims, six-pane side windows and a concrete footing and apron. The door opens onto a dark interior.",
+ "license": "CC0-1.0",
+ "version": 2,
+ "dimensions": {
+  "x": 4.4,
+  "y": 3.547,
+  "z": 7.325
+ },
+ "parts": [
+  "garage_door"
+ ],
+ "source": "https://tevy.dev/models/garage",
+ "file": "/models/garage/v2/lod1.glb",
+ "lod": 1,
+ "sha256": "ce3c1db70e0334bad2339e1c6972a05e74ef4b1ce8c770ca760a7f7603383641",
+ "triangles": 1204
+}

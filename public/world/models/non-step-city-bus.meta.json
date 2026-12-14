@@ -1,0 +1,31 @@
+{
+ "slug": "non-step-city-bus",
+ "name": "Non-step City Bus",
+ "category": "vehicles",
+ "description": "Two-axle low-floor city bus, 11.0 m long, 2.49 m wide and 3.05 m tall, built for left-side kerbs. Cream with a dark green skirt and a lime stripe, a blank lit destination panel front, side and rear, and three doors: a folding front door and two sliding doors.",
+ "license": "CC0-1.0",
+ "version": 1,
+ "dimensions": {
+  "x": 3.052,
+  "y": 3.054,
+  "z": 11.39
+ },
+ "parts": [
+  "wheel_FL",
+  "wheel_FR",
+  "wheel_RL",
+  "wheel_RR",
+  "steer_FL",
+  "steer_FR",
+  "steering_wheel",
+  "door_front_a",
+  "door_front_b",
+  "door_mid",
+  "door_rear"
+ ],
+ "source": "https://tevy.dev/models/non-step-city-bus",
+ "file": "/models/non-step-city-bus/v1/lod2.glb",
+ "lod": 2,
+ "sha256": "1a6255be20c598ba45b1e76ee308e1245c1323920027e2e613d88804dd550653",
+ "triangles": 4534
+}

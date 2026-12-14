@@ -1,0 +1,15 @@
+{
+ "slug": "karaoke-building",
+ "name": "Karaoke Building",
+ "category": "buildings",
+ "license": "CC0-1.0",
+ "version": 1,
+ "dimensions": {
+  "x": 9.76,
+  "y": 21.36,
+  "z": 14.62
+ },
+ "source": "https://tevy.dev/models/karaoke-building",
+ "file": "/models/karaoke-building/v1/lod2.glb",
+ "lod": 2
+}

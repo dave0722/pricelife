@@ -1,5 +1,5 @@
 /* DRAFT legal texts. Have a lawyer review before publishing. Keep in sync with docs/PRIVACY.md and docs/TERMS.md. */
-export const LAST_UPDATED = 'November 22, 2026';
+export const LAST_UPDATED = 'December 9, 2026';
 export const CONTACT = 'daviddpatchen@gmail.com';
 export const PRIVACY_STATS_NOTE = 'Anonymous play stats help improve PriceLife';
 
@@ -15,11 +15,12 @@ Short version: You can play without an account. Game progress stays on your devi
 • If you create a save code in Settings, we store only a hash of that code plus a snapshot of your game progress (name, character, fortune, rides, outfits, streaks and scores). We never store the code itself, and we do not ask for an email or other personal information. Anyone who has the code can restore that progress on another device.
 • Anonymous play stats: a hash of that same device secret, the date you played, whether you finished a Daily Run, a Road to Riches run count, whether you started a Showdown, how often you shared a result, and whether you are on a browser, an installed app, or a phone. No names, no IP addresses, and no other personal information. These counts help improve PriceLife.
 • Optional reminders: if you turn on Daily reminders, we store a Web Push subscription (the delivery address your browser gives us, plus the encryption keys needed to send a notification) keyed to a hash of your existing anonymous device id, and optionally the time zone reported by your device. If you finish today's Daily Run or Daily Ladder, we store that date on the subscription only so we do not send an evening "still open" nudge after you have already played. No names, no play history, and no other personal information. You can turn reminders off in Settings at any time.
+• Open World: your district unlocks and World rewards (Price Hunts, deliveries, races), with the net worth they are checked against, are stored on our database under the same hashed device secret as the leaderboard, so they can be validated and kept.
 
 2. What we do NOT collect
-• No accounts, email addresses, phone numbers, contacts, location, photos, or microphone.
+• No accounts, phone numbers, contacts, location, photos, or microphone. The game never asks for an email address; the only place you can give one is the optional contact form on the website (section 9).
 • We do not sell your personal data. There are no in-app purchases in this version.
-• Advertising, cookies, and Google AdSense are described in section 8. They are not used until ads are turned on at pricelife.app.
+• Advertising, cookies, and Google AdSense are described in section 8. They are not used until ads are turned on at pricelife.app. PriceLife sets no cookies of its own and uses no analytics service; the browser storage it uses is listed at https://pricelife.app/cookies
 
 3. Leaderboard
 • The leaderboard shows real players only. There are no computer-generated players.
@@ -47,12 +48,15 @@ Short version: You can play without an account. Game progress stays on your devi
 8. Advertising
 • When ads are enabled on pricelife.app, PriceLife uses Google AdSense (including H5 Games ads) to show banner, interstitial, and optional rewarded ads.
 • Google is a third-party advertising vendor. Google and its partners may use cookies or similar technologies to show ads, measure them, and (if you consent) personalize them.
+• How Google uses information from sites that use its services: https://policies.google.com/technologies/partner-sites
+• Until ads are turned on, no Google advertising script is loaded: the website only carries Google's ownership meta tag and an ads.txt file, which set no cookies.
 • You can opt out of personalized Google ads at https://adssettings.google.com and of interest-based ads from participating companies at https://www.aboutads.info/choices/.
 • In regions that require it (for example under the GDPR or certain US state privacy laws), a consent management platform (CMP) will ask whether you allow personalized ads before they are used. You can change that choice later in the CMP or through the links above.
 • Ads are not shown on localhost, preview hosts, or *.netlify.app. They are only served on the custom domain once the publisher account and this policy are in place.
 
 9. Contact
 • Questions about this policy or about ads: ${CONTACT}
+• The contact form at https://pricelife.app/contact stores the topic and your message, plus a name and email address only if you type them, so we can answer you. No IP address is stored. Messages are deleted after 180 days, or sooner if you ask.
 `;
 
 export const TERMS = `PriceLife Terms of Use
@@ -86,6 +90,18 @@ Ads in the game are provided by Google AdSense when they are enabled on pricelif
 
 9. Contact
 ${CONTACT}
+
+10. Saves and account security
+PriceLife has no passwords or accounts. Your progress lives on your device; a save code lets you move it. Treat a save code like a password: anyone who has it can restore that progress, and we cannot recover a lost code or progress deleted from your device.
+
+11. Acceptable behavior and cheating
+Do not use offensive, hateful or impersonating leaderboard names; do not use bots, scripts, modified clients, automated play or exploits of bugs to gain fortune, unlocks, race results or leaderboard positions; and do not try to disrupt the servers or other players. Scores and rewards that break these rules may be removed and a device may be hidden from the leaderboard. Please report bugs instead of exploiting them.
+
+12. Virtual wealth and rewards
+Fortune, World points, rides, vehicles, districts and outfits are virtual game features with no monetary value. They cannot be bought, sold, transferred for value or redeemed, and the game's balance, rewards and limits may be changed to keep it fair.
+
+13. Availability and limitation of liability
+PriceLife is a free service that may change, pause or be unavailable at any time, and features may be added or removed. To the fullest extent allowed by law, the developer's total liability for any claim relating to PriceLife is limited to zero dollars, since the game is free, and the developer is not liable for indirect or consequential losses, including lost progress.
 `;
 
 export const CREDITS = `Credits & Licenses

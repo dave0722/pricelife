@@ -1,0 +1,19 @@
+{
+ "slug": "village-house",
+ "name": "Two-Storey Wooden House",
+ "category": "buildings",
+ "description": "Two-storey 1930s Nordic timber house, 10 x 8 m and 11.6 m tall. Cream-yellow lap cladding, white trims and two-pane windows, a steep dark-grey tile roof with a brick chimney, and a glazed front porch, all on a stone plinth. Curtains hang behind dark glass.",
+ "license": "CC0-1.0",
+ "version": 2,
+ "dimensions": {
+  "x": 10.76,
+  "y": 11.65,
+  "z": 11.61
+ },
+ "parts": [],
+ "source": "https://tevy.dev/models/village-house",
+ "file": "/models/village-house/v2/lod1.glb",
+ "lod": 1,
+ "sha256": "e44572a70cf4ab442aaa6add9addee636e62ff51df963a777db3598ee028a723",
+ "triangles": 5500
+}

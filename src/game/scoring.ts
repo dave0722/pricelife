@@ -47,10 +47,10 @@ export function percentError(pick: number, actual: number): number {
 }
 /**
  * Typed-price scoring (David, Nov 19 11:19 PM): points by percent error of the typed guess.
- * 0-1% = 100, >1-5% = 80, >5-10% = 60, >10-20% = 40, >20-35% = 20, >35-50% = 0, >50% off (or empty / timeout) = -25.
+ * 0-1% = 100, >1-5% = 80, >5-10% = 60, >10-20% = 40, >20-35% = 20, >35-50% = 10, >50% off (or empty / timeout) = -25.
  */
 export const CLOSENESS_BANDS: { maxPct: number; points: number }[] = [
-  { maxPct: 1, points: 100 }, { maxPct: 5, points: 80 }, { maxPct: 10, points: 60 }, { maxPct: 20, points: 40 }, { maxPct: 35, points: 20 }, { maxPct: 50, points: 0 },
+  { maxPct: 1, points: 100 }, { maxPct: 5, points: 80 }, { maxPct: 10, points: 60 }, { maxPct: 20, points: 40 }, { maxPct: 35, points: 20 }, { maxPct: 50, points: 10 },
 ];
 /** Beyond the last band (more than 50% off) a guess loses WRONG_PENALTY. */
 export const PENALTY_OVER_PCT = 50;

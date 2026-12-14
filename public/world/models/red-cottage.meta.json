@@ -1,0 +1,19 @@
+{
+ "slug": "red-cottage",
+ "name": "Falu Red Cottage",
+ "category": "buildings",
+ "description": "One-and-a-half storey Nordic country cottage, 9 x 6 m, on a fieldstone plinth. Red ochre board-and-batten cladding, white trims and six-pane windows, a cross gable over a small white porch with a green door, a dark tin roof and a white chimney. Exterior only.",
+ "license": "CC0-1.0",
+ "version": 2,
+ "dimensions": {
+  "x": 9.65,
+  "y": 7.412,
+  "z": 8.815
+ },
+ "parts": [],
+ "source": "https://tevy.dev/models/red-cottage",
+ "file": "/models/red-cottage/v2/lod1.glb",
+ "lod": 1,
+ "sha256": "dac0e43774d04006eee740d2f6b59d6080cfd57800c78241389f34e73e9774f2",
+ "triangles": 2930
+}

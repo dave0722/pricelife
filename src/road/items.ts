@@ -14,6 +14,9 @@ import {
   ROAD_EXTRA_LUXURY_IDS,
   ROAD_EXTRA_LUXURY_ITEMS,
 } from '../game/itemsRoadExtra';
+import { ROAD_EXTRA2_ITEMS } from '../game/itemsRoadExtra2';
+import { ROAD_EXTRA3_PRICE_ITEMS } from '../game/itemsRoadExtra3';
+import { EXTRA_ITEMS_ON } from '../game/extraItemsGate';
 
 /** Luxury / exotic but famous enough to guess: 1-2 per run. */
 export const ROAD_LUXURY_IDS: readonly string[] = [
@@ -43,16 +46,21 @@ export const ROAD_LUXURY_ITEMS: Item[] = [
   ...PRICE_ITEMS_V3.filter((i) => LUX.has(i.id)),
   ...ROAD_EXTRA_LUXURY_ITEMS,
 ];
-export const ROAD_COMMON_ITEMS: Item[] = [
+/** The common deck before the Dec 12 extras (unchanged order). */
+const ROAD_COMMON_BASE: Item[] = [
   ...PRICE_ITEMS_V3.filter((i) => !LUX.has(i.id) && !OBSCURE.has(i.id)
     && ((COMMON_CATS.has(i.category) && i.price <= COMMON_MAX) || COMMON_EXTRA.has(i.id))),
   ...ROAD_EXTRA_COMMON_ITEMS,
 ];
+/** t1099u: the 30 + 153 sourced extras (itemsRoadExtra2 + the price part of itemsRoadExtra3). They need showdown.items rows to be scored (lb_road_submit `bad_items`), so prod deals them only after those rows are applied (extraItemsGate.ts). */
+export const ROAD_NEW_ITEMS: Item[] = EXTRA_ITEMS_ON ? [...ROAD_EXTRA2_ITEMS, ...ROAD_EXTRA3_PRICE_ITEMS] : [];
+export const ROAD_COMMON_ITEMS: Item[] = [...ROAD_COMMON_BASE, ...ROAD_NEW_ITEMS];
 /** How many luxury items this run gets: 1 most runs, 2 about a third of the time. */
 export function luxuryCount(rand: () => number): number { return rand() < 0.35 ? 2 : 1; }
 
 /** Everyday + famous luxury items that can appear on a Road to Riches run. */
-export const ROAD_POOL_ITEMS: Item[] = [...ROAD_COMMON_ITEMS, ...ROAD_LUXURY_ITEMS];
+/** Order is a public contract (friend-challenge links code items by index): the legacy common deck, then luxury, then the new extras appended. */
+export const ROAD_POOL_ITEMS: Item[] = [...ROAD_COMMON_BASE, ...ROAD_LUXURY_ITEMS, ...ROAD_NEW_ITEMS];
 
 function activeIds(items: readonly Item[]): string[] {
   return items.filter((i) => (i.status as string) !== 'retired').map((i) => i.id);
@@ -151,6 +159,23 @@ export function dealRoadRun(
     }
     commonRem = commonRem.filter((id) => !itemIds.includes(id));
     luxRem = luxRem.filter((id) => !itemIds.includes(id));
+  }
+  // Cycle boundary (t1099u): when the deck's size is not a multiple of the run length (or today's Daily items were the only
+  // ones left), fewer than `count` unseen items remain. A Road run is always 10 questions (the server rejects any other
+  // count), so finish this run from the next cycle: those few repeats are the unavoidable minimum, and the items just
+  // dealt go to the back of the new cycle.
+  if (itemIds.length < count) {
+    const dealtOld = [...itemIds];
+    reshuffleAll(itemIds[itemIds.length - 1] ?? lastKnown, dealtOld);
+    while (itemIds.length < count) {
+      const id = take(commonRem, itemIds) ?? take(luxRem, itemIds);
+      if (!id) break;
+      itemIds.push(id);
+    }
+    const luxSet = new Set(luxIds);
+    for (const id of dealtOld) (luxSet.has(id) ? luxRem : commonRem).push(id);
+    commonRem = commonRem.filter((id) => !itemIds.slice(dealtOld.length).includes(id));
+    luxRem = luxRem.filter((id) => !itemIds.slice(dealtOld.length).includes(id));
   }
 
   const last = itemIds[itemIds.length - 1] ?? lastKnown;

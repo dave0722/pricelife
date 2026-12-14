@@ -1,0 +1,32 @@
+{
+ "slug": "supercar",
+ "name": "Mid-Engine Supercar",
+ "category": "vehicles",
+ "description": "Modern mid-engine supercar, 4.6 m long and 2.06 m wide, in pearl orange. A faceted wedge body with scissor doors, deep side intakes, Y-graphic head and tail lamps, a glass engine cover over the V12 and hexagonal grilles and exhaust, on staggered Y-spoke wheels with red calipers.",
+ "license": "CC0-1.0",
+ "version": 2,
+ "dimensions": {
+  "x": 2.321,
+  "y": 1.159,
+  "z": 4.601
+ },
+ "parts": [
+  "wheel_FL",
+  "wheel_FR",
+  "wheel_RL",
+  "wheel_RR",
+  "steer_FL",
+  "steer_FR",
+  "steering_wheel",
+  "door_L",
+  "door_R",
+  "bonnet",
+  "boot",
+  "wing"
+ ],
+ "source": "https://tevy.dev/models/supercar",
+ "file": "/models/supercar/v2/lod2.glb",
+ "lod": 2,
+ "sha256": "9278523285d0eca3f14025ed2ca4108474803313ff90dfbf7ce63a3c2c8cf5e1",
+ "triangles": 5432
+}

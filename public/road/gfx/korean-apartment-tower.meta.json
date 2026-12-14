@@ -1,0 +1,18 @@
+{
+ "slug": "korean-apartment-tower",
+ "name": "Korean Apartment Tower",
+ "category": "buildings",
+ "license": "CC0-1.0",
+ "version": 1,
+ "dimensions": {
+  "x": 42.24,
+  "y": 63.2,
+  "z": 18.5
+ },
+ "source": "https://tevy.dev/models/korean-apartment-tower",
+ "file": "/models/korean-apartment-tower/v1/lod2.glb",
+ "lod": 2,
+ "sha256": "6361c78cce0299ff81075090181609230de39a7d1885424844b67793de24dba2",
+ "triangles": 1928,
+ "bytes": 582312
+}

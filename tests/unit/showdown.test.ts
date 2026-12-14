@@ -14,7 +14,7 @@ const read = (f: string) => fs.readFileSync(path.join(MIG, fs.readdirSync(MIG).f
 describe('showdown scoring (mirrors showdown.band_points / submit_answer)', () => {
   test('closeness bands, same table as the Daily Run', () => {
     expect([0, 1, 1.0001, 5, 5.01, 10, 10.5, 20, 20.1, 35, 35.5, 50, 50.01, 99, Infinity].map(bandPoints))
-      .toEqual([100, 100, 80, 80, 60, 60, 40, 40, 20, 20, 0, 0, -25, -25, -25]);
+      .toEqual([100, 100, 80, 80, 60, 60, 40, 40, 20, 20, 10, 10, -25, -25, -25]);
     expect(WRONG_PENALTY).toBe(25);
   });
   test('exact pick = 100 even when another option is within 1%', () => {
@@ -31,8 +31,11 @@ describe('showdown scoring (mirrors showdown.band_points / submit_answer)', () =
     expect(accuracy(0, 0)).toBe(0); expect(accuracy(3, 4)).toBe(75); expect(accuracy(2, 3)).toBe(67);
   });
   test('server SQL uses the same band thresholds and points', () => {
-    const sql = read('showdown_schema');
-    const body = sql.slice(sql.indexOf('create function showdown.band_points'), sql.indexOf('$$;', sql.indexOf('create function showdown.band_points')));
+    const files = fs.readdirSync(MIG).filter((x) => fs.readFileSync(path.join(MIG, x), 'utf8').includes('function showdown.band_points')).sort();
+    const sql = fs.readFileSync(path.join(MIG, files[files.length - 1]), 'utf8');
+    const start = sql.lastIndexOf('function showdown.band_points');
+    const open = sql.indexOf('$$', start);
+    const body = sql.slice(start, sql.indexOf('$$', open + 2) + 2);
     const pairs = [...body.matchAll(/p_pct <= (\d+) then (-?\d+)/g)].map((m) => ({ maxPct: +m[1], points: +m[2] }));
     expect(pairs).toEqual(CLOSENESS_BANDS);
     expect(body).toMatch(/else -25/);

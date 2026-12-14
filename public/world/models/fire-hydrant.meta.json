@@ -1,0 +1,19 @@
+{
+ "slug": "fire-hydrant",
+ "name": "Fire Hydrant",
+ "category": "props",
+ "description": "Red cast-iron pillar fire hydrant, 0.82 m tall, on a bolted ground flange. Two side outlets with caps on short chains and a larger front outlet, under a domed bonnet with an operating nut. Paint chipped at the bonnet and caps, rust at the foot.",
+ "license": "CC0-1.0",
+ "version": 1,
+ "dimensions": {
+  "x": 0.388,
+  "y": 0.828,
+  "z": 0.363
+ },
+ "parts": [],
+ "source": "https://tevy.dev/models/fire-hydrant",
+ "file": "/models/fire-hydrant/v1/lod2.glb",
+ "lod": 2,
+ "sha256": "3f5d21bba3040625ad8574a2643a7e6cbec2e435b7cf6dafd199c36534a91c9e",
+ "triangles": 894
+}

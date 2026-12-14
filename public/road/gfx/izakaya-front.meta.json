@@ -1,0 +1,15 @@
+{
+ "slug": "izakaya-front",
+ "name": "Izakaya Front",
+ "category": "buildings",
+ "license": "CC0-1.0",
+ "version": 1,
+ "dimensions": {
+  "x": 5.1,
+  "y": 6.887,
+  "z": 12.105
+ },
+ "source": "https://tevy.dev/models/izakaya-front",
+ "file": "/models/izakaya-front/v1/lod2.glb",
+ "lod": 2
+}

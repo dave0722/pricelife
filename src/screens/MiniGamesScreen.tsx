@@ -48,6 +48,7 @@ export function MiniGamesScreen() {
         <NeonButton testID="nav-hol" style={{ marginTop: 12 }} variant="green" icon="updown" title={holTitle} onPress={() => go('hol')} />
         <NeonButton testID="nav-showdown" style={{ marginTop: 12 }} variant="gold" icon="bolt" title={sdLive ? tx('Rejoin 1v1') : tx('Showdown 1v1')} onPress={() => go('showdown')} />
         <NeonButton testID="nav-archive" style={{ marginTop: 12 }} variant="ghost" icon="archive" title={tx('Archive')} onPress={() => go('archive')} />
+        {/* t938u (David): no World button in Mini Games; World is on Home, in Road to Riches and in the World pause menu */}
       </ScrollView>
     </View>
   );

@@ -1,0 +1,14 @@
+import { chromium } from 'playwright';
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, serviceWorkers: 'block' });
+const p = await ctx.newPage(); p.on('pageerror', (e) => console.log('PAGEERR', e.message));
+const open = async () => { await p.waitForFunction(() => typeof window.__goQA === 'function', null, { timeout: 120000 }); await sleep(1000); await p.evaluate(() => window.__goQA('world')); await p.waitForFunction(() => window.__worldScene && window.__worldPlayable, null, { timeout: 600000 }); await sleep(2000); };
+await p.goto('http://127.0.0.1:8192/'); await open();
+console.log('before:', await p.evaluate(() => window.__worldScene.vehicleId()));
+await p.evaluate(() => document.querySelector('[data-testid="world-back"]').click()); await p.waitForSelector('[data-testid="world-pause-garage"]', { timeout: 60000 }); await p.evaluate(() => document.querySelector('[data-testid="world-pause-garage"]').click()); await sleep(1500);
+const ids = await p.evaluate(() => [...document.querySelectorAll('[data-testid^="world-veh-"]')].filter((e) => e.getAttribute('aria-disabled') !== 'true').map((e) => e.getAttribute('data-testid')));
+const cur = await p.evaluate(() => window.__worldScene.vehicleId()); const pick = ids.find((i) => i !== 'world-veh-' + cur && i !== 'world-veh-on-foot') ?? ids[0]; console.log('enabled', ids.length, 'pick', pick);
+await p.locator(`[data-testid="${pick}"]`).click({ timeout: 60000, force: true, noWaitAfter: true }); await sleep(5000); console.log('after pick:', await p.evaluate(() => window.__worldScene.vehicleId()));
+await p.reload({ waitUntil: 'commit', timeout: 120000 }); await open(); console.log('after reload:', await p.evaluate(() => window.__worldScene.vehicleId()));
+await b.close();

@@ -1,0 +1,19 @@
+{
+ "slug": "roundpole-fence",
+ "name": "Diagonal Roundpole Fence",
+ "category": "props",
+ "description": "Nordic diagonal roundpole fence section, 3 m long and about 1.25 m tall. Grey split poles lean at 45 degrees between paired posts tied with twisted withy bands; weathered silver-grey wood with bark remnants and lichen. Place copies every 3 m along X.",
+ "license": "CC0-1.0",
+ "version": 1,
+ "dimensions": {
+  "x": 4.073,
+  "y": 1.56,
+  "z": 0.28
+ },
+ "parts": [],
+ "source": "https://tevy.dev/models/roundpole-fence",
+ "file": "/models/roundpole-fence/v1/lod2.glb",
+ "lod": 2,
+ "sha256": "d29d32872efd00417da1cdbd90d7906fb5cdd6a7ae1b3c35a9d0bed359b60bb4",
+ "triangles": 208
+}

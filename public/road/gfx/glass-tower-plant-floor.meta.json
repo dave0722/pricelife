@@ -1,0 +1,15 @@
+{
+ "slug": "glass-tower-plant-floor",
+ "name": "Glass Tower Plant Floor",
+ "category": "buildings",
+ "license": "CC0-1.0",
+ "version": 1,
+ "dimensions": {
+  "x": 24.84,
+  "y": 4.8,
+  "z": 25.02
+ },
+ "source": "https://tevy.dev/models/glass-tower-plant-floor",
+ "file": "/models/glass-tower-plant-floor/v1/lod2.glb",
+ "lod": 2
+}

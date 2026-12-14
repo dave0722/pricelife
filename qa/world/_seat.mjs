@@ -1,0 +1,13 @@
+import { chromium } from 'playwright';
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms)); const O = '/workspace/world-proof/v4/t943/';
+const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, serviceWorkers: 'block' });
+const p = await ctx.newPage(); p.on('pageerror', (e) => console.log('PAGEERR', e.message));
+await p.goto(process.env.URL0 || 'http://127.0.0.1:8193/'); await p.waitForFunction(() => typeof window.__goQA === 'function', null, { timeout: 120000 }); await sleep(1000);
+await p.evaluate(() => window.__goQA('world')); await p.waitForFunction(() => window.__worldScene && window.__worldLoaded, null, { timeout: 700000 }); await sleep(2000);
+const drive = async (veh, file) => { await p.evaluate((v) => window.__worldScene.setVehicle(v), veh); await sleep(3000); await p.evaluate(() => window.__worldScene.qaTeleport(2, 60, 0));
+  await p.keyboard.down('KeyW'); await sleep(1500); await p.keyboard.down('KeyA'); await sleep(900); await p.screenshot({ path: O + file, timeout: 240000 }); await p.keyboard.up('KeyA'); await p.keyboard.up('KeyW'); await sleep(1500);
+  console.log(veh, JSON.stringify(await p.evaluate(() => window.__worldScene.charDebug())), await p.evaluate(() => [...document.querySelectorAll('[data-testid^="world-"]')].map((e) => e.getAttribute('data-testid')).filter((t) => /brake|boost|exit/.test(t)).join(','))); };
+await drive('golf-cart', '1-golf-cart-driver-seated-steering.png');
+await drive('family-sedan', '2-sedan-driver-visible.png');
+await b.close();

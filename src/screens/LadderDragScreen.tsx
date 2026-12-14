@@ -4,7 +4,7 @@
  * the top). Submit works as soon as 1 item is placed (David t275u: "check as you're doing it"): only the placed items
  * are checked; each one on its exact step locks and shows its price (150 / 100 / 50 points for submit 1 / 2 / 3+, +100
  * for all 6 on the first submit), wrong ones fly back to the tray and the submit costs a heart (one per submit).
- * 1:30 for the whole ladder (the clock stops ~1 s for each reveal), 3 hearts. Every submit is booked in the save
+ * 2:00 for the whole ladder (the clock stops ~1 s for each reveal), 3 hearts. Every submit is booked in the save
  * (state.submitLadder) and replayed by the server (lb_ladder_submit), so reloading never gives free time or tries.
  */
 import React, { useEffect, useMemo, useRef, useState } from 'react';

@@ -1,0 +1,15 @@
+import { chromium } from 'playwright';
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms)); const O = '/workspace/world-proof/v4/t954/'; const TAG = process.env.TAG; const URL0 = process.env.URL0;
+const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, serviceWorkers: 'block' });
+const p = await ctx.newPage(); p.on('pageerror', (e) => console.log('PAGEERR', e.message));
+await p.goto(URL0); await p.waitForFunction(() => typeof window.__goQA === 'function', null, { timeout: 120000 }); await sleep(1000);
+await p.evaluate(() => window.__goQA('world')); await p.waitForFunction(() => window.__worldScene && window.__worldLoaded, null, { timeout: 700000 }); await sleep(2000);
+await p.evaluate(() => window.__worldScene.setVehicle('kei-van')); await sleep(4000); await p.evaluate(() => window.__worldScene.qaTeleport(-238.6, 60, 0)); await sleep(1500);
+const behind = () => p.evaluate(() => { const s = window.__worldScene; const q = s.pose(); s.freeCam([q.x + 2.5, q.y + 3.2, q.z + 9], [q.x, q.y + 0.9, q.z]); });
+const sp = async () => Math.round(Math.abs((await p.evaluate(() => window.__worldScene.pose())).speed) * 3.6);
+await p.keyboard.down('KeyW'); for (let i = 0; i < 30 && (await sp()) < 34; i++) await sleep(700); await p.keyboard.up('KeyW'); await sleep(250);
+await behind(); await sleep(400); console.log(TAG, 'coast kmh', await sp()); await p.screenshot({ path: `${O}${TAG}-1-coasting.png`, timeout: 240000 });
+await p.keyboard.down('KeyS'); await sleep(500); await behind(); await sleep(250); console.log(TAG, 'brake kmh', await sp()); await p.screenshot({ path: `${O}${TAG}-2-braking.png`, timeout: 240000 }); await p.keyboard.up('KeyS');
+await p.keyboard.down('KeyW'); await sleep(1500); await behind(); await sleep(300); console.log(TAG, 'accel kmh', await sp()); await p.screenshot({ path: `${O}${TAG}-3-accelerating.png`, timeout: 240000 }); await p.keyboard.up('KeyW');
+await b.close();

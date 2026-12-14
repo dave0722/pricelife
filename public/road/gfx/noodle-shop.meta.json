@@ -1,0 +1,15 @@
+{
+ "slug": "noodle-shop",
+ "name": "Noodle Shop",
+ "category": "buildings",
+ "license": "CC0-1.0",
+ "version": 1,
+ "dimensions": {
+  "x": 4.8,
+  "y": 8.007,
+  "z": 13.205
+ },
+ "source": "https://tevy.dev/models/noodle-shop",
+ "file": "/models/noodle-shop/v1/lod2.glb",
+ "lod": 2
+}

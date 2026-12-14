@@ -1,0 +1,21 @@
+import { chromium } from 'playwright';
+const DIR = '/workspace/rr-runner/shots/polish/';
+const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block' });
+await ctx.route('**/*', (r) => (/^http:\/\/127\.0\.0\.1/.test(r.request().url()) ? r.continue() : r.abort()));
+const p = await ctx.newPage();
+const has = async (s) => { try { return !!(await p.$(s)); } catch { return false; } };
+const waitFor = async (s, ms) => { for (let t = 0; t < ms; t += 300) { if (await has(s)) return true; await p.waitForTimeout(300); } return false; };
+await p.goto('http://127.0.0.1:8178/play.html?runner=1&roadtier=low', { waitUntil: 'commit', timeout: 120000 });
+console.log('runner', await waitFor('[data-testid="rr-runner"]', 180000));
+await p.waitForTimeout(3000);
+await p.evaluate(() => { const S = window.__rrRunner(); S.nextOb = 1e12; S.R.nextQAt = 1e9; S.items.forEach((l) => { if (l.alive) { l.alive = false; l.obj.visible = false; } }); S.qaSpawn('qmark', { ahead: 16, lane: 1 }); S.R.qOut = true; });
+for (let i = 0; i < 200; i++) { const g = await p.evaluate(() => { const S = window.__rrRunner(); const L = S.items.find((l) => l.alive && l.kind === 'qmark'); return L ? L.d - S.D : -99; }); if (g < 7.5) break; await p.waitForTimeout(50); }
+await p.screenshot({ path: DIR + 'after-qmark-close.png' });
+await p.keyboard.press('Escape'); await p.waitForTimeout(3000);
+console.log('paused', await has('[data-testid="rr-run-paused"]')); await p.screenshot({ path: DIR + 'after-paused.png' });
+await p.click('[data-testid="rr-run-quit"]'); await p.waitForTimeout(3000);
+console.log('menu', await waitFor('[data-testid="road-play-classic"]', 30000)); await p.screenshot({ path: DIR + 'rr-classic-menu.png' });
+await p.click('[data-testid="road-play-classic"]'); await p.waitForTimeout(2500); await p.screenshot({ path: DIR + 'rr-classic-drive.png' });
+console.log('q', await waitFor('[data-testid="road-typed"]', 60000)); await p.waitForTimeout(1200); await p.screenshot({ path: DIR + 'rr-classic-question.png' });
+await b.close();

@@ -1,0 +1,26 @@
+{
+ "slug": "wrecked-sedan",
+ "name": "Burnt-Out Sedan",
+ "category": "vehicles",
+ "description": "Burnt-out four-door saloon, 4.6 m long, sitting on its bare rims. Scorched and blistered shell with blue paint left only low down, glass gone or shattered, seats burnt to springs, bonnet open over a rusted engine and doors that still swing.",
+ "license": "CC0-1.0",
+ "version": 1,
+ "dimensions": {
+  "x": 3.012,
+  "y": 1.738,
+  "z": 4.673
+ },
+ "parts": [
+  "door_FL",
+  "door_FR",
+  "door_RL",
+  "door_RR",
+  "bonnet",
+  "boot"
+ ],
+ "source": "https://tevy.dev/models/wrecked-sedan",
+ "file": "/models/wrecked-sedan/v1/lod2.glb",
+ "lod": 2,
+ "sha256": "39a82ad8061a5cbda39209044cdd59debfdee291e6c7712caed4c5861ebbafcf",
+ "triangles": 5113
+}

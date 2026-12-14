@@ -1,0 +1,15 @@
+{
+ "slug": "classic-coupe",
+ "name": "Classic 1970s Coupe",
+ "category": "vehicles",
+ "license": "CC0-1.0",
+ "version": 1,
+ "dimensions": {
+  "x": 2,
+  "y": 1.3,
+  "z": 4.652
+ },
+ "source": "https://tevy.dev/models/classic-coupe",
+ "file": "/models/classic-coupe/v1/lod2.glb",
+ "lod": 2
+}

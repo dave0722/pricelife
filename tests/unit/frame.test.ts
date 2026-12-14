@@ -1,5 +1,5 @@
 /** Nov 28 2026: iPad layout frame. Phones must stay exactly as they were; iPads get a centred column. */
-import { frameFor, PHONE_MAX_W, TABLET_CARD_COL } from '../../src/ui/frameMath';
+import { frameFor, PHONE_MAX_W, TABLET_CARD_COL, WIDE_SCREENS } from '../../src/ui/frameMath';
 
 describe('frameFor', () => {
   test('phones are untouched: raw window, 480 max column, never a tablet', () => {
@@ -23,10 +23,22 @@ describe('frameFor', () => {
     expect(frameFor(1180, 820, 'map').col).toBe(680);
     expect(frameFor(1366, 1024, 'title').col).toBe(680);
     for (const [w, h] of [[768, 1024], [820, 1180], [1180, 820], [1366, 1024], [1024, 1366]]) {
-      for (const s of ['summary', 'ladder', 'leaderboard', 'settings', 'road', 'round']) expect(frameFor(w, h, s).col).toBeLessThanOrEqual(TABLET_CARD_COL);
+      for (const s of ['summary', 'ladder', 'leaderboard', 'settings', 'road', 'world', 'round']) expect(frameFor(w, h, s).col).toBeLessThanOrEqual(TABLET_CARD_COL);
     }
   });
   test('the column never exceeds the window', () => {
     for (const [w, h] of [[600, 900], [768, 1024], [1366, 1024]]) expect(frameFor(w, h, 'map').col).toBeLessThanOrEqual(w);
+  });
+  test('World uses the same card-width HUD column as Road, on phones and every iPad size', () => {
+    expect(WIDE_SCREENS).toEqual(['road', 'world']);
+    expect(frameFor(390, 844, 'world').tablet).toBe(false);
+    expect(frameFor(390, 844, 'world').col).toBe(Math.min(390, PHONE_MAX_W));
+    for (const [w, h] of [[768, 1024], [834, 1194], [1024, 1366], [1024, 768], [1180, 820], [1366, 1024]]) {
+      const world = frameFor(w, h, 'world');
+      const road = frameFor(w, h, 'road');
+      expect(world.tablet).toBe(true);
+      expect(world.col).toBe(road.col);
+      expect(world.col).toBe(TABLET_CARD_COL);
+    }
   });
 });

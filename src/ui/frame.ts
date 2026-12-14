@@ -1,12 +1,12 @@
 /**
  * Window size as the screens should lay out in. Phones: exactly the real window (nothing changes). Tablets (iPad): the
  * centred content column width, so every screen keeps its phone proportions inside the column while backgrounds and the
- * 3D view fill the whole window (see App.tsx, RoadScreen.tsx).
+ * 3D view fill the whole window (see App.tsx, RoadScreen.tsx, WorldScreen.tsx).
  */
 import React from 'react';
 import { useWindowDimensions as useRNWindowDimensions } from 'react-native';
 import { frameFor, type FrameInfo } from './frameMath';
-export { frameFor, PHONE_MAX_W } from './frameMath';
+export { frameFor, PHONE_MAX_W, WIDE_SCREENS } from './frameMath';
 export type { FrameInfo } from './frameMath';
 
 /** App.tsx provides the frame of the current screen (its column width); without a provider it is the default column. */

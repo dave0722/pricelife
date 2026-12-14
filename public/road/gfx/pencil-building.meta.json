@@ -1,0 +1,18 @@
+{
+ "slug": "pencil-building",
+ "name": "Pencil Building",
+ "category": "buildings",
+ "license": "CC0-1.0",
+ "version": 1,
+ "dimensions": {
+  "x": 8.24,
+  "y": 36.446,
+  "z": 13.81
+ },
+ "source": "https://tevy.dev/models/pencil-building",
+ "file": "/models/pencil-building/v1/lod2.glb",
+ "lod": 2,
+ "sha256": "e6f4e0beef605725f4866f9fad0204debe1cc9458a066fa5ee6d081fe6658a61",
+ "triangles": 2337,
+ "bytes": 615160
+}

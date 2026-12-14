@@ -1,0 +1,60 @@
+{
+ "world": "before (pricelife-world /workspace/wt-world-rebuild)",
+ "colliders": 1553,
+ "lots": 416,
+ "ms": 2488,
+ "cell": 2,
+ "maxSlopeDeg": 30,
+ "maxStep": 1.2,
+ "roadServedM": 60,
+ "byDistrict": {
+  "elite": {
+   "strict": 185644,
+   "loose": 201568,
+   "roadServed": 184828,
+   "landInDistrict": 242512
+  },
+  "island": {
+   "strict": 151768,
+   "loose": 175636,
+   "roadServed": 145932,
+   "landInDistrict": 197444
+  },
+  "hills": {
+   "strict": 204240,
+   "loose": 235188,
+   "roadServed": 184540,
+   "landInDistrict": 271016
+  },
+  "airport": {
+   "strict": 20808,
+   "loose": 21412,
+   "roadServed": 11656,
+   "landInDistrict": 30160
+  },
+  "downtown": {
+   "strict": 222048,
+   "loose": 235208,
+   "roadServed": 220568,
+   "landInDistrict": 279376
+  },
+  "suburban": {
+   "strict": 247212,
+   "loose": 258852,
+   "roadServed": 240464,
+   "landInDistrict": 281112
+  },
+  "starter": {
+   "strict": 289408,
+   "loose": 289408,
+   "roadServed": 276068,
+   "landInDistrict": 320156
+  }
+ },
+ "total": {
+  "strict": 1321128,
+  "loose": 1417272,
+  "roadServed": 1264056,
+  "landInDistrict": 1621776
+ }
+}

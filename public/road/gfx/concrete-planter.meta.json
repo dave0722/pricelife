@@ -1,0 +1,18 @@
+{
+ "slug": "concrete-planter",
+ "name": "Concrete Planter",
+ "category": "props",
+ "license": "CC0-1.0",
+ "version": 1,
+ "dimensions": {
+  "x": 2,
+  "y": 1.253,
+  "z": 1
+ },
+ "source": "https://tevy.dev/models/concrete-planter",
+ "file": "/models/concrete-planter/v1/lod2.glb",
+ "lod": 2,
+ "sha256": "25843f7e4228c1351e285104e88fcdd3841187ccd7fc96d3f3d2da6c6352bdce",
+ "triangles": 324,
+ "bytes": 109340
+}

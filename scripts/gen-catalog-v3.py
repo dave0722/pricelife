@@ -47,6 +47,16 @@ def num(x):
     f = float(x); return int(f) if f == int(f) else round(f, 2)
 
 items, keys, ids = [], {}, set()
+# Extra icons for itemsRoadExtra (scripts/item-images-extra.txt). Kept if this script is rerun.
+EXTRA_IMG = os.path.join(ROOT, 'scripts', 'item-images-extra.txt')
+if os.path.exists(EXTRA_IMG):
+    for l in open(EXTRA_IMG):
+        l = l.strip()
+        if not l or l.startswith('#'):
+            continue
+        parts = l.split('|')
+        keys[parts[0]] = parts[1]
+
 # Items with no exact Fluent emoji use generated 3D icons sliced from sheets (scripts/slice-item-sheets.py -> assets/items-v3/gen_*.webp)
 GEN = {v for sh in json.load(open(os.path.join(ROOT, 'scripts', 'item-sheets.json'))).values() for v in sh['cells'].values()}
 for r in rows:

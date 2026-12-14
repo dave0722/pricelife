@@ -1,0 +1,21 @@
+{
+ "slug": "level-crossing-gate",
+ "name": "Level Crossing Gate",
+ "category": "road",
+ "description": "An East Asian railway level crossing with a 5.5 m yellow and black striped barrier arm on a grey drive box. The warning post carries two pairs of red flashing lamps, a lit direction arrow box, a striped crossbuck and an alarm speaker. The arm swings up and the lamps glow.",
+ "license": "CC0-1.0",
+ "version": 1,
+ "dimensions": {
+  "x": 6.67,
+  "y": 4.18,
+  "z": 0.75
+ },
+ "parts": [
+  "barrier_arm"
+ ],
+ "source": "https://tevy.dev/models/level-crossing-gate",
+ "file": "/models/level-crossing-gate/v1/lod1.glb",
+ "lod": 1,
+ "sha256": "39204767a75475b510ed1d9338840b739b76be07d8bfc808d5a76e3f6f7f3d66",
+ "triangles": 3646
+}

@@ -14,6 +14,7 @@ import { dailyItemIds, dealPractice } from './daily';
 import { rightBonusMult, practiceFactor, takeBonus, holPaidPoints, applyHolGuess, BonusPot } from './payouts';
 import { generateChoices, choiceSeed, Choices } from './choices';
 import { dailyLadder, isLadderDay, scoreLadder, checkAttempts, ladderTimeLeft, ladderRungMarks, LADDER_GRACE_MS, LADDER_PAY, LADDER_MS, LADDER_START, LadderScore, LadderRungMark } from './ladderRules';
+import { rememberHolRecent } from './holRules';
 import type { PausedModes } from './resume';
 import { clearStalePaused, resumeRunClock, stashActiveRun } from './resume';
 import { ChallengeState, ChallengeEvent, ChallengeTier, freshChallenges, applyChallengeEvent, challengesForDate, isComplete, challengeStateFor, normalizeChallengeState } from './challenges';
@@ -87,7 +88,7 @@ export interface LadderRun {
   bonusEarned?: number;
   /** finished because the clock ran out */
   timedOut?: boolean;
-  /** Frozen ms left on the 1:30 clock while the player is away. */
+  /** Frozen ms left on the 2:00 clock while the player is away. */
   pausedLeftMs?: number | null;
 }
 export interface DailyRecord { points: number; wealth: number; completedAt: number; /** per-question log (since the neon build) */ log?: { itemId: string; correct: boolean; earned: number; points?: number; timedOut?: boolean }[]; /** Daily Price Ladder: the submits, for the server (lb_ladder_submit) */ ladder?: { attempts: (string | null)[][] } }
@@ -143,7 +144,7 @@ export interface SaveState {
   road?: RoadSave;
 }
 
-export interface HolSave { best: number; bestStreak: number; plays: number }
+export interface HolSave { best: number; bestStreak: number; plays: number; /** Newest-first ids seen in recent solo runs (avoided in the next game when the pool allows). */ recent?: string[] }
 /** Record a finished solo Higher or Lower run. No fortune / XP: a pure score mode. */
 function normalizePot(x: unknown): BonusPot | undefined {
   const p = x as BonusPot | undefined;
@@ -214,11 +215,12 @@ export function applySaveSnapshot(snap: unknown, wealth: number | null, now: num
   return s;
 }
 
-export function recordHol(s: SaveState, score: number, bestStreak: number): { state: SaveState; newBest: boolean } {
+export function recordHol(s: SaveState, score: number, bestStreak: number, seenIds?: readonly string[]): { state: SaveState; newBest: boolean } {
   const prev = s.hol ?? { best: 0, bestStreak: 0, plays: 0 };
   const sc = Math.max(0, Math.floor(Number(score) || 0)); const bs = Math.max(0, Math.floor(Number(bestStreak) || 0));
   const newBest = sc > prev.best;
-  return { state: { ...s, hol: { best: Math.max(prev.best, sc), bestStreak: Math.max(prev.bestStreak, bs), plays: prev.plays + 1 } }, newBest };
+  const recent = rememberHolRecent(prev.recent, seenIds);
+  return { state: { ...s, hol: { best: Math.max(prev.best, sc), bestStreak: Math.max(prev.bestStreak, bs), plays: prev.plays + 1, ...(recent.length ? { recent } : {}) } }, newBest };
 }
 
 export interface ShowdownPayoutRecord {
@@ -257,7 +259,7 @@ export function newSave(now: number): SaveState {
     rideFloor: 0,
     rideRev: RIDE_REV,
     pendingUpgrade: null,
-    settings: { sound: true, haptics: true, reducedMotion: false, quality: 'ultra', theme: DEFAULT_THEME },
+    settings: { sound: true, haptics: true, reducedMotion: false, quality: 'auto', theme: DEFAULT_THEME },
     archive: {},
     showdown: { records: [], paidDate: null, paidCount: 0 },
   };
@@ -374,7 +376,8 @@ function normalizePausedModes(raw: any, now: number, dailyDoneToday: boolean): P
 function normalizeHol(h: any): HolSave | undefined {
   if (!h || typeof h !== 'object') return undefined;
   const n = (v: any) => (Number.isFinite(v) && v >= 0 ? Math.floor(v) : 0);
-  return { best: n(h.best), bestStreak: n(h.bestStreak), plays: n(h.plays) };
+  const recent = rememberHolRecent(undefined, Array.isArray(h.recent) ? h.recent.filter((id: unknown) => typeof id === 'string') : undefined);
+  return { best: n(h.best), bestStreak: n(h.bestStreak), plays: n(h.plays), ...(recent.length ? { recent } : {}) };
 }
 
 /** v1 (exact-guess era) -> v2: keep profile, fortune, daily history/streak and settings; drop the in-flight run and today's challenge progress. */
@@ -422,7 +425,7 @@ export function ladderStreak(s: SaveState, now: number): number {
   return n;
 }
 
-/** Elapsed ladder play time: last submit's clock, or the full 1:30 when the buzzer ended the run. */
+/** Elapsed ladder play time: last submit's clock, or the full 2:00 when the buzzer ended the run. */
 export function ladderElapsedMs(run: RunState & { ladder: LadderRun }): number {
   if (run.ladder.timedOut) return LADDER_MS;
   const at = run.ladder.at;
@@ -452,7 +455,7 @@ export function dailyStatus(s: SaveState, now: number): 'available' | 'in-progre
   return 'available';
 }
 
-export function startRun(s0: SaveState, mode: RunMode, now: number, rand: () => number = Math.random, opts: { date?: string; vs?: { name: string; points: number } | null; road?: boolean; roadChallenge?: { seed: number; items: string[]; ride: string; engine: number; time: number; points: number | null; name: string | null }; replay?: boolean } = {}): SaveState {
+export function startRun(s0: SaveState, mode: RunMode, now: number, rand: () => number = Math.random, opts: { date?: string; vs?: { name: string; points: number } | null; road?: boolean; roadChallenge?: { seed: number; items: string[]; ride: string; engine: number; time: number; points: number | null; name: string | null }; replay?: boolean; /** t1099u: recently dealt item ids (device-local list) held back like today's Daily while the pool has fresh items */ avoid?: readonly string[] } = {}): SaveState {
   const sDay = ensureDay(s0, now);
   const today = nyDateKey(now);
   const dailyDone = !!sDay.daily.history[today];
@@ -497,7 +500,7 @@ export function startRun(s0: SaveState, mode: RunMode, now: number, rand: () => 
     const runs = practice.date === today ? practice.runs : 0;
     paid = true; // practice always earns some wealth now (payouts.ts); the daily pot caps it
     payFactor = practiceFactor(runs);
-    const exclude = dailyItemIds(today);
+    const exclude = [...dailyItemIds(today), ...(opts.avoid ?? [])];
     const bag = { remaining: practice.bag ?? [], last: practice.last ?? null, rev: practice.bagRev ?? '' };
     if (opts.road && opts.roadChallenge) {
       // friend challenge: the challenger's 10 items, in order; the player's own deal bag is left alone
@@ -956,7 +959,7 @@ export function submitLadder(s0: SaveState, order: readonly (string | null)[], n
   const next: SaveState = { ...s, run: { ...run, ladder: { ...run.ladder, attempts, at } } };
   return scoreLadder(run.itemIds, attempts).over ? finishLadder(next, now, false) : next;
 }
-/** The 1:30 clock ran out: the steps locked so far count, the rest score 0. */
+/** The 2:00 clock ran out: the steps locked so far count, the rest score 0. */
 export function ladderTimeout(s0: SaveState, now: number): SaveState {
   const s = ensureDay(s0, now);
   const run = s.run;

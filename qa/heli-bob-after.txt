@@ -1,0 +1,8 @@
+{"ride":"heli","zone":"road-city","speed":"drive","n":366,"mean":5.5,"sd":0,"p2p":0,"aglMean":5.5,"dimH":3.6}
+{"ride":"heli","zone":"road-city","speed":"drive x1.5","n":480,"mean":5.5,"sd":0,"p2p":0,"aglMean":5.5,"dimH":3.6}
+{"ride":"heli","zone":"coast","speed":"drive","n":481,"mean":5.5,"sd":0,"p2p":0,"aglMean":5.5,"dimH":3.6}
+{"ride":"heli","zone":"coast","speed":"drive x1.5","n":481,"mean":5.5,"sd":0,"p2p":0,"aglMean":5.5,"dimH":3.6}
+{"ride":"jet","zone":"road-city","speed":"drive","n":481,"mean":17.8,"sd":0,"p2p":0,"aglMean":17.85,"dimH":5.59}
+{"ride":"jet","zone":"road-city","speed":"drive x1.5","n":481,"mean":17.9,"sd":0,"p2p":0,"aglMean":17.85,"dimH":5.59}
+{"ride":"jet","zone":"coast","speed":"drive","n":481,"mean":5.51,"sd":0.044,"p2p":0.2,"aglMean":5.55,"dimH":5.59}
+{"ride":"jet","zone":"coast","speed":"drive x1.5","n":481,"mean":5.5,"sd":0,"p2p":0,"aglMean":5.5,"dimH":5.59}

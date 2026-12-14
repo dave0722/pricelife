@@ -1,0 +1,19 @@
+{
+ "slug": "roadside-diner",
+ "name": "Roadside Diner",
+ "category": "buildings",
+ "description": "Stainless-sided roadside diner, 18 x 8 m, with a long window band and a glazed entrance with steps. Fluted steel walls on a tiled base, a teal frieze with red and teal neon tubes, and booths, stools, a counter and a checker floor inside. No signs or text.",
+ "license": "CC0-1.0",
+ "version": 2,
+ "dimensions": {
+  "x": 18.6,
+  "y": 4.806,
+  "z": 12.25
+ },
+ "parts": [],
+ "source": "https://tevy.dev/models/roadside-diner",
+ "file": "/models/roadside-diner/v2/lod1.glb",
+ "lod": 1,
+ "sha256": "1c44221125a7994d15453afc7f6f38a2d822edda7c7fe2b84e80e7420fa75d8a",
+ "triangles": 9472
+}

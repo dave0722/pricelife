@@ -1,0 +1,19 @@
+{
+ "slug": "abandoned-warehouse",
+ "name": "Abandoned Warehouse Interior",
+ "category": "buildings",
+ "description": "An abandoned 20 x 30 m brick warehouse hall seen from inside, open at one end. Rusted roof trusses, broken rooflights and a torn roof let daylight onto puddles, peeling walls, collapsed pallet racking, debris, a roller door jammed half open and a wrecked mezzanine office.",
+ "license": "CC0-1.0",
+ "version": 2,
+ "dimensions": {
+  "x": 20.49,
+  "y": 9.604,
+  "z": 30.2
+ },
+ "parts": [],
+ "source": "https://tevy.dev/models/abandoned-warehouse",
+ "file": "/models/abandoned-warehouse/v2/lod2.glb",
+ "lod": 2,
+ "sha256": "529cc2084641ee0c142a07bcdbdc0fb16f67fa36d9c434144939a7c2a0271fb0",
+ "triangles": 4924
+}

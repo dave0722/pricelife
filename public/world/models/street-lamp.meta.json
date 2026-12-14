@@ -1,0 +1,19 @@
+{
+ "slug": "street-lamp",
+ "name": "Street Lamp",
+ "category": "road",
+ "description": "Galvanized steel street lamp, 8 m tall, with a curved outreach arm and a flat LED luminaire. A tapered pole on a bolted flange plate and concrete footing, with a service door. The arm reaches 1.55 m out with a slight upward tilt.",
+ "license": "CC0-1.0",
+ "version": 1,
+ "dimensions": {
+  "x": 0.5,
+  "y": 8.1,
+  "z": 2.32
+ },
+ "parts": [],
+ "source": "https://tevy.dev/models/street-lamp",
+ "file": "/models/street-lamp/v1/lod2.glb",
+ "lod": 2,
+ "sha256": "5e674ebcdede9ba496faa1eb59103f33d6973d80092664554f1abef5a7108f86",
+ "triangles": 234
+}

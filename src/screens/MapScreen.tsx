@@ -9,6 +9,7 @@ import { ladderNumber, isLadderDay } from '../game/ladderRules';
 import { LADDER_MARK_EMOJI, LadderRungMark } from '../game/share';
 import { ITEM_IMG } from '../ui/itemImages';
 import { Icon } from '../ui/neon/icons';
+import { enterWorldPressed } from '../leaderboard/wealthSync';
 import React, { useEffect, useRef, useState } from 'react';
 import { View, Image, ScrollView, Text, Pressable } from 'react-native';
 import { useWindowDimensions } from '../ui/frame';
@@ -105,7 +106,7 @@ export function MapScreen() {
   const k = W / MAP_W; // css px per map px
   const mapH = MAP_H * k;
   const small = H < 700;
-  const headerH = ins.top + 54 + (small ? 42 : 52);
+  const headerH = ins.top + 54 + (small ? 60 : 74) + 8; // t1003u: bigger World banner; t997u: World banner is live on prod
   const SHARE_H = 52; // the Share game with friends row of the no-ladder layout (44 + 8); on ladder days it sits next to Showdown
   const bottomH = small ? 150 : 166; // Road tile + [Mini Games | Share]
   const tabH = 58 + useTabBarPad();
@@ -161,10 +162,8 @@ export function MapScreen() {
         <HeaderStars W={W} height={headerH} reduced={reduced} paused={!pageVisible} />
         <LinearGradient pointerEvents="none" colors={[C.sky0, hexA(C.sky0, 0)]} style={{ position: 'absolute', left: 0, right: 0, top: headerH, height: 28 }} />
         <TopBar left={<ProfileChip />} right={<StatusPill />} />
-        <Rise dist={12}>
-          <Text style={[{ fontFamily: F.hud, fontSize: 10, letterSpacing: 1.3, color: C.glowA, textAlign: 'center', marginTop: 0 }, textGlow(C.glowA, 6, 0.6)]}>{t('GUESS THE PRICE. UPGRADE YOUR LIFE.')}</Text>
-          <NeonText size={small ? 22 : 25} color={C.glowA} font="display" style={{ marginTop: 1 }} upper testID="screen-title">{t('The Road to Riches')}</NeonText>
-        </Rise>
+        {/* t951u (David): the glowing PRICELIFE WORLD tile takes the title's place at the top; Road to Riches is back to its original full tile below */}
+        <Rise dist={12}><View style={{ alignItems: 'center', paddingHorizontal: 18, marginTop: 2 }}><WorldTile small={small} banner /></View></Rise>
       </View>
 
       {/* bottom: game buttons + tabs (progress bar removed; profile is the avatar chip / road character) */}
@@ -252,7 +251,7 @@ function Vehicle({ mode, k, to, reduced, onPress }: { mode: TravelMode; k: numbe
 
 export function RocketFlame({ w, h, reduced }: { w: number; h: number; reduced: boolean }) {
   const a = reduced ? null : loopSine({ '0%': { transform: [{ scaleY: 0.8 }], opacity: 0.85 }, '100%': { transform: [{ scaleY: 1.15 }], opacity: 1 } }, 140);
-  return <View style={[{ position: 'absolute', left: w * 0.3, width: w * 0.4, top: h * 0.86, height: h * 0.5, borderRadius: 999, transformOrigin: 'top', backgroundImage: 'radial-gradient(ellipse at 50% 15%, #fff 0%, #FFE38A 25%, #FF8A1F 55%, rgba(255,63,208,0) 80%)' } as any, web ? { filter: 'blur(1.5px)' } as any : { backgroundColor: '#FF9A1F' }, a]} />;
+  return <View style={[{ position: 'absolute', left: w * 0.3, width: w * 0.4, top: h * 0.86, height: h * 0.5, borderRadius: 999, transformOrigin: 'top', backgroundImage: 'radial-gradient(ellipse at 50% 15%, #fff 0%, #FFE38A 25%, #FF8A1F 55%, rgba(255,63,208,0) 80%)' } as any, web ? null : { backgroundColor: '#FF9A1F' }, a]} />;
 }
 
 
@@ -269,7 +268,7 @@ export function LadderTile({ small, status, doneTitle, leftMs, marks, streak }: 
   const n = ladderNumber(date);
   const done = status === 'done';
   const artW = narrow ? 70 : small ? 88 : 98, artH = narrow ? 48 : small ? 56 : 62, stepW = (artW - 5 * 3) / 6, rise = (artH - 22) / 5;
-  const playLine = status === 'in-progress' ? (leftMs != null ? t('Resume · {clock} left', { clock: formatResumeClock(leftMs) }) : t('Resume')) : narrow ? t('6 prices · 1:30') : t('Put 6 prices in order · 1:30');
+  const playLine = status === 'in-progress' ? (leftMs != null ? t('Resume · {clock} left', { clock: formatResumeClock(leftMs) }) : t('Resume')) : narrow ? t('6 prices · 2:00') : t('Put 6 prices in order · 2:00');
   const line = done ? doneTitle : playLine;
   const label = done
     ? t('Daily Ladder {n} done', { n }) + (streak > 0 ? ', ' + t('streak {n}', { n: streak }) : '') + `, ${doneTitle}`
@@ -306,8 +305,47 @@ export function LadderTile({ small, status, doneTitle, leftMs, marks, streak }: 
   );
 }
 
+/** Home: PriceLife World, beside Road to Riches (t925u). t933u: bigger than its neighbour, with a neon light that travels
+ * around its border (one rotating conic gradient behind a 3px frame: GPU transform only, still when reduced motion is on). */
+function WorldTile({ small, banner }: { small: boolean; banner?: boolean }) {
+  const reduced = useReduced(); const W = banner ? 360 : small ? 104 : 116;
+  if (banner) { const H = small ? 68 : 80; const sweepB = web ? ({ backgroundImage: `conic-gradient(from 0deg, ${C.glowA} 0deg, transparent 70deg, transparent 150deg, ${C.glowB} 200deg, #FFD23F 240deg, transparent 300deg, ${C.glowA} 360deg)` } as any) : { backgroundColor: C.glowA };
+    return (
+      <Pressable testID="btn-world" accessibilityRole="button" accessibilityLabel={t('PriceLife Open World')} onPress={() => { sfx('tap'); enterWorldPressed(); go('world'); }} style={{ width: '100%', maxWidth: 420, height: H }} hitSlop={8}>
+        <View style={[{ flex: 1, borderRadius: H / 2, padding: 3, overflow: 'hidden' }, boxGlow(C.glowA, 18, 0.9)]}>
+          <View pointerEvents="none" testID="world-tile-sweep" style={[{ position: 'absolute', left: '50%', top: '50%', width: W * 1.2, height: W * 1.2, marginLeft: -W * 0.6, marginTop: -W * 0.6 } as any, sweepB, reduced ? null : kf({ '0%': { transform: [{ rotate: '0deg' }] }, '100%': { transform: [{ rotate: '360deg' }] } }, 2600, { loop: true, ease: 'linear' })]} />
+          <LinearGradient colors={['rgba(56,232,255,0.30)', 'rgba(14,40,90,0.96)', 'rgba(14,10,44,0.98)']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}
+            style={{ flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, borderRadius: H / 2 - 3, paddingLeft: 12, paddingRight: 10 }}>
+            <Text style={{ fontSize: small ? 30 : 34 }}>🌆</Text>
+            <View style={{ alignItems: 'flex-start', flex: 1, minWidth: 0 }}>
+              <Text numberOfLines={1} style={[{ fontFamily: F.hud, fontSize: 10, letterSpacing: 1.4, color: C.glowA }, textGlow(C.glowA, 5, 0.7)]}>{t('PRICELIFE')}</Text>
+              <Text numberOfLines={1} adjustsFontSizeToFit style={[{ fontFamily: F.display, fontSize: small ? 20 : 22, lineHeight: small ? 26 : 30, color: '#fff' }, textGlow(C.glowA, 9, 0.9)]}>{t('OPEN WORLD')}</Text>
+            </View>
+            <View testID="world-play-pill" style={[{ height: small ? 40 : 46, minWidth: 80, paddingHorizontal: 14, borderRadius: 23, backgroundColor: '#FFD23F', alignItems: 'center', justifyContent: 'center' }, boxGlow('#FFD23F', 12, 0.85)]}>
+              <Text numberOfLines={1} style={{ fontFamily: F.display, fontSize: small ? 16 : 18, letterSpacing: 1, color: '#1A0624' }}>{t('PLAY')} ▸</Text>
+            </View>
+          </LinearGradient>
+        </View>
+      </Pressable>); }
+  const sweep = web ? ({ backgroundImage: `conic-gradient(from 0deg, ${C.glowA} 0deg, transparent 70deg, transparent 150deg, ${C.glowB} 200deg, #FFD23F 240deg, transparent 300deg, ${C.glowA} 360deg)` } as any) : { backgroundColor: C.glowA };
+  return (
+    <Pressable testID="btn-world" accessibilityRole="button" accessibilityLabel={t('PriceLife Open World')} onPress={() => { sfx('tap'); enterWorldPressed(); go('world'); }} style={{ marginTop: 4, width: W, minHeight: small ? 96 : 106 }}>
+      <View style={[{ flex: 1, borderRadius: 22, padding: 3, overflow: 'hidden' }, boxGlow(C.glowA, 18, 0.9)]}>
+        <View pointerEvents="none" testID="world-tile-sweep" style={[{ position: 'absolute', left: -W, top: -W, width: W * 3, height: W * 3 }, sweep, reduced ? null : kf({ '0%': { transform: [{ rotate: '0deg' }] }, '100%': { transform: [{ rotate: '360deg' }] } }, 2600, { loop: true, ease: 'linear' })]} />
+        <LinearGradient colors={['rgba(56,232,255,0.30)', 'rgba(14,40,90,0.96)', 'rgba(14,10,44,0.98)']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}
+          style={{ flex: 1, alignItems: 'center', justifyContent: 'center', borderRadius: 19, paddingVertical: small ? 8 : 10, paddingHorizontal: 4 }}>
+          <Text style={{ fontSize: small ? 30 : 34 }}>🌆</Text>
+          <Text numberOfLines={1} style={[{ fontFamily: F.hud, fontSize: 9.5, letterSpacing: 1.4, color: C.glowA, marginTop: 2 }, textGlow(C.glowA, 5, 0.7)]}>{t('PRICELIFE')}</Text>
+          <Text numberOfLines={1} adjustsFontSizeToFit style={[{ fontFamily: F.display, fontSize: small ? 17 : 19, color: '#fff' }, textGlow(C.glowA, 9, 0.9)]}>{t('OPEN WORLD')}</Text>
+          <Text numberOfLines={1} style={{ fontFamily: F.hud, fontSize: 8.5, letterSpacing: 1, color: '#FFD23F', marginTop: 1 }}>{t('OPEN WORLD')} ▸</Text>
+        </LinearGradient>
+      </View>
+    </Pressable>
+  );
+}
+
 /** Home's main button: Road to Riches (where your wealth puts you, and the next stop). */
-function RoadTile({ small, fortune, resume }: { small: boolean; fortune: number; resume: boolean }) {
+function RoadTile({ small, fortune, resume, compact }: { small: boolean; fortune: number; resume: boolean; compact?: boolean }) {
   const reduced = useReduced();
   const spot = roadSpot(fortune); const [dest, setDest] = useState(false); const [destAt, setDestAt] = useState<Anchor | null>(null); // the destinations list (David 11:05 PM), grown from the line you tapped
   return (
@@ -317,13 +355,13 @@ function RoadTile({ small, fortune, resume }: { small: boolean; fortune: number;
       <LinearGradient colors={['rgba(255,63,208,0.32)', 'rgba(60,14,90,0.92)', 'rgba(14,10,44,0.95)']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}
         style={[{ flexDirection: 'row', alignItems: 'center', borderRadius: 20, borderWidth: 2, borderColor: C.glowB, paddingVertical: small ? 8 : 10, paddingHorizontal: 12, overflow: 'hidden' } as any, boxGlow(C.glowB, 16, 0.85)]}>
         <View style={{ flex: 1, minWidth: 0 }}>
-          <Text numberOfLines={1} style={[{ fontFamily: F.hud, fontSize: fitSize(t('MAIN GAME · TYPE THE PRICE'), 26, 10, 7.5), letterSpacing: t('MAIN GAME · TYPE THE PRICE').length > 26 ? 0.8 : 1.6, color: C.glowA }, textGlow(C.glowA, 5, 0.6)]}>{t('MAIN GAME · TYPE THE PRICE')}</Text>
-          <Text numberOfLines={1} style={[{ fontFamily: F.display, fontSize: fitSize(t('ROAD TO RICHES'), 13, small ? 19 : 22, 13), lineHeight: small ? 23 : 27, color: '#fff' }, textGlow(C.glowB, 8, 0.85)]}>{t('ROAD TO RICHES')}</Text>
+          <Text numberOfLines={1} style={[{ fontFamily: F.hud, fontSize: compact ? 7.5 : fitSize(t('TYPE THE PRICE'), 26, 10, 7.5), letterSpacing: compact ? 0.5 : t('TYPE THE PRICE').length > 26 ? 0.8 : 1.6, color: C.glowA }, textGlow(C.glowA, 5, 0.6)]}>{t('TYPE THE PRICE')}</Text>
+          <Text numberOfLines={compact ? 2 : 1} style={[{ fontFamily: F.display, fontSize: compact ? fitSize(t('ROAD TO RICHES'), 22, small ? 16 : 18, 12) : fitSize(t('ROAD TO RICHES'), 13, small ? 19 : 22, 13), lineHeight: compact ? (small ? 19 : 22) : small ? 23 : 27, color: '#fff' }, textGlow(C.glowB, 8, 0.85)]}>{t('ROAD TO RICHES')}</Text>
           <AnchorPress testID="road-tile-next" accessibilityRole="button" accessibilityLabel={t('Show all destinations')} hitSlop={8} onOpen={(a) => { sfx('tap'); setDestAt(a); setDest(true); }}><Text testID="road-tile-line" numberOfLines={1} style={{ fontFamily: F.bodyHeavy, fontSize: getLang() === 'en' ? 11 : 9, color: C.textDim }}>{spot.next ? t('Next: {place} in {amount}', { place: spot.next.zone.name, amount: cardMoney(Math.max(0, spot.next.threshold - fortune)) }) : spot.zone.name} ▾</Text></AnchorPress>
         </View>
-        <View style={[{ height: 44, paddingHorizontal: 14, borderRadius: 22, backgroundColor: C.glowB, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 4, marginLeft: 8 }, boxGlow(C.glowB, 14, 0.95), reduced ? null : kf({ '0%': { transform: [{ scale: 1 }] }, '100%': { transform: [{ scale: 1.06 }] } }, 900, { loop: true, alternate: true, ease: 'ease-in-out' })]}>
+        <View style={[compact ? { width: 54, height: 54, borderRadius: 27, backgroundColor: C.glowB, alignItems: 'center', justifyContent: 'center', marginLeft: 6 } : { height: 44, paddingHorizontal: 14, borderRadius: 22, backgroundColor: C.glowB, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 4, marginLeft: 8 }, boxGlow(C.glowB, 14, 0.95), reduced ? null : kf({ '0%': { transform: [{ scale: 1 }] }, '100%': { transform: [{ scale: 1.06 }] } }, 900, { loop: true, alternate: true, ease: 'ease-in-out' })]}>
           <Icon name="play" size={18} color="#1A0624" />
-          <Text style={{ fontFamily: F.hud, fontSize: 13, color: '#1A0624' }}>{resume ? t('RESUME') : t('PLAY')}</Text>
+          <Text style={{ fontFamily: F.hud, fontSize: compact ? 8 : 13, color: '#1A0624' }}>{resume ? t('RESUME') : t('PLAY')}</Text>
         </View>
       </LinearGradient>
     </Pressable>

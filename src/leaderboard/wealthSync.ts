@@ -21,7 +21,7 @@ import { lbApi, LbError, PERMANENT, ServerWealth } from './api';
 import { syncNow, syncSnapshot, currentProfile } from './sync';
 import { pendingWork, ladderUnsettled } from './queue';
 import { isPreviewRideTest } from '../config/previewRide';
-import { guestHasPlayed } from './guestPlaceholder';
+import { guestHasPlayed, shouldMintGuestPlaceholder } from './guestPlaceholder';
 import { WealthSyncState, WealthEvent, emptyWealth, enqueue, afterSeed, pruneQueued, runEvent, shouldAdopt, shouldDropEvent, seedAmount, progressEvent, openRoadRun, runEarnedSoFar, holProgressEvent, archiveProgressEvent, openHolChain, openArchiveRun } from './wealthQueue';
 export type { WealthEvent } from './wealthQueue';
 
@@ -53,13 +53,16 @@ export async function queueWealth(e: WealthEvent) {
   st = enqueue(s, e); if (st !== s) { await save(); void wealthSyncNow(); }
 }
 /** Put a unique Player###### on the board if this device has no name yet. No-op if already named or opted out.
- *  Only after real play (first answered question or a finished/submitted run). Opening the page or starting a run does not call this. */
+ *  Only after real play (first answered question or a finished/submitted run) or a press of the Open World button
+ *  (David t1010u, see enterWorldPressed). Opening the page or starting a run does not call this. */
 export async function ensureBoardPlaceholder() {
   if (isPreviewRideTest()) return;
   const lb = await syncSnapshot();
   if (lb.optOut) return;
   try { await lbApi.ensurePlaceholder(); } catch {}
 }
+/** David t1010u: pressing Open World puts the guest on the board (World money counts there). Only on the press. */
+export function enterWorldPressed() { if (shouldMintGuestPlaceholder({ pressedOpenWorld: true })) void ensureBoardPlaceholder(); }
 /** Best-effort server start stamp for a run (timing check); offline runs are still accepted later.
  *  Does not register a new device or mint a board name — that waits until the guest has actually played. */
 export async function noteRunStart(rid: string, mode: 'practice' | 'archive' | 'hol') {
@@ -67,6 +70,11 @@ export async function noteRunStart(rid: string, mode: 'practice' | 'archive' | '
   const s = await load();
   if (!s.seeded) return; // never registers a device just for starting a run
   try { await lbApi.runStart(rid, mode); } catch {}
+}
+/** A World RPC answered with the player's wealth (wealth_json): show it right away (World money / spending, David t1010u). */
+export async function applyServerWealth(r: unknown) {
+  if (!valid(r)) return; await load(); if (!st) return;
+  st = { ...st, server: serverFrom(r) }; await save(); await adopt();
 }
 export function lastServerWealth() { return st?.server ?? null; }
 /** After a save-code restore: this device is already on the official ledger, so do not seed local fortune. */

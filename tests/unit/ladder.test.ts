@@ -23,8 +23,8 @@ const days: string[][] = (frozen as any).days;
 const dateOf = (k: number) => new Date(T0 + k * 86_400_000).toISOString().slice(0, 10);
 
 describe('rules', () => {
-  test('constants: 6 steps, 1:30, 3 hearts, 150 / 100 / 50 + 100, max 1000', () => {
-    expect([L.LADDER_RUNGS, L.LADDER_MS, L.LADDER_LIVES, L.PERFECT_BONUS, L.LADDER_MAX]).toEqual([6, 90_000, 3, 100, 1000]);
+  test('constants: 6 steps, 2:00, 3 hearts, 150 / 100 / 50 + 100, max 1000', () => {
+    expect([L.LADDER_RUNGS, L.LADDER_MS, L.LADDER_LIVES, L.PERFECT_BONUS, L.LADDER_MAX]).toEqual([6, 120_000, 3, 100, 1000]);
     expect([...L.STEP_POINTS]).toEqual([150, 100, 50]);
     expect(L.LADDER_START).toMatch(/^\d{4}-\d{2}-\d{2}$/);
     expect(L.ladderNumber(S)).toBe(1);
@@ -62,10 +62,10 @@ describe('rules', () => {
     for (const b of bad) expect(() => L.checkAttempts(A, b)).toThrow('bad_run');
     expect(L.MAX_SUBMITS).toBe(9);
   });
-  test('the clock: 1:30 plus ~1 s per reveal', () => {
-    expect(L.ladderTimeLeft(0, 0, 89_000)).toBe(1_000);
-    expect(L.ladderTimeLeft(0, 2, 91_000)).toBe(1_000);
-    expect(L.ladderTimeLeft(0, 0, 100_000)).toBe(0);
+  test('the clock: 2:00 plus ~1 s per reveal', () => {
+    expect(L.ladderTimeLeft(0, 0, 119_000)).toBe(1_000);
+    expect(L.ladderTimeLeft(0, 2, 121_000)).toBe(1_000);
+    expect(L.ladderTimeLeft(0, 0, 130_000)).toBe(0);
   });
 });
 
@@ -184,8 +184,8 @@ describe('save state', () => {
     let s = start(); const ids = s.run!.itemIds;
     s = G.submitLadder(s, [ids[1], ids[0], ...ids.slice(2)], T0 + 10_000);
     expect(() => G.ladderTimeout(s, T0 + 30_000)).toThrow();
-    expect(() => G.submitLadder(s, ids, T0 + 95_000)).toThrow('Time is up');
-    s = G.ladderTimeout(s, T0 + 92_000);
+    expect(() => G.submitLadder(s, ids, T0 + 125_000)).toThrow('Time is up');
+    s = G.ladderTimeout(s, T0 + 122_000);
     expect(s.run?.finished).toBe(true);
     expect(s.run?.ladder?.timedOut).toBe(true);
     expect(G.runPoints(s.run!)).toBe(600);

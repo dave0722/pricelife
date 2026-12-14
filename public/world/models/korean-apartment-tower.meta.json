@@ -1,0 +1,19 @@
+{
+ "slug": "korean-apartment-tower",
+ "name": "Korean Apartment Tower",
+ "category": "buildings",
+ "description": "20-storey apartment tower slab of four flats per floor, 42 x 12 m and 63 m tall to its stepped rooftop crown. White painted walls carry full glazed balconies and louvred AC rooms, a large blank panel fills each end wall and a canopy marks the ground-floor lobby. Copies line up into a complex.",
+ "license": "CC0-1.0",
+ "version": 1,
+ "dimensions": {
+  "x": 42.24,
+  "y": 63.2,
+  "z": 18.5
+ },
+ "parts": [],
+ "source": "https://tevy.dev/models/korean-apartment-tower",
+ "file": "/models/korean-apartment-tower/v1/lod2.glb",
+ "lod": 2,
+ "sha256": "6361c78cce0299ff81075090181609230de39a7d1885424844b67793de24dba2",
+ "triangles": 1928
+}

@@ -1,0 +1,18 @@
+{
+ "slug": "potted-houseplant",
+ "name": "Potted Houseplant",
+ "category": "props",
+ "license": "CC0-1.0",
+ "version": 1,
+ "dimensions": {
+  "x": 1.541,
+  "y": 1.204,
+  "z": 1.362
+ },
+ "source": "https://tevy.dev/models/potted-houseplant",
+ "file": "/models/potted-houseplant/v1/lod2.glb",
+ "lod": 2,
+ "sha256": "1bea63f1a6b8d431bbbb4193adb7ccdc804b2718bb1212f64ce045629d2dac96",
+ "triangles": 1096,
+ "bytes": 103556
+}

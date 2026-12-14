@@ -1,0 +1,15 @@
+{
+ "slug": "apartment-block",
+ "name": "Apartment Block",
+ "category": "buildings",
+ "license": "CC0-1.0",
+ "version": 2,
+ "dimensions": {
+  "x": 30.24,
+  "y": 22.32,
+  "z": 17.3
+ },
+ "source": "https://tevy.dev/models/apartment-block",
+ "file": "/models/apartment-block/v2/lod2.glb",
+ "lod": 2
+}

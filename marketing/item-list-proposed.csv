@@ -1,0 +1,541 @@
+category,name,price_usd,source,status
+Groceries,Loaf of Bread,1.86,bls.gov Oct 2026 avg (1 lb white bread),verified
+Groceries,Dozen Eggs,2.32,bls.gov Oct 2026 avg,verified
+Groceries,Gallon of Milk,4.10,bls.gov Oct 2026 avg,verified
+Groceries,Pound of Bananas,0.66,bls.gov Oct 2026 avg,verified
+Groceries,Pound of Butter,3.98,bls.gov Oct 2026 avg,verified
+Groceries,Pound of Ground Beef,6.76,bls.gov Oct 2026 avg,verified
+Groceries,Pound of Bacon,6.69,bls.gov Oct 2026 avg,verified
+Groceries,Whole Chicken,9.12,bls.gov $2.03/lb x 4.5 lb bird,verified
+Groceries,Box of Cereal,4.98,grocerybudget.app Walmart 2026 (national brand $4.28-5.68),verified
+Groceries,Bag of Chips,4.15,"bls.gov $6.64/16 oz, scaled to 10 oz bag",verified
+Groceries,Jar of Peanut Butter,3.88,grocerybudget.app Walmart 2026 (16 oz national brand),verified
+Groceries,Pound of Cheddar,6.13,bls.gov Oct 2026 avg,verified
+Groceries,Avocado,1.39,"foodpricepal.com (USDA retail report, typical Nov)",verified
+Groceries,Tub of Ice Cream,6.03,bls.gov Oct 2026 avg (1/2 gal),verified
+Groceries,Frozen Pizza,5.93,numbeo.com Nov 2026 median,verified
+Groceries,Watermelon,3.98,foodpricepal.com (USDA retail report),verified
+Groceries,Pound of Ribeye,14.19,ams.usda.gov retail report Nov 20 2026,verified
+Groceries,Turkey (16 lb),23.68,fb.org AFBF Thanksgiving survey 2026,verified
+Groceries,Case of Bottled Water,3.97,walmart.com (24 x 16.9 oz),verified
+Groceries,12-Pack of Soda,8.66,walmart.com (12 x 12 oz cola),verified
+Groceries,Candy Bar,1.50,"walmart.com range (standard bar ~$1-1.50, XL $2.97)",partly verified
+Groceries,Box of Mac & Cheese,1.24,walmart.com regular price (7.25 oz),verified
+Groceries,Pound of Coffee,9.25,bls.gov Oct 2026 avg (ground),verified
+Food & Drink,Coffee-Shop Latte,5.50,chain menus 2026 (grande $5-6),verified
+Food & Drink,Large Cheese Pizza,18.00,menuspy.ai Oct 2026 median,verified
+Food & Drink,Glazed Doughnut,1.99,pricemymeal.com 2026,verified
+Food & Drink,Fast-Food Burger,7.10,revenuemanage.com Oct 2026 US avg,verified
+Food & Drink,Burger Combo Meal,10.80,world-prices.com 2026 (combo meal),verified
+Food & Drink,Large Fries,4.50,chain menus 2026 (medium $3.99),partly verified
+Food & Drink,Bubble Tea,6.75,bobalicious-bubbletea.com 2026,verified
+Food & Drink,Burrito,9.80,cpmenus.com 2026 (chain chicken burrito),verified
+Food & Drink,Stadium Hot Dog,6.50,statista.com MLB $5.49 / sportscasting.com NFL ~$7.50,verified
+Food & Drink,Stadium Beer,9.00,statista.com MLB $8.14 / fanroadtrips.com NFL $10,verified
+Food & Drink,Movie Popcorn,10.50,allinonereads.com Nov 2026 (large $9.50-12),verified
+Food & Drink,Sushi Roll,12.00,numbeo.com (NYC $16; national lower),partly verified
+Food & Drink,Chicken Wings (10),15.75,menuspy.ai Oct 2026 median,verified
+Food & Drink,Taco,3.50,chain menus ($2-3) / independents ($4-5),partly verified
+Food & Drink,Birthday Cake,60.00,thecakeprice.com 2026 (simple custom $30-75),verified
+Food & Drink,Cupcake,3.50,bakery menu 2026 ($3); no national average,partly verified
+Food & Drink,Ice Cream Cone,1.99,hackthemenu.com (chain small cone),verified
+Food & Drink,Milkshake,6.69,menupricewise.com (chain shakes $6.39-6.99),verified
+Food & Drink,Energy Drink,2.88,walmart.com (16 oz can),verified
+Food & Drink,Smoothie,6.85,thecoffeepriceindex.com (16 oz),verified
+Food & Drink,Bottle of Wine,10.53,"bls.gov $14.05/L, 750 ml",verified
+Food & Drink,Six-Pack of Beer,8.55,"bls.gov $1.90/16 oz, 72 oz",verified
+Food & Drink,Bottle of Champagne,46.97,totalwine.com (major-house brut 750 ml),verified
+Food & Drink,Steakhouse Steak,55.00,numbeo.com (NYC ribeye $62; national lower),partly verified
+Food & Drink,Bowl of Ramen,16.00,numbeo.com (NYC $21; national lower),partly verified
+Food & Drink,Breakfast Sandwich,3.73,foodmenu.guide (chain breakfast sandwich avg),verified
+Food & Drink,Soft Pretzel,5.70,drivethruindex.com (chain original pretzel),verified
+Food & Drink,Slice of Pizza,4.50,openpizzamap.com 2026 ($4-5),verified
+Food & Drink,Cotton Candy,4.00,fair/ballpark range $3-5 (search),partly verified
+Food & Drink,Lobster Dinner,25.99,menupedia.us (chain lobster tail dinner),verified
+Household,Roll of Paper Towels,2.50,walmart.com range ($0.74 value roll to ~$3),partly verified
+Household,Toilet Paper 12-Pack,9.98,walmart.com (12 mega rolls),verified
+Household,Dish Soap,2.50,walmart.com (20 oz),verified
+Household,Laundry Detergent,12.12,walmart.com (73 oz),verified
+Household,Trash Bags (40),6.48,walmart.com (40 ct tall kitchen),verified
+Household,LED Light Bulb,3.00,walmart.com multipacks from $6.97,partly verified
+Household,AA Batteries (8),10.79,walmart.com (name brand 8 pk),verified
+Household,Bath Towel,12.00,dgfloors.com ($8-15),verified
+Household,Bed Pillow,22.00,dgfloors.com ($15-30),verified
+Household,Queen Sheet Set,65.00,latestcost.com 2026,verified
+Household,Scented Candle,18.00,savingsahead.com,verified
+Household,Smoke Detector,20.00,dgfloors.com,verified
+Household,Shower Curtain,20.00,dgfloors.com ($15-30),verified
+Household,Doormat,15.00,team5e.com ($10-20),verified
+Household,Kitchen Trash Can,45.00,dgfloors.com ($30-60),verified
+Household,Broom,15.00,dgfloors.com ($10-20),verified
+Household,Mop,30.00,dgfloors.com ($25-35),verified
+Household,Toaster,30.00,latestcost.com (basic toaster $30),verified
+Household,Coffee Maker,55.00,latestcost.com (drip $55),verified
+Household,Blender,110.00,latestcost.com avg,verified
+Household,Microwave,160.00,latestcost.com countertop avg,verified
+Household,Air Fryer,115.00,factsyourself.com median,verified
+Household,Slow Cooker,60.00,savingsahead.com,verified
+Household,Stand Mixer,380.00,savingsahead.com (stand mixer guide),verified
+Household,Vacuum Cleaner,250.00,latestcost.com avg / factsyourself.com $265,verified
+Household,Robot Vacuum,450.00,factsyourself.com median,verified
+Household,Space Heater,82.00,factsyourself.com median,verified
+Household,Box Fan,23.86,walmart.com (20 in.),verified
+Household,Window AC Unit,375.00,factsyourself.com median,verified
+Household,Dehumidifier,215.00,factsyourself.com median,verified
+Household,Refrigerator,1299.00,factsyourself.com median,verified
+Household,Washing Machine,824.00,factsyourself.com median,verified
+Household,Clothes Dryer,850.00,factsyourself.com median,verified
+Household,Dishwasher,850.00,factsyourself.com median,verified
+Household,Gas Stove,854.00,factsyourself.com median (ranges),verified
+Household,Chest Freezer,300.00,factsyourself.com freezers $505-806 incl. uprights,partly verified
+Household,Water Heater,1349.00,angi.com 2026 (installed),verified
+Household,Queen Mattress,1537.00,naplab.com,verified
+Household,Sofa,1599.00,factsyourself.com median,verified
+Household,Recliner,800.00,"latestcost.com 2026 ($800-1,200)",verified
+Household,Dining Table,700.00,"meltflexai.com 2026 ($500-2,000)",partly verified
+Household,Office Chair,460.00,factsyourself.com median,verified
+Household,Bookshelf,37.67,walmart.com (5-shelf),verified
+Household,Lamp,17.00,walmart.com (table lamp 2-pack $33.99),verified
+Household,Area Rug (8x10),400.00,"meltflexai.com 2026 ($400-1,500)",partly verified
+Household,Wall Clock,20.00,"retail range, no listing found",partly verified
+Household,Mirror,8.37,walmart.com (full-length),verified
+Household,Frying Pan,35.00,seriouseats.com 2026 ($30-50),verified
+Household,Cast Iron Skillet,32.00,homedepot.com (12 in.),verified
+Household,Knife Set,100.00,foodandwine.com 2026 (midrange $80-120),verified
+Household,Dinnerware Set,48.00,starterpacks.fyi 2026 (16 pc),verified
+Household,Coffee Mug,12.00,retail range $10-20,partly verified
+Household,Water Bottle,30.00,retail range $23-35 (insulated),verified
+Household,Lunch Box,25.00,retail range $20-60,partly verified
+Household,Christmas Tree,90.00,homepayback.com 2026 ($80-100),verified
+Household,Hot Tub,6000.00,angi.com 2026 (installed),verified
+Household,Grill,649.00,factsyourself.com median (gas),verified
+Household,Patio Set,300.00,thisoldhouse.com 2026 ($250-400),verified
+Tech,Flagship Smartphone,1000.00,"factsyourself.com $1,100 / apple.com from $899",verified
+Tech,Budget Smartphone,200.00,qed-uk.com 2026 ($200-250 value),verified
+Tech,Tablet,450.00,"factsyourself.com (Android $289, iPad $774)",verified
+Tech,Laptop,800.00,radarofproducts.com Nov 2026 median $776,verified
+Tech,Gaming PC,1800.00,"factsyourself.com median $1,850",verified
+Tech,Gaming Console,550.00,factsyourself.com $500; console list $499-649,verified
+Tech,Handheld Console,450.00,factsyourself.com; Switch 2 $499,verified
+Tech,Video Game,70.00,retail 2026 ($70-80),verified
+Tech,Smartwatch,400.00,factsyourself.com $370; apple.com $399,verified
+Tech,Fitness Tracker,150.00,factsyourself.com (middle half $150-349),partly verified
+Tech,Wireless Earbuds,100.00,factsyourself.com median $95,verified
+Tech,Noise-Cancel Headset,350.00,"theverge.com (XM6 $458 list, $348 sale)",verified
+Tech,65-inch TV,800.00,savingsahead.com,verified
+Tech,Soundbar,250.00,factsyourself.com middle half $404-949 (premium-skewed),partly verified
+Tech,Bluetooth Speaker,130.00,factsyourself.com (middle half $87-300),verified
+Tech,Smart Speaker,50.00,amazon.com list (small smart speaker),partly verified
+Tech,Streaming Stick,30.00,amazon.com bestsellers,verified
+Tech,Computer Monitor,200.00,factsyourself.com median (office),verified
+Tech,Webcam,70.00,plugpcs.com index skews high ($200),partly verified
+Tech,Computer Mouse,20.00,savingsahead.com,verified
+Tech,Keyboard,30.00,savingsahead.com,verified
+Tech,Gaming Headset,150.00,factsyourself.com (median $179),verified
+Tech,Gaming Chair,200.00,basketprice.com deals ~$130; list higher,partly verified
+Tech,Phone Charger,20.00,savingsahead.com,verified
+Tech,Phone Case,35.00,savingsahead.com ($45),partly verified
+Tech,Power Bank,50.00,savingsahead.com,verified
+Tech,USB Flash Drive,15.00,blablaprice.com (avg skews to big capacity),partly verified
+Tech,External Hard Drive,80.00,blablaprice.com 2TB avg $148 (incl. SSDs),partly verified
+Tech,Printer,100.00,castleink.com 2026 ($60-150),verified
+Tech,Router,150.00,factsyourself.com mesh-skewed $300,partly verified
+Tech,Video Doorbell,125.00,factsyourself.com median,verified
+Tech,Security Camera,100.00,factsyourself.com median,verified
+Tech,Drone,350.00,factsyourself.com median,verified
+Tech,Action Camera,350.00,factsyourself.com median $335,verified
+Tech,DSLR Camera,1200.00,"factsyourself.com mirrorless $1,599 (no DSLR figure)",partly verified
+Tech,Instant Camera,100.00,factsyourself.com (middle half $109-219),partly verified
+Tech,E-Reader,200.00,aboutamazon.com (Paperwhite $199.99),verified
+Tech,VR Headset,500.00,meta.com (Quest 3 $599.99; 3S lower),verified
+Tech,Graphing Calculator,92.00,walmart.com,verified
+Tech,Electric Toothbrush,75.00,factsyourself.com median,verified
+Tech,Hair Dryer,60.00,factsyourself.com middle half $52-227,partly verified
+Tech,Projector,550.00,factsyourself.com median (portable),verified
+Tech,Smart Thermostat,170.00,factsyourself.com median,verified
+Tech,Walkie-Talkies,89.99,walmart.com (2-pack),verified
+Tech,3D Printer,550.00,desktop 3D printer median $549 (search),verified
+Clothing,Plain T-Shirt,8.00,walmart.com ($7.49-8.16),verified
+Clothing,Pair of Jeans,60.00,factsyourself.com median,verified
+Clothing,Hoodie,40.00,factsyourself.com median (tops & hoodies),verified
+Clothing,Running Shoes,150.00,factsyourself.com median,verified
+Clothing,Basketball Shoes,160.00,factsyourself.com shoes ($150-158),verified
+Clothing,Flip-Flops,20.00,retail range $15-25,verified
+Clothing,Work Boots,160.00,retail range $150-350,verified
+Clothing,Winter Coat,200.00,retail range $100-425,verified
+Clothing,Rain Jacket,100.00,retail range from ~$100,verified
+Clothing,Baseball Cap,25.00,globalprice.info ($20-30),verified
+Clothing,Beanie,20.00,carhartt.com,verified
+Clothing,Pack of Socks,15.00,retail range $15-30,verified
+Clothing,Leather Belt,30.00,retail range $20-40,verified
+Clothing,Leather Wallet,40.00,carhartt.com ($30-45),verified
+Clothing,Sunglasses,50.00,retail range $30-50 (polarized),verified
+Clothing,Men's Suit,500.00,generationtux.com ($500-600),verified
+Clothing,Prom Dress,450.00,nathantailors.com 2026 ($450-550),partly verified
+Clothing,Wedding Dress,2100.00,theknot.com,verified
+Clothing,Tuxedo Rental,200.00,hopsa.studio ($150-300),verified
+Clothing,Swimsuit,35.00,retail range $25-40,verified
+Clothing,Backpack,50.00,factsyourself.com median $194 skews premium,partly verified
+Clothing,Pajama Set,30.00,globalprice.info ($20-40),verified
+Clothing,Winter Gloves,10.00,homedepot.com (from $9.88),verified
+Clothing,Cowboy Boots,250.00,jimsww.com ($150-350),verified
+Clothing,Rain Boots,55.00,retail range $40-70,verified
+Clothing,Pro Sports Jersey,149.99,nflshop.com (Game jersey),verified
+Clothing,Bathrobe,40.00,retail range $30-50,verified
+Clothing,Necktie,35.00,retail range $20-45,verified
+Clothing,Scarf,40.00,retail range $25-55,verified
+Clothing,Halloween Costume,30.00,retail range $20-40,verified
+Tools,Claw Hammer,15.00,"homedepot.com (16 oz, $9.97 sale)",partly verified
+Tools,Screwdriver Set,25.00,homedepot.com (set + tape $34.97),verified
+Tools,Cordless Drill,129.00,factsyourself.com median,verified
+Tools,Tape Measure,15.00,homedepot.com,partly verified
+Tools,Wrench Set,60.00,homedepot.com (11 pc $60),verified
+Tools,Toolbox,40.00,homedepot.com ($35-40),verified
+Tools,Circular Saw,150.00,factsyourself.com saws $209 / homedepot.com compact $50,partly verified
+Tools,Chainsaw,250.00,homedepot.com gas $149; range to $400,partly verified
+Tools,Ladder,199.00,homedepot.com (22 ft multi-position),verified
+Tools,Leaf Blower,150.00,homedepot.com compact $65; range higher,partly verified
+Tools,Lawn Mower,405.00,lawnlove.com 2026,verified
+Tools,Riding Mower,3940.00,lawnlove.com 2026,verified
+Tools,Snow Blower,1400.00,lawnlove.com 2026 (two-stage),verified
+Tools,Pressure Washer,210.00,adnanpaintingandremodeling.com 2026,verified
+Tools,Generator,600.00,adnanpaintingandremodeling.com 2026 (portable),verified
+Tools,Shop Vac,105.00,gardenandhomereviews.com 2026,verified
+Tools,Garden Hose,46.98,homedepot.com (50 ft),verified
+Tools,Wheelbarrow,90.00,diyvspros.com,verified
+Tools,Shovel,25.00,homedepot.com ($21.91-32.22),verified
+Tools,Flashlight,20.00,retail range $3-20,partly verified
+Tools,Duct Tape,8.00,retail range $5-10,verified
+Tools,Gallon of Paint,35.00,diyvspros.com $25 basic; premium higher,partly verified
+Tools,Work Gloves,10.00,retail range $3-15,partly verified
+Tools,Padlock,10.00,retail range $3-10,verified
+Tools,Extension Cord,20.00,retail range under $50,partly verified
+Tools,Car Jump Starter,129.00,homedepot.com,verified
+Tools,Air Compressor,130.00,"homedepot.com (6 gal, $99-169)",verified
+Tools,Welder,400.00,metaljointpro.com (beginner MIG $220-600),verified
+Tools,Workbench,250.00,retail range $100-500,partly verified
+Tools,Bag of Charcoal,20.00,homedepot.com (16 lb $10-24),verified
+Toys & Games,Teddy Bear,25.00,buildabear.com ($16-48),verified
+Toys & Games,Deck of Cards,3.39,walmart.com,verified
+Toys & Games,Puzzle Cube,9.49,amazon.com (original 3x3),verified
+Toys & Games,Board Game,40.00,zikanalytics.com eBay avg ~$45,verified
+Toys & Games,Jigsaw Puzzle,20.00,lego.com puzzles $17.95-22.99,verified
+Toys & Games,Brick Building Set,54.00,basketprice.com avg set Nov 2026,verified
+Toys & Games,Yo-Yo,4.99,target.com,verified
+Toys & Games,Water Gun,9.00,walmart.com,verified
+Toys & Games,Foam Dart Blaster,30.00,hasbro holiday list ($10-45),verified
+Toys & Games,Remote Control Car,40.00,zikanalytics.com,verified
+Toys & Games,Fashion Doll,15.00,mattel.com basic dolls ($10+),partly verified
+Toys & Games,Action Figure,20.00,zikanalytics.com avg $38 (collector-skewed),partly verified
+Toys & Games,Kite,15.00,"retail range, no listing found",partly verified
+Toys & Games,Slime Kit,20.00,nymag.com (from $10),partly verified
+Toys & Games,Modeling Dough Set,15.00,hasbro holiday list ($14.99+),verified
+Toys & Games,Toy Train Set,112.99,target.com,verified
+Toys & Games,Dollhouse,150.00,mattel.com ($100-200 typical),verified
+Toys & Games,Kids' Bike,105.00,metricscart.com Walmart avg,verified
+Toys & Games,Ride-On Toy Car,278.00,"walmart.com (12V, reg. price)",verified
+Toys & Games,Trampoline,300.00,search avg ~$249; 12-ft models higher,partly verified
+Toys & Games,Swing Set,1000.00,"search avg ~$1,000",verified
+Toys & Games,Bounce House,250.00,search avg ~$250,verified
+Toys & Games,Pack of Trading Cards,5.00,pokemoncardlist.net (MSRP $4.99),verified
+Toys & Games,Chess Set,38.95,walmart.com (wood),verified
+Toys & Games,Pinball Machine,7000.00,"pinballvauls.com (new Pro $7,000-7,500)",verified
+Toys & Games,Arcade Cabinet,800.00,"fun-space.com (home retro $500-1,000)",verified
+Toys & Games,Ping Pong Table,450.00,pickswetrust.com ($430-500),verified
+Toys & Games,Pool Table,3500.00,"gameroomwise.com 2026 ($2,400-6,000)",verified
+Toys & Games,Foosball Table,120.00,walmart.com (48 in.),verified
+Toys & Games,Air Hockey Table,650.00,"pickswetrust.com ($650-1,000)",verified
+Sports & Outdoors,Basketball,30.00,reedleys.com ($20-40),verified
+Sports & Outdoors,Football,40.00,retail $39.99,verified
+Sports & Outdoors,Soccer Ball,25.00,retail range $15-30,verified
+Sports & Outdoors,Baseball Glove,60.00,latestcost.com,verified
+Sports & Outdoors,Baseball Bat,160.00,latestcost.com,verified
+Sports & Outdoors,Golf Balls (Dozen),50.00,ballcaddie.com (premium $58),verified
+Sports & Outdoors,Golf Driver,475.00,forgiving.golf Nov 2026 avg,verified
+Sports & Outdoors,Set of Golf Clubs,615.00,forgiving.golf Nov 2026 avg complete set,verified
+Sports & Outdoors,Tennis Racket,150.00,reedleys.com ($25-120) / performance higher,partly verified
+Sports & Outdoors,Skateboard,140.00,ska8.com 2026 ($100-180),verified
+Sports & Outdoors,Scooter,31.97,walmart.com (kick scooter),verified
+Sports & Outdoors,Electric Scooter,500.00,"factsyourself.com ($399 commuter, $650 all)",verified
+Sports & Outdoors,Mountain Bike,1500.00,factsyourself.com median,verified
+Sports & Outdoors,Road Bike,1700.00,"factsyourself.com median $1,727",verified
+Sports & Outdoors,Electric Bike,2000.00,"factsyourself.com median $2,700 (middle half from $1,163)",partly verified
+Sports & Outdoors,Bike Helmet,60.00,ska8.com ($40-100),verified
+Sports & Outdoors,Yoga Mat,40.00,outdoorgearlab.com,verified
+Sports & Outdoors,Dumbbells (Pair),40.00,outdoorgearlab.com,verified
+Sports & Outdoors,Treadmill,800.00,factsyourself.com median $799,verified
+Sports & Outdoors,Exercise Bike,550.00,factsyourself.com median,verified
+Sports & Outdoors,Snowboard,500.00,"skiboulder.com ($500-1,000)",verified
+Sports & Outdoors,Skis,700.00,"skiboulder.com (setup $1,100-1,600)",partly verified
+Sports & Outdoors,Ski Lift Ticket,214.00,skiboulder.com 2026 (major resorts),verified
+Sports & Outdoors,Surfboard,500.00,retail range $300-800,verified
+Sports & Outdoors,Kayak,500.00,"paddlerpicks.com ($300-1,000)",verified
+Sports & Outdoors,Canoe,1000.00,"retail range $500-1,500",verified
+Sports & Outdoors,Paddleboard,300.00,funwaterboard.com ($220-340),verified
+Sports & Outdoors,Tent,150.00,travelandleisure.com REI ($100-200),verified
+Sports & Outdoors,Sleeping Bag,80.00,REI deals ($45-110),verified
+Sports & Outdoors,Camping Stove,60.00,trailandtarp.com ($33-133),verified
+Sports & Outdoors,Cooler,130.00,factsyourself.com hard coolers $134,verified
+Sports & Outdoors,Hiking Boots,180.00,velo.bargains 2026 ($215 avg),verified
+Sports & Outdoors,Fishing Rod,80.00,blablaprice.com combo ($65-120),verified
+Sports & Outdoors,Hunting Rifle,500.00,deerhuntertips.com ($400-600),verified
+Sports & Outdoors,Crossbow,550.00,archerytrade.org median $556,verified
+Sports & Outdoors,Compound Bow,500.00,deerhuntertips.com ($350-600),verified
+Sports & Outdoors,Hockey Stick,200.00,retail range $65-400,partly verified
+Sports & Outdoors,Boxing Gloves,80.00,sportloom.com ($60-120),verified
+Sports & Outdoors,Monthly Gym Pass,54.00,search 2026 avg $54/month,verified
+Sports & Outdoors,Basketball Hoop,500.00,"portable ~$300 to in-ground $870-1,100",partly verified
+Sports & Outdoors,Pickleball Paddle,100.00,search ($90-150),verified
+Sports & Outdoors,Bowling Ball,80.00,search ($60-99),verified
+Sports & Outdoors,Super Bowl Ticket,8300.00,"seatpick.com LXI typical resale $8,282",verified
+Sports & Outdoors,NBA Game Ticket,63.00,rotowire.com 2026-27 avg cheapest ticket,verified
+Sports & Outdoors,Golf Cart,10350.00,"eacarts.com 2026 (new 4-seat from $10,349)",verified
+Pets,Bag of Dog Food,60.00,petco.com 30 lb $77; store brands lower,partly verified
+Pets,Cat Litter,15.00,petco.com ($10-20),verified
+Pets,Dog Leash,15.00,petco.com $14.99,verified
+Pets,Dog Bed,40.00,petsmart.com from $21; range higher,partly verified
+Pets,Cat Tree,90.00,petsmart.com ($49-210),verified
+Pets,Dog Toy,12.00,chewy.com ($10-15),verified
+Pets,Fish Tank,100.00,petco.com 20 gal tank $35 (kit higher),partly verified
+Pets,Goldfish,5.00,petco.com ($4.79+),verified
+Pets,Hamster,24.00,thevetdesk.com (PetSmart $23-25),verified
+Pets,Parakeet,36.00,petsmart.com $35.99,verified
+Pets,Bearded Dragon,60.00,petsmart.com $59.99,verified
+Pets,Purebred Puppy,2000.00,costflock.com 2026,verified
+Pets,Rescue Dog Adoption,225.00,costflock.com 2026,verified
+Pets,Pet Microchip,45.00,costflock.com 2026,verified
+Pets,Vet Checkup,100.00,petplace.com,verified
+Pets,Dog Grooming,70.00,petplace.com,verified
+Pets,Horse,3000.00,"bridleway.co 2026 ($2,500-4,000)",verified
+Pets,Saddle,1500.00,"sportsmonkie.com (new $1,000-2,000)",verified
+Pets,Chicken Coop,300.00,"small prefab coops; larger $1,200+",partly verified
+Pets,Baby Chick,4.50,tractorsupply.com ($3-6 each),verified
+Health & Beauty,Toothpaste,4.17,walmart.com,verified
+Health & Beauty,Toothbrush,4.00,Oral-B manual $1.99-10.99 (search),verified
+Health & Beauty,Shampoo,10.00,walmart.com $10.74,verified
+Health & Beauty,Deodorant,6.96,walmart.com,verified
+Health & Beauty,Bar of Soap,1.50,walmart.com multipacks ($7.98),partly verified
+Health & Beauty,Sunscreen,8.88,walmart.com,verified
+Health & Beauty,Razor Pack,14.00,walmart.com ($13.97),verified
+Health & Beauty,Lipstick,12.00,factsyourself.com makeup $13; walmart from $5.34,partly verified
+Health & Beauty,Mascara,12.00,factsyourself.com makeup $13,partly verified
+Health & Beauty,Perfume,135.00,factsyourself.com median (women $137),verified
+Health & Beauty,Cologne,135.00,factsyourself.com median (men $135),verified
+Health & Beauty,Nail Polish,8.99,walmart.com,verified
+Health & Beauty,Bandages Box,3.29,target.com (30 ct),verified
+Health & Beauty,Pain Relievers,10.00,walmart.com from $2.08 (small bottle),partly verified
+Health & Beauty,Vitamins,12.00,walmart.com ($10.99-12.88),verified
+Health & Beauty,Haircut,53.00,yelp.com Nov 2026 avg,verified
+Health & Beauty,Manicure,28.00,salonsrated.com 2026 ($20-35),verified
+Health & Beauty,Massage,100.00,groupon.com (60 min),verified
+Health & Beauty,Teeth Whitening,825.00,self.inc 2026 (professional),verified
+Health & Beauty,Hearing Aids (Pair),8000.00,"carecostindex.com ($4,000 per ear)",verified
+Health & Beauty,Braces,5500.00,carecostindex.com,verified
+Health & Beauty,Prescription Glasses,350.00,glasses.com (avg without insurance),verified
+Health & Beauty,Contact Lenses (Year),380.00,lenspricer.com 2026 (bi-weekly),verified
+Health & Beauty,Wheelchair,300.00,walmart.com electric $440; manual lower,partly verified
+Health & Beauty,Ambulance Ride,1200.00,carecostindex.com (uninsured),verified
+Health & Beauty,Tattoo (Small),180.00,search 2026,verified
+Health & Beauty,Ear Piercing,60.00,search 2026,verified
+Health & Beauty,Hair Straightener,60.00,factsyourself.com stylers range $52-227,partly verified
+Health & Beauty,Electric Shaver,95.00,factsyourself.com median,verified
+Health & Beauty,Face Moisturizer,15.00,walmart.com $14.97,verified
+Vehicles,Compact Car,28030.00,kbb.com Oct 2026 ATP,verified
+Vehicles,Midsize Sedan,34150.00,kbb.com Oct 2026 ATP,verified
+Vehicles,Pickup Truck,67912.00,kbb.com Oct 2026 ATP (full-size),verified
+Vehicles,Minivan,49358.00,kbb.com Oct 2026 ATP,verified
+Vehicles,SUV,46495.00,factsyourself.com median,verified
+Vehicles,Electric Car,56220.00,kbb.com Oct 2026 EV ATP,verified
+Vehicles,Sports Car,70000.00,"porsche.com 911 $135,500; Mustang ~$30k",partly verified
+Vehicles,Supercar,300000.00,caranddriver.com (flagships to $608k),partly verified
+Vehicles,Hypercar,4100000.00,caranddriver.com (Tourbillon $4.1-4.6M),verified
+Vehicles,Muscle Car,49995.00,dodge.com (2026 Charger R/T),verified
+Vehicles,Motorcycle,12000.00,ratemysalespro.com ($12-25k),verified
+Vehicles,Dirt Bike,10299.00,powersports.honda.com (2026 CRF450R incl. destination),verified
+Vehicles,Moped,3500.00,listedsince.com ($3-4k),verified
+Vehicles,ATV,8000.00,"atv.com 2026 (common models $4,599-10,999)",verified
+Vehicles,Snowmobile,15000.00,ski-doo.brp.com / polaris.com 2026 MSRPs,verified
+Vehicles,Jet Ski,15000.00,usmarineconnection.org Q4 2026,verified
+Vehicles,Speedboat,65000.00,usmarineconnection.org Q4 2026,verified
+Vehicles,Pontoon Boat,59000.00,usmarineconnection.org Q4 2026,verified
+Vehicles,Sailboat,99900.00,usmarineconnection.org Q4 2026,verified
+Vehicles,Fishing Boat,48945.00,usmarineconnection.org Q4 2026,verified
+Vehicles,Yacht,5000000.00,80-ft yacht $5-10M (search),partly verified
+Vehicles,Luxury Car,62453.00,kbb.com Oct 2026 ATP (luxury car),verified
+Vehicles,RV (Motorhome),207756.00,jdpowervalues.com Class A avg,verified
+Vehicles,Camper Trailer,25565.00,jdpowervalues.com travel trailer avg,verified
+Vehicles,School Bus,150000.00,modernpublicfleet.com ($148.5-262.5k),verified
+Vehicles,City Bus,600000.00,michigan.gov diesel $356-399k; hybrid $1.07M,partly verified
+Vehicles,Semi Truck,170000.00,commercialvehicleguide.com ($120-200k),verified
+Vehicles,Fire Truck,1100000.00,modernpublicfleet.com,verified
+Vehicles,Ambulance,300000.00,frazerbilt.com ($200-450k),verified
+Vehicles,Police Car,55000.00,modernpublicfleet.com ($45.9-59.3k),verified
+Vehicles,Garbage Truck,400000.00,cabtoaxle.com 2026 ($280-500k),verified
+Vehicles,Tow Truck,110000.00,search ($100-125k light-duty),verified
+Vehicles,Limousine,150000.00,"search ($150-300k), no listing found",partly verified
+Vehicles,Forklift,35000.00,practicetestgeeks.com ($25-45k),verified
+Vehicles,Tractor,60000.00,paramountfinancial.com ($12.8k-117k),partly verified
+Vehicles,Bulldozer,450000.00,equipmentpricing.com (D6-class $380-480k),verified
+Vehicles,Excavator,260000.00,equipmentpricing.com ($220-300k),verified
+Vehicles,Small Plane,580000.00,pilot-next.com (new Cessna 172S),verified
+Vehicles,Private Jet,25000000.00,"thejetfinder.com (light $12-14M, large $78M)",partly verified
+Vehicles,Helicopter,1500000.00,flyrobinson.com (R66 $1.46M),verified
+Vehicles,Hot Air Balloon,65000.00,thepricer.org ($49-86k),verified
+Vehicles,Airliner,121600000.00,Boeing list (737 MAX 8),verified
+Vehicles,Subway Car,2700000.00,cbcny.org (R211 per car),verified
+Vehicles,Train Locomotive,3500000.00,"several million per search, no exact figure",partly verified
+Vehicles,Used Car,27133.00,kbb.com 2026 avg listing,verified
+Luxury & Rare,Luxury Watch,10050.00,rolex.com (Submariner),verified
+Luxury & Rare,Diamond Ring (1 ct),6000.00,"rockher.com ($5,200-7,300)",verified
+Luxury & Rare,Gold Bar (1 kg),113800.00,"spot $3,539/oz Nov 20 2026 (thegoldrates.com)",verified
+Luxury & Rare,Cartier Love Bracelet,7950.00,"cartier.com US list price, classic 18K yellow gold LOVE bracelet (read Nov 16 2026, thecaratcut.com)",verified
+Luxury & Rare,Box of Chocolates,40.00,"godiva.com: Assorted Chocolate Gold Gift Box, 19 pc, $40 (Nov 2026)",verified
+Luxury & Rare,Designer Handbag,3000.00,"luxecharts.com (EUR 1,950-6,650)",verified
+Luxury & Rare,Record Handbag,10100000.00,sothebys.com (Paris 2025),verified
+Luxury & Rare,Fur Coat,5760.00,casiani.com 2026 (mink median),verified
+Luxury & Rare,Record Watch,31000000.00,"limitededitionseurope.com / businessinsider.com (Christie's 2019, CHF 31M)",verified
+Luxury & Rare,Manhattan Apartment,2009000.00,corcoran.com 3Q 2026 avg sale,verified
+Luxury & Rare,Private Island,12700000.00,elitetraveler.com (Caribbean avg),partly verified
+Luxury & Rare,Record Wine Bottle,558000.00,guinnessworldrecords.com (Sotheby's 2018),verified
+Luxury & Rare,First-Class Flight,8000.00,elysiumjet.com ($8-14k one way),verified
+Luxury & Rare,Space Flight Seat,450000.00,mostexpensives.com ($200-300k Blue Origin; others higher),partly verified
+Luxury & Rare,Racehorse,188000.00,keeneland.com Sept 2026 yearling avg,verified
+Luxury & Rare,Record Whisky,2734254.00,guinnessworldrecords.com (Sotheby's 2023),verified
+Luxury & Rare,Caviar (1 oz),150.00,thepricer.org ($160-420/oz premium),partly verified
+Luxury & Rare,Truffle (1 lb),4000.00,"bashtiancaviar.com (white truffle from $3,995)",verified
+Luxury & Rare,Wagyu Steak (1 lb),200.00,thepricer.org (A5 $180-300/lb),verified
+Luxury & Rare,Pearl Necklace,1250.00,thesouthseapearl.com 2026,verified
+Luxury & Rare,Gold Chain,2000.00,"peterstone.com ($150-2,500)",partly verified
+Luxury & Rare,Jet Charter (1 hr),4150.00,"aircharteradvisors.com (light jet $3,500-4,800/hr)",verified
+Luxury & Rare,Swimming Pool,65909.00,angi.com 2026 (in-ground),verified
+Luxury & Rare,Tiny House,45000.00,homeadvisor.com,verified
+Luxury & Rare,Average US Home,416700.00,nar.realtor Oct 2026 median,verified
+Luxury & Rare,Ounce of Platinum,1295.00,kitco.com spot Nov 20 2026,verified
+Luxury & Rare,Lab Diamond (1 ct),554.00,stonealgo.com Nov 18 2026 avg,verified
+Luxury & Rare,Ivy League Tuition,62226.00,registrar.fas.harvard.edu 2026-27,verified
+Luxury & Rare,Luxury Cruise,28598.00,rssc.com (Mediterranean suite fare),verified
+Collectibles,Record Coin,18900000.00,"gobankingrates.com (1933 gold coin, 2021)",verified
+Collectibles,Record Comic Book,9120000.00,"gobankingrates.com (Superman #1, Nov 2025)",verified
+Collectibles,Signed Baseball,200.00,search ($75-316),verified
+Collectibles,Record Jersey,24120000.00,qz.com (Heritage 2024),verified
+Collectibles,Vinyl Record,30.00,range $5-500; new LP ~$30,partly verified
+Collectibles,Gold Coin (1 oz),3700.00,"spot $3,539 + dealer premium",verified
+Collectibles,Silver Dollar Coin,55.00,spot $41 + premium,partly verified
+Collectibles,Record Stamp,8310000.00,gobankingrates.com / mentalfloss.com (Sotheby's 2021),verified
+Collectibles,Record Guitar,6010000.00,guinnessworldrecords.com (Julien's 2020),verified
+Collectibles,Electric Guitar,400.00,latestcost.com ($250 beginner),partly verified
+Collectibles,Acoustic Guitar,200.00,firstinstrumentguide.com ($150-250),verified
+Collectibles,Drum Set,800.00,latestcost.com,verified
+Collectibles,Violin,200.00,firstinstrumentguide.com (student outfit),verified
+Collectibles,Trumpet,600.00,thepricer.org ($500-700),verified
+Collectibles,Saxophone,1200.00,"search ($700-1,600)",verified
+Collectibles,Digital Piano,600.00,pianopower.org ($400-800),verified
+Collectibles,Upright Piano,7000.00,"search ($4,400-11,500)",verified
+Collectibles,Meteorite (Small),100.00,saphia.io ($1-10/g),partly verified
+Collectibles,Record Sword,17400000.00,"bonhams.com / CNN: Tipu Sultan's bedchamber sword sold for GBP 14,080,900 (about $17.4M), Bonhams London, May 23 2023",verified
+Collectibles,Apple-1 Computer,905000.00,"bonhams.com / Reuters: 1976 Apple-1 sold for $905,000, Bonhams New York, Oct 22 2014",verified
+Collectibles,Record Video Game,1560000.00,"ha.com (Heritage 2021, sealed N64 game)",verified
+Collectibles,Rare Trading Card,32940.00,gradevalue.com (PSA 10 1999 holo),verified
+Collectibles,10-Carat Diamond,408110.00,stonealgo.com Nov 2026 avg,verified
+Collectibles,T. rex Skeleton,50100000.00,"apnews.com: T. rex 'Gus' sold for $50.1M, Sotheby's New York, Jul 14 2026",verified
+Collectibles,Banksy Print,50000.00,morerare.com (GBP 1k-190k),partly verified
+Collectibles,Record Picasso,179365000.00,guinnessworldrecords.com / reuters.com (Christie's 2015),verified
+Collectibles,Record Sneakers,2200000.00,Sotheby's 2023 sale of game-worn sneakers (news reports),partly verified
+Collectibles,Classic Car,25421.00,hagerty.com May 2026 avg sale,verified
+Collectibles,Megalodon Tooth,300.00,fossilera.com buyers guide: 5 to 5.5 inch commercial-grade megalodon tooth $200-400,verified
+Collectibles,Vinyl Toy Figure,15.00,range $6-20,verified
+Military,Humvee,186000.00,militarymachine.com (up-armored),verified
+Military,M4 Rifle,1000.00,legalclarity.org ($642 in 2013 dollars),partly verified
+Military,Kevlar Helmet,350.00,legalclarity.org ($300-350),verified
+Military,Body Armor Vest,800.00,legalclarity.org (IOTV $791),verified
+Military,Night Vision Goggles,15000.00,legalclarity.org ($10-20k),verified
+Military,Javelin Missile,507000.00,comptroller.defense.gov FY2026 P-1,verified
+Military,Stinger Missile,737000.00,forbes.com 2026,verified
+Military,Tomahawk Missile,2300000.00,forbes.com 2026,verified
+Military,Patriot Missile,4988000.00,forbes.com 2026 (PAC-3 MSE),verified
+Military,Hellfire Missile,173000.00,comptroller.defense.gov FY2026 P-1,verified
+Military,Abrams Tank,10000000.00,militarymachine.com ($10-15M),verified
+Military,Bradley Vehicle,3500000.00,search (M2A4 ~$3.5M),verified
+Military,Stryker Vehicle,4507000.00,asafm.army.mil FY2026,verified
+Military,MRAP Truck,600000.00,range up to $1.2M,partly verified
+Military,F-35 Fighter Jet,92000000.00,airandspaceforces.com 2026 (F-35A),verified
+Military,F-16 Fighter Jet,65000000.00,militarymachine.com ($60-80M),verified
+Military,F-22 Raptor,143000000.00,militarymachine.com,verified
+Military,B-2 Bomber,2100000000.00,militarymachine.com,verified
+Military,B-21 Bomber,692000000.00,af.mil fact sheet (2022 dollars),verified
+Military,Black Hawk Helicopter,19000000.00,militarymachine.com,verified
+Military,Apache Helicopter,35000000.00,militarymachine.com ($35-52M),verified
+Military,Chinook Helicopter,29700000.00,"search (Block II, FY2017 dollars)",partly verified
+Military,Osprey Aircraft,93400000.00,militarymachine.com,verified
+Military,C-130 Cargo Plane,111000000.00,militarymachine.com,verified
+Military,Air Force One Jet,2974000000.00,avbrief.com VC-25B MSAR,verified
+Military,Reaper Drone,30000000.00,everycrsreport.com 2026,verified
+Military,Switchblade Drone,175000.00,"propelrc.com ($150-200k, 600 model)",verified
+Military,Aircraft Carrier,13300000000.00,congress.gov CRS,verified
+Military,Navy Destroyer,2700000000.00,congress.gov CRS,verified
+Military,Attack Submarine,5000000000.00,everycrsreport.com 2026,verified
+Military,Army MRE,15.85,dla.mil ($190.19 per 12-meal case),verified
+Military,Combat Boots,150.00,legalclarity.org ($80-150),verified
+Military,Military Parachute,10000.00,247wallst.com 2026 (T-11),verified
+Military,HIMARS Launcher,5900000.00,search (flyaway),verified
+Military,Howitzer,3738000.00,armyencyclopedia.com (M777),verified
+Military,Hand Grenade,58.00,battlepolicy.com (FY2026),verified
+Military,Sniper Rifle,12000.00,snipershide.com (M110 system),verified
+Military,Machine Gun,9000.00,defensefeeds.com ($6-12k),verified
+Big & Wild,Pro Football Stadium,2000000000.00,search ($1.5-2.5B),verified
+Big & Wild,Mega Cruise Ship,2000000000.00,buildmatinsight.com ($1.8-2.2B),verified
+Big & Wild,Space Telescope,9700000000.00,planetary.org (JWST),verified
+Big & Wild,Space Shuttle Launch,1500000000.00,abc7news.com (avg incl. program),verified
+Big & Wild,Mars Rover,2725000000.00,planetary.org (Perseverance),verified
+Big & Wild,Satellite,300000000.00,keeptrack.space ($9M small to $700M+ GEO),partly verified
+Big & Wild,Skyscraper,1000000000.00,"skyscraperday.com ($300-1,000/sq ft)",partly verified
+Big & Wild,Wind Turbine,4000000.00,onshore EUR 1.2-1.3M/MW x 3 MW,verified
+Big & Wild,Oil Rig,650000000.00,legalclarity.org ($500-800M drillship),verified
+Big & Wild,Rollercoaster,20000000.00,efinancialmodels.com ($10-60M steel),verified
+Big & Wild,Ferris Wheel,1000000.00,range $30k-3.5M+,partly verified
+Big & Wild,Pro Football Team,9500000000.00,forbes.com 2026 avg NFL team,verified
+Big & Wild,Super Bowl Ad (30s),9000000.00,2027 rate card $8.5-10M,verified
+Big & Wild,Blockbuster Movie,250000000.00,futureblind.com 2026,verified
+Big & Wild,Olympic Gold Medal,1300.00,"metal value at Nov 20 2026 spot (6 g gold, ~500 g silver)",verified
+Big & Wild,Record License Plate,14970000.00,guinnessworldrecords.com (Dubai 2023),verified
+Big & Wild,Movie Theater,45000000.00,filmgrail.com (multiplex $40-50M),verified
+Big & Wild,Water Tower,4800000.00,beltontexas.gov / pilotpointtx.gov ($3.15-6.54M),verified
+Big & Wild,Record Ruby Slippers,32500000.00,ha.com (Heritage Dec 2024),verified
+Big & Wild,Elephant,150000.00,thepricer.org ($100-500k),verified
+Big & Wild,Panda Loan (Year),1000000.00,welovepandas.org / apnews.com,verified
+Big & Wild,Personal Submarine,6350000.00,fastcompany.com (Triton),verified
+Big & Wild,Space Station,150000000000.00,esa.int (~EUR 100B; commonly cited $150B),partly verified
+Big & Wild,Moon Rocket Launch,4100000000.00,space.com (Artemis I),verified
+Big & Wild,Trip to Space Station,70000000.00,businessinsider.com (Jun 2025): Axiom Space ISS seat about $70M,verified
+Big & Wild,Nuclear Reactor,15000000000.00,Vogtle 3&4 ~$30B total,verified
+Big & Wild,World's Tallest Tower,1500000000.00,Burj Khalifa reported cost,verified
+Big & Wild,Pro Hockey Team,2430000000.00,"sportico.com 2026 avg NHL team ($2.43B, Sep 29 2026)",verified
+Big & Wild,Hosting the Olympics,5200000000.00,wikipedia Cost of the Olympic Games (avg sports cost),verified
+Big & Wild,Super Bowl Ring,40000.00,si.com ($30-50k),verified
+Big & Wild,Particle Collider,4000000000.00,repository.cern (LHC),verified
+Big & Wild,Supercomputer,600000000.00,Frontier reported cost,verified
+Big & Wild,AI Data Center,35000000000.00,investing.com (1 GW $35-38B),verified
+Big & Wild,Chip Factory,20000000000.00,construction-physics.com,verified
+Big & Wild,Theme Park,3000000000.00,search (mega park $2-4B),verified
+Big & Wild,Real Castle,1850000.00,search (European castle median EUR 1.7M),partly verified
+Big & Wild,Record Meteorite,5300000.00,reuters.com (Sotheby's July 2025),verified
+Big & Wild,Record Domain Name,30000000.00,"sec.gov filing (Voice.com, 2019)",verified
+Big & Wild,Golf Course,10000000.00,blazeestimating.com ($5-15M),verified
+Big & Wild,Tunnel Boring Machine,76000000.00,heavyequipmentappraisal.com (16.5 m TBM),verified
+Big & Wild,Mining Dump Truck,5000000.00,caterpillarsupply.com (797F),verified
+Big & Wild,Icebreaker Ship,1900000000.00,cbo.gov (Polar Security Cutter),verified
+Big & Wild,Container Ship,261500000.00,heisenbergshipping.com June 2026,verified
+Big & Wild,Oil Tanker,130500000.00,heisenbergshipping.com June 2026 (VLCC),verified
+Big & Wild,Record Team Sale,10000000000.00,"reuters.com (pro basketball team, 2025)",verified
+Big & Wild,Big Fireworks Show,187000.00,search (major-city July 4 show),verified
+Big & Wild,Da Vinci Painting,450312500.00,"christies.com: Salvator Mundi sold for $450,312,500, Christie's New York, Nov 15 2017",verified
+Big & Wild,1955 Mercedes Coupe,143000000.00,"rmsothebys.com: 300 SLR Uhlenhaut Coupe sold for EUR 135M (about $143M, CNBC), May 5 2022",verified
+Big & Wild,59-Carat Pink Diamond,71200000.00,"guinnessworldrecords.com / AP: CTF Pink Star sold for $71.2M, Sotheby's Hong Kong, Apr 4 2017",verified
+Big & Wild,Record Baseball Card,12600000.00,ha.com (2022),verified
+Big & Wild,Stegosaurus Skeleton,44600000.00,"sothebys.com / BBC: Stegosaurus 'Apex' sold for $44.6M, Sotheby's New York, Jul 17 2024",verified
+Big & Wild,Record Home Sale,238000000.00,nytimes.com (2019),verified
+Big & Wild,Stradivarius Violin,11250000.00,alux.com (record 2025),verified
+Big & Wild,Vegas Casino Resort,4300000000.00,"rwlasvegas.com fact sheet / Bloomberg: Resorts World Las Vegas cost $4.3B, opened Jun 24 2021",verified
+Big & Wild,Record Tuna,3250000.00,Toyosu auction Jan 2026 (510.3M yen),verified
+Big & Wild,Solid Gold Toilet,12100000.00,sothebys.com (Nov 2025),verified
+Big & Wild,1962 Ferrari Race Car,51705000.00,"sothebys.com / hagerty.com: 1962 Ferrari 330 LM / 250 GTO sold for $51.7M, RM Sotheby's New York, Nov 13 2023",verified

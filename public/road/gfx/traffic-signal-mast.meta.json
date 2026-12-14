@@ -1,0 +1,18 @@
+{
+ "slug": "traffic-signal-mast",
+ "name": "Traffic Signal Mast Arm",
+ "category": "road",
+ "license": "CC0-1.0",
+ "version": 1,
+ "dimensions": {
+  "x": 6.422,
+  "y": 7.2,
+  "z": 0.84
+ },
+ "source": "https://tevy.dev/models/traffic-signal-mast",
+ "file": "/models/traffic-signal-mast/v1/lod2.glb",
+ "lod": 2,
+ "sha256": "18dd751d007f29e577ace71a77146e739d1c220a3f3341cdfdfb375b5f2460b9",
+ "triangles": 826,
+ "bytes": 227188
+}

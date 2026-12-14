@@ -1,0 +1,31 @@
+{
+ "slug": "rally-car",
+ "name": "Rally Car",
+ "category": "vehicles",
+ "description": "Generic compact hatchback rally car, 4.05 m long and 1.82 m wide, in plain white and blue with no sponsor text. It sits high on gravel wheels under wide arches, with a bank of four lamps on the bonnet and mud along its lower body.",
+ "license": "CC0-1.0",
+ "version": 1,
+ "dimensions": {
+  "x": 2.08,
+  "y": 1.49,
+  "z": 4.05
+ },
+ "parts": [
+  "wheel_FL",
+  "wheel_FR",
+  "wheel_RL",
+  "wheel_RR",
+  "steer_FL",
+  "steer_FR",
+  "steering_wheel",
+  "door_L",
+  "door_R",
+  "bonnet",
+  "boot"
+ ],
+ "source": "https://tevy.dev/models/rally-car",
+ "file": "/models/rally-car/v1/lod1.glb",
+ "lod": 1,
+ "sha256": "40b963744bb7e3adc7e759b0e7146a21a1764237c8ac3506baba22afeff9b369",
+ "triangles": 17770
+}

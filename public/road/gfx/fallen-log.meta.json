@@ -1,0 +1,18 @@
+{
+ "slug": "fallen-log",
+ "name": "Fallen Spruce Log",
+ "category": "props",
+ "license": "CC0-1.0",
+ "version": 1,
+ "dimensions": {
+  "x": 6.321,
+  "y": 0.446,
+  "z": 0.479
+ },
+ "source": "https://tevy.dev/models/fallen-log",
+ "file": "/models/fallen-log/v1/lod1.glb",
+ "lod": 1,
+ "sha256": "00d1219213595eb56af1fe860d635df1cd4a50246338c3099456c322e03e417b",
+ "triangles": 2500,
+ "bytes": 453492
+}

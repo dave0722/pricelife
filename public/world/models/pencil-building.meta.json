@@ -1,0 +1,19 @@
+{
+ "slug": "pencil-building",
+ "name": "Pencil Building",
+ "category": "buildings",
+ "description": "Narrow 9-storey multi-tenant city building, 6 m wide, 12 m deep and 35 m tall to the mast. A tiled front with one frosted window band per floor carries a stack of blank lit sign boxes, with a shop and lift lobby below and a steel fire stair with AC units down one side.",
+ "license": "CC0-1.0",
+ "version": 1,
+ "dimensions": {
+  "x": 8.24,
+  "y": 36.446,
+  "z": 13.81
+ },
+ "parts": [],
+ "source": "https://tevy.dev/models/pencil-building",
+ "file": "/models/pencil-building/v1/lod2.glb",
+ "lod": 2,
+ "sha256": "e6f4e0beef605725f4866f9fad0204debe1cc9458a066fa5ee6d081fe6658a61",
+ "triangles": 2337
+}

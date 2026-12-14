@@ -1,0 +1,31 @@
+{
+ "slug": "scifi-dropship",
+ "name": "Sci-Fi Dropship",
+ "category": "vehicles",
+ "description": "Original heavy sci-fi transport dropship, about 25 m long and unarmed. Worn grey armoured hull with dark trim, a glazed cockpit, four tilting engine pods with glowing exhausts, sliding side doors, a rear ramp, folding landing legs and a troop bay lined with fold-down seats.",
+ "license": "CC0-1.0",
+ "version": 1,
+ "dimensions": {
+  "x": 9.3,
+  "y": 5.05,
+  "z": 24.09
+ },
+ "parts": [
+  "engine_FL",
+  "engine_FR",
+  "engine_RL",
+  "engine_RR",
+  "door_L",
+  "door_R",
+  "ramp",
+  "leg_FL",
+  "leg_FR",
+  "leg_RL",
+  "leg_RR"
+ ],
+ "source": "https://tevy.dev/models/scifi-dropship",
+ "file": "/models/scifi-dropship/v1/lod2.glb",
+ "lod": 2,
+ "sha256": "49dc2baad8f6aa0345bab45e1b0c9121dc7bc9fa3e09dfc2754068fd3272d0f4",
+ "triangles": 4916
+}

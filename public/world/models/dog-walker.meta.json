@@ -1,0 +1,19 @@
+{
+ "slug": "dog-walker",
+ "name": "Dog Walker",
+ "category": "people",
+ "description": "Older man out for a walk in a waxed-look jacket, flat-front trousers, brown leather shoes and a cap (the dog is not included). Rigged with a 56-bone humanoid skeleton and four looping animations (idle, walk, wave, look_around). Origin on the ground between the feet, facing +Z.",
+ "license": "CC0-1.0",
+ "version": 1,
+ "dimensions": {
+  "x": 1.34,
+  "y": 1.754,
+  "z": 0.38
+ },
+ "parts": [],
+ "source": "https://tevy.dev/models/dog-walker",
+ "file": "/models/dog-walker/v1/lod2.glb",
+ "lod": 2,
+ "sha256": "c150adc9c8d1add29795c8f27d5df67e188cf36e90f7c2631e40d850bf0fd82b",
+ "triangles": 1800
+}

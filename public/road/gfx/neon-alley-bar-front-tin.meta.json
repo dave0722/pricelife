@@ -1,0 +1,18 @@
+{
+ "slug": "neon-alley-bar-front-tin",
+ "name": "Neon Alley Bar Front with Tin Upper Floor",
+ "category": "buildings",
+ "license": "CC0-1.0",
+ "version": 1,
+ "dimensions": {
+  "x": 5.1,
+  "y": 6.07,
+  "z": 2.14
+ },
+ "source": "https://tevy.dev/models/neon-alley-bar-front-tin",
+ "file": "/models/neon-alley-bar-front-tin/v1/lod1.glb",
+ "lod": 1,
+ "sha256": "316b85454b91a07570256aa368cb4f9b17dc25592be82b3230f22345e6d4012f",
+ "triangles": 2448,
+ "bytes": 493988
+}

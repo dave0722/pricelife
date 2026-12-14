@@ -1,0 +1,26 @@
+{
+ "slug": "aircraft-hangar",
+ "name": "Aircraft Hangar",
+ "category": "buildings",
+ "description": "Steel aircraft hangar, 60 x 45 m and 18 m tall, with a 43 m wide door opening. Grey profiled cladding under a shallow arched roof, six blue grey door leaves stacked open at the corners (they slide sideways to close), lattice trusses, high bay lamps, floor markings and an office block inside.",
+ "license": "CC0-1.0",
+ "version": 2,
+ "dimensions": {
+  "x": 61.8,
+  "y": 18.741,
+  "z": 53
+ },
+ "parts": [
+  "door_1",
+  "door_2",
+  "door_3",
+  "door_4",
+  "door_5",
+  "door_6"
+ ],
+ "source": "https://tevy.dev/models/aircraft-hangar",
+ "file": "/models/aircraft-hangar/v2/lod2.glb",
+ "lod": 2,
+ "sha256": "bbb3e8bb5cebd6b7d99460a345880dc45070670de1cfb63b7b8abf78774b1cc7",
+ "triangles": 2084
+}

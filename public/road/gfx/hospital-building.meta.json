@@ -1,0 +1,15 @@
+{
+ "slug": "hospital-building",
+ "name": "Hospital Building",
+ "category": "buildings",
+ "license": "CC0-1.0",
+ "version": 2,
+ "dimensions": {
+  "x": 54,
+  "y": 32.34,
+  "z": 38.5
+ },
+ "source": "https://tevy.dev/models/hospital-building",
+ "file": "/models/hospital-building/v2/lod2.glb",
+ "lod": 2
+}

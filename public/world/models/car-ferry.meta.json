@@ -1,0 +1,32 @@
+{
+ "slug": "car-ferry",
+ "name": "Car Ferry",
+ "category": "vehicles",
+ "description": "Roll-on roll-off car ferry, about 92 m long and 17 m wide, with a lifting bow visor and a stern ramp. Green and white hull over red antifouling, three white passenger decks with window rows, a bridge with open wings, twin funnels and lifeboats, salt-stained and rust-streaked from daily crossings.",
+ "license": "CC0-1.0",
+ "version": 1,
+ "dimensions": {
+  "x": 20.1,
+  "y": 28.23,
+  "z": 92.102
+ },
+ "parts": [
+  "bow_visor",
+  "bow_ramp",
+  "stern_ramp",
+  "propeller_L",
+  "propeller_R",
+  "rudder_L",
+  "rudder_R",
+  "radar_scanner",
+  "visor_ram_L_barrel",
+  "visor_ram_L_rod",
+  "visor_ram_R_barrel",
+  "visor_ram_R_rod"
+ ],
+ "source": "https://tevy.dev/models/car-ferry",
+ "file": "/models/car-ferry/v1/lod2.glb",
+ "lod": 2,
+ "sha256": "619acc4a52c9405c521fc6ea5443f186231fe9fe6dc0d2f6e5d3735a98217db2",
+ "triangles": 5502
+}

@@ -1,0 +1,30 @@
+{
+ "slug": "sailing-yacht",
+ "name": "Sailing Yacht",
+ "category": "vehicles",
+ "description": "Modern 14 m cruising sloop with a 20 m mast, plumb bow and wide open transom. White gelcoat hull with long dark windows, teak decks, twin wheels, fin keel with a bulb and lightly worn antifouling. Sails come set and furled: hide whichever pair you do not need.",
+ "license": "CC0-1.0",
+ "version": 1,
+ "dimensions": {
+  "x": 4.2,
+  "y": 22.13,
+  "z": 14.665
+ },
+ "parts": [
+  "boom",
+  "rudder",
+  "propeller",
+  "wheel_L",
+  "wheel_R",
+  "swim_platform",
+  "mainsail_set",
+  "genoa_set",
+  "mainsail_furled",
+  "genoa_furled"
+ ],
+ "source": "https://tevy.dev/models/sailing-yacht",
+ "file": "/models/sailing-yacht/v1/lod2.glb",
+ "lod": 2,
+ "sha256": "de90c60e63375b8c89082895ff9255d54636f9f981785d4c705945dcca21a57f",
+ "triangles": 5455
+}

@@ -7,7 +7,7 @@ describe('road graphics tier', () => {
     expect(detectTier({ deviceMemory: 8, hardwareConcurrency: 4 })).toBe('low');
     expect(detectTier({ deviceMemory: 4, hardwareConcurrency: 8 })).toBe('medium');
     expect(detectTier({ deviceMemory: 8, hardwareConcurrency: 8 })).toBe('high');
-    expect(detectTier({ hardwareConcurrency: 6 })).toBe('high'); // iOS: no deviceMemory
+    expect(detectTier({ hardwareConcurrency: 6 })).toBe('medium'); // iOS: no deviceMemory, never Auto-pick High
     expect(detectTier({})).toBe('low');
   });
   it('an explicit setting wins, off keeps the road on low', () => {

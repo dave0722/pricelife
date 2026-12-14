@@ -31,6 +31,10 @@ export function creditRoadCoins(s: G.SaveState): G.SaveState {
   const n = Math.round(SIM_COINS.drives * coinsInPhase(ride, 0) * SIM_COINS.k);
   return G.applyFortuneGain(s, n * coinValue(s.fortune)).state;
 }
+/** PriceLife World add-on (t926u pacing): World points a play day, paid through src/world/economy.ts payFor (its rate + caps). */
+export const SIM_WORLD = { points: 0, rate: 1, cap: 1500 };
+import { payFor as worldPayFor } from '../../src/world/economy';
+export function creditWorld(s: G.SaveState): G.SaveState { if (!SIM_WORLD.points) return s; return G.applyFortuneGain(s, worldPayFor(Math.min(SIM_WORLD.points, SIM_WORLD.cap), s.fortune, SIM_WORLD.rate)).state; }
 export interface Player { name: string; errMed: number; errSigma: number; fastMs: [number, number]; timeout: number; practice: number; playEvery?: number; /** plays only every Nth day (2 = every other day) */ everyNth?: number;
   /** Higher or Lower (Nov 21 10:37 PM: it pays now): solo runs and 1v1 HOL matches a play day, chance each guess is right. */
   hol: number; hol1v1: number; holAcc: number;
@@ -139,6 +143,7 @@ export function simulate(pl: Player, seed = 1, maxDays = 1100): SimResult {
       s = playRun(s, 'daily', t, r, pl, modes);
       for (let k = 0; k < pl.practice; k++) { s = playRun(s, 'practice', t + 600_000 * (k + 1), r, pl, modes); s = creditRoadCoins(s); }
       s = playHol(s, t + 1_200_000, r, pl, modes);
+      s = creditWorld(s);
       if (pl.challenges !== false) {
         s = completeTodaysChallenges(s, t + 9_000_000);
         s = G.claimChallenges(s, t + 9_000_000).state;

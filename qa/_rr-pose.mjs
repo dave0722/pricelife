@@ -1,0 +1,17 @@
+import { chromium } from 'playwright';
+const DIR = '/workspace/rr-runner/shots/s3/'; import fs from 'fs'; fs.mkdirSync(DIR, { recursive: true });
+const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block' });
+await ctx.route('**/*', (r) => (/^http:\/\/127\.0\.0\.1/.test(r.request().url()) ? r.continue() : r.abort()));
+const p = await ctx.newPage(); const ev = (f, a) => p.evaluate(f, a); const has = async (s) => { try { return !!(await p.$(s)); } catch { return false; } };
+p.on('pageerror', (e) => console.log('PAGEERR', e.message));
+await p.goto('http://127.0.0.1:8178/play.html?runner=1&roadtier=low', { waitUntil: 'commit', timeout: 120000 });
+for (let i = 0; i < 180 && !(await has('[data-testid="rr-runner"]')); i++) await p.waitForTimeout(1000);
+await p.waitForTimeout(8000);
+const pose = process.env.POSE ? JSON.parse(process.env.POSE) : null; if (pose) await ev((g) => { window.__pose = g; }, pose);
+await ev(() => { const S = window.__rrRunner(); S.nextOb = S.nextCoin = S.nextPow = S.nextRide = 1e12; S.R.nextQAt = 1e9; S.invuln = 1e9; S.qa.manual(true); });
+const key = (c) => p.keyboard.press(c); const step = (n) => ev((n) => window.__rrRunner().qa.step(n, 1 / 60), n);
+if (process.env.SIDE) await ev(() => { window.__roadYaw = Math.PI / 2; }); await step(30); await p.screenshot({ path: DIR + 'run.png' });
+await key('ArrowDown'); await step(20); console.log('slide', await ev(() => { const S = window.__rrRunner(); return [S.slideT, S.y]; })); await p.screenshot({ path: DIR + 'slide.png' });
+await step(60); await key('ArrowUp'); await step(14); console.log('jump', await ev(() => window.__rrRunner().y)); await p.screenshot({ path: DIR + 'jump.png' });
+await b.close();

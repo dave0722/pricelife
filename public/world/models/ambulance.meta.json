@@ -1,0 +1,1 @@
+{ "slug": "ambulance", "name": "Ambulance", "category": "vehicles", "license": "CC0-1.0", "source": "Kenney Car Kit (kenney.nl), ambulance.glb, via https://github.com/auraoneai/aura3d-cc0-assets/tree/main/kenney/car-kit", "notes": "colormap embedded, wheels renamed wheel_FL/FR/RL/RR, scaled x1.48, meshopt" }

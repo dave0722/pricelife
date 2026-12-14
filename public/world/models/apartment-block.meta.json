@@ -1,0 +1,19 @@
+{
+ "slug": "apartment-block",
+ "name": "Apartment Block",
+ "category": "buildings",
+ "description": "Modern six-storey apartment block, 30 x 14 m and 20 m tall, with three shops on the ground floor. Red brick bays alternate with white rendered bays of stacked balconies with black steel railings; blank lit shop signs, a canopied entrance, rooftop plant and lit windows at night.",
+ "license": "CC0-1.0",
+ "version": 2,
+ "dimensions": {
+  "x": 30.24,
+  "y": 22.32,
+  "z": 17.3
+ },
+ "parts": [],
+ "source": "https://tevy.dev/models/apartment-block",
+ "file": "/models/apartment-block/v2/lod2.glb",
+ "lod": 2,
+ "sha256": "fd57273f1d8d4016df3467d152002447824ed1f672a3bde4e5ed47ecfbf152bd",
+ "triangles": 836
+}

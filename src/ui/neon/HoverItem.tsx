@@ -17,7 +17,7 @@ export function HoverItem({ size, children, shadowGap = 0, style }: { size: numb
       <View testID="item-hover" style={reduced ? null : (hoverAnim as any)}>{children}</View>
       <View testID="item-shadow" pointerEvents="none"
         style={[{ width: sw, height: sh, marginTop: shadowGap - sh * 0.5, borderRadius: 999, backgroundColor: 'rgba(4,6,24,0.62)' },
-          web ? { filter: 'blur(3px)' } as any : null, reduced ? { opacity: 0.35 } : (hoverShadowAnim as any)]} />
+          web ? { boxShadow: '0 0 8px 3px rgba(4,6,24,0.35)' } as any : null, reduced ? { opacity: 0.35 } : (hoverShadowAnim as any)]} />
     </View>
   );
 }

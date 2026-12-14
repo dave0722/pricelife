@@ -1,0 +1,264 @@
+{
+ "abandoned-warehouse": {
+  "top": 9.04
+ },
+ "aircraft-hangar": {
+  "top": 18.65,
+  "deck": {
+   "tiers": [
+    {
+     "y": 18.16,
+     "rect": [
+      0.05,
+      0.05,
+      16.5,
+      46
+     ]
+    }
+   ]
+  }
+ },
+ "billboard-tower": {
+  "top": 14.17
+ },
+ "boathouse": {
+  "top": 4.03
+ },
+ "business-jet": {
+  "top": 5.59
+ },
+ "container-stack-40-ft-two-high": {
+  "top": 5.2,
+  "deck": {
+   "tiers": [
+    {
+     "y": 5.17,
+     "rect": [
+      0.11,
+      0.15,
+      5.5,
+      11.5
+     ]
+    }
+   ]
+  }
+ },
+ "control-tower": {
+  "top": 44.13,
+  "deck": {
+   "tiers": [
+    {
+     "y": 38.45,
+     "rect": [
+      -2.24,
+      0.01,
+      5,
+      9.5
+     ]
+    }
+   ],
+   "up": {
+    "rect": [
+     1.51,
+     -1.49,
+     2.5,
+     2.5
+    ],
+    "top": 42.26
+   }
+  }
+ },
+ "corner-shop-block": {
+  "top": 14.75,
+  "deck": {
+   "tiers": [
+    {
+     "y": 10.2,
+     "rect": [
+      -1.17,
+      3.83,
+      13.5,
+      9.5
+     ]
+    }
+   ]
+  }
+ },
+ "garage": {
+  "top": 3.45
+ },
+ "general-store": {
+  "top": 8.77
+ },
+ "korean-apartment-tower": {
+  "top": 63.2,
+  "deck": {
+   "tiers": [
+    {
+     "y": 56.6,
+     "rect": [
+      0.13,
+      3.07,
+      41.5,
+      3.5
+     ]
+    }
+   ]
+  }
+ },
+ "lighthouse": {
+  "top": 29.62
+ },
+ "mixed-tenant-block": {
+  "top": 25,
+  "deck": {
+   "tiers": [
+    {
+     "y": 20.7,
+     "rect": [
+      -1.4,
+      -1.65,
+      7.5,
+      6
+     ]
+    }
+   ]
+  }
+ },
+ "office-tower": {
+  "top": 70.9,
+  "deck": {
+   "tiers": [
+    {
+     "y": 57.1,
+     "rect": [
+      -0.05,
+      6.2,
+      39.5,
+      5
+     ]
+    },
+    {
+     "y": 61.5,
+     "rect": [
+      -3.3,
+      -1.05,
+      16,
+      9.5
+     ]
+    }
+   ]
+  }
+ },
+ "parking-garage": {
+  "top": 15,
+  "deck": {
+   "tiers": [
+    {
+     "y": 9,
+     "rect": [
+      0.18,
+      11.18,
+      40,
+      8
+     ]
+    }
+   ]
+  }
+ },
+ "pencil-building": {
+  "top": 36.1,
+  "deck": {
+   "tiers": [
+    {
+     "y": 28.6,
+     "rect": [
+      0.13,
+      2.37,
+      5.5,
+      7
+     ]
+    }
+   ]
+  }
+ },
+ "roadside-diner": {
+  "top": 4.81,
+  "deck": {
+   "tiers": [
+    {
+     "y": 3.53,
+     "rect": [
+      0.2,
+      2.5,
+      18,
+      3
+     ]
+    }
+   ]
+  }
+ },
+ "skyscraper-kit": {
+  "top": 40.45,
+  "deck": {
+   "tiers": [
+    {
+     "y": 19.5,
+     "rect": [
+      0.15,
+      6.9,
+      23.5,
+      10
+     ]
+    },
+    {
+     "y": 22.75,
+     "rect": [
+      -5.6,
+      -5.1,
+      4,
+      6
+     ]
+    }
+   ]
+  }
+ },
+ "tool-shed": {
+  "top": 2.91
+ },
+ "village-church": {
+  "top": 28.5
+ },
+ "village-shop": {
+  "top": 5.44,
+  "deck": {
+   "tiers": [
+    {
+     "y": 5.25,
+     "rect": [
+      0.05,
+      0,
+      14.5,
+      3
+     ]
+    }
+   ]
+  }
+ },
+ "water-tower": {
+  "top": 7.85,
+  "deck": {
+   "tiers": [
+    {
+     "y": 6.47,
+     "rect": [
+      -0.14,
+      -0.1,
+      5,
+      5
+     ]
+    }
+   ]
+  }
+ }
+}

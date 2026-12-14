@@ -1,0 +1,5 @@
+# Source of the AdSense ads.txt line for PriceLife (pub-5714506265295616).
+# scripts/pwa-postexport.cjs writes this exact line to dist-web/ads.txt for
+# https://pricelife.app/ads.txt. ADSENSE_ENABLED stays off; this file only
+# declares the publisher.
+google.com, pub-5714506265295616, DIRECT, f08c47fec0942fa0

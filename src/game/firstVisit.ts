@@ -66,5 +66,21 @@ export function shouldInstantStartRoad(opts: {
   return true;
 }
 
+/**
+ * `?home` or `?home=1` skips the Title / Play Now screen and opens Home (map)
+ * for both new and returning devices. Challenge paths stay on the Title.
+ * Other query params without `home` are unchanged (they still open on the Title,
+ * except the existing play/ride/challenge routers).
+ */
+export function shouldOpenHome(opts: { search?: string; pathname?: string } = {}): boolean {
+  const path = String(opts.pathname || '/');
+  if (/\/challenge(\.html)?\/?$/i.test(path)) return false;
+  let q: URLSearchParams;
+  try { q = new URLSearchParams(String(opts.search || '').replace(/^\?/, '')); } catch { return false; }
+  if (!q.has('home')) return false;
+  const v = (q.get('home') || '').trim().toLowerCase();
+  return v === '' || v === '1' || v === 'true';
+}
+
 /** @deprecated same gate as shouldInstantStartRoad (plain-URL first visit). */
 export const shouldInstantStartDaily = shouldInstantStartRoad;

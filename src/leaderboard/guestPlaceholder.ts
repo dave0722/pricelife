@@ -1,11 +1,14 @@
-/** When a guest may get an auto Player###### board row (David, Dec 1 2026). */
+/** When a guest may get an auto Player###### board row (David, Dec 1 2026).
+ *  Exception approved by David (t1010u, Dec 4 2026): pressing the Open World button (Home btn-world / Road WORLD side
+ *  button) also puts the guest on the board, since World money now counts there. Opening the page never does. */
 export function shouldMintGuestPlaceholder(opts: {
   openedPage?: boolean;
   startedRun?: boolean;
   answeredQuestion?: boolean;
   finishedOrSubmittedRun?: boolean;
+  pressedOpenWorld?: boolean;
 }): boolean {
-  return !!(opts.answeredQuestion || opts.finishedOrSubmittedRun);
+  return !!(opts.answeredQuestion || opts.finishedOrSubmittedRun || opts.pressedOpenWorld);
 }
 
 /** True once this save already has real play (an answer or a finished run), so a later boot can still mint. */

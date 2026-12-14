@@ -1,0 +1,18 @@
+{
+ "slug": "plane-tree",
+ "name": "Plane Tree",
+ "category": "trees",
+ "license": "CC0-1.0",
+ "version": 1,
+ "dimensions": {
+  "x": 19.891,
+  "y": 22.464,
+  "z": 19.09
+ },
+ "source": "https://tevy.dev/models/plane-tree",
+ "file": "/models/plane-tree/v1/lod2.glb",
+ "lod": 2,
+ "sha256": "76001c5667fb27e2e3da3d9b512ab33a2108dd67bb98231ec69f55f069158da2",
+ "triangles": 4736,
+ "bytes": 563224
+}

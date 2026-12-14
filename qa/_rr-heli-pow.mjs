@@ -1,0 +1,12 @@
+import { chromium } from 'playwright';
+const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block' });
+await ctx.route('**/*', (r) => (/^http:\/\/127\.0\.0\.1/.test(r.request().url()) ? r.continue() : r.abort()));
+const p = await ctx.newPage(); const ev = (f, a) => p.evaluate(f, a); const has = async (s) => { try { return !!(await p.$(s)); } catch { return false; } };
+await p.goto('http://127.0.0.1:8178/play.html?runner=1&roadtier=low', { waitUntil: 'commit', timeout: 120000 });
+for (let i = 0; i < 180 && !(await has('[data-testid="rr-runner"]')); i++) await p.waitForTimeout(1000);
+await p.waitForTimeout(4000); await ev(() => window.__rrRunner().qa.setRide('heli')); await p.waitForTimeout(6000);
+await ev(() => { const S = window.__rrRunner(); S.rideLeft = 1e9; S.invuln = 1e9; S.nextOb = S.nextCoin = S.nextPow = 1e12; S.qa.manual(true); S.lane = 1; ['stab', 'mult', 'shield'].forEach((pw, i) => S.qaSpawn('power', { ahead: 30 + i * 9, lane: i % 2 ? 0 : -1, power: pw, band: 0 })); S.qaSpawn('qmark', { ahead: 40, lane: 1, band: 0 }); S.qa.step(2, 1 / 30); });
+console.log(JSON.stringify(await ev(() => { const S = window.__rrRunner(); return S.items.filter((l) => l.alive).map((l) => ({ k: l.kind, p: l.power, lane: l.lane, y: l.y, a: +(l.d - S.D).toFixed(1), vis: l.obj.visible, par: !!l.obj.parent, pos: [l.obj.position.x, l.obj.position.y, l.obj.position.z].map((x) => +x.toFixed(1)), sc: +l.obj.scale.x.toFixed(2), ch: l.obj.children.length })); })));
+await p.screenshot({ path: '/workspace/rr-runner/shots/s8/heli-pow-debug.png' });
+await b.close();

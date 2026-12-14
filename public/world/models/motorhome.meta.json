@@ -1,0 +1,26 @@
+{
+ "slug": "motorhome",
+ "name": "Motorhome",
+ "category": "vehicles",
+ "description": "Class A motorhome, 11 m long and 3.9 m tall, with a big split windscreen and rear dual wheels. Cream fiberglass with a charcoal and copper swept stripe, a door-side roll-up awning and a simple lived-in interior, light road grime.",
+ "license": "CC0-1.0",
+ "version": 1,
+ "dimensions": {
+  "x": 3.18,
+  "y": 3.97,
+  "z": 11.23
+ },
+ "parts": [
+  "door",
+  "slide_out",
+  "wheel_FL",
+  "wheel_FR",
+  "wheel_RL",
+  "wheel_RR"
+ ],
+ "source": "https://tevy.dev/models/motorhome",
+ "file": "/models/motorhome/v1/lod1.glb",
+ "lod": 1,
+ "sha256": "50c3b200685f4568e907bec72e402c3e49d791c38ee17681feae29aecdd20e79",
+ "triangles": 6606
+}

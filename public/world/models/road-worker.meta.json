@@ -1,0 +1,19 @@
+{
+ "slug": "road-worker",
+ "name": "Road Worker",
+ "category": "people",
+ "description": "Road worker in a hi-vis vest with reflective bands over a t-shirt, cargo work trousers with reflective shin bands, safety boots and a hard hat. Rigged with a 56-bone humanoid skeleton and four looping animations (idle, walk, wave, look_around). Origin on the ground between the feet, facing +Z.",
+ "license": "CC0-1.0",
+ "version": 1,
+ "dimensions": {
+  "x": 1.411,
+  "y": 1.839,
+  "z": 0.396
+ },
+ "parts": [],
+ "source": "https://tevy.dev/models/road-worker",
+ "file": "/models/road-worker/v1/lod2.glb",
+ "lod": 2,
+ "sha256": "6da3901a1d681887465874c153d32b5c01b0107bf9b5fb88ea61977c87e5d3ab",
+ "triangles": 1799
+}

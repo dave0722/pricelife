@@ -1,0 +1,18 @@
+{
+ "slug": "mixed-tenant-block",
+ "name": "Mixed Tenant Block",
+ "category": "buildings",
+ "license": "CC0-1.0",
+ "version": 1,
+ "dimensions": {
+  "x": 12.28,
+  "y": 25.45,
+  "z": 11.62
+ },
+ "source": "https://tevy.dev/models/mixed-tenant-block",
+ "file": "/models/mixed-tenant-block/v1/lod2.glb",
+ "lod": 2,
+ "sha256": "61bfded79ff22a3222875509cd3300eb92fc0ec102d975ce77f62ff197c9aa3b",
+ "triangles": 976,
+ "bytes": 614212
+}

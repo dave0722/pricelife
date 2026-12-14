@@ -1,0 +1,16 @@
+import { chromium } from 'playwright';
+const DIR = '/workspace/rr-runner/shots/polish/';
+const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block' });
+await ctx.route('**/*', (r) => (/^http:\/\/127\.0\.0\.1/.test(r.request().url()) ? r.continue() : r.abort()));
+const p = await ctx.newPage(); const ev = (f, a) => p.evaluate(f, a); const has = async (s) => { try { return !!(await p.$(s)); } catch { return false; } };
+await p.goto('http://127.0.0.1:8178/play.html?runner=1&roadtier=low', { waitUntil: 'commit', timeout: 120000 });
+for (let i = 0; i < 180 && !(await has('[data-testid="rr-runner"]')); i++) await p.waitForTimeout(1000);
+await p.waitForTimeout(2000);
+const run = (secs, dt) => ev(([secs, dt]) => { const S = window.__rrRunner(); for (let i = 0; i < Math.round(secs / dt); i++) S.qa.step(1, dt); }, [secs, dt]);
+await ev(() => { const S = window.__rrRunner(); S.qa.manual(true); S.nextRide = 1e12; S.R.nextQAt = 1e9; S.invuln = 1e9; S.nextOb = S.nextCoin = S.nextPow = 1e12; });
+await ev(() => window.__rrRunner().qa.setRide('heli')); await p.waitForTimeout(6000); await run(1.5, 1 / 30);
+await ev(() => { const S = window.__rrRunner(); S.qaSpawn('obstacle', { ahead: 45, lane: 1, ob: 'air', band: 0 }); S.qaSpawn('obstacle', { ahead: 45, lane: -1, ob: 'air', band: 1 }); for (let i = 0; i < 5; i++) S.qaSpawn('coin', { ahead: 25 + i * 4, lane: 0, band: 0 }); S.qaSpawn('power', { ahead: 50, lane: 0, power: 'stab', band: 0 }); });
+await run(0.6, 1 / 30); await p.waitForTimeout(2500); await p.screenshot({ path: DIR + 'after-ride-heli.png' });
+console.log(JSON.stringify(await ev(() => { const S = window.__rrRunner(); return { ride: S.ride, left: S.rideLeft, alt: S.qa && window.__rrRunner().yA, modes: S.R.modes }; })));
+await b.close();

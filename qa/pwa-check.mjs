@@ -1,0 +1,21 @@
+// Verifies the production web build: manifest, service worker, offline relaunch, no console errors.
+import { chromium } from 'playwright-core';
+const url = process.argv[2] || 'http://localhost:8090/';
+const b = await chromium.launch({ executablePath: '/opt/google/chrome/chrome', args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+const ctx = await b.newContext({ viewport: { width: 390, height: 844 } });
+const p = await ctx.newPage();
+const errs = []; p.on('pageerror', (e) => errs.push(e.message)); p.on('console', (m) => m.type() === 'error' && errs.push(m.text()));
+await p.goto(url);
+await p.waitForSelector('[data-testid="screen-title-main"]', { timeout: 30000 });
+const manifest = await p.evaluate(async () => (await fetch(document.querySelector('link[rel=manifest]').href)).json());
+await p.waitForFunction(() => navigator.serviceWorker?.controller || navigator.serviceWorker?.ready.then(() => true), null, { timeout: 30000 });
+await p.evaluate(() => navigator.serviceWorker.ready);
+await p.waitForTimeout(3000);
+await ctx.setOffline(true);
+await p.reload();
+await p.waitForSelector('[data-testid="screen-title-main"]', { timeout: 30000 });
+await p.click('[data-testid="btn-play"]', { force: true });
+await p.waitForSelector('[data-testid="screen-character"]', { timeout: 15000 });
+const imgsOk = await p.evaluate(() => [...document.images].filter((i) => !i.complete || i.naturalWidth === 0).length);
+console.log(JSON.stringify({ manifestName: manifest.name, icons: manifest.icons.length, offlineRelaunch: 'ok', brokenImagesOffline: imgsOk, errors: errs }));
+await b.close();

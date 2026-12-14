@@ -1,0 +1,118 @@
+{
+ "world": "after (world-rebuild)",
+ "colliders": 5174,
+ "lots": 1243,
+ "lotsByDistrict": {
+  "starter": 695,
+  "downtown": 235,
+  "hills": 66,
+  "suburban": 164,
+  "elite": 42,
+  "island": 41
+ },
+ "ms": 7286,
+ "cell": 2,
+ "maxSlopeDeg": 30,
+ "maxStep": 1.2,
+ "roadServedM": 60,
+ "byDistrict": {
+  "hills": {
+   "strict": 1214004,
+   "loose": 1269120,
+   "roadServed": 644540,
+   "landInDistrict": 1332416
+  },
+  "elite": {
+   "strict": 727960,
+   "loose": 728552,
+   "roadServed": 449040,
+   "landInDistrict": 784380
+  },
+  "island": {
+   "strict": 413620,
+   "loose": 419032,
+   "roadServed": 313768,
+   "landInDistrict": 471728
+  },
+  "airport": {
+   "strict": 256424,
+   "loose": 256424,
+   "roadServed": 3960,
+   "landInDistrict": 264600
+  },
+  "downtown": {
+   "strict": 876928,
+   "loose": 881208,
+   "roadServed": 760720,
+   "landInDistrict": 1028948
+  },
+  "starter": {
+   "strict": 884144,
+   "loose": 890824,
+   "roadServed": 766296,
+   "landInDistrict": 965952
+  },
+  "suburban": {
+   "strict": 968180,
+   "loose": 982276,
+   "roadServed": 743872,
+   "landInDistrict": 1020964
+  }
+ },
+ "total": {
+  "strict": 5341260,
+  "loose": 5427436,
+  "roadServed": 3682196,
+  "landInDistrict": 5868988
+ },
+ "roads": {
+  "count": 297,
+  "uniqueNames": 291,
+  "km": 84.2,
+  "byDistrictKm": {
+   "hills": 18.8,
+   "downtown": 19.5,
+   "suburban": 13.7,
+   "starter": 20.8,
+   "elite": 5.4,
+   "island": 6
+  },
+  "byKindKm": {
+   "highway": 13.2,
+   "avenue": 9.1,
+   "street": 44.9,
+   "lane": 17
+  },
+  "junctions": 516,
+  "signals": 241,
+  "culDeSacs": 97,
+  "nodes": 710,
+  "edges": 978,
+  "reachableNodes": 710,
+  "connected": true
+ },
+ "gates": {
+  "suburban": 9,
+  "downtown": 24,
+  "elite": 5,
+  "hills": 8,
+  "island": 1
+ },
+ "areas": {
+  "port": 1,
+  "industrial": 1,
+  "park": 3,
+  "plaza": 3,
+  "golf": 1,
+  "forest": 1,
+  "beach": 2,
+  "marina": 1,
+  "reserved": 1
+ },
+ "islandRoadNodes": 39,
+ "islandReachable": true,
+ "crownBridge": {
+  "length": 475,
+  "maxDeckY": 12.8
+ }
+}

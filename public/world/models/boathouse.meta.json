@@ -1,0 +1,19 @@
+{
+ "slug": "boathouse",
+ "name": "Falu Red Boathouse",
+ "category": "buildings",
+ "description": "Small Nordic boathouse, 4 x 7 m, half on a stone plinth and half on piles over the water. Red ochre board-and-batten cladding, white trims and a dark tin roof; open doors on the water gable show a white rowboat afloat inside. The water level is at the origin height.",
+ "license": "CC0-1.0",
+ "version": 2,
+ "dimensions": {
+  "x": 4.8,
+  "y": 5.033,
+  "z": 8.568
+ },
+ "parts": [],
+ "source": "https://tevy.dev/models/boathouse",
+ "file": "/models/boathouse/v2/lod2.glb",
+ "lod": 2,
+ "sha256": "cf316d558e840db81d9d511a19c8e8086e364e9f671b677c00ac2aa7b2ce1a53",
+ "triangles": 342
+}

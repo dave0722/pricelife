@@ -1,0 +1,19 @@
+{
+ "slug": "stop-sign",
+ "name": "Stop Sign",
+ "category": "road",
+ "description": "Octagonal stop sign, 90 cm across, on a 2.4 m galvanized post. Red reflective face with a white edge and the word STOP in bold white capitals, on an aluminium blank with a bare aluminium back.",
+ "license": "CC0-1.0",
+ "version": 1,
+ "dimensions": {
+  "x": 0.9,
+  "y": 2.95,
+  "z": 0.086
+ },
+ "parts": [],
+ "source": "https://tevy.dev/models/stop-sign",
+ "file": "/models/stop-sign/v1/lod2.glb",
+ "lod": 2,
+ "sha256": "e912c574c614048ad75d369c035e5a3c9fbf70b2a16418e4873cfa472cc01649",
+ "triangles": 337
+}

@@ -9,7 +9,8 @@ import { misc } from './misc';
 import { results } from './results';
 import { games } from './games';
 import { share } from './share';
-const PARTS: Record<string, Row>[] = [common, road, ride, home, board, misc, results, games, share];
+import { world } from './world';
+const PARTS: Record<string, Row>[] = [common, road, ride, home, board, misc, results, games, share, world];
 /** Keys defined twice with different text (tests require none). */
 export const TR_CONFLICTS: string[] = [];
 export const TR: Record<string, Row> = {};

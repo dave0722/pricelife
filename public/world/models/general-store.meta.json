@@ -1,0 +1,22 @@
+{
+ "slug": "general-store",
+ "name": "General Store",
+ "category": "buildings",
+ "description": "One-and-a-half-storey false-front general store, 8 x 12 m with its porch. Faded teal clapboard and cream trim, two big display windows, a glazed door and a shed-roofed porch over the boardwalk with crates and barrels. Inside are a long counter and wall shelves stocked with tins, boxes and jars.",
+ "license": "CC0-1.0",
+ "version": 1,
+ "dimensions": {
+  "x": 8.818,
+  "y": 8.9,
+  "z": 12.655
+ },
+ "parts": [
+  "door_front",
+  "door_back"
+ ],
+ "source": "https://tevy.dev/models/general-store",
+ "file": "/models/general-store/v1/lod2.glb",
+ "lod": 2,
+ "sha256": "c3552d4d6152423864bb692d82162a79a356c1803c1dcaf4b8bfd020e774d643",
+ "triangles": 3112
+}
