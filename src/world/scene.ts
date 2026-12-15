@@ -951,10 +951,10 @@ export async function createWorldScene(o: WorldSceneOpts): Promise<WorldScene> {
         let dh = draw.heading - charYaw; dh = Math.atan2(Math.sin(dh), Math.cos(dh)); charYaw += dh * Math.min(1, dt * 14); runner.root.rotation.set(0, charYaw, 0);
         if (crouchK > 0.01) { runner.root.scale.set(1, 1 - 0.48 * crouchK, 1); runner.root.rotateX(-0.5 * crouchK); } // t1076u slide: low crouch, leaning back feet-first
         const gy = groundAt(draw.x, draw.z, draw.y); runner.drive({ speed: Math.abs(draw.speed), grounded: draw.y <= gy + 0.05, vy: cur.vy, sprint: input.boosting }); }
-      else if (veh.rider && car) { runner.root.visible = true; runner.setPose(veh.rider); const sy = veh.rider === 'sit' ? (veh.saddle ?? 0.9) - 0.93 : 0; const seat = veh.seat ?? { y: 0.15, z: 0 }; const yaw = carH + (veh.rider === 'stand' ? (seat.yaw ?? 0) : 0);
+      else if (veh.rider && car) { runner.root.visible = false; /* David 12/15: hide the player while seated so they never poke out of the vehicle */ runner.setPose(veh.rider); const sy = veh.rider === 'sit' ? (veh.saddle ?? 0.9) - 0.93 : 0; const seat = veh.seat ?? { y: 0.15, z: 0 }; const yaw = carH + (veh.rider === 'stand' ? (seat.yaw ?? 0) : 0);
         runner.root.position.set(carX - Math.sin(carH) * seat.z * -1 + 0, carY + sy + seat.y, carZ - Math.cos(carH) * seat.z * -1); runner.root.rotation.set(0, yaw, 0); runner.drive({ speed: 0, grounded: true, vy: 0, sprint: false }); }
       else if (driving && car && !veh.fly && camMode !== 'first') { // t943u: the driver sits IN every car (open ones show the whole body, closed ones head + torso through the glass)
-        const ds = driverSeat(); runner.root.visible = true; runner.setPose('sit'); const ch = Math.cos(carH), sh = Math.sin(carH);
+        const ds = driverSeat(); runner.root.visible = false; /* David 12/15: hide the seated player (was poking out while driving) */ runner.setPose('sit'); const ch = Math.cos(carH), sh = Math.sin(carH);
         // the Driving clip's pelvis sits ~0.53 m up and ~0.3 m back from the rig root: measure it (root-local) and put the PELVIS on the seat
         if (!pelvisNode) runner.root.traverse((n) => { if (!pelvisNode && /hips|pelvis/i.test(n.name)) pelvisNode = n; });
         if (pelvisNode) { runner.root.updateMatrixWorld(true); const lp = runner.root.worldToLocal(pelvisNode.getWorldPosition(TMP_P)); if (lp.y > 0.2 && lp.y < 1.2 && Math.abs(lp.z) < 0.8) sitOff.lerp(lp, sitOff.y === 0 ? 1 : 0.2); }

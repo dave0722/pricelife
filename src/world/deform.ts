@@ -83,7 +83,7 @@ export function createDamageVisual(holder: THREE.Object3D, frame: THREE.Object3D
         let nx = a[ix] + dx0 * push, ny = a[ix + 1] + dy0 * push * 0.6, nz = a[ix + 2] + dz0 * push;
         const ox = nx - o[ix], oy = ny - o[ix + 1], oz = nz - o[ix + 2]; const m2 = ox * ox + oy * oy + oz * oz; if (m2 > cap) { const k = Math.sqrt(cap / m2); nx = o[ix] + ox * k; ny = o[ix + 1] + oy * k; nz = o[ix + 2] + oz * k; }
         a[ix] = nx; a[ix + 1] = ny; a[ix + 2] = nz; // paint scuff: a light fade toward dull primer grey in the middle of the dent (never dark)
-        const s2 = (h.sev === 'severe' ? 0.3 : h.sev === 'heavy' ? 0.2 : 0.1) * q * q * wa; c[ix] += (0.8 - c[ix]) * s2; c[ix + 1] += (0.79 - c[ix + 1]) * s2; c[ix + 2] += (0.77 - c[ix + 2]) * s2; touched = true; }
+        const s2 = (h.sev === 'severe' ? 0.3 : h.sev === 'heavy' ? 0.2 : 0.1) * q * q * wa; /* David 12/15: damage is dents only, no paint colour fade */ touched = true; }
       if (touched) { dm.pos.needsUpdate = true; dm.col.needsUpdate = true; dm.m.geometry.computeVertexNormals(); dm.m.geometry.computeBoundingSphere(); } }
     lastMs = performance.now() - t0; }
   function resetGeo() { for (const dm of meshes) { (dm.pos.array as Float32Array).set(dm.orig); (dm.col.array as Float32Array).fill(1); dm.pos.needsUpdate = true; dm.col.needsUpdate = true; dm.m.geometry.computeVertexNormals(); } applied = 0; }
