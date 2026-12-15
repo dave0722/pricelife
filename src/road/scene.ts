@@ -298,7 +298,7 @@ export async function createRoadScene(o: RoadSceneOpts) {
   const maxAniso = renderer.capabilities.getMaxAnisotropy();
   // Ultra honours the selected maximum-quality pixel-ratio cap immediately; High retains its conservative 1.75x
   // startup and runtime governor. Ultra remains subject to the existing governor so sustained frame drops can recover.
-  let dpr = (o.tier ?? 'high') === 'ultra' ? Math.min(maxDpr, 1.75) : (o.tier ?? 'high') === 'high' ? Math.min(maxDpr, 1.5) : Math.min(maxDpr, (o.tier ?? 'high') === 'medium' ? 1.25 : 1); /* phone frame rate: pixel-ratio caps (High 1.5, Medium 1.25, Low 1) */
+  let dpr = (o.tier ?? 'high') === 'ultra' ? Math.min(maxDpr, 1.75) : (o.tier ?? 'high') === 'high' ? Math.min(maxDpr, 1.5) : Math.min(maxDpr, (o.tier ?? 'high') === 'medium' ? 1.1 : 1); /* phone frame rate: pixel-ratio caps (High 1.5, Medium 1.25, Low 1) */
   // effects tier: low-memory / few-core / Save-Data devices (or the low quality setting: no HD plates) start with
   // reduced particles and no warp lines; anyone whose frame rate can't hold at 1x resolution drops to it too
   const nav: any = typeof navigator !== 'undefined' ? navigator : {};
@@ -2121,10 +2121,10 @@ diffuseColor.rgb = mix(diffuseColor.rgb * vec3(1.12, 1.06, 1.0), (jacket * jk + 
     if (struggling) {
       okWindows = 0;
       if (sinceUp <= 3 && performance.now() - lastUpAt < 6000) { upHold = Math.min(upHold * 2, 8 * 60000); slowWindows = 0; stepDown(); lastUpAt = performance.now(); return; } // the last step up was too much
-      if (++slowWindows >= 2) { slowWindows = 0; stepDown(); }
+      if (++slowWindows >= 1) { slowWindows = 0; stepDown(); }
     } else {
       slowWindows = 0;
-      if (miss < 0.02 && ++okWindows >= 8 && performance.now() - lastUpAt > upHold) { okWindows = 0; if (stepUp()) { lastUpAt = performance.now(); sinceUp = 0; } }
+      if (miss < 0.02 && ++okWindows >= 16 && performance.now() - lastUpAt > upHold) { okWindows = 0; if (stepUp()) { lastUpAt = performance.now(); sinceUp = 0; } }
     }
   }
   const onResize = () => resize(); window.addEventListener('resize', onResize);

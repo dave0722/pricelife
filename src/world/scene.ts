@@ -69,7 +69,7 @@ export function mergeSafe(geos: THREE.BufferGeometry[]): THREE.BufferGeometry | 
 }
 const QUAL: Record<WorldQuality, { dpr: number; shadow: number; post: boolean; fps: number; far: number; cull: number; cars: number; peds: number }> = {
   low: { dpr: 1, shadow: 0, post: false, fps: 30, far: 1500, cull: 260, cars: 6, peds: 8 },
-  medium: { dpr: 1.5, shadow: 1024, post: true, fps: 60, far: 2300, cull: 450, cars: 14, peds: 22 },
+  medium: { dpr: 1.1, shadow: 1024, post: true, fps: 60, far: 2300, cull: 450, cars: 14, peds: 22 },
   high: { dpr: 2, shadow: 2048, post: true, fps: 60, far: 2900, cull: 700, cars: 24, peds: 38 },
   ultra: { dpr: 2.5, shadow: 4096, post: true, fps: 60, far: 3500, cull: 1300, cars: 38, peds: 60 },
 };

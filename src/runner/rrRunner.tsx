@@ -68,7 +68,7 @@ export const MODE_SYS = {
 } as const;
 const lanesOf = (ride: RideId) => (ride === RIDE_AIR ? RUN_LANES.air : ride === RIDE_GROUND ? RUN_LANES.ground : RUN_LANES.foot); const halfOf = (ride: RideId) => (lanesOf(ride) - 1) / 2;
 const laneWOf = (ride: RideId) => (2 * ROAD_EDGE) / lanesOf(ride); const laneIds = (ride: RideId) => Array.from({ length: lanesOf(ride) }, (_, i) => i - halfOf(ride)); const BAND_H = 3;
-const SPAWN_AHEAD = 58 * SPEED_K, COIN_FLY = 0.42, COIN_FLY_MIN = 6, SLOW_K = 0.88, V0 = 8.2 * SPEED_K * SLOW_K, VMAX = 13.5 * SPEED_K * SLOW_K, G = 27, JUMP_V = 9.6, SLIDE_S = 0.8, PLAYER_HW = 0.34, PLAYER_H = 1.8;
+const SPAWN_AHEAD = 58 * SPEED_K, COIN_FLY = 0.42, COIN_FLY_MIN = 6, SLOW_K = 0.88 * 0.91 /* David 12/15: another ~9% slower (base, top, ramp, rides) */, V0 = 8.2 * SPEED_K * SLOW_K, VMAX = 13.5 * SPEED_K * SLOW_K, G = 27, JUMP_V = 9.6, SLIDE_S = 0.8, PLAYER_HW = 0.34, PLAYER_H = 1.8;
 const POWER_LABEL: Record<E.PowerId, string> = { magnet: 'MAGNET', shield: 'SHIELD', mult: '2X COINS', speed: 'SPEED', second: 'SECOND CHANCE', stab: 'STABILIZER', grip: 'GRIP' };
 const POWER_COL: Record<E.PowerId, string> = { magnet: '#FF5A7A', shield: CYAN, mult: GOLD, speed: '#7CFF6B', second: '#FF3F7A', stab: PURPLE, grip: '#FF9A3F' };
 

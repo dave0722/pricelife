@@ -95,7 +95,7 @@ export function buildAir(s: AirSpec, groundY: number): THREE.Group {
       for (const [fx, fy, rz] of [[0, 1, 0], [0, -1, 0], [-1, 0, Math.PI / 2], [1, 0, Math.PI / 2]] as const) { const tf = new THREE.Mesh(new THREE.BoxGeometry(0.3, 3.4, 2.2), mat('fin', '#ff3fa4', 0.3)); tf.rotation.z = rz; tf.position.set(p.x + fx * 2.6, cy + fy * 2.4, 7.4); g.add(tf); }
       const nose = new THREE.Mesh(new THREE.SphereGeometry(0.55, 10, 8), mat('nose', '#ff3b3b', 2)); nose.position.set(p.x, cy, -9); g.add(nose); } }
   else { const [top, , left, right] = s.parts; const cy = (top.h0 + top.h1) / 2 - 5.5 + 0.0; const cx = (left.x + right.x) / 2; const R = 5.5; // ring gate on a mast
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(R, 0.6, 10, 40), mat('ring', '#22e6ff', 0.9)); ring.position.set(cx, cy, 0); g.add(ring);
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(R, 0.6, 10, 40), mat('ring', '#22e6ff', 0.9)); ring.position.set(cx, cy, 0); ring.visible = false; /* David 12/15: no blue ring on flying-mode gate obstacles; collider parts unchanged */
     const rim = new THREE.Mesh(new THREE.TorusGeometry(R + 0.75, 0.18, 6, 40), mat('rim', '#ffd23f', 0.6)); rim.position.set(cx, cy, 0); g.add(rim);
     cyl(g, 0.3, cy - R - groundY, cx, (groundY + cy - R) / 2, 0, steel); }
   g.userData.air = s.kind; return g;
