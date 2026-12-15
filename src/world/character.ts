@@ -69,7 +69,7 @@ export function outfitWeights(m: THREE.SkinnedMesh) {
   g.setAttribute('aCloth', new THREE.BufferAttribute(out, 4));
 }
 export interface Outfit { jacket: string; pants: string; shoe: string; hair: string; skin?: string }
-export const PLAYER_OUTFIT: Outfit = { jacket: '#0b0b0d', pants: '#0d0d0f', shoe: '#f2f2f4', hair: '#2a2422', skin: '#6b4632' }; /* runner hoodie look (David 12/15) */
+export const PLAYER_OUTFIT: Outfit = { jacket: '#1a1040', pants: '#101a33', shoe: '#ff3fd0', hair: '#f0c26a' };
 
 function measureSpeed(root: THREE.Object3D, clip: THREE.AnimationClip): number {
   const mx = new THREE.AnimationMixer(root); const act = mx.clipAction(clip); act.play(); let foot: THREE.Object3D | null = null;
@@ -111,26 +111,6 @@ export function dressRig(a: RigAssets, o: Outfit, height = 1.8): THREE.Object3D 
 
 export function createCharacter(a: RigAssets, outfit: Outfit = PLAYER_OUTFIT): WorldCharacter {
   const root = dressRig(a, outfit); const mixer = new THREE.AnimationMixer(root);
-  // open-world makeover (David 12/15): the runner's white crown + PriceLife back decal, re-placed each frame on the upper spine
-  let patch: THREE.Mesh | null = null; let spine: THREE.Object3D | null = null; let backSign = 1; const _bp = new THREE.Vector3();
-  const placePatch = () => { if (!patch || !spine) return; spine.getWorldPosition(_bp); root.updateMatrixWorld(true); const lp = root.worldToLocal(_bp.clone()); patch.position.set(lp.x, lp.y + 0.07, lp.z + backSign * 0.2); };
-  try { if (typeof document !== 'undefined') {
-    let bone: THREE.Object3D | null = null; root.traverse((n: any) => { if (!bone && n.isBone && n.name === 'spine_03') bone = n; });
-    if (bone) {
-      const c = document.createElement('canvas'); c.width = 256; c.height = 192; const g = c.getContext('2d');
-      if (g) {
-        g.clearRect(0, 0, 256, 192); g.fillStyle = '#ffffff'; g.textAlign = 'center';
-        g.beginPath(); g.moveTo(68, 92); g.lineTo(60, 26); g.lineTo(98, 58); g.lineTo(128, 14); g.lineTo(158, 58); g.lineTo(196, 26); g.lineTo(188, 92); g.closePath(); g.fill();
-        /* crown only: no PriceLife text on the hoodie (David) */
-        const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
-        root.updateMatrixWorld(true); let faceZ: number | null = null; const v = new THREE.Vector3();
-        root.traverse((n: any) => { if (n.isMesh && /^Face/.test(n.name) && faceZ == null) faceZ = new THREE.Box3().setFromObject(n).getCenter(v).z; });
-        const bp = (bone as THREE.Object3D).getWorldPosition(new THREE.Vector3()); backSign = faceZ != null && (faceZ as number) < bp.z ? 1 : -1;
-        patch = new THREE.Mesh(new THREE.PlaneGeometry(0.15, 0.15 * 192 / 256), new THREE.MeshBasicMaterial({ map: tex, transparent: true, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
-        patch.name = 'pricelife-back-patch'; patch.frustumCulled = false;
-        patch.quaternion.setFromAxisAngle(new THREE.Vector3(0, 1, 0), backSign > 0 ? 0 : Math.PI);
-        root.add(patch); spine = bone; placePatch();
-      } } } } catch (e) { console.warn('back patch', e); }
   const clip = (n: string) => THREE.AnimationClip.findByName(a.clips, n);
   const mk = (n: string, loop = true) => { const c = clip(n); if (!c) return null; const x = mixer.clipAction(c); if (!loop) { x.setLoop(THREE.LoopOnce, 1); x.clampWhenFinished = true; } x.enabled = true; x.setEffectiveWeight(0); x.play(); return x; };
   const A = { idle: mk('Idle_Loop')!, walk: mk('Walk_Loop'), jog: mk('Jog_Fwd_Loop'), sprint: mk('Sprint_Loop'), jStart: mk('Jump_Start', false), jLoop: mk('Jump_Loop'), jLand: mk('Jump_Land', false), interact: mk('Interact', false), sit: mk('Driving_Loop') ?? mk('Sitting_Idle_Loop') };
@@ -174,7 +154,7 @@ export function createCharacter(a: RigAssets, outfit: Outfit = PLAYER_OUTFIT): W
       for (const k in w) { const x = (A as any)[k] as THREE.AnimationAction | null; if (!x) continue; x.setEffectiveWeight(w[k] / sum); }
       const s = Math.abs(lastSpeed);
       for (const k of ['walk', 'jog', 'sprint'] as const) { const x = A[k]; if (x && natural[k]) x.setEffectiveTimeScale(Math.max(0.5, Math.min(2.8, s / natural[k]))); } // t1057u: 2.8 covers jog at 9.2 m/s (~2.56× natural)
-      mixer.update(dt); placePatch();
+      mixer.update(dt);
       if (scripted && A.interact && !A.interact.isRunning()) { /* hold the last frame until the scene ends the state */ }
     },
     debug() { const b = root.getObjectByName('thigh_l') as THREE.Object3D | undefined; return { state: st, idle: +w.idle.toFixed(2), walk: +w.walk.toFixed(2), jog: +w.jog.toFixed(2), sprint: +w.sprint.toFixed(2), thighX: b ? +b.quaternion.x.toFixed(3) : NaN, natWalk: natural.walk ?? 0, natJog: natural.jog ?? 0 }; },
