@@ -11,6 +11,7 @@
  *    vertical signs, rooftop water towers / sign frames, billboards, an overpass every third block (ground rides only)
  */
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
 type Load = (url: string) => Promise<any>;
 interface World { setCity?: (hide: boolean) => void; group: THREE.Group; bendMat: <T extends THREE.Material>(m: T, extra?: (sh: any) => void, rigid?: boolean) => T; travel: () => number }
@@ -108,7 +109,7 @@ export function createDowntown(world: World, load: Load, base: string, texLoader
     // the Downtown road: Poly Haven asphalt_02 PBR (albedo, normal, roughness), damp (low roughness, the night HDRI reflects
     // in it), drawn just over world.ts's procedural ribbon; white lane dashes on the runner's lane boundaries, solid edge lines
     const roadG = new THREE.PlaneGeometry(25.2, L, 1, 24).rotateX(-Math.PI / 2).translate(0, 0.045, 0); geos.push(roadG);
-    const roadM = world.bendMat(new THREE.MeshStandardMaterial({ map: tex('as_diff.webp', true, 5, 30), normalMap: tex('as_nor_gl.webp', false, 5, 30), roughnessMap: tex('as_rough.webp', false, 5, 30), roughness: 0.92, metalness: 0.0, color: 0x2a2931, envMapIntensity: 0.3, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), undefined, false); mats.push(roadM);
+    const roadM = world.bendMat(new THREE.MeshStandardMaterial({ map: tex('as_diff.webp', true, 5, 30), normalMap: tex('as_nor_gl.webp', false, 5, 30), roughnessMap: tex('as_rough.webp', false, 5, 30), roughness: 0.95, metalness: 0.05, color: 0x141419, envMapIntensity: 1.4, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), undefined, false); mats.push(roadM);
     (roadM as THREE.MeshStandardMaterial).normalScale.set(0.8, 0.8); roadM.name = 'dtRoad';
     addKind('road', [[roadG, roadM]], 24);
     const paint = (c: number, e: number) => { const m = world.bendMat(new THREE.MeshStandardMaterial({ color: c, roughness: 0.5, emissive: c, emissiveIntensity: e, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 })); mats.push(m); return m; };
@@ -123,6 +124,18 @@ export function createDowntown(world: World, load: Load, base: string, texLoader
     const poolG = new THREE.PlaneGeometry(9, 9).rotateX(-Math.PI / 2).translate(0, 0.06, 0); geos.push(poolG);
     const poolM = world.bendMat(new THREE.MeshBasicMaterial({ map: pool, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, color: new THREE.Color(0.4, 0.33, 0.26), fog: true })); mats.push(poolM);
     addKind('pool', [[poolG, poolM]], 90);
+    { // procedural palm (own code): ringed trunk + drooping fronds, lit by the street lamps / HDRI
+      const trunkP: THREE.BufferGeometry[] = [];
+      for (let i = 0; i < 9; i++) { const r0 = 0.2 - i * 0.008, r1 = 0.19 - i * 0.008; trunkP.push(new THREE.CylinderGeometry(r1, r0, 1.0, 7).translate(i * 0.035, 0.5 + i, 0).toNonIndexed()); }
+      const fr: THREE.BufferGeometry[] = [];
+      for (let i = 0; i < 9; i++) { const f = new THREE.ConeGeometry(0.42, 4.4, 3, 1); f.translate(0, 2.2, 0); f.rotateZ(-Math.PI / 2 - 0.35 - (i % 2) * 0.3); f.translate(0, 9.0, 0); f.rotateY((i / 9) * Math.PI * 2); fr.push(f.toNonIndexed()); }
+      fr.push(new THREE.SphereGeometry(0.32, 6, 4).translate(0.3, 8.9, 0).toNonIndexed());
+      const pg = mergeGeometries(trunkP)!, fg = mergeGeometries(fr)!;
+      const tm = world.bendMat(new THREE.MeshStandardMaterial({ color: 0x4a3a2c, roughness: 0.9 }), undefined, false); mats.push(tm);
+      const fm = world.bendMat(new THREE.MeshStandardMaterial({ color: 0x1d4a22, roughness: 0.55, emissive: 0x031006, side: THREE.DoubleSide }), undefined, false); mats.push(fm);
+      for (const g of [pg, fg]) geos.push(g);
+      addKind('palm', [[pg, tm], [fg, fm]], 120);
+    }
     // coloured neon spill on the sidewalk and the road edge under the signs (magenta / cyan / purple) and storefront glow
     for (const [nm, c] of [['poolM', new THREE.Color(0.55, 0.09, 0.42)], ['poolC', new THREE.Color(0.06, 0.45, 0.56)], ['poolP', new THREE.Color(0.34, 0.14, 0.56)], ['poolW', new THREE.Color(0.6, 0.43, 0.24)]] as const) {
       const m = world.bendMat(new THREE.MeshBasicMaterial({ map: pool, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, color: c, fog: true })); mats.push(m);
@@ -191,7 +204,7 @@ export function createDowntown(world: World, load: Load, base: string, texLoader
       for (let z = z0 - 24; z > z0 - L + 4; z -= 25) {
         if (has('city-street-lamp')) out.push({ k: 'city-street-lamp', x: sd * (ROAD + 0.75), y: 0.2, z, ry, s: 1 });
         out.push({ k: 'pool', x: sd * (ROAD - 2.6), y: 0, z, ry: 0, s: 1 });
-        if (has('plane-tree')) out.push({ k: 'plane-tree', x: sd * (ROAD + 3.2), y: 0.2, z: z - 12.5, ry: R() * 6.28, s: 0.34 + R() * 0.08 });
+        out.push({ k: 'palm', x: sd * (ROAD + 3.0), y: 0.2, z: z - 12.5, ry: R() * 6.28, s: 0.85 + R() * 0.25 }); // palm row along both sidewalks
         const f = R(); const fz = z - 6;
         if (f < 0.3 && has('park-bench')) out.push({ k: 'park-bench', x: sd * (ROAD + 3.9), y: 0.2, z: fz, ry: ry + Math.PI, s: 1 });
         else if (f < 0.55 && has('concrete-planter')) out.push({ k: 'concrete-planter', x: sd * (ROAD + 1.9), y: 0.2, z: fz, ry: 0, s: 1 });

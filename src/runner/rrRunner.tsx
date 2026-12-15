@@ -290,7 +290,7 @@ export function useRoadRunner(o: { scene: RoadScene | null; top: number; bottom:
       if (S.rideLeft > 0 && R.state === 'run') { S.rideLeft -= dt; if (S.rideLeft <= 0) { if (air && !(S as any).landing) { (S as any).landing = 1.2; S.rideLeft = 0.001; S.airTY = HELI_GROUND; S.invuln = Math.max(S.invuln, 2.8); } else if (!air) setRide('walk' as RideId); } } /* t1094u: the heli descends and touches down before the runner steps out */
       if ((S as any).landing > 0 && R.state === 'run') { (S as any).landing -= dt; S.airTY = HELI_GROUND; if ((S as any).landing <= 0) setRide('walk' as RideId); }
       const zi = Math.min(ZONES.length - 1, Math.floor((R.active + 3) / ZONE_S)); /* t1098u: a district lasts ZONE_S (120 s) of active play in any mode; the crossfade starts 3 s early */ /* t1089u: the district crossfade starts up to 250 m before the boundary */
-      if (zi !== S.zone) { S.zone = zi; RS.zoneBlend(Math.max(1.2, Math.min(2.5, 260 / Math.max(1, S.v)))); void scene.setZone(ZONES[zi].plate); scene.preload(ZONES.slice(zi + 1, zi + 2).map((z) => z.plate)); S.notice = { t: ZONES[zi].name.toUpperCase(), c: CYAN, left: 1.6 }; sfx('whoosh'); }
+      if (zi !== S.zone) { S.zone = zi; RS.zoneBlend(Math.max(1.2, Math.min(2.5, 260 / Math.max(1, S.v)))); void scene.setZone('road-city'); /* keep the HD downtown street across district changes (visual only) */ scene.preload(ZONES.slice(zi + 1, zi + 2).map((z) => z.plate)); S.notice = { t: ZONES[zi].name.toUpperCase(), c: CYAN, left: 1.6 }; sfx('whoosh'); }
       E.tickRound(R, R.state === 'question' ? 0 : dt, run, ZONES[S.zone].id as any, air ? 'heli' : car ? 'ground' : 'foot');
       if (S.notice) { S.notice.left -= dt; if (S.notice.left <= 0) S.notice = null; }
       S.invuln = Math.max(0, S.invuln - dt); S.flash = Math.max(0, S.flash - dt);
@@ -380,7 +380,7 @@ export function useRoadRunner(o: { scene: RoadScene | null; top: number; bottom:
     (S as any).input = { laneTo, jump, slide, togglePause, airAim, airJoy: (x: number, y: number) => { (S as any).joy = { x, y }; }, air: () => ({ on: S.ride === RIDE_AIR, tx: S.airTX, ty: S.airTY }) };
     // QA (preview / e2e): a fixed-step game clock for deterministic tests
     S.qa = { manual: (v: boolean) => RS.manual(v), step: (n: number, dt: number) => RS.step(n, dt), setRide: (r: RideId) => setRide(r), probe: () => RS.probe(), lanes: () => ({ n: lanesOf(S.ride), w: laneWOf(S.ride), half: halfOf(S.ride) }), qItem: () => (S.g?.run ? GS.currentItem(S.g) : null), spawnAir: (kind: AirKind, ahead: number) => { const sp = airSpec(kind, S.rnd, laneIds(S.ride).map((l) => l * laneWOf(S.ride))); add('obstacle', S.D + ahead, 0, { ob: 'struct', spec: sp }); return sp; }, hits: () => (S as any).hitLog ?? [], zb: (s?: number) => RS.zoneBlend(s), zoneLen: ZONE_LEN, zoneS: ZONE_S };
-    scene.setView('chase'); scene.setSpeed(V0); void scene.setZone(ZONES[0].plate, true); scene.preload([ZONES[1].plate]);
+    scene.setView('chase'); scene.setSpeed(V0); void scene.setZone('road-city', true); /* HD night downtown look for the whole run (visual only; district rules unchanged) */ scene.preload([ZONES[1].plate]);
     RS.on(true, tick); RS.lanes(laneWOf(S.ride));
     S.stop = () => { if (S.ride !== 'walk') o.onRide?.('walk' as RideId); RS.on(false); if (typeof window !== 'undefined') window.removeEventListener('keydown', onKey, true);
       for (const L of S.items) if (L.alive) RS.layer.remove(L.obj); k.dispose(); scene.setSpeed(0); scene.setView('menu'); void scene.setZone(o.homePlate, true); };
