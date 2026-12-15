@@ -1125,7 +1125,7 @@ diffuseColor.rgb = mix(diffuseColor.rgb * vec3(1.12, 1.06, 1.0), (jacket * jk + 
     m.customProgramCacheKey = () => 'tailor'; return m;
   };
   /** char1's blond hair (and brows) from the pack's brown hair texture: its shading, re-coloured; blue eyes */
-  const blond = (m: THREE.MeshStandardMaterial) => { m.alphaTest = 0.4; m.transparent = false; m.side = THREE.DoubleSide;
+  const blond = (m: THREE.MeshStandardMaterial) => { m.alphaTest = 0.4; m.transparent = false; m.side = THREE.DoubleSide; m.color.setRGB(0.035, 0.03, 0.03); /* short black hair even if the tint shader is not applied */
     m.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
 { float lum = dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114)); diffuseColor.rgb = mix(vec3(0.012, 0.01, 0.01), vec3(0.09, 0.08, 0.075), smoothstep(0.01, 0.32, lum)); }`); };
     m.customProgramCacheKey = () => 'blond'; return m; };
