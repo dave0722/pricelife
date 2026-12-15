@@ -55,7 +55,7 @@ export const ZONE_S = 120; // t1098u: seconds of active play per district // dis
 /** nothing is ever placed closer than this ahead of the runner (QA spawns included) */
 export const MIN_AHEAD = 10;
 /** borrowed rides (never owned: RR's stock look, nothing saved): one ground, one air */
-export const RIDE_GROUND: RideId = 'sports' as RideId, RIDE_AIR: RideId = 'heli' as RideId; const RIDE_S = 20;
+export const RIDE_GROUND: RideId = 'sports' as RideId, RIDE_AIR: RideId = 'heli' as RideId; const RIDE_S = 30;
 /** t1080u stage 4: the three movement / obstacle systems. tag = what the round / HUD / spawner see; spawnAhead = reaction distance
  *  (m at spawn, about 5-7 s at the mode's speed); gap = base spacing between obstacle rows; obs = the obstacle set of the mode */
 export const MODE_SYS = {
@@ -153,7 +153,7 @@ function buildRamp(): THREE.Group { const g = new THREE.Group(); const W = 6.2, 
   const geo = new THREE.ExtrudeGeometry(sh, { depth: W, bevelEnabled: false }); geo.rotateY(-Math.PI / 2); geo.translate(W / 2, 0, L / 2);
   const c = document.createElement('canvas'); c.width = 128; c.height = 16; const x = c.getContext('2d')!; for (let i = 0; i < 8; i++) { x.fillStyle = i % 2 ? '#111' : '#ffcc00'; x.fillRect(i * 16, 0, 16, 16); } const tx = new THREE.CanvasTexture(c); tx.wrapS = tx.wrapT = THREE.RepeatWrapping; tx.colorSpace = THREE.SRGBColorSpace;
   const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ map: tx, roughness: 0.6 })); g.add(m);
-  const lip = new THREE.Mesh(new THREE.BoxGeometry(W, 0.12, 0.3), new THREE.MeshBasicMaterial({ color: new THREE.Color(3, 2.2, 0.3), toneMapped: false })); lip.position.set(0, H + 0.05, -L / 2 + 0.1); g.add(lip); g.userData.s0 = 1; return g; }
+  const lip = new THREE.Mesh(new THREE.BoxGeometry(W, 0.12, 0.3), new THREE.MeshBasicMaterial({ color: new THREE.Color(3, 2.2, 0.3), toneMapped: false })); lip.position.set(0, H + 0.05, -L / 2 + 0.1); g.add(lip); g.rotation.y = Math.PI; /* low end faces the approaching car, slope rises in the direction of travel */ g.userData.s0 = 1; return g; }
 function build(k: Kit, coin: ReturnType<RoadScene['runner']['coinLook']>, kind: Kind, ob?: Item['ob'], power?: E.PowerId, ride?: RideId): THREE.Object3D {
   if (kind === 'obstacle' && ob === 'air') { const d = airModel('drone', 4.4, 0, 0, 0, -1.0, 0); if (d) { d.userData.s0 = 1; return d; } } // CC0 quad-rotor drone, as wide as its collider
   if (kind === 'obstacle' && ob && ob !== 'struct' && ob !== 'ramp') { const o = k.gfx.build(ob, ride ? laneWOf(ride) : 3); if (o) { const gg = new THREE.Group(); gg.add(o); if (ob === 'jump' || ob === 'block') dressBarrier(gg, ob, obstacleWidth(ob, ride ? laneWOf(ride) : 3)); gg.userData.s0 = 1; return gg; } } // rr-gfx: the model fitted to this obstacle's collider
@@ -273,6 +273,7 @@ export function useRoadRunner(o: { scene: RoadScene | null; top: number; bottom:
       if (ex.spec) { y = 0; hw = 99; hl = ex.spec.hl; h0 = -99; h1 = 999; } /* a structure: its own collision boxes (parts) */
       const L: Item = { kind, ride: ex.ride, band, ob, power: ex.power, d, lane, x: ex.spec ? 0 : x, y, h0, h1, hl, hw, obj, alive: true, pop: 0, parts: ex.spec?.parts, spec: ex.spec }; S.items.push(L); return L; };
     const release = (L: Item) => { L.alive = false; RS.layer.remove(L.obj); (S.pool[L.obj.userData.k] ??= []).push(L.obj); };
+    const passObs: Item[] = []; const passFrom: number[] = []; const passOk: number[] = [];
     const busy = (d: number, lane: number | null, gap: number) => S.items.some((l) => l.alive && Math.abs(l.d - d) < gap && (lane == null || l.lane === lane || (l.kind === 'obstacle' && l.ob !== 'block')));
     S.qaSpawn = (kind, qq) => { add(kind, S.D + qq.ahead, qq.lane, { ob: kind === 'obstacle' ? (qq.ob ?? (S.ride === RIDE_AIR ? 'air' : 'block')) : undefined, power: qq.power, band: (qq as any).band ?? 0, ride: (qq as any).ride }); };
     const onKey = (e: KeyboardEvent) => { if (st.current?.R.state === 'question' && qKeyRef.current(e)) { e.stopImmediatePropagation(); return; } const c = e.code; if (st.current?.paused && st.current.R.state !== 'question' && (c === 'Escape' || c === 'KeyP')) { togglePause(); e.preventDefault(); e.stopImmediatePropagation(); return; } /* stage 7: the pause key also resumes (it was swallowed while paused) */ if (!st.current || st.current.R.state === 'question' || st.current.paused) return; let used = true;
@@ -290,7 +291,7 @@ export function useRoadRunner(o: { scene: RoadScene | null; top: number; bottom:
       S.Dp = S.D; S.D = RS.dist(); const run = S.D - S.D0; const air = S.ride === RIDE_AIR, car = S.ride === RIDE_GROUND;
       // ---- player: lane glide (Grip / Stabilizer = sharper), jump arc with a short landing squash, slide crouch eased in and out, air bands
       S.yp = S.y; S.slideP = S.slideT;
-      const laneX = air ? S.airTX : S.lane * laneWOf(S.ride); const sharp = (car && R.powers.grip != null) || (air && R.powers.stab != null) ? 22 : air ? 7 : 14; S.x += (laneX - S.x) * (1 - Math.exp(-dt * sharp));
+      const laneX = air ? S.airTX : S.lane * laneWOf(S.ride); const sharp = (car && R.powers.grip != null) || (air && R.powers.stab != null) ? 22 : air ? 7 : 18; S.x += (laneX - S.x) * (1 - Math.exp(-dt * sharp)); if (!air && Math.abs(laneX - S.x) < 0.03) S.x = laneX; /* snap: no sideways sliding after a lane change */
       if (car && (S as any).airborne) { const A = S as any; A.jt += dt; const u = Math.min(1, A.jt / RAMP_T); S.y = 4 * RAMP_H * u * (1 - u); if (u >= 1) { S.y = 0; A.airborne = false; S.land = 0.14; } }
       if (!air && !car && (S.y > 0 || S.vy > 0)) { S.vy -= G * dt; S.y = Math.max(0, S.y + S.vy * dt); if (S.y === 0) { S.vy = 0; S.land = 0.14; } }
       if (air) { S.lane = Math.max(-halfOf(S.ride), Math.min(halfOf(S.ride), Math.round(S.x / laneWOf(S.ride)))); if ((S as any).takeoff > 0) (S as any).takeoff -= dt; S.yA += (S.airTY - S.yA) * (1 - Math.exp(-dt * ((S as any).takeoff > 0 || (S as any).landing > 0 ? 2.6 : R.powers.stab != null ? 12 : 5))); /* t1094u: take-off climb / landing descent are gentler */ const J = (S as any).joy; if (J && (J.x || J.y)) (S as any).input?.airAim(S.airTX + J.x * JOY_RATE.x * dt, S.airTY - J.y * JOY_RATE.y * dt); /* floating joystick: a rate control (centre = hold / stabilise) */ }
@@ -334,25 +335,24 @@ export function useRoadRunner(o: { scene: RoadScene | null; top: number; bottom:
         // open through a row if nothing blocks it, or the obstacle there is a jump / slide bar (cleared by jumping / sliding). Rows closer
         // together than a lane change takes (~0.45 s per lane at the current speed) are treated as one: the open lane must be reachable.
         if (!air && R.state === 'run') {
-          const obs = S.items.filter((it) => it.alive && it.kind === 'obstacle' && it.d > S.D + 2 && (it.ob === 'block' || it.ob === 'car' || it.ob === 'jump' || it.ob === 'slide')).sort((a, b) => a.d - b.d);
+          const obs = passObs; obs.length = 0; for (const it of S.items) if (it.alive && it.kind === 'obstacle' && it.d > S.D + 2 && (it.ob === 'block' || it.ob === 'car' || it.ob === 'jump' || it.ob === 'slide')) obs.push(it); obs.sort((a, b) => a.d - b.d);
           const lw = laneWOf(S.ride); const perLane = Math.max(14, S.v * 0.45); const LN2 = laneIds(S.ride);
-          let reach: Set<number> | null = null; let prevD = -1e9; let prevLane = S.lane;
+          let hasReach = false; let prevD = -1e9; let prevLane = S.lane; passFrom.length = 0;
           let i = 0;
           while (i < obs.length) {
             let j = i; while (j + 1 < obs.length && obs[j + 1].d - obs[i].d < 3) j++;
-            const row = obs.slice(i, j + 1); const d = row[0].d;
-            const open = LN2.filter((l) => !row.some((o) => (o.ob === 'block' || o.ob === 'car') && Math.abs(o.x - l * lw) < o.hw + 0.34));
-            const gap = d - prevD; const steps: number = reach ? Math.floor(gap / perLane) : 99;
-            const from: Set<number> = reach ?? new Set<number>([prevLane]);
-            const ok: number[] = open.filter((l) => [...from].some((f) => Math.abs(l - f) <= steps));
-            if (!ok.length) {
-              // free the lane nearest to where the player can be: drop the blocking barriers in it (jump / slide bars stay: they are passable)
-              const target = open.length ? open.reduce((a, l) => Math.abs(l - prevLane) < Math.abs(a - prevLane) ? l : a) : [...from][0];
-              for (const o of row) if ((o.ob === 'block' || o.ob === 'car') && Math.abs(o.x - target * lw) < o.hw + 0.34) release(o);
-              reach = new Set<number>([target]);
-            } else reach = new Set<number>(ok);
-            prevD = d; prevLane = [...reach][0];
-            i = j + 1;
+            const d = obs[i].d;
+            const blocked = (l: number) => { for (let q = i; q <= j; q++) { const o = obs[q]; if ((o.ob === 'block' || o.ob === 'car') && Math.abs(o.x - l * lw) < o.hw + 0.34) return true; } return false; };
+            const gap = d - prevD; const steps: number = hasReach ? Math.floor(gap / perLane) : 99;
+            if (!hasReach) { passFrom.length = 0; passFrom.push(prevLane); }
+            passOk.length = 0; let openN = 0, openNear = 0;
+            for (const l of LN2) { if (blocked(l)) continue; if (!openN || Math.abs(l - prevLane) < Math.abs(openNear - prevLane)) openNear = l; openN++; let ok = false; for (const f of passFrom) if (Math.abs(l - f) <= steps) ok = true; if (ok) passOk.push(l); }
+            if (!passOk.length) {
+              const target = openN ? openNear : passFrom[0];
+              for (let q = i; q <= j; q++) { const o = obs[q]; if ((o.ob === 'block' || o.ob === 'car') && Math.abs(o.x - target * lw) < o.hw + 0.34) release(o); }
+              passFrom.length = 0; passFrom.push(target);
+            } else { passFrom.length = 0; for (const l of passOk) passFrom.push(l); }
+            hasReach = true; prevD = d; prevLane = passFrom[0];
           }
         }
         if (far > S.nextCoin) { const l = LN[Math.floor(S.rnd() * nL)]; const b = air ? Math.floor(S.rnd() * 5) - 2 : 0; const fr = S.rnd(); const form = car || air ? (fr < 0.3 ? 'zig' : 'line') : fr < 0.55 ? 'line' : fr < 0.8 ? 'zig' : 'arc'; const h = (nL - 1) / 2; const l2 = l <= -h ? l + 1 : l >= h ? l - 1 : l + (S.rnd() < 0.5 ? -1 : 1); /* stage 8: coin formations: line, zigzag (switches lane halfway), jump arc (foot) */

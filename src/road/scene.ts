@@ -1164,17 +1164,19 @@ diffuseColor.rgb = mix(diffuseColor.rgb * vec3(1.12, 1.06, 1.0), (jacket * jk + 
   function addBackPatch(r: THREE.Object3D, bone: THREE.Bone | null) {
     backPatch = null; if (!bone || typeof document === 'undefined') return;
     try {
-      const c = document.createElement('canvas'); c.width = 256; c.height = 96; const g = c.getContext('2d'); if (!g) return;
-      g.clearRect(0, 0, 256, 96);
-      g.fillStyle = '#ffffff'; g.font = 'bold 52px Arial'; g.fillText('\u265B', 12, 66);
-      g.fillStyle = '#ffffff'; g.font = 'bold 46px Arial'; g.fillText('PriceLife', 60, 66);
+      const c = document.createElement('canvas'); c.width = 256; c.height = 192; const g = c.getContext('2d'); if (!g) return;
+      g.clearRect(0, 0, 256, 192);
+      g.fillStyle = '#ffffff'; g.textAlign = 'center';
+      g.beginPath(); g.moveTo(68, 92); g.lineTo(60, 26); g.lineTo(98, 58); g.lineTo(128, 14); g.lineTo(158, 58); g.lineTo(196, 26); g.lineTo(188, 92); g.closePath(); g.fill();
+      g.fillRect(68, 96, 120, 12);
+      g.font = 'bold 50px Arial'; g.fillText('PriceLife', 128, 166);
       const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = maxAniso;
       r.updateMatrixWorld(true);
       let faceZ: number | null = null; const v = new THREE.Vector3();
       r.traverse((n: any) => { if (n.isMesh && /^Face/.test(n.name) && faceZ == null) faceZ = new THREE.Box3().setFromObject(n).getCenter(v).z; });
       const bp = bone.getWorldPosition(new THREE.Vector3());
       backSign = faceZ != null && (faceZ as number) < bp.z ? 1 : -1;
-      const patch = new THREE.Mesh(new THREE.PlaneGeometry(0.46, 0.46 * 96 / 256), new THREE.MeshBasicMaterial({ map: tex, transparent: true, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
+      const patch = new THREE.Mesh(new THREE.PlaneGeometry(0.17, 0.17 * 192 / 256), new THREE.MeshBasicMaterial({ map: tex, transparent: true, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
       patch.name = 'pricelife-back-patch'; patch.frustumCulled = false;
       r.add(patch); backPatch = patch; backPatchHost = r; backSpine = bone;
       placeBackPatch();
@@ -1185,7 +1187,7 @@ diffuseColor.rgb = mix(diffuseColor.rgb * vec3(1.12, 1.06, 1.0), (jacket * jk + 
     bone.getWorldPosition(_bp); host.updateMatrixWorld(true);
     const lp = host.worldToLocal(_bp.clone());
     // upper back: a little above the spine_03 joint, out on the back surface of the shirt
-    patch.position.set(lp.x, lp.y + 0.07, lp.z + backSign * 0.165);
+    patch.position.set(lp.x, lp.y + 0.07, lp.z + backSign * 0.2);
     patch.quaternion.setFromAxisAngle(new THREE.Vector3(0, 1, 0), backSign > 0 ? 0 : Math.PI);
   }
 

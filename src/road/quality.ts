@@ -43,7 +43,9 @@ export function detectTier(h: DeviceHints): RoadTier {
 export function roadTier(setting: string, h: DeviceHints, runtimeLow = false): RoadTier {
   if (setting === 'ultra' || setting === 'high' || setting === 'medium' || setting === 'low') return setting;
   if (setting === 'off') return 'low';
-  const t = detectTier(h);
+  let t = detectTier(h);
+  // phones (David 12/15): deviceMemory <= 4, or a touch screen with a small viewport, defaults to Medium at most
+  try { if (typeof matchMedia !== 'undefined' && (t === 'high' || t === 'ultra') && ((h.deviceMemory != null && h.deviceMemory <= 4) || (matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) <= 500))) t = 'medium'; } catch { /* ignore */ }
   return runtimeLow ? 'low' : t;
 }
 

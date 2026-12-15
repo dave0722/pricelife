@@ -64,7 +64,7 @@ export function createBody(h: Handling) {
       const tRoll = Math.max(-1.5, Math.min(1.5, latLoad)) * h.roll; // positive: rolls toward +z (out of a left move)
       const tPitch = Math.max(-1, Math.min(1, aLong / g)) * h.pitch; // squat (nose up) under acceleration
       const tHeave = -Math.abs(tPitch / Math.max(1e-3, h.pitch)) * h.heave * 0.5;
-      const tSlip = Math.max(-1, Math.min(1, vLat * 0.25)) * h.drift * sp;
+      const tSlip = 0; /* no drift / tail slide (David 12/15: no grip) */
       let left = Math.min(dt, 0.1);
       while (left > 1e-6) { const d = Math.min(left, 1 / 120); left -= d;
         s.rollV += (k * (tRoll - s.roll) - c * s.rollV) * d; s.roll += s.rollV * d;
