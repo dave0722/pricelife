@@ -245,9 +245,14 @@ export function useRoadRunner(o: { scene: RoadScene | null; top: number; bottom:
     if (!preloaded.current) {
       loadingRef.current = true; setLoadUi({ done: 0, total: 1, label: 'City' }); const t0 = performance.now();
       const ob = createObstacleModels(); /* fills the HTTP cache + checks the files; the run's kit parses its own copy */
-      scene.runner.preload([['Obstacles', () => ob.loaded.then(() => { const e = ob.error(); ob.dispose(); if (e) throw new Error(e); })]],
-        (done, total, label) => setLoadUi({ done, total, label }))
-        .then(() => { preloaded.current = true; loadingRef.current = false; { const bg = scene.runner.backgroundLoad(); /* run start: Downtown + next plates + props first, then the rides (their pickups wait) */ void Promise.all([bg, scene.runner.preloadRide(RIDE_GROUND), scene.runner.preloadRide(RIDE_AIR)]).then(() => { ridesReady.current = true; (globalThis as any).__rrBgDone = Math.round(performance.now()); }).catch(() => { ridesReady.current = true; }); } /* background: rides (pickups held until in) + Downtown */ (globalThis as any).__rrLoadMs = Math.round(performance.now() - t0); setLoadUi(null); startNow(); })
+      const pre = scene.runner.preload([['Obstacles', () => ob.loaded.then(() => { const e = ob.error(); ob.dispose(); if (e) throw new Error(e); })]],
+        (done, total, label) => { if (loadingRef.current) setLoadUi({ done, total, label }); });
+      /* a preload that fails or stalls no longer leaves the Retry screen: the run starts and the rest loads in the background */
+      /* safety cap (David 12/15): if the preload has not finished after 15 s (stalled or failed optional asset), start the run anyway */
+      let started = false;
+      const startOnce = () => { if (started) return; started = true; preloaded.current = true; loadingRef.current = false; { const bg = scene.runner.backgroundLoad(); /* run start: Downtown + next plates + props first, then the rides (their pickups wait) */ void Promise.all([bg, scene.runner.preloadRide(RIDE_GROUND), scene.runner.preloadRide(RIDE_AIR)]).then(() => { ridesReady.current = true; (globalThis as any).__rrBgDone = Math.round(performance.now()); }).catch(() => { ridesReady.current = true; }); } /* background: rides (pickups held until in) + Downtown */ (globalThis as any).__rrLoadMs = Math.round(performance.now() - t0); setLoadUi(null); startNow(); };
+      setTimeout(() => { if (!started && loadingRef.current) { console.warn('runner preload: 15 s safety cap reached, starting'); startOnce(); } }, 15000);
+      pre.catch((e) => { console.warn('runner preload', e); }).then(startOnce)
         .catch((e) => { loadingRef.current = false; setLoadUi((u) => ({ ...(u ?? { done: 0, total: 1, label: '' }), err: String(e?.message ?? e) })); });
       return;
     }
@@ -353,6 +358,7 @@ export function useRoadRunner(o: { scene: RoadScene | null; top: number; bottom:
               passFrom.length = 0; passFrom.push(target);
             } else { passFrom.length = 0; for (const l of passOk) passFrom.push(l); }
             hasReach = true; prevD = d; prevLane = passFrom[0];
+            i = j + 1; /* loading fix (David 12/15): bfce195 dropped this, so the row loop never advanced = frozen page */
           }
         }
         if (far > S.nextCoin) { const l = LN[Math.floor(S.rnd() * nL)]; const b = air ? Math.floor(S.rnd() * 5) - 2 : 0; const fr = S.rnd(); const form = car || air ? (fr < 0.3 ? 'zig' : 'line') : fr < 0.55 ? 'line' : fr < 0.8 ? 'zig' : 'arc'; const h = (nL - 1) / 2; const l2 = l <= -h ? l + 1 : l >= h ? l - 1 : l + (S.rnd() < 0.5 ? -1 : 1); /* stage 8: coin formations: line, zigzag (switches lane halfway), jump arc (foot) */
