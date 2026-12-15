@@ -300,10 +300,11 @@ void main(){
 
   // ---- the neon road ribbon (asphalt, magenta / cyan edge lines, dashes, moving headlights + tail lights)
   const runLaneWU = { value: 0 };
+  const roadTexL = new THREE.TextureLoader(); const roadTex = (f: string, srgb: boolean) => { const t = roadTexL.load('road/gfx/tex/' + f); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4; if (srgb) t.colorSpace = THREE.SRGBColorSpace; return t; };
   const roadMat = new THREE.ShaderMaterial({
     fog: true, uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, {}]),
     vertexShader: `${FOG_PARS_V}\n${BEND_GLSL}varying vec3 vW; void main(){ vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; w.xyz = bend(w.xyz); vec4 mvPosition = viewMatrix * w; gl_Position = projectionMatrix * mvPosition;\n#include <fog_vertex>\n}`,
-    fragmentShader: `${FOG_PARS_F}\nuniform float travel; uniform float time; uniform float lampsOn; uniform float wetness; uniform vec3 off; uniform vec3 skyHaze; uniform float runLaneW; varying vec3 vW;
+    fragmentShader: `${FOG_PARS_F}\nuniform float travel; uniform float time; uniform float lampsOn; uniform float wetness; uniform float wetFloorU; uniform vec3 off; uniform vec3 skyHaze; uniform float runLaneW; uniform sampler2D asDiff; uniform sampler2D asRough; varying vec3 vW;
 float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); float a = fract(sin(dot(i, vec2(127.1, 311.7))) * 43758.5453), b = fract(sin(dot(i + vec2(1.0, 0.0), vec2(127.1, 311.7))) * 43758.5453), c = fract(sin(dot(i + vec2(0.0, 1.0), vec2(127.1, 311.7))) * 43758.5453), d = fract(sin(dot(i + vec2(1.0, 1.0), vec2(127.1, 311.7))) * 43758.5453); return mix(mix(a, b, f.x), mix(c, d, f.x), f.y); }
 float hash11(float n){ return fract(fract(n * 0.1031) * (fract(n * 0.1031) + 33.33) * 1.7); }
 void main(){
@@ -324,6 +325,8 @@ void main(){
     col *= 1.0 - seam * 0.055 * far;
     float sh = smoothstep(12.75, 12.85, abs(x)); col = mix(col, vec3(0.085, 0.082, 0.08) * (0.9 + 0.2 * vn(vec2(x, z) * 2.0)), sh);
     col *= 1.0 - 0.25 * sh * step(0.5, fract(z / 0.7)) * step(abs(x), 13.6) * far; }
+  // HD PBR asphalt (Poly Haven asphalt_02, CC0, already in the repo): albedo detail + roughness-driven sheen, all districts
+  { vec2 tuv = vec2(x, z) * 0.2; vec3 td = texture2D(asDiff, tuv).rgb; float lum = dot(td, vec3(0.333)); col *= 0.72 + 0.62 * lum; float rg = texture2D(asRough, tuv).g; col *= 1.0 + (0.55 - rg) * 0.25; }
   float edge = abs(abs(x) - 12.5); vec3 neon = x < 0.0 ? vec3(1.0, 0.9, 0.78) : vec3(0.88, 0.92, 1.0); // 3D upgrade: painted white edge lines, not neon tubes
   col += neon * (1.0 - smoothstep(0.0, 0.22 + px, edge)) * 0.75;
   float dash = (1.0 - smoothstep(0.0, 0.07 + px, abs(abs(x) - 0.2))); // double solid yellow centre line
@@ -339,25 +342,25 @@ void main(){
   // WEATHER-RESPONSIVE ASPHALT: the road retains a faint polished-night sheen when dry, then progressively
   // darkens and reflects the sky, puddles and lamp streaks as the existing rain cycle intensifies.
   { float spill = exp(-edge * 0.7) * (0.012 + wetness * 0.018); col += neon * spill;
-    vec2 pq = vec2(x * 0.16, z * 0.045); float pud = smoothstep(0.6, 0.72, vn(pq) * 0.7 + vn(pq * 2.7 + 5.3)) * (1.0 - smoothstep(10.5, 12.0, abs(x)));
+    vec2 pq = vec2(x * 0.16, z * 0.045); float wet = max(wetness, wetFloorU); float pud = smoothstep(0.6, 0.72, vn(pq) * 0.7 + vn(pq * 2.7 + 5.3)) * (1.0 - smoothstep(10.5, 12.0, abs(x)));
     vec3 V = normalize(cameraPosition - vW); float fres = pow(1.0 - clamp(abs(V.y), 0.0, 1.0), 4.0);
-    float shim = 0.88 + 0.12 * sin(z * 0.9 + time * (1.4 + wetness * 1.5) + vn(vec2(x, z) * 0.5) * 6.0);
+    float shim = 0.88 + 0.12 * sin(z * 0.9 + time * (1.4 + wet * 1.5) + vn(vec2(x, z) * 0.5) * 6.0);
     vec3 refl = vec3(1.0, 0.75, 0.5) * 0.025 + skyHaze * 0.07;
-    col = mix(col, col * 0.55, pud * wetness * 0.6);
-    col += refl * shim * wetness * (pud * (0.25 + 0.75 * fres) + fres * 0.12);
+    col = mix(col, col * 0.55, pud * wet * 0.6);
+    col += refl * shim * wet * (pud * (0.25 + 0.75 * fres) + fres * 0.12);
     float sz = (fract((z - 18.75) / 37.5 + 0.5) - 0.5) * 37.5;
     float along = sz > 0.0 ? exp(-sz / 9.0) : exp(-sz * sz / 2.0);
     float sx = abs(x) - 11.3; float across = exp(-sx * sx / (0.18 + 0.02 * abs(sz)));
-    float rip = 0.55 + 0.45 * vn(vec2(x * 2.5, z * 0.9 + time * (0.25 + wetness * 0.6)));
-    col += lampsOn * vec3(1.0, 0.6, 0.3) * along * across * rip * wetness * (0.35 + 0.65 * fres) * (0.6 + 0.8 * pud) * 0.9; }
+    float rip = 0.55 + 0.45 * vn(vec2(x * 2.5, z * 0.9 + time * (0.25 + wet * 0.6)));
+    col += lampsOn * vec3(1.0, 0.6, 0.3) * along * across * rip * wet * (0.35 + 0.65 * fres) * (0.6 + 0.8 * pud) * 0.9; }
   gl_FragColor = vec4(col, 1.0);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
   ${'#include <fog_fragment>'}
 }` });
   const lampsU = { value: 1 };
-  const wetnessU = { value: 0 };
-  Object.assign(roadMat.uniforms, { runLaneW: runLaneWU, travel: travelU, time: timeU, bendTex: bendTexU, bendD: bendDU, lampsOn: lampsU, wetness: wetnessU, off: offU, skyHaze: envU.skyHaze });
+  const wetnessU = { value: 0 }; const wetFloorU = { value: 0 };
+  Object.assign(roadMat.uniforms, { runLaneW: runLaneWU, travel: travelU, time: timeU, bendTex: bendTexU, bendD: bendDU, lampsOn: lampsU, wetness: wetnessU, wetFloorU, asDiff: { value: roadTex('as_diff.webp', true) }, asRough: { value: roadTex('as_rough.webp', false) }, off: offU, skyHaze: envU.skyHaze });
   const roadGeo = (() => { // rows 1.5 m apart for the first 150 m, growing to ~150 m at the horizon: a curve is smooth where you see it, and fewer rows overall (~330) than the old uniform 600
     const zs: number[] = []; let z = 100; while (z > -12000) { zs.push(z); const a = Math.max(0, -z); z -= Math.max(1.5, Math.min(150, 1.5 + a * 0.045)); } zs.push(-12000);
     const pos: number[] = [], uv: number[] = [], idx: number[] = []; zs.forEach((zz, i) => { pos.push(-14, 0.15, zz, 14, 0.15, zz); uv.push(0, i, 1, i); if (i) { const a = (i - 1) * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); } });
@@ -1149,7 +1152,7 @@ void main(){
      *  every chunk streamed in from now on is laid in the new zone, so the buildings change continuously along the road; hills, water and
      *  highway stay as they are (they reshape the whole terrain at once: a snap) */
     setZoneSoft(name: string) { const z = WORLD_ZONES[name]; if (!z || name === zoneName) return; zone = z; zoneName = name; zoneU.ground0.value.setHex(z.ground[0]); zoneU.ground1.value.setHex(z.ground[1]); zoneU.town.value = z.town; zoneU.lights.value = z.lights; lampsU.value = z.lamps ? 1 : 0; ridgeVis(); },
-    zoneU, /** rr-gfx Downtown: hide the procedural city blocks the real buildings replace */ setCity(hide: boolean) { for (const n of ['house', 'tower', 'towerT', 'towerS', 'mid6', 'mid10', 'strip', 'lamp', 'walk', 'fronthouse', 'gantry', 'stree', 'streeB', 'streeC', 'palm', 'pineLo', 'oliveLo', 'bridge', 'overpass']) { const kd = kinds[n]; if (kd) for (const m of kd.meshes) m.visible = !hide; } road.visible = !hide; /* the ribbon drifted above Downtown's PBR road at range (pale band) */ }, setRoadside(k: number) { if (k === roadside) return; roadside = k; regenAll(); }, setRunLanes(w: number) { runLaneWU.value = w; }, env: envU, bendMat, travel: () => travel,
+    setWetFloor(v: number) { wetFloorU.value = v; }, zoneU, /** rr-gfx Downtown: hide the procedural city blocks the real buildings replace */ setCity(hide: boolean) { for (const n of ['house', 'tower', 'towerT', 'towerS', 'mid6', 'mid10', 'strip', 'lamp', 'walk', 'fronthouse', 'gantry', 'stree', 'streeB', 'streeC', 'palm', 'pineLo', 'oliveLo', 'bridge', 'overpass']) { const kd = kinds[n]; if (kd) for (const m of kd.meshes) m.visible = !hide; } road.visible = !hide; /* the ribbon drifted above Downtown's PBR road at range (pale band) */ }, setRoadside(k: number) { if (k === roadside) return; roadside = k; regenAll(); }, setRunLanes(w: number) { runLaneWU.value = w; }, env: envU, bendMat, travel: () => travel,
     /** start the props' downloads (once; later calls do nothing) */
     /** runner preload: hold the beach set until loadLate() (call before loadProps) */ deferLate() { lateDeferred = true; },
     loadLate() { openLate(); },

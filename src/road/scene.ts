@@ -298,7 +298,7 @@ export async function createRoadScene(o: RoadSceneOpts) {
   const maxAniso = renderer.capabilities.getMaxAnisotropy();
   // Ultra honours the selected maximum-quality pixel-ratio cap immediately; High retains its conservative 1.75x
   // startup and runtime governor. Ultra remains subject to the existing governor so sustained frame drops can recover.
-  let dpr = (o.tier ?? 'high') === 'ultra' ? maxDpr : (o.tier ?? 'high') === 'high' ? Math.min(maxDpr, 1.75) : maxDpr;
+  let dpr = (o.tier ?? 'high') === 'ultra' ? Math.min(maxDpr, 1.75) : (o.tier ?? 'high') === 'high' ? Math.min(maxDpr, 1.5) : Math.min(maxDpr, (o.tier ?? 'high') === 'medium' ? 1.25 : 1); /* phone frame rate: pixel-ratio caps (High 1.5, Medium 1.25, Low 1) */
   // effects tier: low-memory / few-core / Save-Data devices (or the low quality setting: no HD plates) start with
   // reduced particles and no warp lines; anyone whose frame rate can't hold at 1x resolution drops to it too
   const nav: any = typeof navigator !== 'undefined' ? navigator : {};
@@ -1926,7 +1926,7 @@ diffuseColor.rgb = mix(diffuseColor.rgb * vec3(1.12, 1.06, 1.0), (jacket * jk + 
         else rushT = Math.max(1.3, Math.min(trip.k, (baseV + Math.sqrt(2 * trip.acc * rem)) / Math.max(0.1, baseV)));
       }
       const dist = baseV * rush * dbMul * dt; lastDist = dist;
-      roadDist += dist; world.update(dt, dist, t); if (runOn && downtown && !downtown.isActive()) downtown.setZone('road-city', true); /* HD night downtown stays on for the whole run (a later zone call from the screen would otherwise switch it off) */ downtown?.update(); if (runOn && runRim.parent) { const tgt = downtown?.isActive() ? 0.35 : 1.6; runRim.intensity = runManual || Math.abs(tgt - runRim.intensity) < 0.02 ? tgt : runRim.intensity + (tgt - runRim.intensity) * Math.min(1, dt * 4); } /* the runner's white rim lit the whole Downtown asphalt pale grey (3x its luminance): keep it for the character only off-Downtown */
+      roadDist += dist; world.update(dt, dist, t); downtown?.update(); if (runOn && runRim.parent) { const tgt = downtown?.isActive() ? 0.35 : 1.6; runRim.intensity = runManual || Math.abs(tgt - runRim.intensity) < 0.02 ? tgt : runRim.intensity + (tgt - runRim.intensity) * Math.min(1, dt * 4); } /* the runner's white rim lit the whole Downtown asphalt pale grey (3x its luminance): keep it for the character only off-Downtown */
       markers.update(world.travel(), !groundWorld, groundWorld ? 0 : alt, 11.6, Math.max(dim.w, dim.h, dim.len));
       // the road is a fixed path along the distance travelled (path.ts): real turns and hills you drive through, one
       // drive's worth (L) per path unit so every ride sweeps a turn and a hill in its 8 s; aircraft: banked turns and a
@@ -2059,7 +2059,7 @@ diffuseColor.rgb = mix(diffuseColor.rgb * vec3(1.12, 1.06, 1.0), (jacket * jk + 
   function ensurePost() {
     if (post || postFailed) return post;
     try {
-      post = createPost(renderer, drawLayers, { msaa: tcfg.msaa, bloomDiv: tcfg.bloomDiv });
+      post = createPost(renderer, drawLayers, { msaa: tcfg.msaa, bloomDiv: tcfg.bloomDiv }); if (tier !== 'high' && tier !== 'ultra') post.bloom.enabled = false; /* bloom only on High / Ultra */
       post.setSize(canvas.clientWidth || 390, canvas.clientHeight || 844, dpr);
       if ((globalThis as any).__roadFx) (globalThis as any).__roadPost = post; // QA hook only when QA pinned the tier
     } catch (e) { postFailed = true; post = null; console.warn('road post off', e); }
@@ -2115,7 +2115,7 @@ diffuseColor.rgb = mix(diffuseColor.rgb * vec3(1.12, 1.06, 1.0), (jacket * jk + 
     if (winFrames < 5 || winMax > 400) { okWindows = 0; return; } // a paused / backgrounded tab or a load stall is not a frame-rate verdict
     sinceUp++;
     const miss = winMiss / winFrames, fps = lastFps;
-    const struggling = miss > 0.1 || fps < effCap * 0.85;
+    const struggling = miss > 0.1 || fps < effCap * 0.85 || (runOn && frameMsAvg > 22);
     if (struggling) {
       okWindows = 0;
       if (sinceUp <= 3 && performance.now() - lastUpAt < 6000) { upHold = Math.min(upHold * 2, 8 * 60000); slowWindows = 0; stepDown(); lastUpAt = performance.now(); return; } // the last step up was too much
@@ -2156,7 +2156,7 @@ diffuseColor.rgb = mix(diffuseColor.rgb * vec3(1.12, 1.06, 1.0), (jacket * jk + 
       async preload(extra: [string, () => Promise<unknown>][], onProg: (done: number, total: number, label: string) => void) {
         deferBg = true; (world as any).deferLate?.();
         const tasks: [string, () => Promise<unknown>][] = [
-          ['City', () => readyP], ['Streets', () => { world.loadProps(); return world.ready; }], ...extra,
+          ['City', () => readyP], ['Streets', () => { world.loadProps(); return world.ready; }], ['Night light', () => loadHdr()], ['Downtown', () => downtown ? downtown.preload() : Promise.resolve()], ...extra,
         ]; // load time (t1090u follow-up): only what the first minute needs. The sky HDR follows the first frame on its own;
         // Downtown + the rides stream in the background once the run is on (backgroundLoad) and are gated until ready.
         const mi0 = minInterval; void readyP.then(() => { minInterval = Math.max(minInterval, 1000); }); // behind the opaque loading screen: 1 fps is plenty, the CPU goes to parsing
@@ -2175,8 +2175,8 @@ diffuseColor.rgb = mix(diffuseColor.rgb * vec3(1.12, 1.06, 1.0), (jacket * jk + 
       preloadRide(id: RideId) { return Promise.all(rideModelFiles(id).filter((f) => /\.(gltf|glb)$/.test(f)).map((f) => loadModel(f))); },
       on(v: boolean, tick: ((dt: number) => void) | null = null) { if ((globalThis as any).__runLog) (globalThis as any).__runLog.push({ e: 'on', v, at: Math.round(performance.now()) }); runOn = v; runTick = v ? tick : null; runFrozen = false; runManual = false;
         // night kept, visibility raised for the run: a touch more exposure, a cool sky/ground fill and a cyan rim on the runner (2 cheap lights, no shadows / post)
-        if (v) { if (!runLayer.parent) scene.add(runLayer); runExpo = renderer.toneMappingExposure; renderer.toneMappingExposure = runExpo * 1.18; downtown?.setZone('road-city', true); /* HD night downtown street for the whole run, even if its models were still streaming in */ runRim.intensity = 1.6; runFill.intensity = 0.55; for (const L of layers) L.uniforms.runGlow.value = 1; natU.value = 1; world.setRoadside(1); scene.add(runRim, runRim.target, runFill); }
-        else { runHitT = 0; runShake = 0; runHitMatsRestore(); runX = runY = runCrouch = runSlide = runLean = runPitch = 0; natU.value = 0; world.setRoadside(0); world.setRunLanes(0); downtown?.setLanes(0); coinSteerX = 0; scene.remove(runLayer, runRim, runRim.target, runFill); for (const L of layers) L.uniforms.runGlow.value = 0; renderer.toneMappingExposure = runExpo; tilt?.scale.set(1, 1, 1); } },
+        if (v) { if (!runLayer.parent) scene.add(runLayer); runExpo = renderer.toneMappingExposure; renderer.toneMappingExposure = runExpo * 1.18; runRim.intensity = 1.6; runFill.intensity = 0.55; for (const L of layers) L.uniforms.runGlow.value = 1; natU.value = 1; world.setWetFloor?.(0.55); world.setRoadside(1); scene.add(runRim, runRim.target, runFill); }
+        else { runHitT = 0; runShake = 0; runHitMatsRestore(); runX = runY = runCrouch = runSlide = runLean = runPitch = 0; natU.value = 0; world.setWetFloor?.(0); world.setRoadside(0); world.setRunLanes(0); downtown?.setLanes(0); coinSteerX = 0; scene.remove(runLayer, runRim, runRim.target, runFill); for (const L of layers) L.uniforms.runGlow.value = 0; renderer.toneMappingExposure = runExpo; tilt?.scale.set(1, 1, 1); } },
       lean(v: number) { runLean = v; },
       /** runner: district crossfade length (s); 0..1 progress of the blend in flight (-1 = none) */
       zoneBlend(s?: number) { if (s != null) ZB_S = s; return zb ? Math.min(1, zb.t / ZB_S) : -1; },

@@ -68,7 +68,7 @@ export const MODE_SYS = {
 } as const;
 const lanesOf = (ride: RideId) => (ride === RIDE_AIR ? RUN_LANES.air : ride === RIDE_GROUND ? RUN_LANES.ground : RUN_LANES.foot); const halfOf = (ride: RideId) => (lanesOf(ride) - 1) / 2;
 const laneWOf = (ride: RideId) => (2 * ROAD_EDGE) / lanesOf(ride); const laneIds = (ride: RideId) => Array.from({ length: lanesOf(ride) }, (_, i) => i - halfOf(ride)); const BAND_H = 3;
-const SPAWN_AHEAD = 58 * SPEED_K, COIN_FLY = 0.42, COIN_FLY_MIN = 6, V0 = 8.2 * SPEED_K, VMAX = 13.5 * SPEED_K, G = 27, JUMP_V = 9.6, SLIDE_S = 0.8, PLAYER_HW = 0.34, PLAYER_H = 1.8;
+const SPAWN_AHEAD = 58 * SPEED_K, COIN_FLY = 0.42, COIN_FLY_MIN = 6, SLOW_K = 0.88, V0 = 8.2 * SPEED_K * SLOW_K, VMAX = 13.5 * SPEED_K * SLOW_K, G = 27, JUMP_V = 9.6, SLIDE_S = 0.8, PLAYER_HW = 0.34, PLAYER_H = 1.8;
 const POWER_LABEL: Record<E.PowerId, string> = { magnet: 'MAGNET', shield: 'SHIELD', mult: '2X COINS', speed: 'SPEED', second: 'SECOND CHANCE', stab: 'STABILIZER', grip: 'GRIP' };
 const POWER_COL: Record<E.PowerId, string> = { magnet: '#FF5A7A', shield: CYAN, mult: GOLD, speed: '#7CFF6B', second: '#FF3F7A', stab: PURPLE, grip: '#FF9A3F' };
 
@@ -285,12 +285,12 @@ export function useRoadRunner(o: { scene: RoadScene | null; top: number; bottom:
       const slideK = S.slideT > 0 ? Math.min(1, Math.min(S.slideT, SLIDE_S - S.slideT) * 8) : 0; RS.pose(S.x, air ? S.yA : S.y, crouch, slideK); RS.lean(air ? Math.max(-0.5, Math.min(0.5, -(laneX - S.x) * 0.09)) : Math.max(-0.22, Math.min(0.22, -(laneX - S.x) * 0.09))); RS.pitch(air ? Math.max(-0.3, Math.min(0.3, -0.07 + (S.airTY - S.yA) * 0.035)) : car && (S as any).airborne ? Math.max(-0.28, Math.min(0.28, Math.atan2(4 * RAMP_H * (1 - 2 * Math.min(1, (S as any).jt / RAMP_T)) / RAMP_T, S.v))) * 0.8 : 0); /* t1098u: the jumping car noses up on the way up, down on the way down */ /* heli: banks into the turn, noses down in cruise, up while climbing */
       RS.point(7, S.x, RS.alt() + 5, vA); RS.point(0, S.x, RS.alt() + 1, vB); RS.rim(vA.x, vA.y, vA.z, vB.x, vB.y, vB.z);
       // ---- gradual speed ramp: 8.2 -> 13.5 m/s over ~6 min of active play; rides faster; Speed power +15%
-      if (R.state === 'run' || R.state === 'finale') { const sysV = air ? MODE_SYS.air : car ? MODE_SYS.ground : MODE_SYS.foot; const vT = (sysV === MODE_SYS.foot ? Math.min(VMAX, V0 + R.active * 0.0147 * SPEED_K) : Math.min(RIDE_V_CAP, V0 * sysV.mul * Math.pow(2, R.active / 600))) * (R.powers.speed != null ? 1.15 : 1); /* t1096u: rides double every 10 min of active play, decoupled from the foot ramp */
+      if (R.state === 'run' || R.state === 'finale') { const sysV = air ? MODE_SYS.air : car ? MODE_SYS.ground : MODE_SYS.foot; const vT = (sysV === MODE_SYS.foot ? Math.min(VMAX, V0 + R.active * 0.0147 * SPEED_K * SLOW_K) : Math.min(RIDE_V_CAP, V0 * sysV.mul * Math.pow(2, R.active / 600))) * (R.powers.speed != null ? 1.15 : 1); /* t1096u: rides double every 10 min of active play, decoupled from the foot ramp */
         /* stage 5: eased toward the mode's target (no jump in speed on a ride switch or power-up): ~1.3 s to 90% */ S.v += (vT - S.v) * (1 - Math.exp(-dt * 1.8)); scene.setSpeed(S.v); }
       if (S.rideLeft > 0 && R.state === 'run') { S.rideLeft -= dt; if (S.rideLeft <= 0) { if (air && !(S as any).landing) { (S as any).landing = 1.2; S.rideLeft = 0.001; S.airTY = HELI_GROUND; S.invuln = Math.max(S.invuln, 2.8); } else if (!air) setRide('walk' as RideId); } } /* t1094u: the heli descends and touches down before the runner steps out */
       if ((S as any).landing > 0 && R.state === 'run') { (S as any).landing -= dt; S.airTY = HELI_GROUND; if ((S as any).landing <= 0) setRide('walk' as RideId); }
       const zi = Math.min(ZONES.length - 1, Math.floor((R.active + 3) / ZONE_S)); /* t1098u: a district lasts ZONE_S (120 s) of active play in any mode; the crossfade starts 3 s early */ /* t1089u: the district crossfade starts up to 250 m before the boundary */
-      if (zi !== S.zone) { S.zone = zi; RS.zoneBlend(Math.max(1.2, Math.min(2.5, 260 / Math.max(1, S.v)))); void scene.setZone('road-city'); /* keep the HD downtown street across district changes (visual only) */ scene.preload(ZONES.slice(zi + 1, zi + 2).map((z) => z.plate)); S.notice = { t: ZONES[zi].name.toUpperCase(), c: CYAN, left: 1.6 }; sfx('whoosh'); }
+      if (zi !== S.zone) { S.zone = zi; RS.zoneBlend(Math.max(1.2, Math.min(2.5, 260 / Math.max(1, S.v)))); void scene.setZone(ZONES[zi].plate); scene.preload(ZONES.slice(zi + 1, zi + 2).map((z) => z.plate)); S.notice = { t: ZONES[zi].name.toUpperCase(), c: CYAN, left: 1.6 }; sfx('whoosh'); }
       E.tickRound(R, R.state === 'question' ? 0 : dt, run, ZONES[S.zone].id as any, air ? 'heli' : car ? 'ground' : 'foot');
       if (S.notice) { S.notice.left -= dt; if (S.notice.left <= 0) S.notice = null; }
       S.invuln = Math.max(0, S.invuln - dt); S.flash = Math.max(0, S.flash - dt);
@@ -316,6 +316,31 @@ export function useRoadRunner(o: { scene: RoadScene | null; top: number; bottom:
               if (free) lanes.forEach((l) => add('obstacle', far, l, { ob })); }
             else if (free) { const full = S.rnd() < 0.4; const w = full ? nL : Math.min(nL, 2 + Math.floor(S.rnd() * 3)); const s0 = full ? 0 : Math.floor(S.rnd() * (nL - w + 1)); LN.slice(s0, s0 + w).forEach((l) => add('obstacle', far, l, { ob })); } } /* jump / slide bars: full width (always passable by jump / slide) or a 2-4 lane run */
           S.nextOb = !free ? far + 4 /* a coin row / mark is there: try again 4 m on, not a whole gap later (stage 5: rows were being skipped) */ : far + (sys === MODE_SYS.foot ? ROW_DENSITY_K : ROW_DENSITY_RIDE_K) /* t1104u: rides now have mul 1 too */ * Math.max(sys.gapT * 0.75, sys.gapT * 1.5 - R.active * 0.0025) * Math.max(S.v, V0 * sys.mul) * (0.8 + S.rnd() * 0.6); } /* stage 5: rows spaced in time (s x speed): denser over ~4 min of play, never under 0.75x the base gap */
+        // passability (David 12/15): every stretch of barrier rows must leave a way through. Walk the obstacles ahead in road order; a lane is
+        // open through a row if nothing blocks it, or the obstacle there is a jump / slide bar (cleared by jumping / sliding). Rows closer
+        // together than a lane change takes (~0.45 s per lane at the current speed) are treated as one: the open lane must be reachable.
+        if (!air && R.state === 'run') {
+          const obs = S.items.filter((it) => it.alive && it.kind === 'obstacle' && it.d > S.D + 2 && (it.ob === 'block' || it.ob === 'car' || it.ob === 'jump' || it.ob === 'slide')).sort((a, b) => a.d - b.d);
+          const lw = laneWOf(S.ride); const perLane = Math.max(14, S.v * 0.45); const LN2 = laneIds(S.ride);
+          let reach: Set<number> | null = null; let prevD = -1e9; let prevLane = S.lane;
+          let i = 0;
+          while (i < obs.length) {
+            let j = i; while (j + 1 < obs.length && obs[j + 1].d - obs[i].d < 3) j++;
+            const row = obs.slice(i, j + 1); const d = row[0].d;
+            const open = LN2.filter((l) => !row.some((o) => (o.ob === 'block' || o.ob === 'car') && Math.abs(o.x - l * lw) < o.hw + 0.34));
+            const gap = d - prevD; const steps: number = reach ? Math.floor(gap / perLane) : 99;
+            const from: Set<number> = reach ?? new Set<number>([prevLane]);
+            const ok: number[] = open.filter((l) => [...from].some((f) => Math.abs(l - f) <= steps));
+            if (!ok.length) {
+              // free the lane nearest to where the player can be: drop the blocking barriers in it (jump / slide bars stay: they are passable)
+              const target = open.length ? open.reduce((a, l) => Math.abs(l - prevLane) < Math.abs(a - prevLane) ? l : a) : [...from][0];
+              for (const o of row) if ((o.ob === 'block' || o.ob === 'car') && Math.abs(o.x - target * lw) < o.hw + 0.34) release(o);
+              reach = new Set<number>([target]);
+            } else reach = new Set<number>(ok);
+            prevD = d; prevLane = [...reach][0];
+            i = j + 1;
+          }
+        }
         if (far > S.nextCoin) { const l = LN[Math.floor(S.rnd() * nL)]; const b = air ? Math.floor(S.rnd() * 5) - 2 : 0; const fr = S.rnd(); const form = car || air ? (fr < 0.3 ? 'zig' : 'line') : fr < 0.55 ? 'line' : fr < 0.8 ? 'zig' : 'arc'; const h = (nL - 1) / 2; const l2 = l <= -h ? l + 1 : l >= h ? l - 1 : l + (S.rnd() < 0.5 ? -1 : 1); /* stage 8: coin formations: line, zigzag (switches lane halfway), jump arc (foot) */
           for (let i = 0; i < 6; i++) { const d = far + i * 0.32 * S.v; /* 0.32 s apart (2.6 m at the old 8.2 m/s) */ const lc = form === 'zig' && i >= 3 ? l2 : l; const ob = S.items.find((it) => it.alive && it.kind === 'obstacle' && Math.abs(it.d - d) < (it.ob === 'car' ? 3 : 1.6) && (it.ob === 'jump' || it.ob === 'slide' || (it.lane === lc && it.band === b)));
             if (S.items.some((it) => it.alive && it.kind === 'qmark' && it.lane === lc && Math.abs(it.d - d) < 4)) continue; if (air && S.items.some((it) => it.alive && it.spec && Math.abs(it.d - d) < it.hl + 4 && !it.spec.coinSafe(lc * laneWOf(S.ride), AIR_ALTS[b + 2]))) continue; /* t1086u: never inside a structure */ /* stage 6: never a coin inside a ? mark */ if (!ob) add('coin', d, lc, form === 'arc' ? { y: 0.9 + 1.25 * Math.sin((Math.PI * i) / 5) } : { band: b }); else if (ob.ob === 'jump') add('coin', d, lc, { y: 1.9 }); }
@@ -380,7 +405,7 @@ export function useRoadRunner(o: { scene: RoadScene | null; top: number; bottom:
     (S as any).input = { laneTo, jump, slide, togglePause, airAim, airJoy: (x: number, y: number) => { (S as any).joy = { x, y }; }, air: () => ({ on: S.ride === RIDE_AIR, tx: S.airTX, ty: S.airTY }) };
     // QA (preview / e2e): a fixed-step game clock for deterministic tests
     S.qa = { manual: (v: boolean) => RS.manual(v), step: (n: number, dt: number) => RS.step(n, dt), setRide: (r: RideId) => setRide(r), probe: () => RS.probe(), lanes: () => ({ n: lanesOf(S.ride), w: laneWOf(S.ride), half: halfOf(S.ride) }), qItem: () => (S.g?.run ? GS.currentItem(S.g) : null), spawnAir: (kind: AirKind, ahead: number) => { const sp = airSpec(kind, S.rnd, laneIds(S.ride).map((l) => l * laneWOf(S.ride))); add('obstacle', S.D + ahead, 0, { ob: 'struct', spec: sp }); return sp; }, hits: () => (S as any).hitLog ?? [], zb: (s?: number) => RS.zoneBlend(s), zoneLen: ZONE_LEN, zoneS: ZONE_S };
-    scene.setView('chase'); scene.setSpeed(V0); void scene.setZone('road-city', true); /* HD night downtown look for the whole run (visual only; district rules unchanged) */ scene.preload([ZONES[1].plate]);
+    scene.setView('chase'); scene.setSpeed(V0); void scene.setZone(ZONES[0].plate, true); scene.preload([ZONES[1].plate]);
     RS.on(true, tick); RS.lanes(laneWOf(S.ride));
     S.stop = () => { if (S.ride !== 'walk') o.onRide?.('walk' as RideId); RS.on(false); if (typeof window !== 'undefined') window.removeEventListener('keydown', onKey, true);
       for (const L of S.items) if (L.alive) RS.layer.remove(L.obj); k.dispose(); scene.setSpeed(0); scene.setView('menu'); void scene.setZone(o.homePlate, true); };
