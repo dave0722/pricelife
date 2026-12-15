@@ -21,7 +21,7 @@ class DrawPass extends Pass {
 }
 
 const GradeShader = {
-  uniforms: { tDiffuse: { value: null as THREE.Texture | null }, exposure: { value: 1.0 }, contrast: { value: 1.08 }, saturation: { value: 1.12 },
+  uniforms: { tDiffuse: { value: null as THREE.Texture | null }, exposure: { value: 1.0 }, contrast: { value: 1.16 }, saturation: { value: 1.22 },
     vignette: { value: 0.16 }, aspect: { value: 0.46 }, shadowTint: { value: new THREE.Vector3(1.0, 0.99, 1.01) }, hiTint: { value: new THREE.Vector3(1.02, 1.0, 0.98) } },
   vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
   fragmentShader: `uniform sampler2D tDiffuse; uniform float exposure; uniform float contrast; uniform float saturation; uniform float vignette; uniform float aspect; uniform vec3 shadowTint; uniform vec3 hiTint; varying vec2 vUv;

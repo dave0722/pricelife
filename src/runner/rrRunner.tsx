@@ -109,6 +109,20 @@ function powerGeos() {
   const shield = new THREE.Shape(); shield.moveTo(0, 0.42); shield.quadraticCurveTo(0.22, 0.36, 0.36, 0.38); shield.quadraticCurveTo(0.36, -0.12, 0, -0.42); shield.quadraticCurveTo(-0.36, -0.12, -0.36, 0.38); shield.quadraticCurveTo(-0.22, 0.36, 0, 0.42);
   return { heart: ext(heart, 0.16), bolt: ext(bolt, 0.14), shield: ext(shield, 0.12), magnet: new THREE.TorusGeometry(0.28, 0.1, 12, 24, Math.PI), tip: new THREE.BoxGeometry(0.21, 0.16, 0.21), coin: new THREE.CylinderGeometry(0.3, 0.3, 0.07, 28).rotateX(Math.PI / 2), ring: new THREE.TorusGeometry(0.36, 0.035, 8, 32), ball: new THREE.SphereGeometry(0.12, 16, 12), tyre: new THREE.TorusGeometry(0.28, 0.12, 12, 24), hub: new THREE.CylinderGeometry(0.16, 0.16, 0.2, 16).rotateX(Math.PI / 2) };
 }
+/** David 12/15: orange/white striped barricade boards with amber warning lights, plus decorative cones beside jump / block barriers. Visual only: no hitboxes. */
+let stripeTex: THREE.CanvasTexture | null = null;
+const stripeMat = () => { if (!stripeTex && typeof document !== 'undefined') { const c = document.createElement('canvas'); c.width = 128; c.height = 32; const g = c.getContext('2d')!; g.fillStyle = '#f4f4f4'; g.fillRect(0, 0, 128, 32); g.fillStyle = '#ff6a13'; for (let x = -32; x < 160; x += 32) { g.beginPath(); g.moveTo(x, 32); g.lineTo(x + 16, 32); g.lineTo(x + 32, 0); g.lineTo(x + 16, 0); g.closePath(); g.fill(); } stripeTex = new THREE.CanvasTexture(c); stripeTex.colorSpace = THREE.SRGBColorSpace; stripeTex.wrapS = THREE.RepeatWrapping; } const t = stripeTex ? stripeTex.clone() : null; if (t) { t.needsUpdate = true; } return new THREE.MeshStandardMaterial({ map: t, roughness: 0.5 }); };
+const amberLamp = new THREE.MeshBasicMaterial({ color: new THREE.Color(3.0, 1.5, 0.25), toneMapped: false });
+const coneMat = new THREE.MeshStandardMaterial({ color: 0xff6a13, roughness: 0.55 });
+const coneBand = new THREE.MeshStandardMaterial({ color: 0xf4f4f4, roughness: 0.5 });
+function dressBarrier(gg: THREE.Group, ob: string, w: number) {
+  if (typeof document === 'undefined') return;
+  const top = ob === 'jump' ? 0.8 : 2.2; const bh = ob === 'jump' ? 0.34 : 0.42;
+  const m = stripeMat(); if (m.map) m.map.repeat.set(Math.max(1, Math.round(w / 0.9)), 1);
+  const board = new THREE.Mesh(new THREE.BoxGeometry(w, bh, 0.08), m); board.position.set(0, top - bh / 2 - 0.02, 0.3); gg.add(board);
+  for (const x of [-w / 2 + 0.15, w / 2 - 0.15]) { const l = new THREE.Mesh(new THREE.SphereGeometry(0.08, 8, 6), amberLamp); l.position.set(x, top + 0.08, 0.3); gg.add(l); }
+  for (const sd of [-1, 1]) { const cx = sd * (w / 2 + 0.45); const cone = new THREE.Mesh(new THREE.ConeGeometry(0.2, 0.7, 10), coneMat); cone.position.set(cx, 0.35, 0.2); gg.add(cone); const band = new THREE.Mesh(new THREE.CylinderGeometry(0.125, 0.15, 0.12, 10), coneBand); band.position.set(cx, 0.4, 0.2); gg.add(band); const base = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.04, 0.42), coneMat); base.position.set(cx, 0.02, 0.2); gg.add(base); }
+}
 function kit(glowTex: THREE.Texture) {
   const q = qmarkGeometry(0.105); /* stage 6: a chunky 3D ? (tube 0.105 m, was 0.062): reads as an object with depth from the chase camera */
   const std = (c: string, e: number, extra: Partial<THREE.MeshStandardMaterialParameters> = {}) => new THREE.MeshStandardMaterial({ color: c, emissive: c, emissiveIntensity: e, roughness: 0.45, metalness: 0.1, ...extra });
@@ -142,7 +156,7 @@ function buildRamp(): THREE.Group { const g = new THREE.Group(); const W = 6.2, 
   const lip = new THREE.Mesh(new THREE.BoxGeometry(W, 0.12, 0.3), new THREE.MeshBasicMaterial({ color: new THREE.Color(3, 2.2, 0.3), toneMapped: false })); lip.position.set(0, H + 0.05, -L / 2 + 0.1); g.add(lip); g.userData.s0 = 1; return g; }
 function build(k: Kit, coin: ReturnType<RoadScene['runner']['coinLook']>, kind: Kind, ob?: Item['ob'], power?: E.PowerId, ride?: RideId): THREE.Object3D {
   if (kind === 'obstacle' && ob === 'air') { const d = airModel('drone', 4.4, 0, 0, 0, -1.0, 0); if (d) { d.userData.s0 = 1; return d; } } // CC0 quad-rotor drone, as wide as its collider
-  if (kind === 'obstacle' && ob && ob !== 'struct' && ob !== 'ramp') { const o = k.gfx.build(ob, ride ? laneWOf(ride) : 3); if (o) { const gg = new THREE.Group(); gg.add(o); gg.userData.s0 = 1; return gg; } } // rr-gfx: the model fitted to this obstacle's collider
+  if (kind === 'obstacle' && ob && ob !== 'struct' && ob !== 'ramp') { const o = k.gfx.build(ob, ride ? laneWOf(ride) : 3); if (o) { const gg = new THREE.Group(); gg.add(o); if (ob === 'jump' || ob === 'block') dressBarrier(gg, ob, obstacleWidth(ob, ride ? laneWOf(ride) : 3)); gg.userData.s0 = 1; return gg; } } // rr-gfx: the model fitted to this obstacle's collider
   const grp = new THREE.Group(); const M = (g: THREE.BufferGeometry, m: THREE.Material, x = 0, y = 0, z = 0) => { const o = new THREE.Mesh(g, m); o.position.set(x, y, z); grp.add(o); return o; };
   if (kind === 'coin') { const spin = new THREE.Group(); spin.name = 'spin'; spin.add(new THREE.Mesh(coin.rimGeo, coin.rimMat), new THREE.Mesh(coin.faceGeo, coin.faceMat)); for (const sd of [1, -1]) { const cr = new THREE.Mesh(k.g.crown, k.m.crown); cr.position.z = sd * 0.058; if (sd < 0) cr.rotation.y = Math.PI; cr.renderOrder = 1; spin.add(cr); } /* v2 polish: City Run crown on both faces (visual only; the pickup radius is unchanged) */ spin.scale.setScalar(0.95); grp.add(spin); const s = new THREE.Sprite(k.m.coinGlow); s.scale.setScalar(1.5); grp.add(s); }
   else if (kind === 'qmark') { const sym = new THREE.Group(); sym.name = 'spin'; const h = new THREE.Mesh(k.g.hook, k.m.q); const d = new THREE.Mesh(k.g.dot, k.m.qdot); d.position.y = 0.12; sym.add(h, d); sym.position.y = -0.5; const face = new THREE.Group(); face.name = 'face'; face.add(sym); grp.add(face);

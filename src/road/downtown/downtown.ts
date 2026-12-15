@@ -170,7 +170,7 @@ export function createDowntown(world: World, load: Load, base: string, texLoader
         } else {
           const neon = /vertical-sign-tower-tall/.test(name) ? new THREE.Color(3.4, 0.3, 2.6) : /vertical-sign-tower-led/.test(name) ? new THREE.Color(0.3, 2.6, 3.6) : /holo-blade/.test(name) ? new THREE.Color(2.2, 0.8, 3.6) : null;
           if (neon && (sm.emissiveMap || sm.emissive?.getHex())) { sm.emissive.copy(neon); sm.emissiveIntensity = 1; sm.toneMapped = false; sm.emissiveMap = null; sm.color.multiplyScalar(0.5); }
-          else if (sm.emissiveMap || sm.emissive?.getHex()) { const shop = /storefront|neon-alley/.test(name); sm.emissiveIntensity = Math.max(1, sm.emissiveIntensity ?? 1) * (shop ? 2.6 : 1.6); if (shop) sm.toneMapped = false; } // lamps / signals / tail lights reach the bloom
+          else if (sm.emissiveMap || sm.emissive?.getHex()) { const shop = /storefront|neon-alley/.test(name); sm.emissiveIntensity = Math.max(1, sm.emissiveIntensity ?? 1) * (shop ? 3.3 : 2.1); if (shop) sm.toneMapped = false; } // lamps / signals / tail lights reach the bloom
           if (/traffic|bench|planter|bollard|hydrant|kiosk|fence|lamp|signal/.test(name)) { sm.color.multiplyScalar(0.6); }
           world.bendMat(m);
         }

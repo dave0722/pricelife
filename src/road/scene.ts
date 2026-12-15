@@ -1104,13 +1104,14 @@ export async function createRoadScene(o: RoadSceneOpts) {
         .replace('#include <map_fragment>', `#include <map_fragment>
 float jk = smoothstep(0.3, 0.7, vCloth.x), dk = smoothstep(0.3, 0.7, vCloth.y), sk = smoothstep(0.3, 0.7, vCloth.z); float cl = clamp(jk + dk + sk, 0.0, 1.0);
 vec3 gold = vec3(1.0, 0.66, 0.16);
-vec3 jacket = mix(mix(vec3(0.05, 0.035, 0.16), vec3(0.016, 0.016, 0.019), natural), gold, goldBody) * (0.92 + 0.08 * sin(vBind.y * 420.0)) * mix(1.0, 0.62 + 0.38 * smoothstep(-0.7, 0.7, sin(vBind.y * 75.0)), goldBody); // gold: a quilted lame bomber, so it reads as cloth
+vec3 jacket = mix(mix(vec3(0.05, 0.035, 0.16), vec3(0.009, 0.009, 0.011), natural), gold, goldBody) * (0.92 + 0.08 * sin(vBind.y * 420.0)) * mix(1.0, 0.62 + 0.38 * smoothstep(-0.7, 0.7, sin(vBind.y * 75.0)), goldBody); // gold: a quilted lame bomber, so it reads as cloth
 float twill = 0.88 + 0.12 * sin((vBind.x + vBind.y) * 520.0) * sin(vBind.y * 90.0 + vBind.x * 40.0);
-vec3 denim = mix(vec3(0.035, 0.05, 0.1), vec3(0.02, 0.02, 0.023), natural) * twill * (0.9 + 0.25 * smoothstep(0.35, 0.6, vBind.y) * step(0.0, vBind.z));
+vec3 denim = mix(vec3(0.035, 0.05, 0.1), vec3(0.011, 0.011, 0.013), natural) * twill * (0.9 + 0.25 * smoothstep(0.35, 0.6, vBind.y) * step(0.0, vBind.z));
 float sole = 1.0 - smoothstep(0.022, 0.03, vBind.y);
-vec3 shoe = mix(mix(vec3(0.86, 0.86, 0.9) + natural * 0.08, mix(vec3(1.0, 0.18, 0.7), vec3(0.93, 0.93, 0.95), natural), sole), gold, goldShoe);
+vec3 shoe = mix(mix(vec3(0.86, 0.86, 0.9) + natural * 0.08, vec3(0.95, 0.95, 0.96), sole), gold, goldShoe);
 float fold = 0.86 + 0.14 * smoothstep(-0.6, 0.9, sin(vBind.y * 46.0 + sin(vBind.x * 30.0) * 1.6)); // soft fabric folds
-diffuseColor.rgb = mix(diffuseColor.rgb * vec3(1.12, 1.06, 1.0), (jacket * jk + denim * dk) * fold + shoe * sk, cl);`)
+diffuseColor.rgb = mix(diffuseColor.rgb * vec3(1.12, 1.06, 1.0), (jacket * jk + denim * dk) * fold + shoe * sk, cl);
+{ float sl = dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114)); vec3 skinDk = mix(vec3(0.07, 0.035, 0.02), vec3(0.36, 0.2, 0.12), smoothstep(0.05, 0.6, sl)); diffuseColor.rgb = mix(diffuseColor.rgb, skinDk, (1.0 - cl) * step(0.5, natural)); }`)
         .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, jk * mix(0.55, 0.25, goldBody) + dk * 0.8 + sk * mix(0.45, 0.25, goldShoe), cl);')
         .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor = mix(metalnessFactor, jk * goldBody * 0.9 + sk * goldShoe * 0.9, cl);')
         .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal = normalize(mix(normal, nonPerturbedNormal, cl));')
@@ -1126,7 +1127,7 @@ diffuseColor.rgb = mix(diffuseColor.rgb * vec3(1.12, 1.06, 1.0), (jacket * jk + 
   /** char1's blond hair (and brows) from the pack's brown hair texture: its shading, re-coloured; blue eyes */
   const blond = (m: THREE.MeshStandardMaterial) => { m.alphaTest = 0.4; m.transparent = false; m.side = THREE.DoubleSide;
     m.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
-{ float lum = dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114)); diffuseColor.rgb = mix(vec3(0.3, 0.17, 0.06), vec3(1.0, 0.8, 0.46), smoothstep(0.01, 0.32, lum)); }`); };
+{ float lum = dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114)); diffuseColor.rgb = mix(vec3(0.012, 0.01, 0.01), vec3(0.09, 0.08, 0.075), smoothstep(0.01, 0.32, lum)); }`); };
     m.customProgramCacheKey = () => 'blond'; return m; };
   const blueEyes = (m: THREE.MeshStandardMaterial) => {
     m.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
@@ -1164,17 +1165,16 @@ diffuseColor.rgb = mix(diffuseColor.rgb * vec3(1.12, 1.06, 1.0), (jacket * jk + 
     backPatch = null; if (!bone || typeof document === 'undefined') return;
     try {
       const c = document.createElement('canvas'); c.width = 256; c.height = 96; const g = c.getContext('2d'); if (!g) return;
-      const grad = g.createLinearGradient(0, 0, 256, 96); grad.addColorStop(0, '#090d20'); grad.addColorStop(0.55, '#17102f'); grad.addColorStop(1, '#080d1d');
-      g.fillStyle = grad; g.fillRect(0, 0, 256, 96); g.strokeStyle = '#b34cff'; g.lineWidth = 6; g.strokeRect(4, 4, 248, 88);
-      g.shadowColor = '#b34cff'; g.shadowBlur = 10; g.fillStyle = '#ffd45b'; g.font = 'bold 52px Arial'; g.fillText('\u265B', 12, 66);
-      g.fillStyle = '#ffffff'; g.font = 'bold 44px Arial'; g.fillText('PriceLife', 62, 64);
+      g.clearRect(0, 0, 256, 96);
+      g.fillStyle = '#ffffff'; g.font = 'bold 52px Arial'; g.fillText('\u265B', 12, 66);
+      g.fillStyle = '#ffffff'; g.font = 'bold 46px Arial'; g.fillText('PriceLife', 60, 66);
       const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = maxAniso;
       r.updateMatrixWorld(true);
       let faceZ: number | null = null; const v = new THREE.Vector3();
       r.traverse((n: any) => { if (n.isMesh && /^Face/.test(n.name) && faceZ == null) faceZ = new THREE.Box3().setFromObject(n).getCenter(v).z; });
       const bp = bone.getWorldPosition(new THREE.Vector3());
       backSign = faceZ != null && (faceZ as number) < bp.z ? 1 : -1;
-      const patch = new THREE.Mesh(new THREE.PlaneGeometry(0.3, 0.3 * 96 / 256), new THREE.MeshBasicMaterial({ map: tex, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
+      const patch = new THREE.Mesh(new THREE.PlaneGeometry(0.46, 0.46 * 96 / 256), new THREE.MeshBasicMaterial({ map: tex, transparent: true, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
       patch.name = 'pricelife-back-patch'; patch.frustumCulled = false;
       r.add(patch); backPatch = patch; backPatchHost = r; backSpine = bone;
       placeBackPatch();
@@ -2175,7 +2175,7 @@ diffuseColor.rgb = mix(diffuseColor.rgb * vec3(1.12, 1.06, 1.0), (jacket * jk + 
       preloadRide(id: RideId) { return Promise.all(rideModelFiles(id).filter((f) => /\.(gltf|glb)$/.test(f)).map((f) => loadModel(f))); },
       on(v: boolean, tick: ((dt: number) => void) | null = null) { if ((globalThis as any).__runLog) (globalThis as any).__runLog.push({ e: 'on', v, at: Math.round(performance.now()) }); runOn = v; runTick = v ? tick : null; runFrozen = false; runManual = false;
         // night kept, visibility raised for the run: a touch more exposure, a cool sky/ground fill and a cyan rim on the runner (2 cheap lights, no shadows / post)
-        if (v) { if (!runLayer.parent) scene.add(runLayer); runExpo = renderer.toneMappingExposure; renderer.toneMappingExposure = runExpo * 1.18; runRim.intensity = 1.6; runFill.intensity = 0.55; for (const L of layers) L.uniforms.runGlow.value = 1; natU.value = 1; world.setWetFloor?.(0.55); world.setRoadside(1); scene.add(runRim, runRim.target, runFill); }
+        if (v) { if (!runLayer.parent) scene.add(runLayer); runExpo = renderer.toneMappingExposure; renderer.toneMappingExposure = runExpo * 1.26; runRim.intensity = 1.6; runFill.intensity = 0.55; for (const L of layers) L.uniforms.runGlow.value = 1; natU.value = 1; world.setWetFloor?.(0.55); world.setRoadside(1); scene.add(runRim, runRim.target, runFill); }
         else { runHitT = 0; runShake = 0; runHitMatsRestore(); runX = runY = runCrouch = runSlide = runLean = runPitch = 0; natU.value = 0; world.setWetFloor?.(0); world.setRoadside(0); world.setRunLanes(0); downtown?.setLanes(0); coinSteerX = 0; scene.remove(runLayer, runRim, runRim.target, runFill); for (const L of layers) L.uniforms.runGlow.value = 0; renderer.toneMappingExposure = runExpo; tilt?.scale.set(1, 1, 1); } },
       lean(v: number) { runLean = v; },
       /** runner: district crossfade length (s); 0..1 progress of the blend in flight (-1 = none) */

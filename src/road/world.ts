@@ -561,7 +561,7 @@ void main(){
   add('lamp', [[lampGeo, bendMat(new THREE.MeshStandardMaterial({ color: 0x202030, roughness: 0.6 }))], [lampHead, bendMat(new THREE.MeshBasicMaterial({ color: 0xffc777, toneMapped: false }))]], 10);
   // Warm emissive glass at the lamp head makes each fixture read as an actual light source.
   const lampGlowGeo = new THREE.SphereGeometry(0.22, 8, 6).scale(1.7, 0.42, 0.72).translate(1.25, 7.72, 0);
-  const lampGlowMat = bendMat(new THREE.MeshBasicMaterial({ color: new THREE.Color(2.4, 1.35, 0.55), toneMapped: false, fog: true }));
+  const lampGlowMat = bendMat(new THREE.MeshBasicMaterial({ color: new THREE.Color(3.4, 1.95, 0.8), toneMapped: false, fog: true }));
   add('lampGlow', [[lampGlowGeo, lampGlowMat]], 10);
   // Procedural illuminated fascia panels give existing storefronts a stronger street-level identity.
   const shopSignGeo = mergeGeometries([new THREE.BoxGeometry(5.2, 0.92, 0.22).translate(0, 4.25, 0).toNonIndexed(), new THREE.BoxGeometry(5.45, 0.09, 0.3).translate(0, 4.78, 0).toNonIndexed(), new THREE.BoxGeometry(0.12, 1.08, 0.28).translate(-2.58, 4.28, 0).toNonIndexed(), new THREE.BoxGeometry(0.12, 1.08, 0.28).translate(2.58, 4.28, 0).toNonIndexed()]);
