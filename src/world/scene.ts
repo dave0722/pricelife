@@ -249,7 +249,7 @@ export async function createWorldScene(o: WorldSceneOpts): Promise<WorldScene> {
     lightDir.setFromSphericalCoords(1, THREE.MathUtils.degToRad(90 - el), THREE.MathUtils.degToRad(az));
     if (sunUp) { sun.color.setRGB(L.sun[0], L.sun[1], L.sun[2]); sun.intensity = L.sunI; } else { sun.color.copy(moonCol); sun.intensity = L.moonI; }
     hemi.color.setRGB(L.hemiSky[0], L.hemiSky[1], L.hemiSky[2]); hemi.groundColor.setRGB(L.hemiGround[0], L.hemiGround[1], L.hemiGround[2]); hemi.intensity = L.hemiI;
-    (scene.fog as THREE.Fog).color.setRGB(L.fog[0], L.fog[1], L.fog[2]); (scene.fog as THREE.Fog).near = L.fogNear; scene.environmentIntensity = L.env; renderer.toneMappingExposure = L.exposure; skyBloom = L.bloom; };
+    (scene.fog as THREE.Fog).color.setRGB(L.fog[0], L.fog[1], L.fog[2]); (scene.fog as THREE.Fog).near = L.fogNear; scene.environmentIntensity = L.env; renderer.toneMappingExposure = L.exposure * (1 + 0.45 * nightK); skyBloom = L.bloom; };
   const lightDir = new THREE.Vector3(); let skyBloom = 0.3;
   const applyTod = (t: TimeOfDay) => applyHour(TOD_HOUR[t]);
   const setShadow = () => { sun.castShadow = q.shadow > 0; renderer.shadowMap.enabled = q.shadow > 0;
@@ -257,6 +257,11 @@ export async function createWorldScene(o: WorldSceneOpts): Promise<WorldScene> {
   applyHour(hour); setShadow();
   const pmrem = new THREE.PMREMGenerator(renderer); let envRT: THREE.WebGLRenderTarget | null = null;
   const loadEnv = () => fetcher.get(assetUrl(`${base}sky-dusk.hdr`), 30).then((buf) => { const u = URL.createObjectURL(new Blob([buf])); return new HDRLoader().loadAsync(u).finally(() => URL.revokeObjectURL(u)); }).then((t) => { t.mapping = THREE.EquirectangularReflectionMapping; envRT = pmrem.fromEquirectangular(t); t.dispose(); scene.environment = envRT.texture; }).catch((e) => console.warn('world env', e)).then(() => tick('Lighting the skyline'));
+
+  // open-world makeover (David 12/15): at night the reflections come from the night city HDRI, like the runner
+  let duskEnv: THREE.Texture | null = null; let nightEnv: THREE.Texture | null = null; let envIsNight = false;
+  const loadNightEnv = () => fetcher.get(assetUrl(`${base}env-night-city.hdr`), 30).then((buf) => { const u = URL.createObjectURL(new Blob([buf])); return new HDRLoader().loadAsync(u).finally(() => URL.revokeObjectURL(u)); }).then((t) => { t.mapping = THREE.EquirectangularReflectionMapping; const rt = pmrem.fromEquirectangular(t); t.dispose(); nightEnv = rt.texture; duskEnv = scene.environment; nightEnvTick(); }).catch((e) => console.warn('world night env', e));
+  const nightEnvTick = () => { if (!nightEnv || !duskEnv) return; const want = envIsNight ? nightK > 0.4 : nightK > 0.6; if (want === envIsNight) return; envIsNight = want; scene.environment = want ? nightEnv : duskEnv; };
 
   // ---- loaders
   const ktx2 = new KTX2Loader().setTranscoderPath(assetUrl(`${roadBase}libs/`).replace(/\?v=.*$/, '')).detectSupport(renderer);
@@ -1018,6 +1023,8 @@ export async function createWorldScene(o: WorldSceneOpts): Promise<WorldScene> {
     // shadow follows the car
     if (q.shadow > 0 && sun.castShadow) { const sn = 160 / q.shadow; const sx = Math.round(draw.x / sn) * sn, sz = Math.round(draw.z / sn) * sn; sun.target.position.set(sx, draw.y, sz); sun.position.set(sx + lightDir.x * 200, draw.y + lightDir.y * 200, sz + lightDir.z * 200); sun.target.updateMatrixWorld(); }
     city.update(dt, t, camera.position); setLamps(t);
+    (city as any).setNight?.(nightK);
+    nightEnvTick();
     const lg = (city as any).lampGlow as THREE.Points | null; if (lg) (lg.material as THREE.PointsMaterial).opacity += (glowK * 0.55 - (lg.material as THREE.PointsMaterial).opacity) * Math.min(1, dt * 2);
     head.intensity = driving && !fly ? 110 * Math.min(1, nightK * 1.4) * (dmgLamp ? 0.55 : 1) : 0;
     // world clock: continuous day / night, lights fade with it
@@ -1026,10 +1033,10 @@ export async function createWorldScene(o: WorldSceneOpts): Promise<WorldScene> {
     city.tickWater(now / 1000); fountain.update((now - fountainT0) / 1000, nightK, sunDir, camera, renderer.domElement.height);
     windows?.setNight(nightK); nightSky.update(nightK, sunDir, camera.position); traffic?.setNight(nightK);
     // t961u: storefront / sign emissives stay realistic at night (capped, no bloom spam); roads get a slight night sheen
-    for (const e of emissives) e.m.emissiveIntensity = Math.min(e.base, 1.4) * (0.18 + 0.42 * nightK);
+    for (const e of emissives) e.m.emissiveIntensity = Math.min(e.base, 1.4) * (0.18 + 0.42 * nightK) + Math.min(e.base, 3) * 0.55 * nightK; /* open-world makeover: neon / storefront pop at night */
     if (post) post.bloom.strength = 0.08 + 0.07 * nightK; tickLampLights(dt); /* t969u: softer night bloom */
     if (!roadMat) { const rm = scene.getObjectByName('roads') as THREE.Mesh | undefined; if (rm) roadMat = rm.material as THREE.MeshStandardMaterial; }
-    if (roadMat) { roadMat.roughness = 0.92 - 0.3 * nightK; roadMat.envMapIntensity = 1 + 0.8 * nightK; }
+    if (roadMat) { roadMat.roughness = 0.92 + 0.02 * nightK; roadMat.envMapIntensity = 1 + 1.1 * nightK; } /* open-world makeover: keep wet night asphalt dark (low roughness washed it pale) */
     if (!sun.castShadow && q.shadow > 0) setShadow();
     if (traffic && !qaFrozen) traffic.update(dt, t, { x: draw.x, z: draw.z, speed: driving ? draw.speed : draw.speed * 0.5, heading: draw.heading, foot: !driving });
     tickLightBar(now); tickBrakeLights(dt, driving); airport.tick(dt);
@@ -1070,7 +1077,7 @@ export async function createWorldScene(o: WorldSceneOpts): Promise<WorldScene> {
       const driver = loadDriver();
       await inst.near; TB.nearModels = Math.round(performance.now() - t0); label = 'Filling the streets';
       const gates = city.attachModels().then(() => tick()).catch((e) => { console.warn('world gates', e); tick(); });
-      const env = loadEnv().then(() => tick('Lighting the skyline')).catch((e) => { console.warn('world env', e); tick(); });
+      const env = Promise.all([loadEnv(), loadNightEnv()]).then(() => tick('Lighting the skyline')).catch((e) => { console.warn('world env', e); tick(); });
       // t983u: the loading screen holds until the spawn area is complete (near models + district libraries + gates + environment + the
       // character); far cells keep streaming silently afterwards. A 45 s cap so a stuck download can never trap the player on the loader.
       await Promise.race([Promise.all([gates, env, driver]), sleep(45000)]); if (disposed) return; readyNear();

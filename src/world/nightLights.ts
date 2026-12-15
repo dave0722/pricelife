@@ -69,7 +69,7 @@ export function buildLightPools(pts: number[], qaK?: () => number | undefined, c
   for (let i = 0; i < n; i++) { const s = 15 + r() * 3; /* WORLD POLISH: tighter pools (19 m read as floodlit discs) */ M.makeScale(s, 1, s).setPosition(pts[i * 3], pts[i * 3 + 1], pts[i * 3 + 2]); mesh.setMatrixAt(i, M); }
   const warm = new THREE.Color(1.0, 0.8, 0.55); for (let i = 0; i < n; i++) mesh.setColorAt(i, warm); // per-instance warm tint (same path as the traffic beam cards)
   mesh.count = n; mesh.frustumCulled = false; mesh.visible = false; mesh.renderOrder = 2; mesh.name = 'light-pools';
-  return { mesh, setNight(k) { m.color.setScalar((qaK?.() ?? 0.5) * k); mesh.visible = k > 0.02; }, setCullMul(k: number) { const a = g.getAttribute('aCullMul') as THREE.BufferAttribute; (a.array as Float32Array).fill(k); a.needsUpdate = true; }, dispose() { g.dispose(); m.dispose(); t.dispose(); mesh.dispose(); } };
+  return { mesh, setNight(k) { m.color.setScalar((qaK?.() ?? 0.5) * k * 1.45); mesh.visible = k > 0.02; }, setCullMul(k: number) { const a = g.getAttribute('aCullMul') as THREE.BufferAttribute; (a.array as Float32Array).fill(k); a.needsUpdate = true; }, dispose() { g.dispose(); m.dispose(); t.dispose(); mesh.dispose(); } };
 }
 
 /** t969u: lights may only show where their host model is drawn. Host props are culled per 260 m cell when the cell's nearest

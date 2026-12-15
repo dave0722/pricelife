@@ -52,6 +52,7 @@ export interface CityEnv {
   lite?: boolean;
 }
 export interface City {
+  setNight(k: number): void;
   colliders: Collider[];
   /** frame update (force-field time, boom animation, gate celebration); `cam` streams terrain detail around the camera */
   update(dt: number, t: number, cam?: { x: number; z: number }): void;
@@ -91,9 +92,9 @@ export function buildCity(env: CityEnv, openIds: ReadonlySet<string>): City {
   const walkM = track(new THREE.MeshStandardMaterial({ map: tex('sidewalk_slab_diff.jpg', true), normalMap: tex('sidewalk_slab_nor_gl.jpg', false), normalScale: new THREE.Vector2(0.5, 0.5), roughness: 0.9, color: '#ece8e2', polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
   /** kerb faces, pavement skirts, driveways' edges: same concrete, no depth offset (vertical faces) */
   const curbM = track(new THREE.MeshStandardMaterial({ map: walkM.map, normalMap: walkM.normalMap, color: '#dcd8d2', roughness: 0.85 }));
-  const asphaltM = track(antiTile(new THREE.MeshStandardMaterial({ map: tex('asphalt_street_diff.jpg', true), normalMap: tex('asphalt_street_nor_gl.jpg', false), normalScale: new THREE.Vector2(0.8, 0.8), roughness: 0.92, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }), 0.29, 0.02, 0.135, 0.6));
+  const asphaltM = track(antiTile(new THREE.MeshStandardMaterial({ map: tex('as_hd_diff.webp', true), normalMap: tex('as_hd_nor.webp', false), roughnessMap: tex('as_hd_rough.webp', false), normalScale: new THREE.Vector2(0.8, 0.8), roughness: 0.92, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }), 0.29, 0.02, 0.135, 0.6));
   /** street asphalt: same maps + a per-vertex tone (wear / resurfacing patches), world-scaled UVs so junctions and roads match */
-  const streetM = track(antiTile(new THREE.MeshStandardMaterial({ map: asphaltM.map, normalMap: asphaltM.normalMap, normalScale: new THREE.Vector2(0.8, 0.8), roughness: 0.92, vertexColors: true, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }), 0.29, 0.02, 0.135, 0.6));
+  const streetM = track(antiTile(new THREE.MeshStandardMaterial({ map: asphaltM.map, normalMap: asphaltM.normalMap, roughnessMap: asphaltM.roughnessMap, normalScale: new THREE.Vector2(0.8, 0.8), roughness: 0.92, vertexColors: true, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }), 0.29, 0.02, 0.135, 0.6));
   /** painted markings (white / yellow per vertex), thermoplastic: a bit smoother than the asphalt */
   const markM = track(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.62, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6 }));
   const stoneM = track(new THREE.MeshStandardMaterial({ map: walkM.map, normalMap: walkM.normalMap, color: '#b8aea4', roughness: 0.8 }));
@@ -436,6 +437,7 @@ export function buildCity(env: CityEnv, openIds: ReadonlySet<string>): City {
 
   const api: City = {
     colliders, lamps, dealerDisplay, lampGlow: null, walkMaps: { map: walkM.map, normalMap: walkM.normalMap },
+    setNight(k: number) { for (const m of [asphaltM, streetM, roadM]) { m.roughness = 0.92 + 0.02 * k; m.envMapIntensity = 1 + 1.1 * k; m.color.setScalar(1 - 0.35 * k); } },
     update(dt, t, cam) {
       if (cam) { lastCam = { x: cam.x, z: cam.z }; streamTerrain(cam.x, cam.z); boomT -= dt; if (boomT <= 0) { boomT = 0.4; for (const h of boomHolders) { const a = h.userData.at; h.visible = Math.hypot(a.x - cam.x, a.z - cam.z) < 260; } } }
       for (const id of Object.keys(ffU)) { const U = ffU[id]; U.t.value = t; if (open[id] && U.a.value > 0) U.a.value = Math.max(0, U.a.value - dt * 0.7); ffMeshes[id].visible = U.a.value > 0.001;
