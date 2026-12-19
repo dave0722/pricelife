@@ -31,6 +31,7 @@ import { createWeatherSystem, type WeatherId } from './weather';
 import { buildStreetDetail } from './streetDetail';
 import { validateSceneLights, attachVehicleLightRig, type VehicleLightRig } from './lightValidation';
 import { loadVehicleCustom, applyVehicleCustomization, type VehicleCustom } from './customization';
+import { resolveSeatConfig } from './seatConfig';
 import { buildCity } from './cityScene';
 import { buildStations } from './stations';
 import { createTraffic, signalAt, CAR_LEN, CAR_W, type Traffic } from './traffic';
@@ -854,7 +855,7 @@ export async function createWorldScene(o: WorldSceneOpts): Promise<WorldScene> {
     // borrowed ones far away despawn (your own car never does)
     for (const g of [...ghosts]) if (!g.own && (ghosts.filter((q) => !q.own).length > 3 || Math.hypot(g.x - cur.x, g.z - cur.z) > 400)) dropGhost(g);
     await setVehicle(id); startEnter(); }
-  const doorPoint = () => { const h = parked.heading; const rx = Math.cos(h), rz = -Math.sin(h), fx = -Math.sin(h), fz = -Math.cos(h); const off = carHalfW + 0.55; return { x: parked.x - rx * off + fx * carLen * 0.08, z: parked.z - rz * off + fz * carLen * 0.08 }; };
+  const doorPoint = () => { const h = parked.heading; const rx = Math.cos(h), rz = -Math.sin(h), fx = -Math.sin(h), fz = -Math.cos(h); const off = carHalfW + 0.9; return { x: parked.x - rx * off + fx * carLen * 0.08, z: parked.z - rz * off + fz * carLen * 0.08 }; };
   const seatPoint = () => { const h = parked.heading; const rx = Math.cos(h), rz = -Math.sin(h); return { x: parked.x - rx * carHalfW * 0.35, z: parked.z - rz * carHalfW * 0.35 }; };
   function startEnter() { if (mode !== 'foot' || !hasParked || tr) return; const d = doorPoint();
     tr = { kind: 'enter', phase: 'walk', t: 0, x: cur.x, y: cur.y, z: cur.z, h: charYaw, walk: true, visible: true, ax: cur.x, az: cur.z, ay: cur.y, ah: charYaw, bx: d.x, bz: d.z, by: surfaceY(d.x, d.z, parked.y) + LIFT, bh: parked.heading - Math.PI / 2, door: d }; }
@@ -1014,15 +1015,28 @@ export async function createWorldScene(o: WorldSceneOpts): Promise<WorldScene> {
     carRoot.rotation.set(Math.max(-0.5, Math.min(0.5, pitD)), carH, Math.max(-0.4, Math.min(0.4, rolD)));
     if (runner) {
       crouchK += (crouchT - crouchK) * Math.min(1, dt * 18); runner.root.scale.set(1, 1, 1);
-      if (tr) { runner.root.visible = tr.visible; runner.setPose('foot'); runner.root.position.set(tr.x, tr.y, tr.z); charYaw = tr.h; runner.root.rotation.set(0, charYaw, 0); runner.drive({ speed: tr.walk ? 1.6 : 0, grounded: true, vy: 0, sprint: false }); }
-      else if (!driving) { runner.root.visible = true; runner.setPose('foot'); runner.root.position.set(draw.x, draw.y, draw.z);
-        let dh = draw.heading - charYaw; dh = Math.atan2(Math.sin(dh), Math.cos(dh)); charYaw += dh * Math.min(1, dt * 14); runner.root.rotation.set(0, charYaw, 0);
-        if (crouchK > 0.01) { runner.root.scale.set(1, 1 - 0.48 * crouchK, 1); runner.root.rotateX(-0.5 * crouchK); } // t1076u slide: low crouch, leaning back feet-first
-        const gy = groundAt(draw.x, draw.z, draw.y); runner.drive({ speed: Math.abs(draw.speed), grounded: draw.y <= gy + 0.05, vy: cur.vy, sprint: input.boosting }); }
-      else if (veh.rider && car) { runner.root.visible = false; /* David 12/15: hide the player while seated so they never poke out of the vehicle */ runner.setPose(veh.rider); const sy = veh.rider === 'sit' ? (veh.saddle ?? 0.9) - 0.93 : 0; const seat = veh.seat ?? { y: 0.15, z: 0 }; const yaw = carH + (veh.rider === 'stand' ? (seat.yaw ?? 0) : 0);
-        runner.root.position.set(carX - Math.sin(carH) * seat.z * -1 + 0, carY + sy + seat.y, carZ - Math.cos(carH) * seat.z * -1); runner.root.rotation.set(0, yaw, 0); runner.drive({ speed: 0, grounded: true, vy: 0, sprint: false }); }
-      else if (driving) { runner.root.visible = false; }
-      else runner.root.visible = false;
+      const attachSeated = driving && !!car && camMode !== 'first';
+      if (attachSeated) {
+        // t1154u: Parent visible seated driver directly under carRoot so it inherits 100% of vehicle transforms with zero drift
+        if (runner.root.parent !== carRoot) carRoot.add(runner.root);
+        const scfg = resolveSeatConfig(veh.id, car);
+        runner.root.visible = true;
+        runner.setPose(veh.rider === 'stand' ? 'stand' : 'sit');
+        runner.root.scale.set(1, 1, 1);
+        runner.root.position.set(scfg.x, scfg.y, scfg.z);
+        runner.root.rotation.order = 'YXZ';
+        runner.root.rotation.set(scfg.recline, 0, 0);
+        runner.drive({ speed: 0, grounded: true, vy: 0, sprint: false });
+      } else {
+        // Unparent cleanly back to scene when on foot, transitioning, or in first-person cockpit
+        if (runner.root.parent !== scene) scene.add(runner.root);
+        if (tr) { runner.root.visible = tr.visible; runner.setPose('foot'); runner.root.position.set(tr.x, tr.y, tr.z); charYaw = tr.h; runner.root.rotation.set(0, charYaw, 0); runner.drive({ speed: tr.walk ? 1.6 : 0, grounded: true, vy: 0, sprint: false }); }
+        else if (!driving) { runner.root.visible = true; runner.setPose('foot'); runner.root.position.set(draw.x, draw.y, draw.z);
+          let dh = draw.heading - charYaw; dh = Math.atan2(Math.sin(dh), Math.cos(dh)); charYaw += dh * Math.min(1, dt * 14); runner.root.rotation.set(0, charYaw, 0);
+          if (crouchK > 0.01) { runner.root.scale.set(1, 1 - 0.48 * crouchK, 1); runner.root.rotateX(-0.5 * crouchK); }
+          const gy = groundAt(draw.x, draw.z, draw.y); runner.drive({ speed: Math.abs(draw.speed), grounded: draw.y <= gy + 0.05, vy: cur.vy, sprint: input.boosting }); }
+        else { runner.root.visible = false; }
+      }
       if (!(driving && car && !veh.fly) && runner.root.scale.x !== 1) { runner.root.scale.setScalar(1); runner.root.rotation.order = 'XYZ'; runner.root.rotation.x = 0; }
       runner.update(dt); if (driving && car && !veh.fly && camMode !== 'first' && runner.root.visible && !(globalThis as any).__noSeatFit) { try { fitDriver(); } catch (e) { if ((seatCache as any)?.s) (seatCache as any).s.done = true; if (!(globalThis as any).__seatWarned) { (globalThis as any).__seatWarned = true; console.warn('driver fit', e); } } }
       if (exitActor && !qaFrozen && !exitActor.tick(dt)) exitActor = null;
