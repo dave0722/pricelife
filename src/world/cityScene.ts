@@ -92,9 +92,10 @@ export function buildCity(env: CityEnv, openIds: ReadonlySet<string>): City {
   const walkM = track(new THREE.MeshStandardMaterial({ map: tex('sidewalk_slab_diff.jpg', true), normalMap: tex('sidewalk_slab_nor_gl.jpg', false), normalScale: new THREE.Vector2(0.5, 0.5), roughness: 0.9, color: '#ece8e2', polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
   /** kerb faces, pavement skirts, driveways' edges: same concrete, no depth offset (vertical faces) */
   const curbM = track(new THREE.MeshStandardMaterial({ map: walkM.map, normalMap: walkM.normalMap, color: '#dcd8d2', roughness: 0.85 }));
-  const asphaltM = track(antiTile(new THREE.MeshStandardMaterial({ map: tex('as_hd_diff.webp', true), normalMap: tex('as_hd_nor.webp', false), roughnessMap: tex('as_hd_rough.webp', false), normalScale: new THREE.Vector2(0.8, 0.8), roughness: 0.92, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }), 0.29, 0.02, 0.135, 0.6));
+  const wetRoughTex = tex('as_wet_rough.webp', false);
+  const asphaltM = track(antiTile(new THREE.MeshStandardMaterial({ map: tex('as_wet_diff.webp', true), normalMap: tex('as_wet_nor.webp', false), roughnessMap: null, normalScale: new THREE.Vector2(0.85, 0.85), roughness: 0.78, metalness: 0.04, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }), 0.29, 0.02, 0.18, 0.45));
   /** street asphalt: same maps + a per-vertex tone (wear / resurfacing patches), world-scaled UVs so junctions and roads match */
-  const streetM = track(antiTile(new THREE.MeshStandardMaterial({ map: asphaltM.map, normalMap: asphaltM.normalMap, roughnessMap: asphaltM.roughnessMap, normalScale: new THREE.Vector2(0.8, 0.8), roughness: 0.92, vertexColors: true, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }), 0.29, 0.02, 0.135, 0.6));
+  const streetM = track(antiTile(new THREE.MeshStandardMaterial({ map: asphaltM.map, normalMap: asphaltM.normalMap, roughnessMap: asphaltM.roughnessMap, normalScale: new THREE.Vector2(0.85, 0.85), roughness: 0.78, metalness: 0.04, vertexColors: true, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }), 0.29, 0.02, 0.18, 0.45));
   /** painted markings (white / yellow per vertex), thermoplastic: a bit smoother than the asphalt */
   const markM = track(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.62, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6 }));
   const stoneM = track(new THREE.MeshStandardMaterial({ map: walkM.map, normalMap: walkM.normalMap, color: '#b8aea4', roughness: 0.8 }));
@@ -165,7 +166,7 @@ export function buildCity(env: CityEnv, openIds: ReadonlySet<string>): City {
   // pavements with outer skirts, and real junctions (geo/junctionGeo.ts: road ends + curb returns + corner pavements), per 1024 m tile
   const TILE = 1024; interface Tile { road: GB; walk: GB; curb: GB; mark: GB; under: GB; rail: GB }
   const tiles = new Map<string, Tile>(); const tileOf = (x: number, z: number): Tile => { const k = `${Math.floor(x / TILE)}:${Math.floor(z / TILE)}`; let t = tiles.get(k); if (!t) { t = { road: new GB(), walk: new GB(), curb: new GB(), mark: new GB(), under: new GB(), rail: new GB() }; tiles.set(k, t); } return t; };
-  const LIFT = 0.07, MARK = 0.012, SKIRT = 0.45;
+  const LIFT = 0.07, MARK = 0.018, SKIRT = 0.45;
   // asphalt tone per vertex: broad wear drift + resurfacing patches + a per-road tone (older starter streets a little paler)
   const hsh = (i: number, j: number) => { let h = (i * 374761393 + j * 668265263) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
   const vn = (x: number, z: number) => { const i = Math.floor(x), j = Math.floor(z), fx = x - i, fz = z - j; const u = fx * fx * (3 - 2 * fx), v = fz * fz * (3 - 2 * fz); return (hsh(i, j) * (1 - u) + hsh(i + 1, j) * u) * (1 - v) + (hsh(i, j + 1) * (1 - u) + hsh(i + 1, j + 1) * u) * v; };
@@ -243,6 +244,7 @@ export function buildCity(env: CityEnv, openIds: ReadonlySet<string>): City {
         if (!env.lite) t.curb.quad(P(a0, R1, LIFT - SKIRT), P(a0, R1, LIFT + CURB), P(a1, R1, LIFT + CURB), P(a1, R1, LIFT - SKIRT), [Math.cos(am), 0, Math.sin(am)], [[0, 0], [0, 0.2], [1, 0.2], [1, 0]]); } }
   }
   // junction surfaces + corner pavements
+  (JGEO as any).__placedCW = [];
   for (const g of JGEO) { const j = g.j; const t = tileOf(j.x, j.z); const wuv = (q: V3): [number, number] => [q[0] / 6, q[2] / 6]; const tone = roadTone(1);
     if (!g.ok) { // bridges / odd geometry: the old flat disc
       let R = 0; for (const e of j.roads) { const r = ROADS[e.road]; if (r) R = Math.max(R, r.w / 2 + r.walk); } R = R * 1.2 + 1; const N = 28;
@@ -279,12 +281,32 @@ export function buildCity(env: CityEnv, openIds: ReadonlySet<string>): City {
       const dx = b0[0] - a0[0], dz = b0[2] - a0[2]; const L = Math.hypot(dx, dz) || 1; const inN: V3 = [-(oa[0] + ob[0]), 0, -(oa[2] + ob[2])];
       t.curb.quad([A.p[0], A.p[1] - 0.02, A.p[2]], a0, b0, [B.p[0], B.p[1] - 0.02, B.p[2]], inN, [[0, 0], [0, 0.05], [L / 3, 0.05], [L / 3, 0]]);
       if (!env.lite) t.curb.quad([a1[0], A.p[1] - SKIRT, a1[2]], a1, b1, [b1[0], B.p[1] - SKIRT, b1[2]], [-inN[0], 0, -inN[2]], [[0, 0], [0, 0.2], [L / 3, 0.2], [L / 3, 0]]); }
-    // crosswalks + stop bars (signalled: continental crosswalk and a stop bar behind it; 3+ way unsignalled: stop bar)
+    // crosswalks + stop bars (deduplicated & pulled cleanly outside intersection polygon so Y-junctions never stack/overlap)
+    const placedCW: { x: number; z: number; r: number }[] = (JGEO as any).__placedCW ?? ((JGEO as any).__placedCW = []);
     for (const E of ends) { const r = E.r, a = E.a; if (r.kind === 'highway' || r.kind === 'drive') continue; const sE = a.s + a.dir * a.cut; const at = (d: number) => sE + a.dir * d; const half = r.w / 2;
-      const inSide = a.dir > 0 ? -1 : 1; // incoming traffic drives on the right: lateral half it occupies near this junction
-      const span = (d0: number, d1: number, l0: number, l1: number, col: [number, number, number]) => { const s0 = Math.min(at(d0), at(d1)), s1 = Math.max(at(d0), at(d1)); strip(MK, r, s0, s1, Math.min(l0, l1), Math.max(l0, l1), LIFT + MARK, roadUV, col); };
-      if (sigJ.has(g.j.id)) { for (let l = -half + 0.5; l < half - 0.4; l += 1.15) span(0.6, 3.6, l, l + 0.55, WHITE); span(4.2, 4.65, 0, inSide * (half - 0.2), WHITE); }
-      else if (n >= 3) span(0.4, 0.85, 0, inSide * (half - 0.2), WHITE); }
+      const inSide = a.dir > 0 ? -1 : 1;
+      const span = (d0: number, d1: number, l0: number, l1: number, col: [number, number, number]) => { const s0 = Math.max(0, Math.min(at(d0), at(d1))), s1 = Math.min(r.length, Math.max(at(d0), at(d1))); if (s1 - s0 < 0.25) return; strip(MK, r, s0, s1, Math.min(l0, l1), Math.max(l0, l1), LIFT + MARK, roadUV, col); };
+      const cwClear = (dMid: number, rad: number) => {
+        const sm = at(dMid); if (sm < 1.5 || sm > r.length - 1.5) return null;
+        const fm = frameAt(r, sm);
+        // Must not land inside ANY other junction's polygon fan
+        if (inJunctionFan(fm.x, fm.z, g)) return null;
+        for (const sd of [-0.75, 0.75]) { const px = fm.x + fm.nx * half * sd, pz = fm.z + fm.nz * half * sd; if (inJunctionFan(px, pz, g)) return null; }
+        // Must not overlap any previously placed crosswalk (prevents Y-junction / close-junction stacking)
+        for (const prev of placedCW) { if (Math.hypot(fm.x - prev.x, fm.z - prev.z) < rad + prev.r + 1.2) return null; }
+        return fm;
+      };
+      if (sigJ.has(g.j.id)) {
+        const cwR = Math.max(2.6, half * 0.82);
+        const fm = cwClear(2.5, cwR);
+        if (fm) {
+          placedCW.push({ x: fm.x, z: fm.z, r: cwR });
+          for (let l = -half + 0.55; l < half - 0.45; l += 1.2) span(1.1, 3.9, l, l + 0.56, WHITE);
+          const sf = at(4.75); if (sf > 0.5 && sf < r.length - 0.5) { const fS = frameAt(r, sf); if (!inJunctionFan(fS.x, fS.z, g)) span(4.5, 4.95, 0, inSide * (half - 0.25), WHITE); }
+        }
+      } else if (n >= 3) {
+        const sf = at(1.0); if (sf > 0.5 && sf < r.length - 0.5) { const fS = frameAt(r, sf); if (!inJunctionFan(fS.x, fS.z, g)) span(0.7, 1.15, 0, inSide * (half - 0.25), WHITE); }
+      } }
   }
   const roadMeshes: THREE.Mesh[] = [];
   for (const t of tiles.values()) { const mk = (g: GB, m: THREE.Material, name?: string) => { if (g.empty) return; const me = addMesh(g.build(), m); me.userData.keep = true; if (name) me.name = name; roadMeshes.push(me); return me; };
@@ -437,7 +459,7 @@ export function buildCity(env: CityEnv, openIds: ReadonlySet<string>): City {
 
   const api: City = {
     colliders, lamps, dealerDisplay, lampGlow: null, walkMaps: { map: walkM.map, normalMap: walkM.normalMap },
-    setNight(k: number) { for (const m of [asphaltM, streetM, roadM]) { m.roughness = 0.92 + 0.02 * k; m.envMapIntensity = 1 + 1.1 * k; m.color.setScalar(1 - 0.35 * k); } },
+    setNight(k: number) { const wet = k > 0.25; for (const m of [asphaltM, streetM, roadM]) { const wantRm = wet ? wetRoughTex : null; if (m.roughnessMap !== wantRm) { m.roughnessMap = wantRm; m.needsUpdate = true; } m.roughness = wet ? (0.88 - 0.44 * k) : 0.90; m.metalness = wet ? (0.06 * k) : 0; m.envMapIntensity = wet ? (0.35 + 0.95 * k) : 0.22; m.color.setRGB(0.90 - 0.44 * k, 0.92 - 0.42 * k, 0.96 - 0.34 * k); } },
     update(dt, t, cam) {
       if (cam) { lastCam = { x: cam.x, z: cam.z }; streamTerrain(cam.x, cam.z); boomT -= dt; if (boomT <= 0) { boomT = 0.4; for (const h of boomHolders) { const a = h.userData.at; h.visible = Math.hypot(a.x - cam.x, a.z - cam.z) < 260; } } }
       for (const id of Object.keys(ffU)) { const U = ffU[id]; U.t.value = t; if (open[id] && U.a.value > 0) U.a.value = Math.max(0, U.a.value - dt * 0.7); ffMeshes[id].visible = U.a.value > 0.001;

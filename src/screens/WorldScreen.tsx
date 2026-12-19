@@ -283,7 +283,7 @@ export function WorldScreen() {
         <View style={{ flexDirection: 'row', gap: 6, marginLeft: 36 }}>
           <SmallBtn testID="world-back" glyph="🏠" label={tx('Home / Pause')} onPress={() => setSheet('pause')} />
           <SmallBtn testID="world-map" glyph="🗺" label={tx('Map')} onPress={() => setSheet(sheet === 'map' ? 'none' : 'map')} />
-          <SmallBtn testID="world-cam" glyph={cam === 'regular' ? '🎥' : cam === 'far' ? '🔭' : '👁'} label={tx('Camera')} onPress={() => { scene?.cycleCamera(); }} />
+          <SmallBtn testID="world-cam" glyph={cam === 'regular' ? '🎥' : cam === 'far' ? '🔭' : (hud?.mode === 'drive' ? '🏎' : '👁')} label={cam === 'first' && hud?.mode === 'drive' ? tx('Cockpit') : tx('Camera')} onPress={() => { scene?.cycleCamera(); }} />
           <SmallBtn testID="world-menu-btn" glyph="☰" label={tx('Menu')} active={sheet === 'menu'} onPress={() => setSheet(sheet === 'menu' ? 'none' : 'menu')} />
         </View>
       </View>
@@ -380,7 +380,7 @@ export function WorldScreen() {
         { id: 'garage', glyph: '🚗', label: tx('Garage'), onPress: () => { setAtShop(false); setSheet('garage'); } },
         { id: 'map', glyph: '🗺', label: tx('Map'), onPress: () => setSheet('map') },
         { id: 'wallet', glyph: '💰', label: tx('Wallet & history'), onPress: () => setSheet('wallet') },
-        { id: 'camera', glyph: '🎥', label: tx('Camera'), value: cam === 'regular' ? tx('Chase') : cam === 'far' ? tx('Far') : tx('Close'), onPress: () => { scene?.cycleCamera(); } },
+        { id: 'camera', glyph: '🎥', label: tx('Camera'), value: cam === 'regular' ? tx('Chase') : cam === 'far' ? tx('Far') : (hud?.mode === 'drive' ? tx('Cockpit') : tx('Close')), onPress: () => { scene?.cycleCamera(); } },
         { id: 'time', glyph: tod === 'day' ? '☀' : tod === 'sunset' ? '🌇' : '🌙', label: tx('Time of day'), value: tx(tod === 'day' ? 'Day' : tod === 'sunset' ? 'Sunset' : 'Night'), onPress: () => { todClicked.current = true; setTod(tod === 'day' ? 'sunset' : tod === 'sunset' ? 'night' : 'day'); } },
         { id: 'quality', glyph: '⚙', label: tx('Quality'), value: q === 'low' ? tx('Low') : q === 'medium' ? tx('Medium') : q === 'high' ? tx('High') : tx('Ultra'), onPress: () => { setQ(q === 'low' ? 'medium' : q === 'medium' ? 'high' : q === 'high' ? 'ultra' : 'low'); saveLocalPrefs({ qualityManual: true }); } },
         { id: 'north', glyph: '🧭', label: tx('Minimap'), value: northUp ? tx('North up') : tx('Heading up'), onPress: () => setNorthUp(!northUp) },

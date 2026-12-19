@@ -71,10 +71,14 @@ export async function createTraffic(d: Deps): Promise<Traffic> {
   for (const slug of CAR_MODELS) {
     const root = (await d.loadModel(slug)); root.updateMatrixWorld(true);
     const parts: { mesh: THREE.Mesh; local: THREE.Matrix4 }[] = []; root.traverse((x: any) => { if (x.isMesh) parts.push({ mesh: x, local: x.matrixWorld.clone() }); });
+    const bb = new THREE.Box3().setFromObject(root);
+    // Grounding fix: lift model parts so min.y sits cleanly on top of the road (+1.5 cm clearance, zero tire sinking)
+    const yLift = -bb.min.y + 0.015;
+    if (Math.abs(yLift) > 0.002) { const liftM = new THREE.Matrix4().makeTranslation(0, yLift, 0); for (const p of parts) p.local.premultiply(liftM); bb.min.y += yLift; bb.max.y += yLift; }
     const cap = Math.max(10, Math.ceil(CAP_CARS * (slug === 'city-bus' ? 0.25 : 0.55)));
     const meshes = parts.map((p) => { const im = new THREE.InstancedMesh(p.mesh.geometry, p.mesh.material as THREE.Material, cap); im.userData.local = p.local; im.frustumCulled = false; im.count = 0; im.castShadow = false; group.add(im); return im; });
     // t954u: where THIS model's red tail lamps really are (model space, faces +Z, rear = min z), from its lamp materials
-    const TRE = /lamp_red|tail_lamp|lens_red|^red$/i; const pts: THREE.Vector3[] = []; const v = new THREE.Vector3(); const bb = new THREE.Box3().setFromObject(root);
+    const TRE = /lamp_red|tail_lamp|lens_red|^red$/i; const pts: THREE.Vector3[] = []; const v = new THREE.Vector3();
     for (const p of parts) { const mt = p.mesh.material as THREE.Material; if (!TRE.test(mt.name ?? '')) continue; const pa = p.mesh.geometry.getAttribute('position') as THREE.BufferAttribute; const st = Math.max(1, Math.floor(pa.count / 300));
       for (let i = 0; i < pa.count; i += st) pts.push(v.fromBufferAttribute(pa, i).applyMatrix4(p.local).clone()); }
     const spots: THREE.Vector3[] = []; if (pts.length > 3) { const minZ = Math.min(...pts.map((q) => q.z)); for (const sg of [-1, 1]) { const ps = pts.filter((q) => Math.sign(q.x) === sg && q.z < minZ + 0.3); if (ps.length) { const c = new THREE.Box3().setFromPoints(ps).getCenter(new THREE.Vector3()); c.z = minZ - 0.04; spots.push(c); } } }
