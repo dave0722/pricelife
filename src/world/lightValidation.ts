@@ -166,7 +166,24 @@ export function attachVehicleLightRig(vehicleRoot: THREE.Object3D, forwardSign: 
   });
 
   // Parented headlight road beams (attached to vehicleRoot so they move & bank with vehicle)
-  const box = new THREE.Box3().setFromObject(vehicleRoot);
+  // FIX (black cone in front of the car): measure the body box in vehicleRoot-LOCAL space. setFromObject() returns WORLD
+  // coordinates, so once the car had driven anywhere the beam planes were placed at world-sized offsets (e.g. local z = 465 m),
+  // which inflated the vehicle bounding box and stretched the contact-shadow blob into a huge dark streak toward the horizon.
+  vehicleRoot.updateMatrixWorld(true);
+  const toLocal = new THREE.Matrix4().copy(vehicleRoot.matrixWorld).invert();
+  const box = new THREE.Box3();
+  const tmpBox = new THREE.Box3();
+  const rel = new THREE.Matrix4();
+  vehicleRoot.traverse((o) => {
+    const m = o as THREE.Mesh;
+    if (!m.isMesh || !m.geometry || m.userData.attachedFixture) return;
+    if (!m.geometry.boundingBox) m.geometry.computeBoundingBox();
+    if (!m.geometry.boundingBox) return;
+    rel.multiplyMatrices(toLocal, m.matrixWorld);
+    tmpBox.copy(m.geometry.boundingBox).applyMatrix4(rel);
+    box.union(tmpBox);
+  });
+  if (box.isEmpty()) box.set(new THREE.Vector3(-1, 0, -2.2), new THREE.Vector3(1, 1.5, 2.2));
   const sz = box.getSize(new THREE.Vector3());
   const hw = Math.max(0.55, Math.min(1.1, sz.x * 0.34));
   const frontZ = forwardSign > 0 ? box.max.z : box.min.z;

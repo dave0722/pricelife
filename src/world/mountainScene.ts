@@ -81,32 +81,51 @@ function makeAsphaltTex(): THREE.CanvasTexture {
   return t;
 }
 
-function buildRibbonGeometry(pts: MountainPoint[], width: number, yOffset: number, uvScale = 10): THREE.BufferGeometry {
+function buildRibbonGeometry(ptsIn: MountainPoint[], width: number, yOffset: number, uvScale = 10, sub = 4.5, cross = 4): THREE.BufferGeometry {
+  // JAGGED ASPHALT FIX: the ribbon used to be a single quad strip between points ~14-16 m apart and only 2 vertices across, while the
+  // terrain mesh is triangulated every 4 m, so terrain triangles poked up through the asphalt between the ribbon vertices.
+  // Subdivide lengthwise (~4.5 m) and crosswise, conform every vertex to the terrain, and lift by a safer offset.
+  const pts: MountainPoint[] = [];
+  for (let i = 0; i < ptsIn.length - 1; i++) {
+    const a = ptsIn[i], b = ptsIn[i + 1];
+    const L = Math.hypot(b.x - a.x, b.z - a.z);
+    const n = Math.max(1, Math.ceil(L / sub));
+    for (let k = 0; k < n; k++) {
+      const t = k / n;
+      let tx = a.tx * (1 - t) + b.tx * t, tz = a.tz * (1 - t) + b.tz * t;
+      const l = Math.hypot(tx, tz) || 1; tx /= l; tz /= l;
+      pts.push({ x: a.x + (b.x - a.x) * t, z: a.z + (b.z - a.z) * t, y: a.y + (b.y - a.y) * t, tx, tz, s: a.s + (b.s - a.s) * t });
+    }
+  }
+  pts.push(ptsIn[ptsIn.length - 1]);
   const half = width * 0.5;
   const n = pts.length;
-  const pos = new Float32Array(n * 2 * 3);
-  const norm = new Float32Array(n * 2 * 3);
-  const uv = new Float32Array(n * 2 * 2);
+  const cols = cross + 1;
+  const pos = new Float32Array(n * cols * 3);
+  const norm = new Float32Array(n * cols * 3);
+  const uv = new Float32Array(n * cols * 2);
   const idx: number[] = [];
 
   for (let i = 0; i < n; i++) {
     const p = pts[i];
     const rx = -p.tz, rz = p.tx;
-    const lx = p.x - rx * half, lz = p.z - rz * half;
-    const rxp = p.x + rx * half, rzp = p.z + rz * half;
-    const ly = terrainY(lx, lz) + yOffset;
-    const ry = terrainY(rxp, rzp) + yOffset;
-    const cy = Math.max(p.y + yOffset, (ly + ry) * 0.5);
-    const v0 = i * 2;
-    pos[v0 * 3] = lx; pos[v0 * 3 + 1] = Math.max(ly, cy - 0.18); pos[v0 * 3 + 2] = lz;
-    pos[(v0 + 1) * 3] = rxp; pos[(v0 + 1) * 3 + 1] = Math.max(ry, cy - 0.18); pos[(v0 + 1) * 3 + 2] = rzp;
-    norm[v0 * 3] = 0; norm[v0 * 3 + 1] = 1; norm[v0 * 3 + 2] = 0;
-    norm[(v0 + 1) * 3] = 0; norm[(v0 + 1) * 3 + 1] = 1; norm[(v0 + 1) * 3 + 2] = 0;
-    uv[v0 * 2] = 0; uv[v0 * 2 + 1] = p.s / uvScale;
-    uv[(v0 + 1) * 2] = 1; uv[(v0 + 1) * 2 + 1] = p.s / uvScale;
+    // centre height follows the driving surface; cross vertices conform to terrain but never sink below the centre line
+    const cy = terrainY(p.x, p.z) + yOffset;
+    for (let c = 0; c < cols; c++) {
+      const u = c / cross;
+      const off = -half + width * u;
+      const vx = p.x + rx * off, vz = p.z + rz * off;
+      const vy = Math.max(terrainY(vx, vz) + yOffset, cy - 0.05);
+      const v = i * cols + c;
+      pos[v * 3] = vx; pos[v * 3 + 1] = vy; pos[v * 3 + 2] = vz;
+      norm[v * 3] = 0; norm[v * 3 + 1] = 1; norm[v * 3 + 2] = 0;
+      uv[v * 2] = u; uv[v * 2 + 1] = p.s / uvScale;
+    }
     if (i < n - 1) {
-      const a = v0, b = v0 + 1, c = v0 + 2, d = v0 + 3;
-      idx.push(a, c, b, b, c, d);
+      for (let c = 0; c < cross; c++) {
+        const a = i * cols + c, b = a + 1, cc = a + cols, d = cc + 1;
+        idx.push(a, cc, b, b, cc, d);
+      }
     }
   }
   const g = new THREE.BufferGeometry();
@@ -134,10 +153,10 @@ export function buildMountainScene(scene: THREE.Scene): MountainSceneHandle {
     roughness: 0.86,
     metalness: 0.04,
     polygonOffset: true,
-    polygonOffsetFactor: -3,
-    polygonOffsetUnits: -3,
+    polygonOffsetFactor: -4,
+    polygonOffsetUnits: -6,
   }));
-  const roadGeo = track(buildRibbonGeometry(MOUNTAIN_ROAD.pts, MOUNTAIN_ROAD.width, 0.14, 12));
+  const roadGeo = track(buildRibbonGeometry(MOUNTAIN_ROAD.pts, MOUNTAIN_ROAD.width, 0.3, 12));
   const roadMesh = new THREE.Mesh(roadGeo, roadMat);
   roadMesh.receiveShadow = true;
   roadMesh.name = 'mountain-highway';
@@ -216,7 +235,7 @@ export function buildMountainScene(scene: THREE.Scene): MountainSceneHandle {
     }
     const beam = new THREE.Mesh(track(new THREE.BoxGeometry(16.0, 1.1, 1.0)), timberM);
     beam.position.set(0, 7.6, 0); beam.castShadow = true; gateG.add(beam);
-    const signTex = track(makeSignTexture('MOUNT PRICE RIDGE', 'OPEN MOUNTAIN & OFF-ROAD • 220m SUMMIT', '#14241e', '#5EE698'));
+    const signTex = track(makeSignTexture('MOUNT PRICE RIDGE', 'OPEN MOUNTAIN & OFF-ROAD • 380m SUMMIT', '#14241e', '#5EE698'));
     const signMat = track(new THREE.MeshStandardMaterial({ map: signTex, roughness: 0.45 }));
     const signMesh = new THREE.Mesh(track(new THREE.BoxGeometry(10.8, 2.4, 0.28)), signMat);
     signMesh.position.set(0, 7.6, 0);
@@ -231,10 +250,10 @@ export function buildMountainScene(scene: THREE.Scene): MountainSceneHandle {
       color: trailColors[trail.surface] ?? '#8c6946',
       roughness: 0.96,
       polygonOffset: true,
-      polygonOffsetFactor: -2,
-      polygonOffsetUnits: -2,
+      polygonOffsetFactor: -4,
+      polygonOffsetUnits: -6,
     }));
-    const geo = track(buildRibbonGeometry(trail.pts, trail.width, 0.09, 10));
+    const geo = track(buildRibbonGeometry(trail.pts, trail.width, 0.24, 10));
     const mesh = new THREE.Mesh(geo, mat);
     mesh.receiveShadow = true;
     mesh.name = `trail-${trail.id}`;
@@ -267,7 +286,7 @@ export function buildMountainScene(scene: THREE.Scene): MountainSceneHandle {
     group.add(rg);
   }
 
-  // 6. SPECTACULAR MOUNT PRICE SUMMIT (220 m): Observation Deck, Parking, Railings, Landmark Sign & 78 m Radio Tower
+  // 6. SPECTACULAR MOUNT PRICE SUMMIT (380 m): Observation Deck, Parking, Railings, Landmark Sign & 78 m Radio Tower
   let beaconMat: THREE.MeshStandardMaterial | null = null;
   {
     const sx = MOUNTAIN_SUMMIT.x, sz = MOUNTAIN_SUMMIT.z, sy = MOUNTAIN_SUMMIT.y;
@@ -277,7 +296,11 @@ export function buildMountainScene(scene: THREE.Scene): MountainSceneHandle {
     // Concrete observation platform & parking deck
     const deckMat = track(new THREE.MeshStandardMaterial({ color: '#8d8f94', roughness: 0.85 }));
     const deck = new THREE.Mesh(track(new THREE.CylinderGeometry(MOUNTAIN_SUMMIT.deckRadius, MOUNTAIN_SUMMIT.deckRadius + 3, 2.2, 36)), deckMat);
-    deck.position.y = -0.95; deck.receiveShadow = true;
+    // deck top now sits ~0.5 m above the summit ground (was 0.15 m, so terrain triangles clipped through it); rim is buried
+    deck.position.y = -0.6; deck.receiveShadow = true;
+    (deck.material as THREE.MeshStandardMaterial).polygonOffset = true;
+    (deck.material as THREE.MeshStandardMaterial).polygonOffsetFactor = -4;
+    (deck.material as THREE.MeshStandardMaterial).polygonOffsetUnits = -6;
     sumG.add(deck);
 
     // Perimeter safety railings (leaving road entry open on the east side)
@@ -288,7 +311,7 @@ export function buildMountainScene(scene: THREE.Scene): MountainSceneHandle {
       const rx = Math.cos(a) * (MOUNTAIN_SUMMIT.deckRadius - 1.2);
       const rz = Math.sin(a) * (MOUNTAIN_SUMMIT.deckRadius - 1.2);
       const post = new THREE.Mesh(track(new THREE.CylinderGeometry(0.12, 0.12, 1.35, 6)), railRingMat);
-      post.position.set(rx, 0.68, rz);
+      post.position.set(rx, 0.68 + 0.35, rz);
       sumG.add(post);
     }
 
@@ -296,19 +319,19 @@ export function buildMountainScene(scene: THREE.Scene): MountainSceneHandle {
     const benchM = track(new THREE.MeshStandardMaterial({ color: '#6e4a2b', roughness: 0.85 }));
     for (const bz of [-12, 0, 12]) {
       const bench = new THREE.Mesh(track(new THREE.BoxGeometry(0.8, 0.55, 2.6)), benchM);
-      bench.position.set(-MOUNTAIN_SUMMIT.deckRadius + 5.5, 0.35, bz);
+      bench.position.set(-MOUNTAIN_SUMMIT.deckRadius + 5.5, 0.35 + 0.35, bz);
       sumG.add(bench);
     }
 
     // Summit Landmark Sign
-    const sumSignTex = track(makeSignTexture('MOUNT PRICE SUMMIT', 'ELEVATION 220m • CITY OVERLOOK', '#1b1d28', '#FFD23F'));
+    const sumSignTex = track(makeSignTexture('MOUNT PRICE SUMMIT', 'ELEVATION 380m • CITY OVERLOOK', '#1b1d28', '#FFD23F'));
     const sumSign = new THREE.Mesh(track(new THREE.BoxGeometry(0.4, 2.6, 8.6)), track(new THREE.MeshStandardMaterial({ map: sumSignTex, roughness: 0.4 })));
-    sumSign.position.set(-MOUNTAIN_SUMMIT.deckRadius + 3.2, 2.4, -18);
+    sumSign.position.set(-MOUNTAIN_SUMMIT.deckRadius + 3.2, 2.4 + 0.35, -18);
     sumG.add(sumSign);
 
     // TALL 78 m RED-AND-WHITE SUMMIT RADIO TOWER (clearly visible from Downtown!)
     const towerG = new THREE.Group();
-    towerG.position.set(-14, 0, -20);
+    towerG.position.set(-14, 0.5, -20); // base stands on the raised deck top
     const redM = track(new THREE.MeshStandardMaterial({ color: '#e63946', roughness: 0.45, metalness: 0.35 }));
     const whiteM = track(new THREE.MeshStandardMaterial({ color: '#f4f6fa', roughness: 0.45, metalness: 0.35 }));
     const segs = 10;
@@ -441,7 +464,7 @@ export function buildMountainScene(scene: THREE.Scene): MountainSceneHandle {
     const tx = 1340 + r() * 1580;
     const tz = -960 + r() * 1800;
     const ty = terrainY(tx, tz);
-    if (ty < 8 || ty > 164) continue; // timberline stops below snow peaks
+    if (ty < 8 || ty > 284) continue; // timberline stops below snow peaks
     // Keep clear of Crystal Lake, Summit Deck, Mountain Highway & Off-Road Trails
     if (Math.hypot((tx - MOUNTAIN_LAKE.x) / MOUNTAIN_LAKE.rx, (tz - MOUNTAIN_LAKE.z) / MOUNTAIN_LAKE.rz) < 1.18) continue;
     if (Math.hypot(tx - MOUNTAIN_SUMMIT.x, tz - MOUNTAIN_SUMMIT.z) < MOUNTAIN_SUMMIT.deckRadius + 16) continue;

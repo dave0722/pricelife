@@ -760,7 +760,11 @@ export async function createWorldScene(o: WorldSceneOpts): Promise<WorldScene> {
       const sz = bb.getSize(new THREE.Vector3()); wheels.push({ o: piv, front: n.includes('F'), r: Math.max(0.15, Math.max(sz.y, Math.min(sz.x, sz.z)) / 2), axle, up, fwd: new THREE.Vector3().crossVectors(axle, up).normalize(), idx: ['wheel_FL', 'wheel_FR', 'wheel_RL', 'wheel_RR'].indexOf(n) }); }
     for (const n of ['thruster_FL', 'thruster_FR', 'thruster_RL', 'thruster_RR']) { const t = holder.getObjectByName(n); if (t) thrusters.push(t); }
     for (const s of v.spin ?? []) { if (/^wheel_[FR][LR]$/.test(s.name)) continue; const n = holder.getObjectByName(s.name); if (n) spins.push({ o: n, axis: s.axis, rate: s.rate }); }
-    const bb = new THREE.Box3().setFromObject(holder); const sz = bb.getSize(TMP_S); carR = Math.max(0.5, Math.min(sz.x, sz.z) * 0.5, v.fly ? 1.4 : 0.5); carHalfW = Math.max(0.5, Math.min(sz.x, sz.z) / 2); carLen = Math.max(sz.x, sz.z); blob.scale.set(sz.x * 1.5, 1, sz.z * 1.25);
+    const bb = new THREE.Box3(); { // body-only bounds: skip attached light fixtures (beams / brake glows) so the contact shadow never stretches
+      holder.updateMatrixWorld(true); const inv = new THREE.Matrix4().copy(holder.matrixWorld).invert(); const rel = new THREE.Matrix4(); const tb = new THREE.Box3();
+      holder.traverse((o: any) => { if (!o.isMesh || !o.geometry) return; for (let q: any = o; q && q !== holder; q = q.parent) if (q.userData?.attachedFixture) return; if (!o.geometry.boundingBox) o.geometry.computeBoundingBox(); if (!o.geometry.boundingBox) return; rel.multiplyMatrices(inv, o.matrixWorld); tb.copy(o.geometry.boundingBox).applyMatrix4(rel); bb.union(tb); });
+      if (bb.isEmpty()) bb.setFromObject(holder); }
+    const sz = bb.getSize(TMP_S); carR = Math.max(0.5, Math.min(sz.x, sz.z) * 0.5, v.fly ? 1.4 : 0.5); carHalfW = Math.max(0.5, Math.min(sz.x, sz.z) / 2); carLen = Math.max(sz.x, sz.z); blob.scale.set(Math.min(sz.x * 1.5, 6), 1, Math.min(sz.z * 1.25, 16));
     dmgVis = v.fly ? null : createDamageVisual(holder, carRoot); placeDecals(); // replays saved dents / parts / glass before the brake-light module clones the lamp materials
     brakeL = v.fly ? null : buildBrakeLights(holder, (v.file || '').split('/').pop()!.replace(/\.glb$/, '')); brakeK = 0;
     if (v.emergency) lightBar = buildLightBar(holder, v.emergency); // after the size probes (its glow cards would inflate the bbox)

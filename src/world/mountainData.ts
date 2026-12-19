@@ -4,7 +4,7 @@
  *
  * Coordinate system: X east, Z south (north = -Z), Y up (metres).
  * Mount Price Ridge connects seamlessly to the eastern mainland (Suburban Heights / East Bay / Elite International)
- * spanning X = 1280..3020, Z = -1050..920, peaking at Mount Price Summit (2560, -120) at 220 m elevation
+ * spanning X = 1280..3020, Z = -1050..920, peaking at Mount Price Summit (2560, -120) at 380 m elevation
  * with a 78 m red-and-white Summit Radio Tower (top at 298 m, clearly visible from Downtown).
  */
 import { chaikin, resample, segDist, fbm, sm, clamp, type P } from './geo/math';
@@ -77,7 +77,7 @@ export interface MountainCollectible {
 }
 
 export const MOUNTAIN_BOUNDS = { minX: 1260, maxX: 3040, minZ: -1080, maxZ: 960 };
-export const MOUNTAIN_SUMMIT = { x: 2560, z: -120, y: 220, towerHeight: 78, deckRadius: 46 };
+export const MOUNTAIN_SUMMIT = { x: 2560, z: -120, y: 380, towerHeight: 96, deckRadius: 46 };
 export const MOUNTAIN_LAKE = { x: 1760, z: 220, rx: 92, rz: 66, waterY: 34 };
 export const MOUNTAIN_GATE = { x: 1365, z: 228, heading: -Math.PI / 2, name: 'Mount Price Ridge' };
 
@@ -101,24 +101,24 @@ export function mountainRelief(x: number, z: number): number {
     return q > 10 ? 0 : h * Math.exp(-q);
   };
 
-  // Smooth-max blend across multi-ridge peaks so Mount Price Summit (2560, -120, 220m) is the true highest crest with zero crater
+  // Smooth-max blend across multi-ridge peaks so Mount Price Summit (2560, -120, 380m) is the true highest crest with zero crater
   const smax = (a: number, b: number, k = 26) => {
     const t = Math.max(k - Math.abs(a - b), 0) / k;
     return Math.max(a, b) + t * t * k * 0.25;
   };
-  let h = g(2560, -120, 218, 390, 360);             // Main Mount Price massif (commanding 220m peak)
-  h = smax(h, g(2410, -560, 152, 250, 230), 28);    // North Crag ridge
-  h = smax(h, g(2480, 410, 146, 260, 250), 28);     // South Peak ridge
-  h = smax(h, g(2080, -60, 118, 310, 350), 30);     // Mid-mountain shoulder
-  h = smax(h, g(1720, -240, 62, 240, 250), 24);     // Northwest timber ridge
-  h = smax(h, g(1780, 520, 58, 240, 220), 24);      // Southern foothill ridge
-  h = smax(h, g(2780, 80, 138, 210, 290), 26);      // Eastern alpine spur
+  let h = g(2560, -120, 377, 390, 360);             // Main Mount Price massif (commanding 380m peak)
+  h = smax(h, g(2410, -560, 263, 250, 230), 28);    // North Crag ridge
+  h = smax(h, g(2480, 410, 252, 260, 250), 28);     // South Peak ridge
+  h = smax(h, g(2080, -60, 204, 310, 350), 30);     // Mid-mountain shoulder
+  h = smax(h, g(1720, -240, 107, 240, 250), 24);     // Northwest timber ridge
+  h = smax(h, g(1780, 520, 100, 240, 220), 24);      // Southern foothill ridge
+  h = smax(h, g(2780, 80, 238, 210, 290), 26);      // Eastern alpine spur
 
   // Ridged FBM for craggy alpine slopes & natural ravines (tapered near summit plateau so peak stays cleanly crowning)
   const sdPeak = Math.hypot(x - MOUNTAIN_SUMMIT.x, z - MOUNTAIN_SUMMIT.z);
   const n1 = fbm(x, z, 360, 3, 701);
   const n2 = fbm(x, z, 110, 2, 733);
-  const ridge = (1 - Math.abs(n1)) * 18 + n2 * 7;
+  const ridge = (1 - Math.abs(n1)) * 28 + n2 * 11;
   h += ridge * sm(1420, 1950, x) * sm(55, 190, sdPeak);
 
   // Carve Crystal Lake alpine basin at (1760, 220) around y = 34 m
@@ -131,7 +131,7 @@ export function mountainRelief(x: number, z: number): number {
     h = h * (1 - lakeW) + basinY * lakeW;
   }
 
-  // Flat-graded Summit Observation Platform & Parking Deck at (2560, -120), y = 220 m
+  // Flat-graded Summit Observation Platform & Parking Deck at (2560, -120), y = 380 m
   const sd = Math.hypot(x - MOUNTAIN_SUMMIT.x, z - MOUNTAIN_SUMMIT.z);
   if (sd < 95) {
     const deckW = 1 - sm(MOUNTAIN_SUMMIT.deckRadius, 95, sd);
@@ -162,7 +162,7 @@ const ROAD_CTRL: [number, number][] = [
   [2565, -120],// Summit Observation Deck
 ];
 
-function buildRibbon(ctrl: [number, number][], stepM: number, smoothElevPasses = 12): { pts: MountainPoint[]; length: number } {
+function buildRibbon(ctrl: [number, number][], stepM: number, smoothElevPasses = 12, maxGrade = 0.3): { pts: MountainPoint[]; length: number } {
   const smoothed = resample(chaikin(ctrl.map(([x, z]) => ({ x, z })), 3, false), stepM);
   const rawY = smoothed.map((p) => {
     const base = mountainRelief(p.x, p.z);
@@ -185,6 +185,21 @@ function buildRibbon(ctrl: [number, number][], stepM: number, smoothElevPasses =
     }
   }
 
+  // TALLER MOUNT PRICE: with the summit raised to 380 m the natural profile has short steep pitches. Redistribute the climb with a
+  // grade limit (forward/backward clamp passes + smoothing) so the highway and every trail stay comfortably driveable.
+  {
+    const ds: number[] = [0];
+    for (let i = 1; i < smoothed.length; i++) ds.push(Math.hypot(smoothed[i].x - smoothed[i - 1].x, smoothed[i].z - smoothed[i - 1].z));
+    const y0 = ys[0], yN = ys[ys.length - 1];
+    for (let pass = 0; pass < 60; pass++) {
+      for (let i = 1; i < ys.length; i++) { const lim = maxGrade * ds[i]; ys[i] = Math.max(ys[i - 1] - lim, Math.min(ys[i - 1] + lim, ys[i])); }
+      for (let i = ys.length - 2; i >= 0; i--) { const lim = maxGrade * ds[i + 1]; ys[i] = Math.max(ys[i + 1] - lim, Math.min(ys[i + 1] + lim, ys[i])); }
+      for (let i = 1; i < ys.length - 1; i++) ys[i] = ys[i - 1] * 0.25 + ys[i] * 0.5 + ys[i + 1] * 0.25;
+      ys[0] = y0; ys[ys.length - 1] = yN;
+    }
+    for (let i = 1; i < ys.length - 1; i++) { const lim = maxGrade * ds[i]; ys[i] = Math.max(ys[i - 1] - lim, Math.min(ys[i - 1] + lim, ys[i])); }
+    for (let i = ys.length - 2; i >= 1; i--) { const lim = maxGrade * ds[i + 1]; ys[i] = Math.max(ys[i + 1] - lim, Math.min(ys[i + 1] + lim, ys[i])); }
+  }
   let s = 0;
   const pts: MountainPoint[] = [];
   for (let i = 0; i < smoothed.length; i++) {
@@ -200,7 +215,7 @@ function buildRibbon(ctrl: [number, number][], stepM: number, smoothElevPasses =
   return { pts, length: s };
 }
 
-const mainRoad = buildRibbon(ROAD_CTRL, 14, 18);
+const mainRoad = buildRibbon(ROAD_CTRL, 14, 18, 0.26);
 export const MOUNTAIN_ROAD = {
   name: 'Mount Price Highway',
   width: 10.5,
@@ -245,7 +260,7 @@ const TRAIL_DEFS: { id: string; name: string; difficulty: MountainTrail['difficu
 ];
 
 export const MOUNTAIN_TRAILS: MountainTrail[] = TRAIL_DEFS.map((t) => {
-  const r = buildRibbon(t.ctrl, 16, 10);
+  const r = buildRibbon(t.ctrl, 16, 10, 0.42);
   return { id: t.id, name: t.name, difficulty: t.difficulty, surface: t.surface, width: t.width, pts: r.pts, length: r.length };
 });
 
@@ -270,6 +285,18 @@ export function mountainRoadNear(x: number, z: number, maxD = 26): { d: number; 
   return bestI >= 0 ? { d: bestD, y: bestY, s: bestS, tx: bestTx, tz: bestTz, idx: bestI } : null;
 }
 
+function trailNearOne(trail: MountainTrail, x: number, z: number, maxD: number): { d: number; y: number } | null {
+  const pts = trail.pts;
+  let bestD = maxD, bestY = 0, found = false;
+  for (let i = 0; i < pts.length - 1; i++) {
+    const a = pts[i], b = pts[i + 1];
+    if (Math.min(a.x, b.x) - maxD > x || Math.max(a.x, b.x) + maxD < x || Math.min(a.z, b.z) - maxD > z || Math.max(a.z, b.z) + maxD < z) continue;
+    const sd = segDist(x, z, a.x, a.z, b.x, b.z);
+    if (sd.d < bestD) { bestD = sd.d; bestY = a.y + (b.y - a.y) * sd.t; found = true; }
+  }
+  return found ? { d: bestD, y: bestY } : null;
+}
+
 export function mountainTrailNear(x: number, z: number, maxD = 18): { trail: MountainTrail; d: number; y: number } | null {
   if (!inMountainRegion(x, z)) return null;
   let best: { trail: MountainTrail; d: number; y: number } | null = null;
@@ -287,22 +314,64 @@ export function mountainTrailNear(x: number, z: number, maxD = 18): { trail: Mou
   return best;
 }
 
-/** Carves the paved mountain highway and off-road trails cleanly into the natural terrain height */
+/** Carves the paved mountain highway and off-road trails cleanly into the natural terrain height.
+ *  TALLER MOUNT PRICE: shoulders widen with the cut / fill depth (~1:2.2). Where wide shoulders of neighbouring switchback legs
+ *  or trails overlap, all contributing legs are blended by weight (instead of nearest-only), so no steps appear between them. */
 export function carveMountainY(x: number, z: number, baseY: number): number {
   if (x < 1150 || x > 3060) return baseY;
   let y = baseY;
-  const rd = mountainRoadNear(x, z, 22);
-  if (rd) {
+  let wRoadMax = 0;
+  {
     const half = MOUNTAIN_ROAD.width * 0.5;
-    const w = 1 - sm(half + 1.5, half + 16, rd.d);
-    if (w > 0) y = y * (1 - w) + rd.y * w;
+    let sumW = 0, sumWY = 0, core = 0;
+    const pts = MOUNTAIN_ROAD.pts;
+    for (let i = 0; i < pts.length - 1; i++) {
+      const a = pts[i], b = pts[i + 1];
+      if (Math.min(a.x, b.x) - 170 > x || Math.max(a.x, b.x) + 170 < x || Math.min(a.z, b.z) - 170 > z || Math.max(a.z, b.z) + 170 < z) continue;
+      const sd = segDist(x, z, a.x, a.z, b.x, b.z);
+      if (sd.d > 170) continue;
+      const ry = a.y + (b.y - a.y) * sd.t;
+      const outer = half + 16 + Math.abs(baseY - ry) * 2.2;
+      if (sd.d >= outer) continue;
+      const w = 1 - sm(half + 1.5, outer, sd.d);
+      if (w <= 0) continue;
+      // core (inside the carriageway) must win completely so the asphalt bed stays exactly at road height
+      const wc = sd.d <= half + 1.5 ? 1 : 0;
+      if (wc) { core = 1; sumW = 1; sumWY = ry; break; }
+      const ww = w * w * w;
+      sumW += ww; sumWY += ww * ry;
+      if (w > wRoadMax) wRoadMax = w;
+    }
+    if (sumW > 0) {
+      const target = sumWY / sumW;
+      const w = core ? 1 : wRoadMax;
+      y = y * (1 - w) + target * w;
+    }
   }
-  const tr = mountainTrailNear(x, z, 14);
-  if (tr && (!rd || rd.d > MOUNTAIN_ROAD.width * 0.5 + 3)) {
-    const half = tr.trail.width * 0.5;
-    const w = 1 - sm(half + 1.0, half + 10, tr.d);
-    if (w > 0) y = y * (1 - w) + tr.y * w;
+  const roadKeep = 1 - wRoadMax * 0 + (wRoadMax >= 1 ? 0 : 1);
+  const rdNear = mountainRoadNear(x, z, MOUNTAIN_ROAD.width * 0.5 + 14);
+  const keep = rdNear ? sm(MOUNTAIN_ROAD.width * 0.5 + 3, MOUNTAIN_ROAD.width * 0.5 + 14, rdNear.d) : 1;
+  if (keep > 0 && wRoadMax < 1) {
+    let sumW = 0, sumWY = 0, wMax = 0;
+    for (const trail of MOUNTAIN_TRAILS) {
+      const hit = trailNearOne(trail, x, z, 150);
+      if (!hit) continue;
+      const half = trail.width * 0.5;
+      const outer = half + 10 + Math.abs(y - hit.y) * 2.2;
+      if (hit.d >= outer) continue;
+      const w = 1 - sm(half + 1.0, outer, hit.d);
+      if (w <= 0) continue;
+      if (hit.d <= half + 1.0) { sumW = 1; sumWY = hit.y; wMax = 1; break; }
+      const ww = w * w * w;
+      sumW += ww; sumWY += ww * hit.y;
+      if (w > wMax) wMax = w;
+    }
+    if (sumW > 0) {
+      const w = wMax * keep;
+      y = y * (1 - w) + (sumWY / sumW) * w;
+    }
   }
+  void roadKeep;
   return y;
 }
 
@@ -316,8 +385,8 @@ export function surfaceTypeAt(x: number, z: number, y: number, onCityRoad = fals
     if (Math.hypot(x - MOUNTAIN_SUMMIT.x, z - MOUNTAIN_SUMMIT.z) <= MOUNTAIN_SUMMIT.deckRadius) return 'asphalt';
     const tr = mountainTrailNear(x, z, 6);
     if (tr && tr.d <= tr.trail.width * 0.5 + 1.0) return tr.trail.surface;
-    if (y >= 168) return 'snow';
-    if (y >= 118) return 'rock';
+    if (y >= 290) return 'snow';
+    if (y >= 204) return 'rock';
     // Lake shore mud/gravel
     const lr = Math.hypot((x - MOUNTAIN_LAKE.x) / MOUNTAIN_LAKE.rx, (z - MOUNTAIN_LAKE.z) / MOUNTAIN_LAKE.rz);
     if (lr < 1.25) return 'mud';
@@ -327,9 +396,9 @@ export function surfaceTypeAt(x: number, z: number, y: number, onCityRoad = fals
 }
 
 export function mountainZoneName(y: number): string {
-  if (y >= 205) return 'Mount Price Summit';
-  if (y >= 152) return 'Upper Mountain';
-  if (y >= 92) return 'Mid-Mountain';
+  if (y >= 354) return 'Mount Price Summit';
+  if (y >= 262) return 'Upper Mountain';
+  if (y >= 158) return 'Mid-Mountain';
   if (y >= 42) return 'Lower Mountain';
   return 'Mountain Foothills';
 }
@@ -342,7 +411,7 @@ export const MOUNTAIN_DISCOVERIES: MountainDiscovery[] = [
   { id: 'abandoned-cabin', name: 'Abandoned Timber Cabin', zone: 'Mid-Mountain', x: 1980, z: -320, radius: 34, reward: 20_000, glyph: '🏚', color: '#C8A97E', description: 'Weathered logger cabin off the Muddy Ravine.' },
   { id: 'old-mine', name: 'Old Silver Mine Entrance', zone: 'Mid-Mountain', x: 2190, z: 360, radius: 34, reward: 30_000, glyph: '⛏', color: '#FFD23F', description: 'Timber-framed mine tunnel in the south cliff.' },
   { id: 'hidden-cave', name: 'Hidden Alpine Cave', zone: 'Upper Mountain', x: 2340, z: -480, radius: 36, reward: 35_000, glyph: '🪨', color: '#B07BFF', description: 'Secret rock cavern on the Boulder Ridge scramble.' },
-  { id: 'summit-overlook', name: 'Mount Price Summit', zone: 'Summit', x: 2560, z: -120, radius: 48, reward: 250_000, glyph: '🏔', color: '#FFD23F', description: '220 m Peak • Radio Tower & Panoramic City Overlook!', isSummit: true },
+  { id: 'summit-overlook', name: 'Mount Price Summit', zone: 'Summit', x: 2560, z: -120, radius: 48, reward: 250_000, glyph: '🏔', color: '#FFD23F', description: '380 m Peak • Radio Tower & Panoramic City Overlook!', isSummit: true },
 ];
 
 // ---------------------------------------------------------------- New Mountain Activities
@@ -414,7 +483,7 @@ export const MOUNTAIN_ACTIVITIES: MountainActivity[] = [
       { x: 2545, z: -365, r: 16 },
       { x: 2560, z: -120, r: 24 },
     ],
-    description: 'Full base-to-summit climb up Mount Price Highway to the 220 m Radio Tower.',
+    description: 'Full base-to-summit climb up Mount Price Highway to the 380 m Radio Tower.',
   },
 ];
 
