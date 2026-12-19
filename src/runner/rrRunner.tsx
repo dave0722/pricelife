@@ -112,16 +112,64 @@ function powerGeos() {
 /** David 12/15: orange/white striped barricade boards with amber warning lights, plus decorative cones beside jump / block barriers. Visual only: no hitboxes. */
 let stripeTex: THREE.CanvasTexture | null = null;
 const stripeMat = () => { if (!stripeTex && typeof document !== 'undefined') { const c = document.createElement('canvas'); c.width = 128; c.height = 32; const g = c.getContext('2d')!; g.fillStyle = '#f4f4f4'; g.fillRect(0, 0, 128, 32); g.fillStyle = '#ff6a13'; for (let x = -32; x < 160; x += 32) { g.beginPath(); g.moveTo(x, 32); g.lineTo(x + 16, 32); g.lineTo(x + 32, 0); g.lineTo(x + 16, 0); g.closePath(); g.fill(); } stripeTex = new THREE.CanvasTexture(c); stripeTex.colorSpace = THREE.SRGBColorSpace; stripeTex.wrapS = THREE.RepeatWrapping; } const t = stripeTex ? stripeTex.clone() : null; if (t) { t.needsUpdate = true; } return new THREE.MeshStandardMaterial({ map: t, roughness: 0.5 }); };
-const amberLamp = new THREE.MeshBasicMaterial({ color: new THREE.Color(3.0, 1.5, 0.25), toneMapped: false });
-const coneMat = new THREE.MeshStandardMaterial({ color: 0xff6a13, roughness: 0.55 });
-const coneBand = new THREE.MeshStandardMaterial({ color: 0xf4f4f4, roughness: 0.5 });
-function dressBarrier(gg: THREE.Group, ob: string, w: number) {
+const amberLamp = new THREE.MeshBasicMaterial({ color: new THREE.Color(3.8, 2.0, 0.35), toneMapped: false });
+const coneMat = new THREE.MeshStandardMaterial({ color: 0xff6210, roughness: 0.48 });
+const coneBand = new THREE.MeshStandardMaterial({ color: 0xf7f7fa, emissive: 0x555555, emissiveIntensity: 0.35, roughness: 0.35 });
+const coneBaseMat = new THREE.MeshStandardMaterial({ color: 0x1a1c22, roughness: 0.85 });
+const legMetalMat = new THREE.MeshStandardMaterial({ color: 0x383c48, roughness: 0.55, metalness: 0.65 });
+let hazardTex: THREE.CanvasTexture | null = null;
+const hazardMat = () => {
+  if (!hazardTex && typeof document !== 'undefined') {
+    const c = document.createElement('canvas'); c.width = 256; c.height = 64; const g = c.getContext('2d')!;
+    g.fillStyle = '#e8b618'; g.fillRect(0, 0, 256, 64); g.fillStyle = '#14151a';
+    for (let x = -64; x < 320; x += 48) { g.beginPath(); g.moveTo(x, 64); g.lineTo(x + 22, 64); g.lineTo(x + 48, 0); g.lineTo(x + 26, 0); g.closePath(); g.fill(); }
+    hazardTex = new THREE.CanvasTexture(c); hazardTex.colorSpace = THREE.SRGBColorSpace; hazardTex.wrapS = THREE.RepeatWrapping;
+  }
+  const t = hazardTex ? hazardTex.clone() : null; if (t) t.needsUpdate = true;
+  return new THREE.MeshStandardMaterial({ map: t, roughness: 0.45, metalness: 0.15 });
+};
+function addTrafficCone(gg: THREE.Group, cx: number, cz: number) {
+  const cone = new THREE.Mesh(new THREE.ConeGeometry(0.19, 0.72, 12), coneMat); cone.position.set(cx, 0.39, cz); gg.add(cone);
+  const b1 = new THREE.Mesh(new THREE.CylinderGeometry(0.088, 0.115, 0.11, 12), coneBand); b1.position.set(cx, 0.53, cz); gg.add(b1);
+  const b2 = new THREE.Mesh(new THREE.CylinderGeometry(0.135, 0.158, 0.09, 12), coneBand); b2.position.set(cx, 0.33, cz); gg.add(b2);
+  const base = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.06, 0.46), coneBaseMat); base.position.set(cx, 0.03, cz); gg.add(base);
+}
+function dressBarrier(gg: THREE.Group, ob: string, w: number, glowTex?: THREE.Texture) {
   if (typeof document === 'undefined') return;
-  const top = ob === 'jump' ? 0.8 : 2.2; const bh = ob === 'jump' ? 0.34 : 0.42;
-  const m = stripeMat(); if (m.map) m.map.repeat.set(Math.max(1, Math.round(w / 0.9)), 1);
-  const board = new THREE.Mesh(new THREE.BoxGeometry(w, bh, 0.08), m); board.position.set(0, top - bh / 2 - 0.02, 0.3); gg.add(board);
-  for (const x of [-w / 2 + 0.15, w / 2 - 0.15]) { const l = new THREE.Mesh(new THREE.SphereGeometry(0.08, 8, 6), amberLamp); l.position.set(x, top + 0.08, 0.3); gg.add(l); }
-  for (const sd of [-1, 1]) { const cx = sd * (w / 2 + 0.45); const cone = new THREE.Mesh(new THREE.ConeGeometry(0.2, 0.7, 10), coneMat); cone.position.set(cx, 0.35, 0.2); gg.add(cone); const band = new THREE.Mesh(new THREE.CylinderGeometry(0.125, 0.15, 0.12, 10), coneBand); band.position.set(cx, 0.4, 0.2); gg.add(band); const base = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.04, 0.42), coneMat); base.position.set(cx, 0.02, 0.2); gg.add(base); }
+  const top = ob === 'jump' ? 0.88 : 2.18; const bh = ob === 'jump' ? 0.38 : 0.44;
+  const m = stripeMat(); if (m.map) m.map.repeat.set(Math.max(1, Math.round(w / 0.85)), 1);
+  const board = new THREE.Mesh(new THREE.BoxGeometry(w, bh, 0.09), m); board.position.set(0, top - bh / 2 - 0.02, 0.3); gg.add(board);
+  // A-frame sawhorse metal legs
+  for (const lx of [-w / 2 + 0.18, w / 2 - 0.18]) {
+    const legF = new THREE.Mesh(new THREE.BoxGeometry(0.07, top, 0.07), legMetalMat); legF.position.set(lx, top / 2, 0.44); legF.rotation.x = -0.18; gg.add(legF);
+    const legB = new THREE.Mesh(new THREE.BoxGeometry(0.07, top, 0.07), legMetalMat); legB.position.set(lx, top / 2, 0.16); legB.rotation.x = 0.18; gg.add(legB);
+  }
+  // Twin glowing amber beacon lights on top + additive halo
+  for (const x of [-w / 2 + 0.18, w / 2 - 0.18]) {
+    const housing = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.12, 0.10), legMetalMat); housing.position.set(x, top + 0.04, 0.3); gg.add(housing);
+    const l = new THREE.Mesh(new THREE.SphereGeometry(0.09, 10, 8), amberLamp); l.position.set(x, top + 0.13, 0.3); gg.add(l);
+    if (glowTex) {
+      const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: '#ffaa22', transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }));
+      sp.scale.setScalar(0.85); sp.position.set(x, top + 0.14, 0.34); gg.add(sp);
+    }
+  }
+  // Warm amber wet-road reflection pool under barricade
+  if (glowTex) {
+    const pool = new THREE.Mesh(new THREE.PlaneGeometry(w + 1.8, 2.8).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: glowTex, color: new THREE.Color(1.2, 0.65, 0.15), transparent: true, opacity: 0.45, blending: THREE.AdditiveBlending, depthWrite: false }));
+    pool.position.set(0, 0.04, 0.65); gg.add(pool);
+  }
+  for (const sd of [-1, 1]) addTrafficCone(gg, sd * (w / 2 + 0.42), 0.38);
+}
+function dressGantry(gg: THREE.Group, w: number) {
+  if (typeof document === 'undefined') return;
+  const hm = hazardMat(); if (hm.map) hm.map.repeat.set(Math.max(2, Math.round(w / 1.1)), 1);
+  const concreteMat = new THREE.MeshStandardMaterial({ color: 0x262932, roughness: 0.78, metalness: 0.25 });
+  // Heavy concrete/steel gantry pillars + top crossbeam with crisp yellow-black diagonal hazard stripes (matching Image 2)
+  const beam = new THREE.Mesh(new THREE.BoxGeometry(w + 0.5, 0.48, 0.46), hm); beam.position.set(0, 1.56, 0.18); gg.add(beam);
+  for (const sx of [-1, 1]) {
+    const pil = new THREE.Mesh(new THREE.BoxGeometry(0.32, 2.4, 0.46), concreteMat); pil.position.set(sx * (w / 2 + 0.16), 1.2, 0.0); gg.add(pil);
+    addTrafficCone(gg, sx * (w / 2 + 0.52), 0.35);
+  }
 }
 function kit(glowTex: THREE.Texture) {
   const q = qmarkGeometry(0.105); /* stage 6: a chunky 3D ? (tube 0.105 m, was 0.062): reads as an object with depth from the chase camera */
@@ -134,7 +182,15 @@ function kit(glowTex: THREE.Texture) {
     orange: std('#FF7A1A', 0.55), white: std('#F4F4F8', 0.5), mag: std(MAG, 1.4), cyan: std(CYAN, 1.3), dark: std('#2A2F48', 0.12, { metalness: 0.5 }), gold: std(GOLD, 0.9),
     paint: ['#B3261E', '#1F4E8C', '#D8D8DC', '#2B2B30', '#C99A2E'].map((c) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.32, metalness: 0.6 })), glass: new THREE.MeshStandardMaterial({ color: '#0c1118', roughness: 0.1, metalness: 0.8 }), tyre: new THREE.MeshStandardMaterial({ color: '#111', roughness: 0.9 }), tail: new THREE.MeshBasicMaterial({ color: '#ff2a1a', toneMapped: false }), navG: new THREE.MeshBasicMaterial({ color: '#2bff6a', toneMapped: false }), rotorM: new THREE.MeshBasicMaterial({ color: '#9aa4b8', transparent: true, opacity: 0.35, depthWrite: false }), crateM: new THREE.MeshStandardMaterial({ color: '#8a6a3a', roughness: 0.8 }), droneM: new THREE.MeshStandardMaterial({ color: '#FF8A1F', emissive: '#FF6A00', emissiveIntensity: 0.35, roughness: 0.45, metalness: 0.3 }), strobe: new THREE.MeshBasicMaterial({ color: '#ffffff', toneMapped: false }),
     pw: Object.fromEntries((Object.keys(POWER_COL) as E.PowerId[]).map((p) => [p, new THREE.MeshStandardMaterial({ color: POWER_COL[p], emissive: POWER_COL[p], emissiveIntensity: 0.45, roughness: 0.35, metalness: 0.35 })])) as Record<E.PowerId, THREE.MeshStandardMaterial>, silver: new THREE.MeshStandardMaterial({ color: '#d9dde6', roughness: 0.25, metalness: 0.9 }), goldM: new THREE.MeshStandardMaterial({ color: '#FFC23A', emissive: '#a86a00', emissiveIntensity: 0.4, roughness: 0.3, metalness: 0.85 }),
-    coinGlow: new THREE.SpriteMaterial({ map: glowTex, color: '#FFB800', transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false }),
+    coinGlow: new THREE.SpriteMaterial({ map: glowTex, color: '#FFB800', transparent: true, opacity: 0.65, blending: THREE.AdditiveBlending, depthWrite: false }),
+    coinCrownFace: (() => {
+      const tl = new THREE.TextureLoader();
+      const map = tl.load('/road/gfx/tex/coin_crown_diff.webp'); map.colorSpace = THREE.SRGBColorSpace;
+      const bump = tl.load('/road/gfx/tex/coin_crown_bump.webp');
+      return new THREE.MeshStandardMaterial({ map, bumpMap: bump, bumpScale: 0.04, color: '#ffd452', emissive: '#9a5e00', emissiveIntensity: 0.35, roughness: 0.22, metalness: 0.9 });
+    })(),
+    qBox: new THREE.MeshStandardMaterial({ color: '#6b20c8', emissive: '#9b38ff', emissiveIntensity: 1.15, roughness: 0.15, metalness: 0.25, transparent: true, opacity: 0.42 }),
+    qEdge: new THREE.LineBasicMaterial({ color: '#e6b8ff' }),
     crown: new THREE.MeshBasicMaterial({ color: '#7A3E00', side: THREE.DoubleSide, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }),
     powGlow: {} as Record<string, THREE.SpriteMaterial>, icon: {} as Record<string, THREE.MeshBasicMaterial> };
   const texs: THREE.Texture[] = [];
@@ -156,11 +212,16 @@ function buildRamp(): THREE.Group { const g = new THREE.Group(); const W = 6.2, 
   const lip = new THREE.Mesh(new THREE.BoxGeometry(W, 0.12, 0.3), new THREE.MeshBasicMaterial({ color: new THREE.Color(3, 2.2, 0.3), toneMapped: false })); lip.position.set(0, H + 0.05, -L / 2 + 0.1); g.add(lip); g.rotation.y = Math.PI; /* low end faces the approaching car, slope rises in the direction of travel */ g.userData.s0 = 1; return g; }
 function build(k: Kit, coin: ReturnType<RoadScene['runner']['coinLook']>, kind: Kind, ob?: Item['ob'], power?: E.PowerId, ride?: RideId): THREE.Object3D {
   if (kind === 'obstacle' && ob === 'air') { const d = airModel('drone', 4.4, 0, 0, 0, -1.0, 0); if (d) { d.userData.s0 = 1; return d; } } // CC0 quad-rotor drone, as wide as its collider
-  if (kind === 'obstacle' && ob && ob !== 'struct' && ob !== 'ramp') { const o = k.gfx.build(ob, ride ? laneWOf(ride) : 3); if (o) { const gg = new THREE.Group(); gg.add(o); if (ob === 'jump' || ob === 'block') dressBarrier(gg, ob, obstacleWidth(ob, ride ? laneWOf(ride) : 3)); gg.userData.s0 = 1; return gg; } } // rr-gfx: the model fitted to this obstacle's collider
+  if (kind === 'obstacle' && ob && ob !== 'struct' && ob !== 'ramp') { const o = k.gfx.build(ob, ride ? laneWOf(ride) : 3); if (o) { const gg = new THREE.Group(); gg.add(o); if (ob === 'jump' || ob === 'block') dressBarrier(gg, ob, obstacleWidth(ob, ride ? laneWOf(ride) : 3), coin.glowTex); else if (ob === 'slide') dressGantry(gg, obstacleWidth(ob, ride ? laneWOf(ride) : 3)); gg.userData.s0 = 1; return gg; } } // rr-gfx: the model fitted to this obstacle's collider
   const grp = new THREE.Group(); const M = (g: THREE.BufferGeometry, m: THREE.Material, x = 0, y = 0, z = 0) => { const o = new THREE.Mesh(g, m); o.position.set(x, y, z); grp.add(o); return o; };
-  if (kind === 'coin') { const spin = new THREE.Group(); spin.name = 'spin'; spin.add(new THREE.Mesh(coin.rimGeo, coin.rimMat), new THREE.Mesh(coin.faceGeo, coin.faceMat)); for (const sd of [1, -1]) { const cr = new THREE.Mesh(k.g.crown, k.m.crown); cr.position.z = sd * 0.058; if (sd < 0) cr.rotation.y = Math.PI; cr.renderOrder = 1; spin.add(cr); } /* v2 polish: City Run crown on both faces (visual only; the pickup radius is unchanged) */ spin.scale.setScalar(0.95); grp.add(spin); const s = new THREE.Sprite(k.m.coinGlow); s.scale.setScalar(1.5); grp.add(s); }
-  else if (kind === 'qmark') { const sym = new THREE.Group(); sym.name = 'spin'; const h = new THREE.Mesh(k.g.hook, k.m.q); const d = new THREE.Mesh(k.g.dot, k.m.qdot); d.position.y = 0.12; sym.add(h, d); sym.position.y = -0.5; const face = new THREE.Group(); face.name = 'face'; face.add(sym); grp.add(face);
-    const halo = new THREE.Sprite(k.m.halo); halo.scale.setScalar(1.9); grp.add(halo); const pts = new THREE.Points(k.g.mote, k.m.mote); pts.name = 'motes'; pts.position.y = -0.55; grp.add(pts); grp.scale.setScalar(1.15); }
+  if (kind === 'coin') { const spin = new THREE.Group(); spin.name = 'spin'; spin.add(new THREE.Mesh(coin.rimGeo, coin.rimMat), new THREE.Mesh(coin.faceGeo, (k.m as any).coinCrownFace ?? coin.faceMat)); spin.scale.setScalar(1.06); grp.add(spin); const s = new THREE.Sprite(k.m.coinGlow); s.scale.setScalar(1.65); grp.add(s); }
+  else if (kind === 'qmark') { const sym = new THREE.Group(); sym.name = 'spin';
+    const cubeG = new THREE.BoxGeometry(0.95, 0.95, 0.95);
+    const cube = new THREE.Mesh(cubeG, (k.m as any).qBox); cube.position.y = 0.48; sym.add(cube);
+    const edges = new THREE.LineSegments(new THREE.EdgesGeometry(cubeG), (k.m as any).qEdge); edges.position.y = 0.48; sym.add(edges);
+    const h = new THREE.Mesh(k.g.hook, k.m.qdot); const d = new THREE.Mesh(k.g.dot, k.m.qdot); d.position.y = 0.14; h.scale.setScalar(0.75); d.scale.setScalar(0.75); h.position.y = 0.12; sym.add(h, d);
+    sym.position.y = -0.45; const face = new THREE.Group(); face.name = 'face'; face.add(sym); grp.add(face);
+    const halo = new THREE.Sprite(k.m.halo); halo.scale.setScalar(2.4); grp.add(halo); const pts = new THREE.Points(k.g.mote, k.m.mote); pts.name = 'motes'; pts.position.y = -0.45; grp.add(pts); grp.scale.setScalar(1.15); }
   else if (kind === 'ride' && ride) { const face = new THREE.Group(); face.name = 'face'; const ic = new THREE.Mesh(k.g.plane, k.m.icon['ride:' + ride]); ic.scale.setScalar(1.25); face.add(ic); grp.add(face); const s = new THREE.Sprite(k.m.powGlow['ride:' + ride]); s.scale.setScalar(2.2); grp.add(s); }
   else if (kind === 'power' && power) { const face = new THREE.Group(); face.name = 'face'; const mdl = new THREE.Group(); mdl.name = 'spin3d'; const add3 = (g: THREE.BufferGeometry, m: THREE.Material, x = 0, y = 0, z = 0, rz = 0) => { const o = new THREE.Mesh(g, m); o.position.set(x, y, z); o.rotation.z = rz; mdl.add(o); return o; }; const pm = k.m.pw[power];
     if (power === 'magnet') { add3(k.g.magnet, pm, 0, -0.05, 0, Math.PI); for (const x of [-0.28, 0.28]) add3(k.g.tip, k.m.silver, x, 0.1, 0); }
@@ -245,7 +306,7 @@ export function useRoadRunner(o: { scene: RoadScene | null; top: number; bottom:
     if (!preloaded.current) {
       loadingRef.current = true; setLoadUi({ done: 0, total: 1, label: 'City' }); const t0 = performance.now();
       const ob = createObstacleModels(); /* fills the HTTP cache + checks the files; the run's kit parses its own copy */
-      const pre = scene.runner.preload([['Obstacles', () => ob.loaded.then(() => { const e = ob.error(); ob.dispose(); if (e) throw new Error(e); })]],
+      const pre = scene.runner.preload([['Obstacles', () => ob.loaded.then(() => { const e = ob.error(); ob.dispose(); if (e) throw new Error(e); })], ['Downtown HD', () => ((globalThis as any).__downtown?.preload?.() ?? Promise.resolve())]],
         (done, total, label) => { if (loadingRef.current) setLoadUi({ done, total, label }); });
       /* a preload that fails or stalls no longer leaves the Retry screen: the run starts and the rest loads in the background */
       /* safety cap (David 12/15): if the preload has not finished after 15 s (stalled or failed optional asset), start the run anyway */

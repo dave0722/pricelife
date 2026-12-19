@@ -847,7 +847,7 @@ void main(){
 }` });
   Object.assign(ridgeMat.uniforms, ridgeU, { skyMid: envU.skyMid });
   const ridge = new THREE.Mesh(ridgeGeo, ridgeMat); ridge.frustumCulled = false; ridge.renderOrder = -1; group.add(ridge);
-  const RIDGE_H: Record<Life, number> = { farm: 1, town: 0.8, suburb: 0.7, beach: 0.45, city: 0.4, estate: 0.75 };
+  const RIDGE_H: Record<Life, number> = { city: 0, town: 0.25, beach: 0.35, suburb: 0.2, estate: 0.5, farm: 0 };
   // ---- distant 3D skyline (round 2, Dec 1): ~260 far towers on two rings (1.5-2.4 km) around the camera with lit window
   // speckle and red aviation lights, hazed into the fog; in front of the ridges, so the 3D world (not the painting's
   // scenery) fills the horizon in the city / town zones. One draw call, no textures; height per zone
@@ -892,7 +892,7 @@ void main(){
 }` });
   Object.assign(skyMat.uniforms, skyU, { skyMid: envU.skyMid });
   const skyline = new THREE.Mesh(skyGeo, skyMat); skyline.frustumCulled = false; skyline.renderOrder = -1; group.add(skyline);
-  const SKY_H: Record<Life, number> = { city: 1.15, town: 0.65, beach: 0.55, suburb: 0.55, estate: 0.25, farm: 0 };
+  const SKY_H: Record<Life, number> = { city: 1.25, town: 0.85, beach: 0.65, suburb: 0.75, estate: 0.35, farm: 1.2 };
   // the extras (traffic, mountains) wait for loadProps (after the first frame with the ride: no startup cost); lite drops the far ring
   let extrasOn = false, liteNow = lite; const ridgeNearIdx = ridgeGeo.index!.count / 2;
   let bgOnNow = false; const ridgeVis = () => { const h = RIDGE_H[zone.life ?? 'town'] ?? 0.6; ridgeU.hScale.value = h; ridge.visible = extrasOn && h > 0; const sh = SKY_H[zone.life ?? 'town'] ?? 0.3; skyU.sScale.value = sh; skyline.visible = extrasOn && sh > 0; ridgeGeo.setDrawRange(0, liteNow ? ridgeNearIdx : Infinity); };

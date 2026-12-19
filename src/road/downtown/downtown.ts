@@ -21,7 +21,7 @@ interface Put { k: string; x: number; y: number; z: number; ry: number; s: numbe
 const L = 150, NEAR = opts_near(), AHEAD = 1300, AHEAD_MAX = 2700, BEHIND = 60, ROAD = 12.5, WALK = 5;
 function opts_near() { return 480; }
 /** Downtown Lights (road.ts ZONES 'downtown', plate road-city) only, for now */
-export const DOWNTOWN_ZONES = new Set(['road-city']);
+export const DOWNTOWN_ZONES = new Set(['backroads', 'road-town', 'suburbs', 'uptown', 'road-city', 'checkpoint']);
 const fract = (v: number) => v - Math.floor(v);
 const rnd = (seed: number) => { let s = seed >>> 0 || 1; return () => { s = (s + 0x6d2b79f5) >>> 0; let t = s; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; };
 
@@ -41,12 +41,31 @@ const CARS = ['suv', 'city-taxi', 'delivery-van', 'hatchback', 'classic-coupe', 
 
 function brandTexture(): THREE.Texture | null {
   if (typeof document === 'undefined') return null;
-  const c = document.createElement('canvas'); c.width = 512; c.height = 128; const g = c.getContext('2d'); if (!g) return null;
-  g.fillStyle = '#07060c'; g.fillRect(0, 0, 512, 128);
-  g.strokeStyle = '#ffd36a'; g.lineWidth = 6; g.strokeRect(6, 6, 500, 116);
-  // crown
-  g.fillStyle = '#ffd36a'; g.beginPath(); g.moveTo(30, 92); g.lineTo(30, 44); g.lineTo(52, 66); g.lineTo(70, 34); g.lineTo(88, 66); g.lineTo(110, 44); g.lineTo(110, 92); g.closePath(); g.fill();
-  g.font = 'bold 72px Montserrat, Arial, sans-serif'; g.textBaseline = 'middle'; g.fillText('PriceLife', 130, 68);
+  const c = document.createElement('canvas'); c.width = 1024; c.height = 256; const g = c.getContext('2d'); if (!g) return null;
+  // Image 2 storefront fascia: deep plum-black with rich violet upper accent band
+  const bg = g.createLinearGradient(0, 0, 0, 256);
+  bg.addColorStop(0, '#3a1848'); bg.addColorStop(0.18, '#160b20'); bg.addColorStop(1, '#0c0714');
+  g.fillStyle = bg; g.fillRect(0, 0, 1024, 256);
+  // top magenta-purple fascia bar
+  g.fillStyle = '#9c42c8'; g.fillRect(0, 0, 1024, 18);
+  // glowing gold-lavender crown emblem (matching Image 2 left storefront)
+  g.save();
+  g.shadowColor = '#d67bff'; g.shadowBlur = 24;
+  g.strokeStyle = '#ffd978'; g.lineWidth = 10; g.lineJoin = 'round';
+  g.beginPath();
+  g.moveTo(68, 178); g.lineTo(54, 86); g.lineTo(106, 134); g.lineTo(144, 64);
+  g.lineTo(182, 134); g.lineTo(234, 86); g.lineTo(220, 178); g.closePath();
+  g.stroke();
+  g.fillStyle = '#ffd978'; g.fillRect(68, 186, 152, 12);
+  g.restore();
+  // glowing purple-white neon "PriceLife" lettering
+  g.save();
+  g.font = 'bold 138px Montserrat, Arial, sans-serif'; g.textBaseline = 'middle';
+  g.shadowColor = '#c24dff'; g.shadowBlur = 36; g.fillStyle = '#d48cff';
+  g.fillText('PriceLife', 270, 136);
+  g.shadowColor = '#e8b0ff'; g.shadowBlur = 14; g.fillStyle = '#f8e6ff';
+  g.fillText('PriceLife', 270, 136);
+  g.restore();
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
 }
 /** a crisp wet-road reflection streak: narrow bright core + faint halo across, long fade along (bright end = the sign, fading toward the camera), broken up like ripples */
@@ -74,9 +93,9 @@ const HD_SET = new Set<string>(['apartment-block', 'hospital-building', 'police-
 export function createDowntown(world: World, load: Load, base: string, texLoader: THREE.TextureLoader, opts: { maxAniso: number; lowTier: boolean; hd?: boolean }) {
   const group = new THREE.Group(); group.name = 'downtown'; group.visible = false; world.group.add(group);
   const kinds: Record<string, Kind> = {};
-  let lastT = 0, lastTravel = 0, vEst = 0, lastK1 = -1; let started = false, ready = false, active = false, ground = true, baseZ = 0, lastK0 = Number.NaN, loadErr: string | null = null;
+  let lastT = 0, lastTravel = 0, vEst = 0, lastK1 = -1; let started = false, ready = false, active = false, wantActive = false, ground = true, baseZ = 0, lastK0 = Number.NaN, loadErr: string | null = null;
   const M = new THREE.Matrix4(), P = new THREE.Vector3(), Q = new THREE.Quaternion(), S = new THREE.Vector3(), Y = new THREE.Vector3(0, 1, 0);
-  const baseU = { value: 0 }; let laneW = 0; const NEAR_M = opts.lowTier ? 260 : opts.hd ? 480 : 320; const AHEAD_T = opts.hd ? AHEAD : opts.lowTier ? 700 : 900; // t1102u: Balanced / Performance draw less far city (same models)
+  const baseU = { value: 0 }; let laneW = 0; const NEAR_M = opts.lowTier ? 200 : opts.hd ? 340 : 250; const AHEAD_T = opts.hd ? 900 : opts.lowTier ? 520 : 680; // t1102u: Balanced / Performance draw less far city (same models)
   const geos: THREE.BufferGeometry[] = []; const mats: THREE.Material[] = []; const texs: THREE.Texture[] = [];
 
   // ---- procedural pieces (own code): PBR sidewalk + curb, neon edge strip, crosswalk stripes, light pools, PriceLife sign
@@ -109,7 +128,7 @@ export function createDowntown(world: World, load: Load, base: string, texLoader
     // the Downtown road: Poly Haven asphalt_02 PBR (albedo, normal, roughness), damp (low roughness, the night HDRI reflects
     // in it), drawn just over world.ts's procedural ribbon; white lane dashes on the runner's lane boundaries, solid edge lines
     const roadG = new THREE.PlaneGeometry(25.2, L, 1, 24).rotateX(-Math.PI / 2).translate(0, 0.045, 0); geos.push(roadG);
-    const roadM = world.bendMat(new THREE.MeshStandardMaterial({ map: tex('as_diff.webp', true, 5, 30), normalMap: tex('as_nor_gl.webp', false, 5, 30), roughnessMap: tex('as_rough.webp', false, 5, 30), roughness: 0.95, metalness: 0.05, color: 0x141419, envMapIntensity: 1.4, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), undefined, false); mats.push(roadM);
+    const roadM = world.bendMat(new THREE.MeshStandardMaterial({ map: tex('as_wet_diff.webp', true, 3, 24), normalMap: tex('as_wet_nor.webp', false, 3, 24), normalScale: new THREE.Vector2(0.75, 0.75), roughnessMap: tex('as_wet_rough.webp', false, 3, 24), roughness: 1.0, metalness: 0.03, color: 0x0a0c12, envMapIntensity: 0.24, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), undefined, false); mats.push(roadM);
     (roadM as THREE.MeshStandardMaterial).normalScale.set(0.8, 0.8); roadM.name = 'dtRoad';
     addKind('road', [[roadG, roadM]], 24);
     const paint = (c: number, e: number) => { const m = world.bendMat(new THREE.MeshStandardMaterial({ color: c, roughness: 0.5, emissive: c, emissiveIntensity: e, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 })); mats.push(m); return m; };
@@ -122,19 +141,78 @@ export function createDowntown(world: World, load: Load, base: string, texLoader
     addKind('yellow', [[edgeG, yelM]], 24); // Classic only: the runner never draws a centre line
     const pool = poolTexture(); if (pool) texs.push(pool);
     const poolG = new THREE.PlaneGeometry(9, 9).rotateX(-Math.PI / 2).translate(0, 0.06, 0); geos.push(poolG);
-    const poolM = world.bendMat(new THREE.MeshBasicMaterial({ map: pool, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, color: new THREE.Color(0.4, 0.33, 0.26), fog: true })); mats.push(poolM);
+    const poolM = world.bendMat(new THREE.MeshBasicMaterial({ map: pool, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, color: new THREE.Color(0.75, 0.54, 0.30), fog: true })); mats.push(poolM);
     addKind('pool', [[poolG, poolM]], 90);
-    { // procedural palm (own code): ringed trunk + drooping fronds, lit by the street lamps / HDRI
+    { // procedural multi-frond palm (curved ringed trunk + 14 arched drooping fronds, 2 draw calls for all palms)
       const trunkP: THREE.BufferGeometry[] = [];
-      for (let i = 0; i < 9; i++) { const r0 = 0.2 - i * 0.008, r1 = 0.19 - i * 0.008; trunkP.push(new THREE.CylinderGeometry(r1, r0, 1.0, 7).translate(i * 0.035, 0.5 + i, 0).toNonIndexed()); }
+      let tx = 0;
+      for (let i = 0; i < 11; i++) {
+        const t0 = i / 11, t1 = (i + 1) / 11;
+        const r0 = 0.26 - t0 * 0.11, r1 = 0.26 - t1 * 0.11;
+        const lean = 0.08 * t0 + 0.04 * t0 * t0;
+        const seg = new THREE.CylinderGeometry(r1, r0, 0.96, 8);
+        seg.rotateZ(-lean * 0.45);
+        seg.translate(tx + lean * 0.5, 0.48 + i * 0.92, 0);
+        tx += lean;
+        trunkP.push(seg.toNonIndexed());
+      }
+      const crownY = 10.1, crownX = tx;
       const fr: THREE.BufferGeometry[] = [];
-      for (let i = 0; i < 9; i++) { const f = new THREE.ConeGeometry(0.42, 4.4, 3, 1); f.translate(0, 2.2, 0); f.rotateZ(-Math.PI / 2 - 0.35 - (i % 2) * 0.3); f.translate(0, 9.0, 0); f.rotateY((i / 9) * Math.PI * 2); fr.push(f.toNonIndexed()); }
-      fr.push(new THREE.SphereGeometry(0.32, 6, 4).translate(0.3, 8.9, 0).toNonIndexed());
+      const nFronds = 14;
+      for (let i = 0; i < nFronds; i++) {
+        const ang = (i / nFronds) * Math.PI * 2 + (i % 2) * 0.16;
+        const tier = i % 3;
+        const lift = tier === 0 ? 0.42 : tier === 1 ? 0.18 : -0.06;
+        const len = 3.6 + (i % 3) * 0.55;
+        // 3 arched segments per frond so each frond curves gracefully outward and droops at the tip
+        let fx = 0, fy = 0;
+        for (let s = 0; s < 3; s++) {
+          const sl = len / 3;
+          const w0 = (0.48 - s * 0.13) * (tier === 2 ? 0.9 : 1.0);
+          const pitch = lift - s * 0.48;
+          const b = new THREE.BoxGeometry(sl, 0.04, w0);
+          b.translate(sl * 0.5, 0, 0);
+          b.rotateZ(pitch);
+          b.translate(fx, fy, 0);
+          b.rotateY(ang);
+          b.translate(crownX, crownY, 0);
+          fr.push(b.toNonIndexed());
+          fx += Math.cos(pitch) * sl;
+          fy += Math.sin(pitch) * sl;
+        }
+      }
+      fr.push(new THREE.SphereGeometry(0.36, 8, 6).translate(crownX, crownY - 0.15, 0).toNonIndexed());
       const pg = mergeGeometries(trunkP)!, fg = mergeGeometries(fr)!;
-      const tm = world.bendMat(new THREE.MeshStandardMaterial({ color: 0x4a3a2c, roughness: 0.9 }), undefined, false); mats.push(tm);
-      const fm = world.bendMat(new THREE.MeshStandardMaterial({ color: 0x1d4a22, roughness: 0.55, emissive: 0x031006, side: THREE.DoubleSide }), undefined, false); mats.push(fm);
+      const tm = world.bendMat(new THREE.MeshStandardMaterial({ color: 0x3b3129, roughness: 0.92 }), undefined, false); mats.push(tm);
+      const fm = world.bendMat(new THREE.MeshStandardMaterial({ color: 0x16331c, roughness: 0.62, emissive: 0x040d06, side: THREE.DoubleSide }), undefined, false); mats.push(fm);
       for (const g of [pg, fg]) geos.push(g);
-      addKind('palm', [[pg, tm], [fg, fm]], 120);
+      addKind('palm', [[pg, tm], [fg, fm]], 140);
+    }
+    { // yellow industrial construction dumpster along right curb (matching Image 2)
+      const bodyG = new THREE.BoxGeometry(1.7, 1.35, 3.1).translate(0, 0.72, 0).toNonIndexed();
+      const ribs: THREE.BufferGeometry[] = [bodyG];
+      for (let rz = -1.2; rz <= 1.21; rz += 0.48) ribs.push(new THREE.BoxGeometry(1.78, 1.22, 0.09).translate(0, 0.72, rz).toNonIndexed());
+      const rimG = new THREE.BoxGeometry(1.82, 0.12, 3.22).translate(0, 1.42, 0).toNonIndexed();
+      ribs.push(rimG);
+      const dg = mergeGeometries(ribs)!; geos.push(dg);
+      const dm = world.bendMat(new THREE.MeshStandardMaterial({ color: 0xd89e18, roughness: 0.58, metalness: 0.25 }), undefined, false); mats.push(dm);
+      const lidG = new THREE.BoxGeometry(1.64, 0.08, 3.0).translate(0, 1.48, 0); geos.push(lidG);
+      const lidM = world.bendMat(new THREE.MeshStandardMaterial({ color: 0x1a1c22, roughness: 0.75 }), undefined, false); mats.push(lidM);
+      addKind('dumpster', [[dg, dm], [lidG, lidM]], 30);
+    }
+    { // clean dark-concrete elevated highway overpass framing the distant skyline (matching Image 2, no center pillar)
+      const deckG = new THREE.BoxGeometry(64, 2.2, 8.5).translate(0, 13.5, 0).toNonIndexed();
+      const paraF = new THREE.BoxGeometry(64, 1.15, 0.45).translate(0, 15.1, 4.0).toNonIndexed();
+      const paraB = new THREE.BoxGeometry(64, 1.15, 0.45).translate(0, 15.1, -4.0).toNonIndexed();
+      const pierL = new THREE.BoxGeometry(2.6, 13.5, 5.5).translate(-18.5, 6.75, 0).toNonIndexed();
+      const pierR = new THREE.BoxGeometry(2.6, 13.5, 5.5).translate(18.5, 6.75, 0).toNonIndexed();
+      const og = mergeGeometries([deckG, paraF, paraB, pierL, pierR])!; geos.push(og);
+      const om = world.bendMat(new THREE.MeshStandardMaterial({ color: 0x1c1f29, roughness: 0.88, metalness: 0.08 }), undefined, false); mats.push(om);
+      const lampP: THREE.BufferGeometry[] = [];
+      for (let lx = -22; lx <= 22; lx += 11) lampP.push(new THREE.BoxGeometry(0.9, 0.25, 0.35).translate(lx, 17.8, 3.8).toNonIndexed());
+      const lg = mergeGeometries(lampP)!; geos.push(lg);
+      const lm = world.bendMat(new THREE.MeshBasicMaterial({ color: new THREE.Color(2.4, 1.8, 1.0), toneMapped: false })); mats.push(lm);
+      addKind('hwyBridge', [[og, om], [lg, lm]], 8);
     }
     // coloured neon spill on the sidewalk and the road edge under the signs (magenta / cyan / purple) and storefront glow
     for (const [nm, c] of [['poolM', new THREE.Color(0.55, 0.09, 0.42)], ['poolC', new THREE.Color(0.06, 0.45, 0.56)], ['poolP', new THREE.Color(0.34, 0.14, 0.56)], ['poolW', new THREE.Color(0.6, 0.43, 0.24)]] as const) {
@@ -149,10 +227,10 @@ export function createDowntown(world: World, load: Load, base: string, texLoader
     }
     const brand = brandTexture(); if (brand) texs.push(brand);
     const signG = new THREE.PlaneGeometry(8, 2).translate(0, 0, 0.02); geos.push(signG);
-    const signM = world.bendMat(new THREE.MeshBasicMaterial({ map: brand, color: new THREE.Color(1.9, 1.75, 1.5), toneMapped: false, fog: true })); mats.push(signM);
+    const signM = world.bendMat(new THREE.MeshBasicMaterial({ map: brand, color: new THREE.Color(1.65, 1.45, 1.85), toneMapped: false, fog: true })); mats.push(signM);
     const signBackG = new THREE.BoxGeometry(8.4, 2.3, 0.3).translate(0, 0, -0.16); geos.push(signBackG);
     const signBackM = world.bendMat(new THREE.MeshStandardMaterial({ color: 0x111018, metalness: 0.8, roughness: 0.3 })); mats.push(signBackM);
-    addKind('brand', [[signG, signM], [signBackG, signBackM]], 12);
+    addKind('brand', [[signG, signM], [signBackG, signBackM]], 32);
   }
   async function loadModels() {
     const entries = Object.entries(MODELS); if (opts.hd && !opts.lowTier) for (const n of HD_SET) if (MODELS[n]) entries.push([n + '@hd', MODELS[n]]); // t1102u: distance LOD: lod2 everywhere, lod0/lod1 of the same model only for the nearest blocks
@@ -160,7 +238,7 @@ export function createDowntown(world: World, load: Load, base: string, texLoader
       const g = await load(base + (name.endsWith('@hd') ? 'gfx-hd/' + name.slice(0, -3) : 'gfx/' + name) + '.glb'); /* t1102u: High/Ultra load the higher LOD (lod0/lod1) of the SAME tevy CC0 model; Balanced/Performance keep lod2 */ g.scene.updateMatrixWorld(true);
       const parts: [THREE.BufferGeometry, THREE.Material, THREE.Matrix4][] = [];
       g.scene.traverse((n: any) => { if (!n.isMesh) return; const m = (n.material as THREE.MeshStandardMaterial).clone(); (m as any).fog = true;
-        for (const k of ['map', 'normalMap', 'roughnessMap', 'emissiveMap']) { const t = (m as any)[k]; if (t) t.anisotropy = Math.min(4, opts.maxAniso); }
+        for (const k of ['map', 'normalMap', 'roughnessMap', 'emissiveMap']) { const t = (m as any)[k]; if (t) t.anisotropy = Math.min(4, opts.maxAniso); } if (name === 'concrete-overpass' && (m as any).color) (m as any).color.multiplyScalar(0.32);
         const big = /tower|building|block|garage|skyscraper|storefront|neon-alley|station|izakaya|noodle|store/.test(name); const mn = String(m.name || '').toLowerCase(); const sm = m as THREE.MeshStandardMaterial;
         if (big) {
           if (!sm.emissiveMap && /skyscraper|glass/.test(mn)) { sm.color.setRGB(0.03, 0.04, 0.07); sm.metalness = 0.9; sm.roughness = 0.12; sm.envMapIntensity = 1.6; } // dark reflective curtain glass
@@ -181,7 +259,7 @@ export function createDowntown(world: World, load: Load, base: string, texLoader
   let loadP: Promise<void> | null = null;
   function start() {
     if (started) return; started = true; buildProcedural();
-    loadP = loadModels(); loadP.then(() => { ready = true; lastK0 = Number.NaN; }).catch((e) => { loadErr = String(e?.message ?? e); console.warn('downtown', e); });
+    loadP = loadModels(); loadP.then(() => { ready = true; if (wantActive && !active) { active = true; world.setCity?.(true); } lastK0 = Number.NaN; }).catch((e) => { loadErr = String(e?.message ?? e); console.warn('downtown', e); });
   }
 
   // ---- layout: one deterministic block (pattern z from z0 = -k L down to -(k+1) L)
@@ -189,7 +267,7 @@ export function createDowntown(world: World, load: Load, base: string, texLoader
     const i0 = out.length;
     const R = rnd(k * 7919 + 17); const z0 = -k * L; const hasAll = (n: string) => !!kinds[n] && (ready || !(n in MODELS)); // models only once ALL are loaded (a half-loaded set read undefined boxes: det 'reading min')
     // LOD by distance: past NEAR only the buildings, road surface and lamps (furniture / trees / cars are too small to read)
-    const FAR_OK = /^(road|dash|edge|curb|walk|xstreet|zebra|neon|brand|pool|str)$|tower|building|block|garage|skyscraper|storefront|neon-alley|station|izakaya|noodle|store|overpass|billboard|sign-frame|water-tower/;
+    const FAR_OK = /^(road|dash|edge|curb|walk|xstreet|zebra|neon|brand|pool|str)$|tower|building|block|garage|skyscraper|storefront|neon-alley|station|izakaya|noodle|store|overpass|hwyBridge|billboard|sign-frame|water-tower/;
     const has = (n: string) => hasAll(n) && (near || FAR_OK.test(n));
     for (const sd of [-1, 1]) {
       const ry = sd > 0 ? -Math.PI / 2 : Math.PI / 2; // tevy front = +Z: face the road
@@ -218,7 +296,7 @@ export function createDowntown(world: World, load: Load, base: string, texLoader
       while (z > z0 - L + 6) {
         const pick = R(); let w = 0; const line = ROAD + WALK + 0.5;
         const place = (n: string, s: number, depthFront = 0) => { const kd = kinds[n]; if (!kd) return 0; const wd = kd.size.x * s, dp = kd.size.z * s; out.push({ k: n, x: sd * (line + depthFront + dp / 2), y: 0.2 - kd.min.y * s, z: z - wd / 2, ry, s }); return wd; };
-        if (!shopDone && (k + (sd > 0 ? 1 : 0)) % 2 === 0 && has('storefront-module')) {
+        if (!shopDone && sd < 0 && has('storefront-module')) {
           // a shop row: storefronts on the street, tenant floors above, the PriceLife-branded front in the middle
           w = place('storefront-module', 1); const cz = z - w / 2;
           out.push({ k: 'brand', x: sd * (line - 0.1), y: 7.2, z: cz, ry, s: 1 }, { k: 'poolW', x: sd * (line - 3.5), y: 0.05, z: cz, ry: 0, s: 1.5 });
@@ -257,7 +335,18 @@ export function createDowntown(world: World, load: Load, base: string, texLoader
     // crosswalk across the full 25 m road at the intersection's near edge
     for (let i = 0; i < 18; i++) out.push({ k: 'zebra', x: -ROAD + 0.9 + i * 1.35, y: 0, z: z0 - 2.4, ry: 0, s: 1 });
     // an overpass every third block (ground rides only: flying would clip it)
-    if (ground && k % 3 === 1 && has('concrete-overpass')) out.push({ k: 'concrete-overpass', x: 0, y: 0, z: z0 - 75, ry: 0, s: 1.05 });
+    if (ground && k % 2 === 0) out.push({ k: 'hwyBridge', x: 0, y: 0, z: z0 - 138, ry: 0, s: 1.0 });
+    // Prominent purple PriceLife neon storefront on left building + warm purple reflection on wet left lane (matching Image 2)
+    if (near) {
+      for (const bz of [z0 - 24, z0 - 82]) {
+        out.push({ k: 'brand', x: -(ROAD + 2.2), y: 3.9, z: bz, ry: Math.PI / 2, s: 1.35 });
+        out.push({ k: 'poolP', x: -(ROAD - 2.6), y: 0.05, z: bz, ry: 0, s: 1.8 });
+        out.push({ k: 'strP', x: -(ROAD - 3.2), y: 0.06, z: bz + 10, ry: 0, s: 1.3 });
+      }
+      // Yellow industrial construction dumpster along right curb (matching Image 2)
+      out.push({ k: 'dumpster', x: ROAD + 1.05, y: 0.08, z: z0 - 44, ry: 0, s: 1.0 });
+      out.push({ k: 'dumpster', x: ROAD + 1.05, y: 0.08, z: z0 - 108, ry: 0, s: 1.0 });
+    }
     // neon / storefront / lamp reflections on the wet road: a crisp streak per light, from the light toward the camera
     if (near && ground) { const STR: Record<string, string> = { poolM: 'strM', poolC: 'strC', poolP: 'strP', poolW: 'strW' }; const n1 = out.length;
       for (let i = i0; i < n1; i++) { const p = out[i]; const sk = STR[p.k]; const lamp = p.k === 'city-street-lamp'; if (!sk && !lamp) continue; const sd = p.x < 0 ? -1 : 1; const j = (i * 7 + k) % 5;
@@ -284,7 +373,7 @@ export function createDowntown(world: World, load: Load, base: string, texLoader
     /** Entering a zone: Downtown replaces the procedural city only if its assets are already in (they stream in the
      *  background from the run's start). Not ready yet -> this visit keeps the procedural district: no half-built street,
      *  no pop-in mid-zone. QA force shows it as it loads. */
-    setZone(name: string, force = false) { const want = force || DOWNTOWN_ZONES.has(name); if (want) start(); active = want && (force || ready); world.setCity?.(active); lastK0 = Number.NaN; },
+    setZone(name: string, force = false) { const want = force || DOWNTOWN_ZONES.has(name); wantActive = want; if (want) start(); active = want && (force || ready); world.setCity?.(active); lastK0 = Number.NaN; },
     /** true once every Downtown model is parsed (the background stream finished) */
     isReady: () => ready,
     isActive: () => active,
@@ -298,7 +387,7 @@ export function createDowntown(world: World, load: Load, base: string, texLoader
       // reach ahead with speed (car rides run ~490 m/s): at least ~4 s of road, capped by the instance budget
       const ahead = Math.min(AHEAD_MAX, Math.max(AHEAD_T, vEst * 4));
       const k0 = Math.floor((travel - BEHIND) / L) - 1, k1 = Math.ceil((travel + ahead) / L);
-      if (k0 !== lastK0 || k1 > lastK1) { lastK1 = k1; baseZ = Math.round(travel / L) * L; lastK0 = k0; relay(Math.max(0, k0), k1); }
+      if (k0 !== lastK0 || k1 > lastK1) { lastK1 = k1; baseZ = Math.round(travel / L) * L; lastK0 = k0; relay(Math.max(-1, k0), k1); }
       group.position.z = travel - baseZ; // instance z = p + baseZ (small), shown at p + travel
     },
     stats() { let tris = 0, calls = 0; for (const kd of Object.values(kinds)) for (const p of kd.parts) { if (!p.mesh.count) continue; calls++; const g = p.mesh.geometry; tris += ((g.index ? g.index.count : g.attributes.position.count) / 3) * p.mesh.count; } return { ready, active, loadErr, kinds: Object.keys(kinds).length, puts: puts.length, drawCalls: calls, tris: Math.round(tris) }; },

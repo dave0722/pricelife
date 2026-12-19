@@ -1095,12 +1095,30 @@ export async function createRoadScene(o: RoadSceneOpts) {
     }
     g.setAttribute('aCloth', new THREE.BufferAttribute(out, 4));
   }
+  // High-res white crown + "PriceLife" screen-print texture sampled directly in bind-space on the hoodie back
+  const hoodieLogoTex = (() => {
+    if (typeof document === 'undefined') return null;
+    const c = document.createElement('canvas'); c.width = 512; c.height = 512; const g = c.getContext('2d'); if (!g) return null;
+    g.clearRect(0, 0, 512, 512);
+    // Crisp white-gold outlined crown (matching Image 2 hoodie back)
+    g.strokeStyle = '#ffffff'; g.fillStyle = '#ffffff'; g.lineWidth = 14; g.lineJoin = 'round';
+    g.beginPath();
+    g.moveTo(156, 215); g.lineTo(136, 118); g.lineTo(206, 170); g.lineTo(256, 94);
+    g.lineTo(306, 170); g.lineTo(376, 118); g.lineTo(356, 215); g.closePath();
+    g.stroke();
+    g.fillRect(156, 224, 200, 14);
+    // Bold crisp "PriceLife" lettering underneath
+    g.font = 'bold 88px Montserrat, Arial, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillText('PriceLife', 256, 318);
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; t.flipY = true;
+    return t;
+  })();
   const tailor = (m: THREE.MeshStandardMaterial) => {
     m.onBeforeCompile = (sh) => {
-      Object.assign(sh.uniforms, outfitU, { rimGold: rimGoldU, natural: natU });
+      Object.assign(sh.uniforms, outfitU, { rimGold: rimGoldU, natural: natU, uLogo: { value: hoodieLogoTex }, uHasLogo: { value: hoodieLogoTex ? 1.0 : 0.0 } });
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aCloth; varying vec4 vCloth; varying vec3 vBind;')
-        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvCloth = aCloth; vBind = position; transformed += normal * (aCloth.x * (0.038 + 0.014 * smoothstep(1.0, 1.25, position.y) * (1.0 - smoothstep(0.18, 0.3, abs(position.x))) + 0.01 * sin(position.y * 38.0 + position.x * 21.0) * 0.5) + aCloth.y * (0.024 + 0.014 * (1.0 - smoothstep(0.15, 0.5, position.y))) + aCloth.z * 0.02); // a relaxed fit (David 6:50 PM: less skin-tight): a roomy jacket with soft folds, straight-leg jeans');
-      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec4 vCloth; varying vec3 vBind; uniform float goldBody; uniform float goldShoe; uniform float goldGlow; uniform float rimGold; uniform float natural;')
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvCloth = aCloth; vBind = position; transformed += normal * (aCloth.x * (0.026 + 0.016 * smoothstep(0.95, 1.32, position.y) * (1.0 - smoothstep(0.16, 0.28, abs(position.x))) + 0.006 * sin(position.y * 34.0 + position.x * 19.0)) + aCloth.y * (0.020 + 0.010 * smoothstep(0.25, 0.7, position.y)) + aCloth.z * 0.020); // a relaxed fit (David 6:50 PM: less skin-tight): a roomy jacket with soft folds, straight-leg jeans');
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec4 vCloth; varying vec3 vBind; uniform float goldBody; uniform float goldShoe; uniform float goldGlow; uniform float rimGold; uniform float natural; uniform sampler2D uLogo; uniform float uHasLogo;')
         .replace('#include <map_fragment>', `#include <map_fragment>
 float jk = smoothstep(0.3, 0.7, vCloth.x), dk = smoothstep(0.3, 0.7, vCloth.y), sk = smoothstep(0.3, 0.7, vCloth.z); float cl = clamp(jk + dk + sk, 0.0, 1.0);
 vec3 gold = vec3(1.0, 0.66, 0.16);
@@ -1108,17 +1126,26 @@ vec3 jacket = mix(mix(vec3(0.05, 0.035, 0.16), vec3(0.009, 0.009, 0.011), natura
 float twill = 0.88 + 0.12 * sin((vBind.x + vBind.y) * 520.0) * sin(vBind.y * 90.0 + vBind.x * 40.0);
 vec3 denim = mix(vec3(0.035, 0.05, 0.1), vec3(0.011, 0.011, 0.013), natural) * twill * (0.9 + 0.25 * smoothstep(0.35, 0.6, vBind.y) * step(0.0, vBind.z));
 float sole = 1.0 - smoothstep(0.022, 0.03, vBind.y);
-vec3 shoe = mix(mix(vec3(0.86, 0.86, 0.9) + natural * 0.08, vec3(0.95, 0.95, 0.96), sole), gold, goldShoe);
+float heelTab = step(vBind.z, -0.02) * step(0.032, vBind.y) * (1.0 - smoothstep(0.075, 0.095, vBind.y)) * (1.0 - smoothstep(0.035, 0.055, abs(abs(vBind.x) - 0.11)));
+vec3 shoeBase = mix(vec3(0.91, 0.91, 0.94), vec3(0.22, 0.14, 0.34), heelTab * step(0.5, natural));
+vec3 shoe = mix(mix(shoeBase, vec3(0.97, 0.97, 0.99), sole), gold, goldShoe);
 float fold = 0.86 + 0.14 * smoothstep(-0.6, 0.9, sin(vBind.y * 46.0 + sin(vBind.x * 30.0) * 1.6)); // soft fabric folds
 diffuseColor.rgb = mix(diffuseColor.rgb * vec3(1.12, 1.06, 1.0), (jacket * jk + denim * dk) * fold + shoe * sk, cl);
-{ float sl = dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114)); vec3 skinDk = mix(vec3(0.07, 0.035, 0.02), vec3(0.36, 0.2, 0.12), smoothstep(0.05, 0.6, sl)); diffuseColor.rgb = mix(diffuseColor.rgb, skinDk, (1.0 - cl) * step(0.5, natural)); }`)
-        .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, jk * mix(0.55, 0.25, goldBody) + dk * 0.8 + sk * mix(0.45, 0.25, goldShoe), cl);')
+{ float sl = dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114)); vec3 skinDk = mix(vec3(0.06, 0.03, 0.018), vec3(0.32, 0.17, 0.10), smoothstep(0.05, 0.6, sl)); diffuseColor.rgb = mix(diffuseColor.rgb, skinDk, (1.0 - cl) * step(0.5, natural)); }
+if (uHasLogo > 0.5 && natural > 0.5 && goldBody < 0.5 && jk > 0.5 && vBind.z < -0.02) {
+  vec2 luv = vec2((vBind.x + 0.15) / 0.30, (vBind.y - 1.15) / 0.30);
+  if (luv.x > 0.02 && luv.x < 0.98 && luv.y > 0.02 && luv.y < 0.98) {
+    vec4 lg = texture2D(uLogo, vec2(1.0 - luv.x, luv.y));
+    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.96, 0.96, 0.98), lg.a * 0.95);
+  }
+}`)
+        .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, jk * mix(0.93, 0.25, goldBody) + dk * 0.91 + sk * mix(0.48, 0.25, goldShoe), cl);')
         .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor = mix(metalnessFactor, jk * goldBody * 0.9 + sk * goldShoe * 0.9, cl);')
         .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal = normalize(mix(normal, nonPerturbedNormal, cl));')
         .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
 { float zip = (1.0 - smoothstep(0.004, 0.007, abs(vBind.x))) * step(0.02, vBind.z) * step(0.98, vBind.y) * step(vBind.y, 1.47) * jk;
   float pipe = (1.0 - smoothstep(0.004, 0.008, abs(abs(vBind.x) - 0.2) - 0.0)) * step(1.3, vBind.y) * jk + (1.0 - smoothstep(0.004, 0.008, abs(vBind.y - 0.985))) * jk;
-  float neonK = 1.0 - natural * (1.0 - goldBody) * 0.92; totalEmissiveRadiance += neonK * mix(vec3(0.1, 0.8, 1.0), gold, goldBody) * zip * 1.6 + mix(vec3(1.0, 0.15, 0.7), gold, goldBody) * pipe * 1.2 * neonK + vec3(1.0, 0.15, 0.65) * sole * sk * (1.0 - goldShoe) * 0.8 * neonK + gold * goldGlow * 0.12 * cl;
+  float neonK = 1.0 - natural * (1.0 - goldBody); totalEmissiveRadiance += neonK * mix(vec3(0.1, 0.8, 1.0), gold, goldBody) * zip * 1.6 + mix(vec3(1.0, 0.15, 0.7), gold, goldBody) * pipe * 1.2 * neonK + vec3(1.0, 0.15, 0.65) * sole * sk * (1.0 - goldShoe) * 0.8 * neonK + gold * goldGlow * 0.12 * cl;
   float rimF = pow(1.0 - clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0), 3.0);
   totalEmissiveRadiance += mix(mix(vec3(1.0, 0.2, 0.75), vec3(0.12, 0.85, 1.0), step(0.0, normal.x)), vec3(1.6, 1.05, 0.25), rimGold) * rimF * 0.45 * (1.0 + rimGold) * (1.0 - natural * (1.0 - step(0.01, rimGold))); }`);
     };
@@ -1153,43 +1180,44 @@ diffuseColor.rgb = mix(diffuseColor.rgb * vec3(1.12, 1.06, 1.0), (jacket * jk + 
       sm.bind(new THREE.Skeleton(n.skeleton.bones.map((b: THREE.Bone) => byName[b.name] ?? b), n.skeleton.boneInverses.map((x: THREE.Matrix4) => x.clone())), n.bindMatrix.clone());
     });
     r.scale.multiplyScalar(RUNNER.height / 1.81);
-    addBackPatch(r, byName['spine_03'] ?? null);
+    addHoodAndLocs(r, byName['spine_03'] ?? null, byName['head'] ?? null);
     return r;
   }
   /** v2 polish (City Run): a small PriceLife crown patch on the runner's back. It hangs from the runner root (not a bone: the
    *  rig's bones carry their own axes) and is re-placed every frame on the upper spine, facing straight back, so it follows the
    *  run, jump and slide. Two textured triangles, no lights. */
-  let backPatch: THREE.Mesh | null = null, backPatchHost: THREE.Object3D | null = null, backSpine: THREE.Object3D | null = null, backSign = 1;
-  const _bp = new THREE.Vector3(), _bq = new THREE.Quaternion();
-  function addBackPatch(r: THREE.Object3D, bone: THREE.Bone | null) {
-    backPatch = null; if (!bone || typeof document === 'undefined') return;
-    try {
-      const c = document.createElement('canvas'); c.width = 256; c.height = 192; const g = c.getContext('2d'); if (!g) return;
-      g.clearRect(0, 0, 256, 192);
-      g.fillStyle = '#ffffff'; g.textAlign = 'center';
-      g.beginPath(); g.moveTo(68, 92); g.lineTo(60, 26); g.lineTo(98, 58); g.lineTo(128, 14); g.lineTo(158, 58); g.lineTo(196, 26); g.lineTo(188, 92); g.closePath(); g.fill();
-      g.fillRect(68, 96, 120, 12);
-      g.font = 'bold 50px Arial'; g.fillText('PriceLife', 128, 166);
-      const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = maxAniso;
-      r.updateMatrixWorld(true);
-      let faceZ: number | null = null; const v = new THREE.Vector3();
-      r.traverse((n: any) => { if (n.isMesh && /^Face/.test(n.name) && faceZ == null) faceZ = new THREE.Box3().setFromObject(n).getCenter(v).z; });
-      const bp = bone.getWorldPosition(new THREE.Vector3());
-      backSign = faceZ != null && (faceZ as number) < bp.z ? 1 : -1;
-      const patch = new THREE.Mesh(new THREE.PlaneGeometry(0.17, 0.17 * 192 / 256), new THREE.MeshBasicMaterial({ map: tex, transparent: true, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
-      patch.name = 'pricelife-back-patch'; patch.frustumCulled = false;
-      r.add(patch); backPatch = patch; backPatchHost = r; backSpine = bone;
-      placeBackPatch();
-    } catch (e) { console.warn('back patch', e); }
+  let backPatch: THREE.Mesh | null = null;
+  function addHoodAndLocs(r: THREE.Object3D, spine: THREE.Bone | null, head: THREE.Bone | null) {
+    // 1. Sculpted folded matte-black hoodie hood resting at the upper back/neck
+    if (spine) {
+      const hoodMat = new THREE.MeshStandardMaterial({ color: 0x0b0b0e, roughness: 0.93, metalness: 0.0 }); ownedMats.add(hoodMat);
+      const hood = new THREE.Group(); hood.name = 'hoodie-hood';
+      const cowl = new THREE.Mesh(new THREE.TorusGeometry(0.115, 0.048, 10, 18, Math.PI * 1.45), hoodMat);
+      cowl.rotation.set(Math.PI / 2 + 0.35, 0, Math.PI * 0.78); cowl.position.set(0, 0.14, -0.05);
+      const drape = new THREE.Mesh(new THREE.SphereGeometry(0.12, 12, 10), hoodMat);
+      drape.scale.set(1.18, 0.65, 0.72); drape.position.set(0, 0.10, -0.11);
+      hood.add(cowl, drape);
+      spine.add(hood);
+    }
+    // 2. Sculpted short Black male locs/braids on the head bone (matching Image 2)
+    if (head) {
+      const locMat = new THREE.MeshStandardMaterial({ color: 0x0a090b, roughness: 0.88, metalness: 0.04 }); ownedMats.add(locMat);
+      const locs = new THREE.Group(); locs.name = 'runner-locs';
+      const locGeo = new THREE.CapsuleGeometry(0.015, 0.068, 4, 6);
+      for (let i = 0; i < 24; i++) {
+        const row = Math.floor(i / 8); // 0=top, 1=mid-crown, 2=back-nape
+        const a = (i % 8) / 8 * Math.PI * 2 + row * 0.4;
+        const rad = row === 0 ? 0.055 : row === 1 ? 0.095 : 0.105;
+        const y = row === 0 ? 0.155 : row === 1 ? 0.125 : 0.085;
+        const m = new THREE.Mesh(locGeo, locMat);
+        m.position.set(Math.cos(a) * rad, y, Math.sin(a) * rad - 0.01);
+        m.rotation.set(Math.sin(a) * 0.55 - 0.25, 0, -Math.cos(a) * 0.55);
+        locs.add(m);
+      }
+      head.add(locs);
+    }
   }
-  function placeBackPatch() {
-    const patch = backPatch, host = backPatchHost, bone = backSpine; if (!patch || !host || !bone) return;
-    bone.getWorldPosition(_bp); host.updateMatrixWorld(true);
-    const lp = host.worldToLocal(_bp.clone());
-    // upper back: a little above the spine_03 joint, out on the back surface of the shirt
-    patch.position.set(lp.x, lp.y + 0.07, lp.z + backSign * 0.2);
-    patch.quaternion.setFromAxisAngle(new THREE.Vector3(0, 1, 0), backSign > 0 ? 0 : Math.PI);
-  }
+  function placeBackPatch() { /* logo is now skin-weighted in tailor fragment shader */ }
 
   /** metres the body travels per run cycle: two strides, each the planted foot's front-to-back sweep in the clip */
   function measureStride(r: THREE.Object3D, clip: THREE.AnimationClip): number {
@@ -1928,7 +1956,7 @@ diffuseColor.rgb = mix(diffuseColor.rgb * vec3(1.12, 1.06, 1.0), (jacket * jk + 
         else rushT = Math.max(1.3, Math.min(trip.k, (baseV + Math.sqrt(2 * trip.acc * rem)) / Math.max(0.1, baseV)));
       }
       const dist = baseV * rush * dbMul * dt; lastDist = dist;
-      roadDist += dist; world.update(dt, dist, t); downtown?.update(); if (runOn && runRim.parent) { const tgt = downtown?.isActive() ? 0.35 : 1.6; runRim.intensity = runManual || Math.abs(tgt - runRim.intensity) < 0.02 ? tgt : runRim.intensity + (tgt - runRim.intensity) * Math.min(1, dt * 4); } /* the runner's white rim lit the whole Downtown asphalt pale grey (3x its luminance): keep it for the character only off-Downtown */
+      roadDist += dist; world.update(dt, dist, t); downtown?.update(); if (runOn && runRim.parent) { const dtOn = !!downtown?.isActive(); const tgt = dtOn ? 0.22 : 1.6; runRim.intensity = runManual || Math.abs(tgt - runRim.intensity) < 0.02 ? tgt : runRim.intensity + (tgt - runRim.intensity) * Math.min(1, dt * 4); rim.intensity = dtOn ? 0.22 : (thumb ? 1.35 : 0.9); } /* the runner's white rim lit the whole Downtown asphalt pale grey (3x its luminance): keep it for the character only off-Downtown */
       markers.update(world.travel(), !groundWorld, groundWorld ? 0 : alt, 11.6, Math.max(dim.w, dim.h, dim.len));
       // the road is a fixed path along the distance travelled (path.ts): real turns and hills you drive through, one
       // drive's worth (L) per path unit so every ride sweeps a turn and a hill in its 8 s; aircraft: banked turns and a
