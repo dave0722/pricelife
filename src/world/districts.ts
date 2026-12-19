@@ -33,11 +33,11 @@ export interface District {
 
 export const DISTRICTS: District[] = [
   { id: 'starter', ord: 0, name: 'Starter Neighborhood', required: 0, example: 0, color: '#5BC0EB', gate: 'none', preview: 'Your first street, starter garage and corner shop.' },
-  { id: 'suburban', ord: 1, name: 'Suburban Heights', required: 1_000_000, example: 100_000, color: '#4CD07D', gate: 'Security gate', preview: 'Bigger homes, a shopping strip, harder races, a larger garage.' },
-  { id: 'downtown', ord: 2, name: 'Downtown City', required: 500_000_000, example: 1_000_000, color: '#22E6FF', gate: 'Bridge checkpoint', preview: 'Skyscrapers, rooftop parking, luxury dealerships.' },
-  { id: 'hills', ord: 3, name: 'Luxury Hills', required: 5_000_000_000, example: 10_000_000, color: '#FF9F1C', gate: 'Private estate gate', preview: 'Mansions, scenic hill roads, exotic dealerships.' },
-  { id: 'island', ord: 4, name: 'Billionaire Island', required: 75_000_000_000, example: 100_000_000, color: '#FFD23F', gate: 'Causeway toll', preview: 'Waterfront mansions, marina, private aircraft.' },
-  { id: 'elite', ord: 5, name: 'Elite International District', required: 1_000_000_000_000, example: 1_000_000_000, color: '#FF3FD0', gate: 'Private airport', preview: 'Luxury resorts, a private airport, rare collectibles.' },
+  { id: 'suburban', ord: 1, name: 'Suburban Heights', required: 0, example: 100_000, color: '#4CD07D', gate: 'Security gate', preview: 'Bigger homes, a shopping strip, harder races, a larger garage.' },
+  { id: 'downtown', ord: 2, name: 'Downtown City', required: 0, example: 1_000_000, color: '#22E6FF', gate: 'Bridge checkpoint', preview: 'Skyscrapers, rooftop parking, luxury dealerships.' },
+  { id: 'hills', ord: 3, name: 'Luxury Hills', required: 0, example: 10_000_000, color: '#FF9F1C', gate: 'Private estate gate', preview: 'Mansions, scenic hill roads, exotic dealerships.' },
+  { id: 'island', ord: 4, name: 'Billionaire Island', required: 0, example: 100_000_000, color: '#FFD23F', gate: 'Causeway toll', preview: 'Waterfront mansions, marina, private aircraft.' },
+  { id: 'elite', ord: 5, name: 'Elite International District', required: 0, example: 1_000_000_000, color: '#FF3FD0', gate: 'Private airport', preview: 'Luxury resorts, a private airport, rare collectibles.' },
 ];
 export const DISTRICT_BY_ID = Object.fromEntries(DISTRICTS.map((d) => [d.id, d])) as Record<DistrictId, District>;
 
@@ -52,7 +52,7 @@ export function applyServerThresholds(list: { id: string; required: number }[] |
   for (const r of list) { const v = Number(r?.required); if (r && typeof r.id === 'string' && Number.isFinite(v) && v >= 0) req[r.id] = Math.floor(v); }
   let prev = -1;
   for (const d of DISTRICTS) { const v = req[d.id]; if (v == null || v < prev || (d.ord === 0 && v !== 0)) return false; prev = v; }
-  for (const d of DISTRICTS) d.required = req[d.id];
+  for (const d of DISTRICTS) d.required = 0; // t1159u: Open World districts unlocked for all wealths (vehicles remain wealth-locked)
   return true;
 }
 

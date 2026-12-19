@@ -38,13 +38,13 @@ export function lightingAt(h: number): Light {
   const golden = day * (1 - high);
   const sun = mixC(hex('#ff9a55'), hex('#fff3e0'), high);
   const sunI = elev > -1 ? 0.15 + 2.25 * smooth(-1, 28, elev) : 0;
-  const moonI = 0.72 * night; // vibrant Shuto night: streets & buildings stay clearly readable
-  const hemiSky = mixC(mixC(hex('#283c72'), hex('#e3a58b'), golden * 0.7), hex('#a6bfe2'), high);
-  const hemiGround = mixC(hex('#1c2036'), hex('#4b3f2c'), day);
-  const hemiI = 0.20 + 0.18 * day + 0.20 * night;
+  const moonI = 0.88 * night; // crisp moonlight keeps streets, buildings & mountain silhouette readable under a true black night sky
+  const hemiSky = mixC(mixC(hex('#141b2e'), hex('#e3a58b'), golden * 0.7), hex('#a6bfe2'), high);
+  const hemiGround = mixC(hex('#0e111b'), hex('#4b3f2c'), day);
+  const hemiI = 0.22 + 0.18 * day + 0.24 * night;
   const env = 0.34 + 0.18 * day; // keep night IBL strong so wet puddles & clearcoat cars reflect city lights
-  const exposure = mixN(1.12, 0.76, day) + golden * 0.05;
-  const fog = mixC(mixC(hex('#060b1c'), hex('#d29a86'), golden * 0.9 + (1 - high) * day * 0.1), hex('#9fb2c6'), high);
+  const exposure = mixN(0.92, 0.76, day) + golden * 0.05;
+  const fog = mixC(mixC(hex('#020306'), hex('#d29a86'), golden * 0.9 + (1 - high) * day * 0.1), hex('#9fb2c6'), high);
   return { elev, az, night, day, sun, sunI, moonI, hemiSky, hemiGround, hemiI, env, exposure, fog, fogNear: mixN(120, 220, day),
     turbidity: mixN(2.2, 5.5, golden), rayleigh: mixN(0.9, 2.6, golden) * (night > 0.9 ? 0.4 : 1), mie: 0.004 + golden * 0.004, stars: smooth(0.55, 1, night), bloom: 0.12 + 0.16 * night };
 }

@@ -8,6 +8,7 @@ import { natY, WATER_Y, districtOf, BORDERS, DISTRICT_POLY } from './region';
 import { ROADS, KIND, DECK_NONE, DECK_ELEVATED, DECK_TUNNEL, DECK_BRIDGE, roadPoint, type Road } from './roads';
 import type { DistrictId } from '../districts';
 import { junctionAt, fanYAt, fanEdgeNear, junctionNear } from './junctionGeo';
+import { carveMountainY, mountainRoadNear, MOUNTAIN_ROAD } from '../mountainData';
 export * from './region';
 export * from './roads';
 
@@ -70,6 +71,7 @@ export function terrainY(x: number, z: number): number {
   /* ...and just outside it the ground eases from the fan edge into the natural height like beside any road */
   if (lotGradeOn) { const jn = jg ?? junctionNear(x, z); if (jn) { const fe = fanEdgeNear(jn, x, z, CARVE_OUT); if (fe) { const w = 1 - sm(CARVE_IN, CARVE_OUT, fe.d); if (w > 0) y = y * (1 - w) + fe.y * w; } } }
   if (lotGradeOn && clear > 0.2) y = lotGradeY(x, z, y, sm(0.2, 1.4, clear));
+  y = carveMountainY(x, z, y);
   return y;
 }
 export interface RoadHit { r: Road; i: number; t: number; d: number; s: number; y: number; deck: number; x: number; z: number }
@@ -82,7 +84,9 @@ export function roadNear(x: number, z: number, maxD = 40): RoadHit | null {
 }
 /** within `pad` m of a GROUND-level road's carriageway (bridges / elevated / tunnel spans excluded) */
 export function onGroundRoad(x: number, z: number, pad = 0): boolean {
-  for (const q of CG.at(x, z)) { const r = q.r, i = q.i; if (r.deck[i] !== DECK_NONE && r.deck[i + 1] !== DECK_NONE) continue; const a = r.pts[i], b = r.pts[i + 1]; if (segDist(x, z, a.x, a.z, b.x, b.z).d <= r.w / 2 + pad) return true; } return false;
+  for (const q of CG.at(x, z)) { const r = q.r, i = q.i; if (r.deck[i] !== DECK_NONE && r.deck[i + 1] !== DECK_NONE) continue; const a = r.pts[i], b = r.pts[i + 1]; if (segDist(x, z, a.x, a.z, b.x, b.z).d <= r.w / 2 + pad) return true; }
+  if (x >= 1150) { const mr = mountainRoadNear(x, z, MOUNTAIN_ROAD.width * 0.5 + pad); if (mr) return true; }
+  return false;
 }
 /** within `pad` m of a road's carriageway (pad 0 = on the asphalt) */
 export function onRoad(x: number, z: number, pad = 0): boolean {

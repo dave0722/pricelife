@@ -59,17 +59,17 @@ export function buildSkyNight(): { group: THREE.Group; update(night: number, sun
  * real point lights the scene moves to the lamps nearest the camera, so the closest buildings and cars catch lamp light. */
 export function buildLightPools(pts: number[], qaK?: () => number | undefined, cullMul = 1): { mesh: THREE.InstancedMesh; setNight(k: number): void; setCullMul(k: number): void; dispose(): void } {
   // falloff baked into the geometry (radial disc, vertex colours bright centre -> black rim) instead of a texture: additive black adds nothing
-  const SEG = 28, RINGS: [number, number][] = [[0, 1], [0.22, 0.8], [0.45, 0.42], [0.7, 0.14], [1, 0]]; const pos: number[] = [], col: number[] = [], idx: number[] = [];
+  const SEG = 24, RINGS: [number, number][] = [[0, 0.55], [0.25, 0.32], [0.55, 0.10], [0.8, 0.03], [1, 0]]; const pos: number[] = [], col: number[] = [], idx: number[] = [];
   for (let r = 0; r < RINGS.length; r++) for (let k = 0; k < SEG; k++) { const a = (k / SEG) * Math.PI * 2, rr = RINGS[r][0] * 0.5; pos.push(Math.cos(a) * rr, 0, Math.sin(a) * rr); const v = RINGS[r][1]; col.push(v, v, v); }
   for (let r = 0; r < RINGS.length - 1; r++) for (let k = 0; k < SEG; k++) { const a = r * SEG + k, b = r * SEG + ((k + 1) % SEG), c = a + SEG, d = b + SEG; idx.push(a, c, b, b, c, d); }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(pos.map((_, q) => (q % 3 === 1 ? 1 : 0)), 3)); g.setIndex(idx);
   const t = { dispose() {} };
   const m = new THREE.MeshBasicMaterial({ vertexColors: true, color: new THREE.Color(0, 0, 0), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: true, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 });
   const n = pts.length / 3; setCullMul(g, Array.from({ length: Math.max(1, n) }, () => cullMul), true); distCull(m, true); const mesh = new THREE.InstancedMesh(g, m, Math.max(1, n)); const M = new THREE.Matrix4(); const r = rng(961);
-  for (let i = 0; i < n; i++) { const s = 15 + r() * 3; /* WORLD POLISH: tighter pools (19 m read as floodlit discs) */ M.makeScale(s, 1, s).setPosition(pts[i * 3], pts[i * 3 + 1], pts[i * 3 + 2]); mesh.setMatrixAt(i, M); }
+  for (let i = 0; i < n; i++) { const s = 5.8 + r() * 1.4; /* t1159u: crisp subtle lamp pools, never blown-out street puddles */ M.makeScale(s, 1, s).setPosition(pts[i * 3], pts[i * 3 + 1], pts[i * 3 + 2]); mesh.setMatrixAt(i, M); }
   const warm = new THREE.Color(1.0, 0.8, 0.55); for (let i = 0; i < n; i++) mesh.setColorAt(i, warm); // per-instance warm tint (same path as the traffic beam cards)
   mesh.count = n; mesh.frustumCulled = false; mesh.visible = false; mesh.renderOrder = 2; mesh.name = 'light-pools';
-  return { mesh, setNight(k) { m.color.setScalar((qaK?.() ?? 0.5) * k * 1.45); mesh.visible = k > 0.02; }, setCullMul(k: number) { const a = g.getAttribute('aCullMul') as THREE.BufferAttribute; (a.array as Float32Array).fill(k); a.needsUpdate = true; }, dispose() { g.dispose(); m.dispose(); t.dispose(); mesh.dispose(); } };
+  return { mesh, setNight(k) { m.color.setScalar((qaK?.() ?? 0.24) * k * 0.48); mesh.visible = k > 0.02; }, setCullMul(k: number) { const a = g.getAttribute('aCullMul') as THREE.BufferAttribute; (a.array as Float32Array).fill(k); a.needsUpdate = true; }, dispose() { g.dispose(); m.dispose(); t.dispose(); mesh.dispose(); } };
 }
 
 /** t969u: lights may only show where their host model is drawn. Host props are culled per 260 m cell when the cell's nearest

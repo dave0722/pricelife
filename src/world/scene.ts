@@ -33,6 +33,10 @@ import { validateSceneLights, attachVehicleLightRig, type VehicleLightRig } from
 import { loadVehicleCustom, applyVehicleCustomization, type VehicleCustom } from './customization';
 import { resolveSeatConfig } from './seatConfig';
 import { buildCity } from './cityScene';
+import { buildMountainScene } from './mountainScene';
+import { surfaceTypeAt, type SurfaceType } from './mountainData';
+import { onGroundRoad } from './geo/world';
+import { setSurfaceAt } from './physics';
 import { buildStations } from './stations';
 import { createTraffic, signalAt, CAR_LEN, CAR_W, type Traffic } from './traffic';
 import { createWorldAudio } from './audio';
@@ -88,6 +92,7 @@ const TOD: Record<TimeOfDay, { elev: number; az: number; sun: string; sunI: numb
 export interface WorldHud {
   /** t945u: driving a police car → show LIGHTS / SIREN; siren 0 off, 1 lights + siren, 2 lights only (muted) */
   police?: boolean; siren?: number; emergency?: 'police' | 'fire' | 'ambulance';
+  /** Mount Price Ridge elevation (m) and driving surface */ elevM?: number; surface?: SurfaceType;
   speedKmh: number; x: number; z: number; heading: number; mode: 'drive' | 'foot'; nearCar: boolean; flying: boolean; alt: number; boostLeft: number; coolLeft: number;
   /** locked district whose gate is within reach (panel), or null */
   gate: { district: DistrictId; dist: number } | null;
@@ -133,6 +138,8 @@ export interface WorldScene {
   setQuality(q: WorldQuality): void;
   /** opens (animated) or shuts a district's gates */
   setDistrictOpen(id: DistrictId, open: boolean, animate: boolean): void;
+  setMountainCheckpoint?(cp: { x: number; z: number; r: number; color: string } | null): void;
+  setMountainCollected?(ids: ReadonlySet<string>): void;
   celebrate(id: DistrictId): void;
   setTimeOfDay(t: TimeOfDay): void;
   /** jump the world clock (0..24) */
@@ -238,13 +245,13 @@ export async function createWorldScene(o: WorldSceneOpts): Promise<WorldScene> {
   renderer.shadowMap.enabled = q.shadow > 0; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   let dpr = canvasDpr(q.dpr); renderer.setPixelRatio(dpr); renderer.info.autoReset = false; let lastCalls = 0, lastTris = 0;
   const scene = new THREE.Scene();
-  const camera = new THREE.PerspectiveCamera(58, 1, 0.15, q.far * 2);
+  const camera = new THREE.PerspectiveCamera(58, 1, 0.15, Math.max(4800, q.far * 2.5));
   scene.add(camera);
   const cockpit = createCockpitRig();
   camera.add(cockpit.group);
   const weather = createWeatherSystem(qName === 'low');
   scene.add(weather.group);
-  scene.fog = new THREE.Fog(new THREE.Color('#d9b7b8'), 160, q.far);
+  scene.fog = new THREE.Fog(new THREE.Color('#d9b7b8'), 160, Math.max(3600, q.far * 1.8));
 
   // ---- progress (real: every awaited asset bumps it)
   let doneN = 0, totalN = 6; let label = 'Starting engines';
@@ -258,13 +265,14 @@ export async function createWorldScene(o: WorldSceneOpts): Promise<WorldScene> {
   const sun = new THREE.DirectionalLight(0xffc38a, 2.6); scene.add(sun); scene.add(sun.target);
   let tod: TimeOfDay = 'day'; let glowK = 0; let nightK = 0; let hour = readClock(Date.now(), 10); let timeScale = 1; const dayMin = o.dayMinutes ?? DAY_MINUTES_DEFAULT;
   const moonCol = new THREE.Color('#8ea8e6');
+  const nightBg = new THREE.Color('#020306');
   const applyHour = (h: number) => { hour = h; const L = lightingAt(h); nightK = L.night; glowK = L.night; tod = L.night > 0.6 ? 'night' : L.elev < 12 ? 'sunset' : 'day';
     const sunUp = L.elev > -1.5; const el = sunUp ? Math.max(L.elev, 1.5) : 35; const az = sunUp ? L.az : L.az + 180;
     sunDir.setFromSphericalCoords(1, THREE.MathUtils.degToRad(90 - L.elev), THREE.MathUtils.degToRad(L.az)); su.sunPosition.value.copy(sunDir); su.turbidity.value = L.turbidity; su.rayleigh.value = L.rayleigh; su.mieCoefficient.value = L.mie;
     lightDir.setFromSphericalCoords(1, THREE.MathUtils.degToRad(90 - el), THREE.MathUtils.degToRad(az));
     if (sunUp) { sun.color.setRGB(L.sun[0], L.sun[1], L.sun[2]); sun.intensity = L.sunI; } else { sun.color.copy(moonCol); sun.intensity = L.moonI; }
     hemi.color.setRGB(L.hemiSky[0], L.hemiSky[1], L.hemiSky[2]); hemi.groundColor.setRGB(L.hemiGround[0], L.hemiGround[1], L.hemiGround[2]); hemi.intensity = L.hemiI;
-    (scene.fog as THREE.Fog).color.setRGB(L.fog[0], L.fog[1], L.fog[2]); (scene.fog as THREE.Fog).near = L.fogNear; sky.visible = L.night < 0.85; if (L.night >= 0.85) scene.background = (scene.fog as THREE.Fog).color; else scene.background = null; scene.environmentIntensity = L.env; renderer.toneMappingExposure = L.exposure * (1 + 0.45 * nightK); skyBloom = L.bloom; };
+    (scene.fog as THREE.Fog).color.setRGB(L.fog[0], L.fog[1], L.fog[2]); (scene.fog as THREE.Fog).near = L.fogNear; sky.visible = L.night < 0.52; if (L.night >= 0.52) scene.background = nightBg; else scene.background = null; scene.environmentIntensity = L.env; renderer.toneMappingExposure = L.exposure; skyBloom = L.bloom * 0.65; };
   const lightDir = new THREE.Vector3(); let skyBloom = 0.3;
   const applyTod = (t: TimeOfDay) => applyHour(TOD_HOUR[t]);
   const setShadow = () => { sun.castShadow = q.shadow > 0; renderer.shadowMap.enabled = q.shadow > 0;
@@ -323,7 +331,8 @@ export async function createWorldScene(o: WorldSceneOpts): Promise<WorldScene> {
   const VEG = new Set(['plane-tree', 'olive-tree', 'scots-pine', 'park-bench']);
   const vegBlocked = (x: number, z: number) => onRoad(x, z, 0.4) || isWater(x, z) || onDeck(x, z, 6) || inTunnel(x, z);
   const put = (p: Place) => { if (VEG.has(p.model) && vegBlocked(p.x, p.z)) return; if (qName === 'low' && p.model === 'plane-tree') { p.model = 'olive-tree'; p.scale = Math.min(1.3, p.scale * 3.4); } /* low: 1,062-tri olive instead of the 4,736-tri plane tree */ if (p.y === undefined) p.y = surfaceY(p.x, p.z); const a = places.get(p.model) ?? []; a.push(p); places.set(p.model, a); };
-  const city = buildCity({ scene, statics, base, put, disposables, loadModel: model, quality: () => q, colliders, lite: qName === 'low' }, openIds); city.setTerrainDetail(qName === 'low' ? 1 : 0); mark('city');
+  const city = buildCity({ scene, statics, base, put, disposables, loadModel: model, quality: () => q, colliders, lite: qName === 'low' }, openIds); city.setTerrainDetail(qName === 'low' ? 1 : 0);
+  const mountain = buildMountainScene(scene); for (const mc of mountain.colliders) colliders.push(mc); disposables.push(mountain); mark('city');
   // draw-call cut: every static city mesh (road spans, curbs, walks, bridge parts, ...) that shares a material + shadow flags becomes ONE mesh
   { statics.updateMatrixWorld(true); const groups = new Map<string, { mat: THREE.Material; cast: boolean; recv: boolean; items: THREE.Mesh[] }>();
     statics.traverse((o: any) => { if (!o.isMesh || o.isInstancedMesh || o.isSkinnedMesh || Array.isArray(o.material) || o.material.transparent || !o.visible || o.userData.keep) return; const k = `${o.material.uuid}|${o.castShadow}|${o.receiveShadow}|${o.renderOrder}`; const g = groups.get(k) ?? { mat: o.material, cast: o.castShadow, recv: o.receiveShadow, items: [] as THREE.Mesh[] }; g.items.push(o); groups.set(k, g); });
@@ -505,14 +514,14 @@ export async function createWorldScene(o: WorldSceneOpts): Promise<WorldScene> {
     for (const k of ['r', 'y', 'g'] as const) { lampIM[k].count = n[k]; lampIM[k].instanceMatrix.needsUpdate = true; } };
   // night glow: soft additive lamp halos (Points) over every street lamp
   { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(lampPts, 3)); const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d')!; const gr = x.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, 'rgba(255,225,160,1)'); gr.addColorStop(0.3, 'rgba(255,200,110,0.45)'); gr.addColorStop(1, 'rgba(255,190,90,0)'); x.fillStyle = gr; x.fillRect(0, 0, 64, 64);
-    const t = new THREE.CanvasTexture(c); const m = new THREE.PointsMaterial({ map: t, size: 1.7, sizeAttenuation: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0, fog: true }); setCullMul(g, new Float32Array(lampPts.length / 3).fill(0.75), false); distCull(m, false); const pts = new THREE.Points(g, m); pts.frustumCulled = false; pts.userData.isLampGlow = true; scene.add(pts); disposables.push(g, t, m); (city as any).lampGlow = pts; }
+    const t = new THREE.CanvasTexture(c); const m = new THREE.PointsMaterial({ map: t, size: 1.15, sizeAttenuation: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0, fog: true }); setCullMul(g, new Float32Array(lampPts.length / 3).fill(0.75), false); distCull(m, false); const pts = new THREE.Points(g, m); pts.frustumCulled = false; pts.userData.isLampGlow = true; scene.add(pts); disposables.push(g, t, m); (city as any).lampGlow = pts; }
   // t961u: light pools on the ground under every lamp (fake, one instanced draw) + 4 real warm point lights that follow the
   // lamps nearest the camera (High/Ultra only; fixed count so shaders never recompile), so nearby facades and cars catch lamp light
   let roadMat: THREE.MeshStandardMaterial | null = null;
   const pools = buildLightPools(poolPts, () => (globalThis as any).__poolK); scene.add(pools.mesh); disposables.push(pools);
   validateSceneLights(scene, surfaceY, 'open-world');
   const lampPL: THREE.PointLight[] = q.post ? [0, 1, 2, 3].map(() => { const l = new THREE.PointLight(0xffd29a, 0, 26, 2); l.userData.pooledLampLight = true; scene.add(l); return l; }) : []; let plT = 0;
-  const tickLampLights = (dt: number) => { pools.setNight(nightK); if (!lampPL.length) return; plT -= dt; if (plT > 0) { for (const l of lampPL) l.intensity = ((globalThis as any).__plK ?? 16) * nightK * (l.userData.on ? 1 : 0); return; } plT = 0.35;
+  const tickLampLights = (dt: number) => { pools.setNight(nightK); if (!lampPL.length) return; plT -= dt; if (plT > 0) { for (const l of lampPL) l.intensity = ((globalThis as any).__plK ?? 6) * nightK * (l.userData.on ? 1 : 0); return; } plT = 0.35;
     const cx = camera.position.x, cz = camera.position.z; const best: { d: number; i: number }[] = [];
     for (let i = 0; i < lampPts.length; i += 3) { const d = (lampPts[i] - cx) ** 2 + (lampPts[i + 2] - cz) ** 2; if (best.length < 4 || d < best[3].d) { best.push({ d, i }); best.sort((a, b) => a.d - b.d); if (best.length > 4) best.pop(); } }
     lampPL.forEach((l, k) => { const b = best[k]; l.userData.on = !!b && b.d < 90 * 90; if (b) l.position.set(lampPts[b.i], lampPts[b.i + 1] - 0.18, lampPts[b.i + 2]); l.intensity = 16 * nightK * (l.userData.on ? 1 : 0); }); };
@@ -569,7 +578,7 @@ export async function createWorldScene(o: WorldSceneOpts): Promise<WorldScene> {
   const blobC = document.createElement('canvas'); blobC.width = blobC.height = 64; { const x = blobC.getContext('2d')!; const g = x.createRadialGradient(32, 32, 4, 32, 32, 32); g.addColorStop(0, 'rgba(0,0,0,0.6)'); g.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64); }
   const blobT = new THREE.CanvasTexture(blobC); const blobM = new THREE.MeshBasicMaterial({ map: blobT, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6 }); const blobG = new THREE.PlaneGeometry(1, 1); blobG.rotateX(-Math.PI / 2);
   const blob = new THREE.Mesh(blobG, blobM); blob.renderOrder = 2; scene.add(blob); disposables.push(blobT, blobM, blobG);
-  const head = new THREE.SpotLight(0xfff0d0, 0, 70, 0.55, 0.6, 1.2); head.position.set(0, 0.9, -1.5); head.target.position.set(0, 0, -20); carRoot.add(head, head.target);
+  const head = new THREE.SpotLight(0xfff0d0, 0, 55, 0.44, 0.85, 1.6); head.position.set(0, 0.72, -2.05); head.target.position.set(0, -0.9, -18); carRoot.add(head, head.target);
   let car: THREE.Object3D | null = null; let veh: WorldVehicle = WORLD_VEHICLE_BY_ID[o.vehicle] ?? WORLD_VEHICLE_BY_ID[DEFAULT_WORLD_VEHICLE];
   let wheels: { o: THREE.Object3D; front: boolean; r: number; axle: THREE.Vector3; up: THREE.Vector3; fwd: THREE.Vector3; idx: number }[] = []; let spins: { o: THREE.Object3D; axis: 'x' | 'y' | 'z'; rate: number }[] = []; let carR = 1.6; let carHalfW = 0.9, carLen = 4.2; let wheelSpin = 0; let thrusters: THREE.Object3D[] = [];
   let vehToken = 0;
@@ -737,7 +746,7 @@ export async function createWorldScene(o: WorldSceneOpts): Promise<WorldScene> {
     if (car) carRoot.remove(car); veh = v; car = holder; carRoot.add(holder);
     if (!v.fly) {
       try { applyVehicleCustomization(holder, loadVehicleCustom(v.id)); } catch {}
-      try { holder.userData._lightRig = attachVehicleLightRig(holder, 1); } catch {}
+      if (!v.fly && !v.foot && !v.rider) { try { holder.userData._lightRig = attachVehicleLightRig(holder, 1); } catch {} }
     } carRoot.visible = true; blob.visible = true; footOnly = false; hasParked = true;
     { holder.updateMatrixWorld(true); const bb = new THREE.Box3().setFromObject(holder); const tmp = new THREE.Vector3(); bb.getSize(tmp); carH0 = Math.max(0.6, tmp.y); }
     wheels = []; thrusters = []; spins = [];
@@ -834,7 +843,7 @@ export async function createWorldScene(o: WorldSceneOpts): Promise<WorldScene> {
   /** distance from a point to a car's rectangle (heading = drive heading): the ENTER radius counts from the BODY, not its centre, so walking up to a door / bumper always triggers it */
   const bodyDist = (x: number, z: number, cx: number, cz: number, h: number, hl: number, hw: number) => { const dx = x - cx, dz = z - cz; const lf = dx * -Math.sin(h) + dz * -Math.cos(h), ls = dx * -Math.cos(h) + dz * Math.sin(h); return Math.hypot(Math.max(0, Math.abs(lf) - hl), Math.max(0, Math.abs(ls) - hw)); };
   /** t980u: you enter only standing right at a car: within ~1.5 m of its body (door side), up to 2 m for big vehicles (bus, truck, aircraft) */
-  const enterReach = (hl: number) => Math.min(2.0, Math.max(1.5, 1.5 + (hl - 2.3) * 0.25)); const ENTER_BODY = 2.0;
+  const enterReach = (hl: number) => Math.min(4.8, Math.max(3.2, 3.0 + (hl - 2.3) * 0.35)); const ENTER_BODY = 4.2;
   const nearParked = (x: number, z: number) => { let best: Place | null = null, bd = ENTER_BODY; for (const p of parkedCars) { if ((p as any).taken) continue; if (Math.abs(p.x - x) > 9 || Math.abs(p.z - z) > 9) continue; const hl = 2.3 * Math.max(0.5, p.scale); const d = bodyDist(x, z, p.x, p.z, p.rotY - Math.PI, hl, 1.0); if (d < enterReach(hl) && d < bd) { bd = d; best = p; } } return best; };
   const nearGhost = (x: number, z: number) => { let best: Ghost | null = null, bd = ENTER_BODY; for (const g of ghosts) { const hl = g.col.hz, hw = g.col.hx; const d = bodyDist(x, z, g.x, g.z, g.heading, hl, hw); if (d < enterReach(hl) && d < bd) { bd = d; best = g; } } return best; };
   function leaveCurrentAsGhost() { if (!car || footOnly || !hasParked) return; const obj = new THREE.Group(); obj.add(car.clone(true)); obj.position.set(parked.x, parked.y, parked.z); obj.rotation.y = parked.heading; scene.add(obj);
@@ -857,8 +866,7 @@ export async function createWorldScene(o: WorldSceneOpts): Promise<WorldScene> {
     await setVehicle(id); startEnter(); }
   const doorPoint = () => { const h = parked.heading; const rx = Math.cos(h), rz = -Math.sin(h), fx = -Math.sin(h), fz = -Math.cos(h); const off = carHalfW + 0.9; return { x: parked.x - rx * off + fx * carLen * 0.08, z: parked.z - rz * off + fz * carLen * 0.08 }; };
   const seatPoint = () => { const h = parked.heading; const rx = Math.cos(h), rz = -Math.sin(h); return { x: parked.x - rx * carHalfW * 0.35, z: parked.z - rz * carHalfW * 0.35 }; };
-  function startEnter() { if (mode !== 'foot' || !hasParked || tr) return; const d = doorPoint();
-    tr = { kind: 'enter', phase: 'walk', t: 0, x: cur.x, y: cur.y, z: cur.z, h: charYaw, walk: true, visible: true, ax: cur.x, az: cur.z, ay: cur.y, ah: charYaw, bx: d.x, bz: d.z, by: surfaceY(d.x, d.z, parked.y) + LIFT, bh: parked.heading - Math.PI / 2, door: d }; }
+  function startEnter() { if (mode !== 'foot' || !hasParked || tr) return; copyCar(cur, parked); cur.spool = 0; cur.vy = 0; cur.roll = 0; cur.pitch = 0; copyCar(prev, cur); mode = 'drive'; glance = 0; input.climb = 0; tr = null; }
   function stepTransition(dt: number) { const t = tr!; t.t += dt;
     if (t.kind === 'enter' && t.phase === 'walk') { // walk to the driver's door (real steps, collision-free straight line or a timed glide)
       const dx = t.door.x - t.x, dz = t.door.z - t.z, d = Math.hypot(dx, dz); const sp = 2.2 * dt;
@@ -977,12 +985,18 @@ export async function createWorldScene(o: WorldSceneOpts): Promise<WorldScene> {
         if (!fl && rGrip > 1) cur.vLat *= 0.8; if (fl && rStab > 0) { cur.roll = (cur.roll ?? 0) * (1 - 0.5 * rStab); cur.vLat *= 1 - 0.3 * rStab; cur.pitch = (cur.pitch ?? 0) * (1 - 0.2 * rStab); } }
       else stepCar(cur, vehEff, input, STEP);
       const air = mode === 'drive' && flies(veh) && cur.y - surfaceY(cur.x, cur.z, cur.y) > 10;
-      const near = query(cur.x, cur.z, 8); const tc = traffic && !air && !(runnerOn && mode === 'foot') ? traffic.colliders(cur.x, cur.z, 8) : null;
+      const near = query(cur.x, cur.z, Math.max(10, carLen * 0.8 + 4)); const tc = traffic && !air && !(runnerOn && mode === 'foot') ? traffic.colliders(cur.x, cur.z, 8) : null;
       // t948u: a car collides as its real oriented footprint (mesh bounds, mirrors trimmed), not a padded circle
       const mb = mode === 'drive' && !veh.fly && !air ? (moverBox.hw = carHalfW * 0.9, moverBox.hl = carLen / 2, moverBox) : undefined;
       let hit = collide(cur, mode === 'foot' ? 0.4 : carR, near, air, mb); if (mode === 'foot' && hasParked) { parkedCol[0].x = parked.x; parkedCol[0].z = parked.z; parkedCol[0].hx = carHalfW * 0.9 + 0.05; parkedCol[0].hz = carLen / 2 + 0.05; parkedCol[0].h = parked.heading; parkedCol[0].minY = flies(veh) && parked.y - surfaceY(parked.x, parked.z, parked.y) > 1.5 ? parked.y - 0.3 : parked.y - 2; /* t1041u: an aircraft standing on a roof is not a wall for the pilot who stepped out on the same roof */ parkedCol[0].maxY = parked.y + 2.5; hit = collide(cur, 0.4, parkedCol, false) ?? hit; } if (ghosts.length) { const gc = ghosts.filter((g) => Math.abs(g.x - cur.x) < 12 && Math.abs(g.z - cur.z) < 12).map((g) => g.col); if (gc.length) hit = collide(cur, mode === 'foot' ? 0.4 : carR, gc, false, mb) ?? hit; } if (tc && tc.length) hit = collide(cur, mode === 'foot' ? 0.4 : carR, tc, false, mb) ?? hit; if (dynCols && !air) { const dc = dynCols(cur.x, cur.z); if (dc && dc.length) hit = collide(cur, mode === 'foot' ? 0.4 : carR, dc, false, mb) ?? hit; }
       // the bay: ground vehicles and walkers cannot enter the water
-      if (!(mode === 'drive' && flies(veh)) && isWater(cur.x, cur.z)) { cur.x = px0; cur.z = pz0; cur.speed *= -0.2; hit = hit ?? 'water'; }
+      if (!(mode === 'drive' && flies(veh)) && isWater(cur.x, cur.z)) {
+        // Push cleanly toward dry bank so long buses/vans never wedge sideways down a river/canal embankment
+        const gxW = surfaceY(px0 + 2, pz0) - surfaceY(px0 - 2, pz0), gzW = surfaceY(px0, pz0 + 2) - surfaceY(px0, pz0 - 2);
+        const gL = Math.hypot(gxW, gzW) || 1;
+        cur.x = px0 + (gxW / gL) * 0.35; cur.z = pz0 + (gzW / gL) * 0.35;
+        cur.vLat = 0; cur.speed *= 0.25; hit = hit ?? 'water';
+      }
       // t946u: a locked airport is closed from the air too (no flying in over the fence)
       if (!airportOpen && inAirport(cur.x, cur.z, 3) && !inAirport(px0, pz0, 3)) { cur.x = px0; cur.z = pz0; cur.speed *= -0.2; hit = hit ?? 'water'; if (now - airportMsgT > 3000) { airportMsgT = now; say('Private airport: $20B net worth required'); } }
       if (hit && now - lastBump > 400 && Math.abs(prev.speed) > (mode === 'foot' ? 1.5 : 4)) { lastBump = now; o.onBump?.(); }
@@ -1019,14 +1033,18 @@ export async function createWorldScene(o: WorldSceneOpts): Promise<WorldScene> {
       if (attachSeated) {
         // t1154u: Parent visible seated driver directly under carRoot so it inherits 100% of vehicle transforms with zero drift
         if (runner.root.parent !== carRoot) carRoot.add(runner.root);
-        const scfg = resolveSeatConfig(veh.id, car);
-        runner.root.visible = true;
-        runner.setPose(veh.rider === 'stand' ? 'stand' : 'sit');
-        runner.root.scale.set(1, 1, 1);
-        runner.root.position.set(scfg.x, scfg.y, scfg.z);
-        runner.root.rotation.order = 'YXZ';
-        runner.root.rotation.set(scfg.recline, 0, 0);
-        runner.drive({ speed: 0, grounded: true, vy: 0, sprint: false });
+        const scfg = resolveSeatConfig(veh.id, car, !!veh.fly);
+        if (veh.rider !== 'stand' && scfg.hideDriver) {
+          runner.root.visible = false;
+        } else {
+          runner.root.visible = true;
+          runner.setPose(veh.rider === 'stand' ? 'stand' : 'sit');
+          runner.root.scale.set(1, 1, 1);
+          runner.root.position.set(scfg.x, scfg.y, scfg.z);
+          runner.root.rotation.order = 'YXZ';
+          runner.root.rotation.set(scfg.recline, 0, 0);
+          runner.drive({ speed: 0, grounded: true, vy: 0, sprint: false });
+        }
       } else {
         // Unparent cleanly back to scene when on foot, transitioning, or in first-person cockpit
         if (runner.root.parent !== scene) scene.add(runner.root);
@@ -1091,7 +1109,7 @@ export async function createWorldScene(o: WorldSceneOpts): Promise<WorldScene> {
         if (driving) { carRoot.visible = false; blob.visible = false; } if (runner) runner.root.visible = false;
       } else {
         if (wasFP) { wasFP = false; carRoot.visible = hasParked && !footOnly; blob.visible = carRoot.visible; if (footOnly || veh.foot) { lookYaw = draw.heading; lookPitch = 0.3; smoothLookYaw = lookYaw; smoothLookPitch = 0; } }
-        const follow = driving ? 5 : 5 + Math.min(5, Math.abs(draw.speed) * 0.3); const k = 1 - Math.exp(-dt * follow); camPos.lerp(wantPos, k); camLook.lerp(wantLook, 1 - Math.exp(-dt * 8)); // t1057u: on foot, keep lag ~the old 7.2 m/s feel
+        const follow = driving ? 5 : 5 + Math.min(5, Math.abs(draw.speed) * 0.3); const k = 1 - Math.exp(-dt * follow); camPos.lerp(wantPos, k); const camFloor = surfaceY(camPos.x, camPos.z, draw.y) + (driving ? 1.35 : 0.55); if (camPos.y < camFloor) camPos.y = camFloor; camLook.lerp(wantLook, 1 - Math.exp(-dt * 8)); // t1057u: on foot, keep lag ~the old 7.2 m/s feel
       }
       camera.position.copy(camPos); camera.lookAt(camLook);
       if (shakeAdd > 0) { shake = Math.max(shake, shakeAdd); shakeAdd = 0; }
@@ -1100,7 +1118,7 @@ export async function createWorldScene(o: WorldSceneOpts): Promise<WorldScene> {
     }
     // shadow follows the car
     if (q.shadow > 0 && sun.castShadow) { const sn = 160 / q.shadow; const sx = Math.round(draw.x / sn) * sn, sz = Math.round(draw.z / sn) * sn; sun.target.position.set(sx, draw.y, sz); sun.position.set(sx + lightDir.x * 200, draw.y + lightDir.y * 200, sz + lightDir.z * 200); sun.target.updateMatrixWorld(); }
-    city.update(dt, t, camera.position); setLamps(t);
+    city.update(dt, t, camera.position); mountain.update(dt, t, nightK); setLamps(t);
     const wSt = weather.update(dt, camera.position, nightK);
     (city as any).setNight?.(nightK, wSt.wetK);
     if (scene.fog instanceof THREE.Fog) {
@@ -1113,7 +1131,7 @@ export async function createWorldScene(o: WorldSceneOpts): Promise<WorldScene> {
     }
     nightEnvTick();
     const lg = (city as any).lampGlow as THREE.Points | null; if (lg) (lg.material as THREE.PointsMaterial).opacity += (glowK * 0.55 - (lg.material as THREE.PointsMaterial).opacity) * Math.min(1, dt * 2);
-    head.intensity = driving && !fly ? 110 * Math.min(1, nightK * 1.4) * (dmgLamp ? 0.55 : 1) : 0;
+    head.intensity = driving && !fly ? 16 * Math.min(1, nightK * 1.2) * (dmgLamp ? 0.55 : 1) : 0;
     // world clock: continuous day / night, lights fade with it
     if (now - lastSave > 3000 && !paused) { lastSave = now; savePose(); }
     hour = advanceHour(hour, dt * timeScale, dayMin); if (frameNo % 3 === 0) applyHour(hour); if (frameNo % 300 === 0) saveClock(hour);
@@ -1141,7 +1159,7 @@ export async function createWorldScene(o: WorldSceneOpts): Promise<WorldScene> {
       const nearCar = mode === 'foot' && !tr && hasParked && nearOwn(draw.x, draw.z);
       if (msg && now - msgT > 2500) msg = null;
       o.onHud({ vehicle: veh.id, condition: Math.round(dmgOf().condition), dead: eff.dead && dmgMode === 'performance', interact: interactTarget(), charState: runner ? runner.state() : 'IDLE', msg, clock: clockLabel(hour), hour, phase: phaseOf(hour), weather: weather.state.id, speedKmh: Math.round(Math.abs(draw.speed) * 3.6), x: draw.x, z: draw.z, heading: draw.heading, mode, nearCar, flying: driving && fly, alt: Math.max(0, Math.round(draw.y - (groundAt(draw.x, draw.z, draw.y) - LIFT))), boostLeft, coolLeft,
-        gate: g ? { district: g.district, dist: g.dist } : null, district: districtAt(draw.z, draw.x), dealer: dl ? { id: dl.id, name: dl.name, district: dl.district, tiers: dl.tiers } : null, car: ((): WorldHud['car'] => { const g = ghosts.find((q) => q.own); if (g) return { x: g.x, z: g.z, heading: g.heading }; return mode === 'foot' && hasParked ? { x: parked.x, z: parked.z, heading: parked.heading } : null; })(), borrowed: !drivingOwn, tod, police: driving && !!veh.emergency, siren, emergency: veh.emergency }); }
+        gate: g ? { district: g.district, dist: g.dist } : null, district: districtAt(draw.z, draw.x), dealer: dl ? { id: dl.id, name: dl.name, district: dl.district, tiers: dl.tiers } : null, car: ((): WorldHud['car'] => { const g = ghosts.find((q) => q.own); if (g) return { x: g.x, z: g.z, heading: g.heading }; return mode === 'foot' && hasParked ? { x: parked.x, z: parked.z, heading: parked.heading } : null; })(), borrowed: !drivingOwn, tod, police: driving && !!veh.emergency, siren, emergency: veh.emergency, elevM: Math.max(0, Math.round(draw.y)), surface: surfaceTypeAt(draw.x, draw.z, draw.y, onGroundRoad(draw.x, draw.z, 1.5)) }); }
   }
 
   // ---- load everything (real progress), then start the loop
@@ -1203,15 +1221,19 @@ export async function createWorldScene(o: WorldSceneOpts): Promise<WorldScene> {
   }
   function nearOwn(x: number, z: number) { return hasParked && bodyDist(x, z, parked.x, parked.z, parked.heading, carLen / 2, carHalfW) < enterReach(carLen / 2); }
   function enterVehicle(): boolean {
-    if (mode !== 'foot' || !hasParked || tr) return false; if (!nearOwn(cur.x, cur.z)) return false; if (parkedAir) return false; // still coming down
-    startEnter(); return true;
+    if (mode !== 'foot' || tr) return false;
+    if (hasParked && nearOwn(cur.x, cur.z) && !parkedAir) { startEnter(); return true; }
+    const g = nearGhost(cur.x, cur.z); if (g) { void takeCar({ kind: 'ghost', g }); return true; }
+    const p = nearParked(cur.x, cur.z); if (p && WORLD_VEHICLE_BY_ID[p.model]) { void takeCar({ kind: 'parked', p }); return true; }
+    const tc = traffic?.nearStopped(cur.x, cur.z, ENTER_BODY); if (tc && WORLD_VEHICLE_BY_ID[tc.model]) { void takeCar({ kind: 'traffic', t: tc }); return true; }
+    return false;
   }
   const interactTarget = (): WorldHud['interact'] => {
     if (tr || !nearReady) return null; // t983u: no buttons while loading
     if (mode === 'foot' && hasParked && nearOwn(cur.x, cur.z)) return { kind: 'car', label: 'ENTER' };
     if (mode === 'foot') { const g = nearGhost(cur.x, cur.z); if (g) return { kind: 'car', label: g.own ? 'ENTER' : 'ENTER', id: `ghost:${ghosts.indexOf(g)}` };
       const p = nearParked(cur.x, cur.z); if (p && WORLD_VEHICLE_BY_ID[p.model]) return { kind: 'car', label: 'ENTER', id: `parked:${parkedCars.indexOf(p)}` };
-      const tc = traffic?.nearStopped(cur.x, cur.z, 1.6); if (tc && WORLD_VEHICLE_BY_ID[tc.model]) return { kind: 'car', label: 'ENTER', id: `traffic:${tc.i}` }; }
+      const tc = traffic?.nearStopped(cur.x, cur.z, ENTER_BODY); if (tc && WORLD_VEHICLE_BY_ID[tc.model]) return { kind: 'car', label: 'ENTER', id: `traffic:${tc.i}` }; }
     if (mode === 'foot' || Math.abs(cur.speed) < 4) { let best: WorldPoi | null = null, bd = 1e9; for (const p of pois) { const d = Math.hypot(cur.x - p.x, cur.z - p.z); const r = (p.r ?? 4) + (mode === 'drive' ? carR + 2 : 0); if (d < r && d < bd) { bd = d; best = p; } }
       if (best) return { kind: best.kind, label: best.label, id: best.id }; }
     const dl = pad(cur.x, cur.z); if (dl && (mode === 'foot' || Math.abs(cur.speed) < 4)) return { kind: 'dealer', label: 'DEALERSHIP', id: dl.id };
@@ -1249,6 +1271,8 @@ export async function createWorldScene(o: WorldSceneOpts): Promise<WorldScene> {
     setQuality(nq) { if (qName === nq) return; qName = nq; fountain.setQuality(nq); city.setTerrainDetail(nq === 'low' ? 1 : 0); q = QUAL[nq]; dpr = canvasDpr(q.dpr); setShadow(); camera.far = q.far * 2; (scene.fog as THREE.Fog).far = q.far; makePost(); resize(); traffic?.setLevel(q.cars, q.peds);
       scene.traverse((m: any) => { if (m.material?.needsUpdate !== undefined && m.isMesh) { const ms = Array.isArray(m.material) ? m.material : [m.material]; ms.forEach((x: any) => (x.needsUpdate = true)); } }); },
     setDistrictOpen(id, open, animate) { city.setDistrictOpen(id, open, animate); refreshIndex(); if (open && animate) city.celebrate(id); },
+    setMountainCheckpoint(cp) { mountain.setActiveCheckpoint(cp); },
+    setMountainCollected(ids) { mountain.setCollected(ids); },
     celebrate: (id) => city.celebrate(id),
     setTimeOfDay(t) { applyTod(t); setShadow(); saveClock(hour); },
     setHour(h) { applyHour(((h % 24) + 24) % 24); saveClock(hour); },
@@ -1340,7 +1364,7 @@ export async function createWorldScene(o: WorldSceneOpts): Promise<WorldScene> {
     qaSpeed(v: number) { if (IS_PREVIEW) { cur.speed = v; bst.lastV = v; } },
     qaEnter() { if (!IS_PREVIEW || mode !== 'foot' || !hasParked || tr) return false; copyCar(cur, parked); copyCar(prev, parked); mode = 'drive'; return true; },
     qaInteract() { return interactTarget(); },
-    qaTeleport(x, z, h, yAt) { if (!IS_PREVIEW) return; const y = yAt ?? groundAt(x, z); cur.x = x; cur.z = z; cur.y = y; cur.speed = 0; if (h !== undefined) cur.heading = h; copyCar(prev, cur); if (mode === 'drive') copyCar(parked, cur); },
+    qaTeleport(x, z, h, yAt) { if (!IS_PREVIEW) return; const y = yAt ?? groundAt(x, z); cur.x = x; cur.z = z; cur.y = y; cur.speed = 0; if (h !== undefined) cur.heading = h; copyCar(prev, cur); if (mode === 'drive') copyCar(parked, cur); const fx = -Math.sin(cur.heading), fz = -Math.cos(cur.heading); const cx = cur.x - fx * 8.5, cz = cur.z - fz * 8.5; camPos.set(cx, Math.max(surfaceY(cx, cz, cur.y) + 2.0, cur.y + 3.2), cz); camLook.set(cur.x + fx * 6.5, cur.y + 1.3, cur.z + fz * 6.5); },
     charDebug() { if (!runner) return null; const rp = runner.root.getWorldPosition(new THREE.Vector3()); return { ...runner.debug(), tr: tr ? tr.kind + ':' + tr.phase + ':' + tr.t.toFixed(2) : '-', mode, vis: String(runner.root.visible) + '/' + String(runner.root.parent ? runner.root.parent.type : 'none'), rp: [rp.x, rp.y, rp.z].map((v) => v.toFixed(2)).join(','), hip: (() => { let h: THREE.Object3D | null = null; runner.root.traverse((n) => { if (!h && /hips|pelvis/i.test(n.name)) h = n; }); if (!h) return 'none'; const v = (h as THREE.Object3D).getWorldPosition(new THREE.Vector3()); return (h as THREE.Object3D).name + ':' + [v.x, v.y, v.z].map((q) => q.toFixed(2)).join(','); })(), meshes: (() => { let n = 0, vis = 0; runner.root.traverse((m: any) => { if (m.isMesh) { n++; let o: any = m, ok = true; while (o) { if (!o.visible) ok = false; o = o.parent; } if (ok) vis++; } }); return vis + '/' + n; })(), cp: [carRoot.position.x, carRoot.position.y, carRoot.position.z].map((v) => v.toFixed(2)).join(','), cam: camMode }; },
     setPaused(b: boolean) { paused = b; if (b) { savePose(); for (const k of Object.keys(input) as (keyof DriveInput)[]) if (typeof (input as any)[k] === 'number') (input as any)[k] = 0; else if (typeof (input as any)[k] === 'boolean') (input as any)[k] = false; } },
     savePose,

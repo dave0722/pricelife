@@ -1,5 +1,5 @@
 /** Playable open-world extent (metres). X east, Z south (north = -Z). WORLD REBUILD: the whole mainland + Billionaire Island (see geo/region.ts). */
-export const WORLD_EXTENT = { minX: -1900, maxX: 1800, minZ: -2250, maxZ: 1500 };
+export const WORLD_EXTENT = { minX: -1900, maxX: 3150, minZ: -2250, maxZ: 1500 };
 /** Open airspace ceiling (m, world Y). Far above the tallest tower, the observation tower and the bridge cables. */
 export const WORLD_CEILING = 560;
 /** Above this height over the ground a flying vehicle skips ground-prop colliders (houses, trees, lamps). District walls and the map edge still apply. */

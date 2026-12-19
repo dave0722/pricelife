@@ -1475,6 +1475,7 @@ if (uHasLogo > 0.5 && natural > 0.5 && goldBody < 0.5 && jk > 0.5 && vBind.z < -
     if (old && runOn && camInit) { /* t1094u: no hard swap: the old ride stays and animates out while the new one animates in (swapTick) */ swapOld = old; swapOldMode = oldMode; swapOldS = old.scale.x; swapNewS = group.scale.x; swapT = 0; }
     else if (old) { root.remove(old); releaseRide(old); }
     vehicle = group; vehicleMode = m; root.add(group); shadowDirty = true;
+    if (vehicle) { try { enhanceRunVehicleDetail(vehicle, def); } catch {} }
     if (vehicle && !def.rider && mode !== 'walk' && !def.air) { try { vehicle.userData._lightRig = attachVehicleLightRig(vehicle, -1); } catch {} }
     frameCamera(!(runOn && camInit)); if (shadowOn) setShadowExtent(dim.len);
     validateSceneLights(scene, () => 0, 'road-to-riches'); /* after frameCamera: the extent of the NEW ride (the car's extent left a dark square under the runner) */ frame(0);
@@ -1485,12 +1486,116 @@ if (uHasLogo > 0.5 && natural > 0.5 && goldBody < 0.5 && jk > 0.5 && vBind.z < -
       setTimeout(() => {
         void warmUpSliced(scene);
         // t1155u: background-preload common Road to Riches vehicles so switching is instant & non-blocking
-        for (const rm of ['sedan', 'sportscar', 'supercar', 'heli'] as RideId[]) {
+        for (const rm of ['sports', 'heli', 'muscle', 'suv', 'egt', 'propplane', 'gwagon', 'limo', 'jet', 'sportbike'] as RideId[]) {
           const rd = VEHICLES[rm] as any;
           const fn = rd?.file ?? rd?.glb;
           if (fn) void fetch(base + 'models/' + fn).catch(() => null);
         }
       }, 400);
+    }
+  }
+
+
+  /** t1165u: Cached close-up visual detail upgrade for Road to Riches cars, helicopter & flying vehicles */
+  function enhanceRunVehicleDetail(group: THREE.Object3D, def: VehicleDef) {
+    if (group.userData._detailEnhanced) return;
+    group.userData._detailEnhanced = true;
+    const isAir = !!def.air;
+    const isCar = !isAir && !def.rider && def.mode !== 'walk';
+
+    group.traverse((o: any) => {
+      if (!o.isMesh || !o.material) return;
+      const mats = Array.isArray(o.material) ? o.material : [o.material];
+      const next = mats.map((mat: any) => {
+        if (!mat || !mat.isMeshStandardMaterial) return mat;
+        const nm = ((mat.name || '') + ' ' + (o.name || '')).toLowerCase();
+        if (isAir && /(beacon|nav_orb|light_orb|halo|glow_sphere|floating_light)/.test(nm)) {
+          o.visible = false;
+          return mat;
+        }
+        if (/glass|window|windshield|canopy/.test(nm)) {
+          mat.color?.setHex(0x0d1522);
+          mat.roughness = 0.08;
+          mat.metalness = 0.25;
+          mat.envMapIntensity = 1.8;
+          return mat;
+        }
+        if (/rim|wheel|alloy|chrome|exhaust/.test(nm) && !/tire|tyre|rubber/.test(nm)) {
+          mat.metalness = Math.max(mat.metalness ?? 0, 0.88);
+          mat.roughness = Math.min(mat.roughness ?? 1, 0.22);
+          return mat;
+        }
+        if (def.paint.some((p) => (mat.name || '').includes(p)) || /paint|body|fuselage/.test(nm)) {
+          const phys = new THREE.MeshPhysicalMaterial({
+            color: mat.color ? mat.color.clone() : new THREE.Color(0xd8e0ea),
+            map: mat.map ?? null,
+            normalMap: mat.normalMap ?? null,
+            roughnessMap: mat.roughnessMap ?? null,
+            metalnessMap: mat.metalnessMap ?? null,
+            metalness: isAir ? 0.58 : 0.42,
+            roughness: isAir ? 0.26 : 0.20,
+            clearcoat: isAir ? 0.72 : 0.96,
+            clearcoatRoughness: 0.09,
+            envMapIntensity: 1.55,
+          });
+          phys.name = mat.name;
+          return phys;
+        }
+        return mat;
+      });
+      o.material = Array.isArray(o.material) ? next : next[0];
+    });
+
+    const bb = new THREE.Box3().setFromObject(group);
+    const sz = bb.getSize(new THREE.Vector3());
+    if (!Number.isFinite(sz.x) || sz.x < 0.3) return;
+
+    if (isCar) {
+      const rearZ = bb.max.z - 0.03;
+      const rearG = new THREE.Group();
+      rearG.name = 'rr_rear_detail';
+      const diffuserM = new THREE.MeshStandardMaterial({ color: 0x15171c, roughness: 0.65, metalness: 0.25 });
+      const chromeM = new THREE.MeshStandardMaterial({ color: 0xe6ecf5, roughness: 0.14, metalness: 0.96 });
+      const tailLedM = new THREE.MeshStandardMaterial({ color: 0xff1e24, emissive: 0xff1218, emissiveIntensity: 2.2, roughness: 0.2 });
+      const plateM = new THREE.MeshStandardMaterial({ color: 0xf4f6fa, roughness: 0.45, metalness: 0.1 });
+
+      const diffW = Math.min(sz.x * 0.72, 1.55);
+      const diff = new THREE.Mesh(new THREE.BoxGeometry(diffW, 0.18, 0.12), diffuserM);
+      diff.position.set(0, bb.min.y + 0.24, rearZ);
+      rearG.add(diff);
+      for (const fx of [-0.36, -0.12, 0.12, 0.36]) {
+        const fin = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.16, 0.15), diffuserM);
+        fin.position.set(fx * diffW, bb.min.y + 0.23, rearZ + 0.02);
+        rearG.add(fin);
+      }
+      const exGeo = new THREE.CylinderGeometry(0.055, 0.055, 0.18, 12);
+      exGeo.rotateX(Math.PI / 2);
+      for (const sx of [-1, 1]) {
+        for (const ox of [0, 0.12]) {
+          const tip = new THREE.Mesh(exGeo, chromeM);
+          tip.position.set(sx * (diffW * 0.36 + ox), bb.min.y + 0.25, rearZ + 0.05);
+          rearG.add(tip);
+        }
+      }
+      for (const sx of [-1, 1]) {
+        const led = new THREE.Mesh(new THREE.BoxGeometry(sz.x * 0.24, 0.085, 0.05), tailLedM);
+        led.position.set(sx * sz.x * 0.31, bb.min.y + sz.y * 0.56, rearZ + 0.01);
+        rearG.add(led);
+      }
+      const plate = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.14, 0.025), plateM);
+      plate.position.set(0, bb.min.y + sz.y * 0.40, rearZ + 0.01);
+      rearG.add(plate);
+      group.add(rearG);
+    } else if (def.mode === 'heli') {
+      const blurM = new THREE.MeshBasicMaterial({ color: 0xcfd8e6, transparent: true, opacity: 0.16, depthWrite: false, side: THREE.DoubleSide });
+      for (const rName of ['front_rotor', 'rear_rotor', 'rotor_front', 'rotor_rear']) {
+        const rNode = group.getObjectByName(rName);
+        if (rNode) {
+          const disc = new THREE.Mesh(new THREE.RingGeometry(0.5, 3.8, 28), blurM);
+          disc.rotation.x = -Math.PI / 2;
+          rNode.add(disc);
+        }
+      }
     }
   }
 

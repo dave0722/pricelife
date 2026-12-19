@@ -11,6 +11,7 @@
 import { ROADS, GATES, AREAS, RIVER_PTS, RIVER, BORDERS, DISTRICT_POLY, DISTRICT_LABEL as GEO_LABEL, CROWN_BRIDGE, RUNWAYS, DECK_BRIDGE, DECK_ELEVATED, DECK_TUNNEL, APRON, AIRPORT, AIRPORT_GATE, AIRPORT_GATE_ON, WORLD_EXTENT, terrainY, WATER_Y, DISTRICT_ORDER,
   LANDMARKS, FOOT, MARINA_SLIPS, SUMMIT, buildLots, districtOf, areaAt, type Road } from './layout';
 import { DISTRICTS, gateInfo, type DistrictId } from './districts';
+import { MOUNTAIN_ROAD, MOUNTAIN_TRAILS, MOUNTAIN_LAKE, MOUNTAIN_SUMMIT } from './mountainData';
 
 export interface Poi { x: number; z: number; glyph: string; color: string; label?: string; kind: string; pill?: boolean; dim?: boolean }
 export interface MapState { player: { x: number; z: number; heading: number }; car?: { x: number; z: number } | null; unlocked: ReadonlySet<string>; netWorth: number;
@@ -98,6 +99,24 @@ function baseLayer(): HTMLCanvasElement {
   g.fillStyle = '#d9d4c7'; for (const tz of CROWN_BRIDGE.towers) for (const sx of [-10, 10]) g.fillRect(CROWN_BRIDGE.x + sx - 2.2, tz - 2.2, 4.4, 4.4);
   // tunnels: the road goes dashed under the ridge
   for (const r of ROADS) for (const [a, b] of deckRuns(r, DECK_TUNNEL)) { const p = rpts(r, a, b); line(p, RW[roadClass(r)] + 3, '#2a2c31'); line(p, RW[roadClass(r)] - 3, RC[roadClass(r)], [5, 5]); }
+  // Mount Price Ridge: Crystal Lake, Paved Mountain Highway, Dashed Off-Road Trails & Summit Deck
+  g.save();
+  g.beginPath(); g.ellipse(MOUNTAIN_LAKE.x, MOUNTAIN_LAKE.z, MOUNTAIN_LAKE.rx * 0.92, MOUNTAIN_LAKE.rz * 0.92, 0, 0, Math.PI * 2);
+  g.fillStyle = '#2488b0'; g.fill();
+  g.lineWidth = 3; g.strokeStyle = '#6fd4f0'; g.stroke();
+  // Paved Mount Price Highway
+  const mPts: [number, number][] = MOUNTAIN_ROAD.pts.map((p) => [p.x, p.z]);
+  line(mPts, 13, '#101114'); line(mPts, 9, '#d6b45a');
+  // Off-Road Trails (dashed)
+  for (const tr of MOUNTAIN_TRAILS) {
+    const tPts: [number, number][] = tr.pts.map((p) => [p.x, p.z]);
+    const col = tr.surface === 'mud' ? '#8c603e' : tr.surface === 'rock' ? '#b8b2a8' : tr.surface === 'gravel' ? '#d4b483' : '#b88854';
+    line(tPts, 5.5, col, [10, 8]);
+  }
+  // Summit Observation Deck
+  g.beginPath(); g.arc(MOUNTAIN_SUMMIT.x, MOUNTAIN_SUMMIT.z, MOUNTAIN_SUMMIT.deckRadius, 0, Math.PI * 2);
+  g.fillStyle = '#585c66'; g.fill(); g.lineWidth = 3; g.strokeStyle = '#FFD23F'; g.stroke();
+  g.restore();
   g.setTransform(1, 0, 0, 1, 0, 0); base = c; return c;
 }
 /** kept for older callers (lock badges on the HUD) */
@@ -134,6 +153,8 @@ export function drawMap(g: CanvasRenderingContext2D, v: MapView, st: MapState, m
   // t967: the irregular district borders (dashed, in the inner district's colour), drawn over land only
   if (v.s > 0.2) for (const k of Object.keys(BORDERS)) { const B = BORDERS[k]; const inner = [B.a, B.b].map((id) => DISTRICTS.find((q) => q.id === id)).filter(Boolean).sort((p, q) => q!.ord - p!.ord)[0]; if (!inner) continue; g.save(); g.setLineDash([6, 5]); g.lineWidth = Math.max(1.2, Math.min(2.6, 2 * v.s)); g.strokeStyle = inner.color + 'b0'; g.beginPath(); let pen = false;
     for (const p of B.pts) { const [px, py] = T(p.x, p.z); const land = terrainY(p.x, p.z) > WATER_Y + 0.2; if (land && pen) g.lineTo(px, py); else if (land) g.moveTo(px, py); pen = land; } g.stroke(); g.restore(); }
+  // Mount Price Ridge & Summit label on map
+  { const [sx, sy] = T(MOUNTAIN_SUMMIT.x, MOUNTAIN_SUMMIT.z); if (onScreen(sx, sy, 80)) { text('🏔 MOUNT PRICE SUMMIT (220m)', sx, sy - 16, '800 12px system-ui, sans-serif', '#FFD23F', 'rgba(10,12,18,0.92)', 0, true); } }
   // lock checkpoints: a red barrier across every gate road + a lock badge with the price on the main gate of each district
   { const badged = new Set<string>(); for (const gt of GATES) { const d = DISTRICTS.find((q) => q.id === gt.district)!; if (!d || d.ord === 0 || st.unlocked.has(gt.district)) continue; const [px, py] = T(gt.x, gt.z); if (!onScreen(px, py, 30)) continue;
     const k = Math.max(5, gt.half * v.s); const ang = -gt.heading + v.rot; const cx = Math.cos(ang) * k, cy = Math.sin(ang) * k; g.lineWidth = 3; g.strokeStyle = '#ff4a5c'; g.beginPath(); g.moveTo(px - cx, py - cy); g.lineTo(px + cx, py + cy); g.stroke();

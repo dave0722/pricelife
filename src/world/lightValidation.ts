@@ -124,8 +124,8 @@ function getBeamTex(): THREE.CanvasTexture | null {
   const ctx = c.getContext('2d');
   if (!ctx) return null;
   const g = ctx.createLinearGradient(64, 0, 64, 128);
-  g.addColorStop(0, 'rgba(255,248,220,0.42)');
-  g.addColorStop(0.55, 'rgba(255,244,210,0.16)');
+  g.addColorStop(0, 'rgba(255,246,216,0.18)');
+  g.addColorStop(0.55, 'rgba(255,242,205,0.06)');
   g.addColorStop(1, 'rgba(255,240,200,0.0)');
   ctx.fillStyle = g;
   ctx.beginPath();
@@ -158,6 +158,10 @@ export function attachVehicleLightRig(vehicleRoot: THREE.Object3D, forwardSign: 
       if (nm.includes('brakelight') || nm.includes('taillight')) brakeMeshes.push(m);
       if (nm.includes('lightbar_red')) lightbarRed.push(m);
       if (nm.includes('lightbar_blue')) lightbarBlue.push(m);
+      if (nm.includes('headlight') || nm.includes('head_light')) {
+        const hm = m.material as THREE.MeshStandardMaterial;
+        if (hm && 'emissiveIntensity' in hm && hm.emissiveIntensity > 2.0) hm.emissiveIntensity = 1.6;
+      }
     }
   });
 
@@ -180,11 +184,11 @@ export function attachVehicleLightRig(vehicleRoot: THREE.Object3D, forwardSign: 
     blending: THREE.AdditiveBlending,
     side: THREE.DoubleSide,
   });
-  const beamGeo = new THREE.PlaneGeometry(1.5, 6.2);
+  const beamGeo = new THREE.PlaneGeometry(1.05, 4.6);
   beamGeo.rotateX(-Math.PI / 2);
   for (const sx of [-1, 1]) {
     const b = new THREE.Mesh(beamGeo, beamMat);
-    b.position.set(sx * hw, Math.max(0.12, box.min.y + 0.14), frontZ + forwardSign * 3.1);
+    b.position.set(sx * hw * 0.85, Math.max(0.10, box.min.y + 0.12), frontZ + forwardSign * 2.5);
     if (forwardSign < 0) b.rotation.y = Math.PI;
     b.userData.attachedFixture = true;
     beamGroup.add(b);
@@ -202,7 +206,7 @@ export function attachVehicleLightRig(vehicleRoot: THREE.Object3D, forwardSign: 
       const spin = (speedMps * dt) / 0.36;
       for (const w of wheels) w.rotation.x += spin * forwardSign;
       // Headlight road beams (stronger at dusk/night, subtle in day)
-      const beamOp = Math.max(0, Math.min(0.62, nightK * 0.58));
+      const beamOp = Math.max(0, Math.min(0.24, nightK * 0.22));
       beamMat.opacity = beamOp;
       beamGroup.visible = beamOp > 0.03;
       // Dynamic brake lights
@@ -217,11 +221,11 @@ export function attachVehicleLightRig(vehicleRoot: THREE.Object3D, forwardSign: 
         const on = sirenOn !== false;
         for (const r of lightbarRed) {
           const mat = r.material as THREE.MeshStandardMaterial;
-          if (mat && 'emissiveIntensity' in mat) mat.emissiveIntensity = on ? (phase ? 8.5 : 0.6) : 1.2;
+          if (mat && 'emissiveIntensity' in mat) mat.emissiveIntensity = on ? (phase ? 3.8 : 0.4) : 0.9;
         }
         for (const b of lightbarBlue) {
           const mat = b.material as THREE.MeshStandardMaterial;
-          if (mat && 'emissiveIntensity' in mat) mat.emissiveIntensity = on ? (phase ? 0.6 : 8.5) : 1.2;
+          if (mat && 'emissiveIntensity' in mat) mat.emissiveIntensity = on ? (phase ? 0.4 : 3.8) : 0.9;
         }
       }
     },

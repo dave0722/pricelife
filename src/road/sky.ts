@@ -14,12 +14,12 @@ export interface SkyZone {
 }
 /** per zone: colours (sRGB hex), sun elevation / azimuth (rad, 0 = straight ahead), and how much of each layer */
 export const SKY_ZONES: Record<string, SkyZone> = {
-  backroads: { zenith: 0x0b1228, mid: 0x1d2948, haze: 0x314062, sun: 0x6b7aa8, sunEl: -0.02, sunAz: 0.25, clouds: 0.52, mountains: 0.06, mtnCol: 0x12182c, islands: 0, city: 1.0, stars: 0.0 },
+  backroads: { zenith: 0x020306, mid: 0x04060c, haze: 0x06080f, sun: 0x4a5578, sunEl: -0.04, sunAz: 0.25, clouds: 0.28, mountains: 0.06, mtnCol: 0x05070e, islands: 0, city: 1.0, stars: 0.78 },
   'road-town': { zenith: 0x0d0a2c, mid: 0x3d1d60, haze: 0x9a4a78, sun: 0xff9a6a, sunEl: 0.03, sunAz: -0.4, clouds: 0.55, mountains: 0.8, mtnCol: 0x1c1336, islands: 0, city: 0.35, stars: 0.0 },
   suburbs: { zenith: 0x0d0b30, mid: 0x452066, haze: 0xa25078, sun: 0xffa86e, sunEl: 0.04, sunAz: 0.5, clouds: 0.55, mountains: 0.7, mtnCol: 0x1d1438, islands: 0, city: 0.45, stars: 0.0 },
   coast: { zenith: 0x10123a, mid: 0x55307a, haze: 0xd07a7a, sun: 0xffb46a, sunEl: 0.05, sunAz: 0.55, clouds: 0.6, mountains: 0.55, mtnCol: 0x251a40, islands: 0.6, city: 0.5, stars: 0.0 },
   uptown: { zenith: 0x0c0a2a, mid: 0x3a1c5e, haze: 0x8a4a86, sun: 0xff8a7a, sunEl: 0.02, sunAz: -0.5, clouds: 0.45, mountains: 0.4, mtnCol: 0x1a1236, islands: 0, city: 0.85, stars: 0.0 },
-  'road-city': { zenith: 0x0a1026, mid: 0x1c2748, haze: 0x343f66, sun: 0x8b68c8, sunEl: -0.02, sunAz: 0.3, clouds: 0.48, mountains: 0.06, mtnCol: 0x12162c, islands: 0, city: 1.0, stars: 0.0 },
+  'road-city': { zenith: 0x020306, mid: 0x04060c, haze: 0x06080f, sun: 0x5c4a82, sunEl: -0.04, sunAz: 0.3, clouds: 0.24, mountains: 0.06, mtnCol: 0x05070e, islands: 0, city: 1.0, stars: 0.75 },
   checkpoint: { zenith: 0x0a0824, mid: 0x341a58, haze: 0x8a4a80, sun: 0xffb05a, sunEl: 0.01, sunAz: -0.3, clouds: 0.35, mountains: 0.3, mtnCol: 0x1a1234, islands: 0, city: 0.9, stars: 0.0 },
   'mansion-menu': { zenith: 0x0c0d30, mid: 0x3a2266, haze: 0xb0688a, sun: 0xffbe72, sunEl: 0.05, sunAz: 0.45, clouds: 0.6, mountains: 1, mtnCol: 0x1d1840, islands: 0, city: 0.2, stars: 0.0 },
   island: { zenith: 0x0e1240, mid: 0x5a3480, haze: 0xe8907a, sun: 0xffc070, sunEl: 0.06, sunAz: 0.25, clouds: 0.7, mountains: 0.25, mtnCol: 0x2a1c44, islands: 1, city: 0.25, stars: 0.0 },

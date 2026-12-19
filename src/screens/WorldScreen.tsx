@@ -19,6 +19,7 @@ import { hexA, boxGlow, textGlow, Sky } from '../ui/neon/kit';
 import { sfx, haptic } from '../ui/feedback';
 import { IS_PREVIEW, UNLOCK_ALL, UNLOCK_ALL_NET_WORTH, setPreviewUnlockAll } from '../config/preview';
 import { DISTRICTS, DISTRICT_BY_ID, gateInfo, wealthRank, nextDistrict, canClaim, netWorthOf, type NetWorth } from '../world/districts';
+import { MOUNTAIN_DISCOVERIES, MOUNTAIN_ACTIVITIES, MOUNTAIN_COLLECTIBLES, MOUNTAIN_SUMMIT, inMountainRegion, mountainZoneName, loadMountainSet, saveMountainSet, type MountainActivity } from '../world/mountainData';
 import { WORLD_VEHICLE_BY_ID, DEFAULT_WORLD_VEHICLE, vehicleUnlocked, statBars, tierTable, vehiclesFor, WORLD_VEHICLES as ALL_WV } from '../world/vehicles';
 import { isExtra, extraPrice, loadOwnedExtras, saveOwnedExtra } from '../world/vehicleExtras';
 import { WorldMap } from './WorldMap';
@@ -135,7 +136,12 @@ export function WorldScreen() {
   const qaNW = (IS_PREVIEW && previewUnlocked) ? UNLOCK_ALL_NET_WORTH : IS_PREVIEW ? Number((globalThis as any).__worldNetWorth) : NaN; // preview QA only (t964u/t1146u)
   const baseCash = Number.isFinite(qaNW) ? qaNW : fortune;
   const [nwBase, setNw] = useState<NetWorth>(() => netWorthOf(baseCash, 0));
-  const [unlocked, setUnlocked] = useState<Set<string>>(new Set());
+  const [unlocked, setUnlocked] = useState<Set<string>>(() => new Set([...DISTRICTS.map((d) => d.id), 'airport']));
+  const [mtnDisc, setMtnDisc] = useState<Set<string>>(() => loadMountainSet('disc'));
+  const [mtnColl, setMtnColl] = useState<Set<string>>(() => loadMountainSet('coll'));
+  const [mtnBonus, setMtnBonus] = useState<number>(0);
+  const [mtnAct, setMtnAct] = useState<{ act: MountainActivity; idx: number; left: number } | null>(null);
+  const [nearMtnAct, setNearMtnAct] = useState<MountainActivity | null>(null);
   const [server, setServer] = useState<'live' | 'off' | 'error'>('off');
   const prefs = useMemo(() => localPrefs(), []);
   const [ownedExtras, setOwnedExtras] = useState<Set<string>>(() => loadOwnedExtras(ALL_WV));
@@ -162,11 +168,11 @@ export function WorldScreen() {
   useEffect(() => { if (!scene || runnerAuto.current) return; const g = globalThis as any; const want = IS_PREVIEW && (g.__worldRunnerStart || (typeof location !== 'undefined' && /[?&]worldrunner=1/.test(location.search))); /* the shipped runner is RR (rrRunner.tsx); this World prototype is preview QA only */ if (!want) return; runnerAuto.current = true; g.__rrRunnerStart = false; setTimeout(() => runner.start(), 400); }, [scene]);
   const raceRef = useRef(race); raceRef.current = race;
   // the World ledger is part of cash, so it counts toward net worth (and the district gates) like any other cash
-  const nw: NetWorth = useMemo(() => ({ ...nwBase, spendable: nwBase.spendable + act.ledger.balance, netWorth: Math.max(0, nwBase.netWorth + act.ledger.balance) }), [nwBase, act.ledger.balance]);
+  const nw: NetWorth = useMemo(() => ({ ...nwBase, spendable: nwBase.spendable + act.ledger.balance + mtnBonus, netWorth: Math.max(0, nwBase.netWorth + act.ledger.balance + mtnBonus) }), [nwBase, act.ledger.balance, mtnBonus]);
   const wallet = useMemo(() => ({ ...act.wallet, assets: nwBase.assets, netWorth: nw.netWorth }), [act.wallet, nwBase.assets, nw.netWorth]);
 
   // server sync (net worth + permanent unlocks), graceful when the World RPCs are not live
-  useEffect(() => { let alive = true; loadWorld(baseCash).then((w) => { if (!alive) return; setNw(Number.isFinite(qaNW) ? netWorthOf(qaNW, 0) : w.nw); setUnlocked(w.unlocked); setServer(w.server); }); return () => { alive = false; }; }, [fortune]);
+  useEffect(() => { let alive = true; loadWorld(baseCash).then((w) => { if (!alive) return; setNw(Number.isFinite(qaNW) ? netWorthOf(qaNW, 0) : w.nw); setUnlocked(new Set([...w.unlocked, ...DISTRICTS.map((d) => d.id), 'airport'])); /* t1159u: Open World unlocked for all wealths */ setServer(w.server); }); return () => { alive = false; }; }, [fortune]);
 
   // minimap: painted from the scene's own frame hook (every 3rd frame), from refs - no React state per frame
   const painter = useRef<((st: MapState) => void) | null>(null);
@@ -206,6 +212,68 @@ export function WorldScreen() {
   // t946u: the airport gate opens for good once net worth reaches $20B (server-validated in production once the pending migration is applied)
   const apAsk = useRef(false);
   useEffect(() => { scene?.setAirportOpen(unlocked.has('airport'), false); }, [scene, unlocked]);
+  useEffect(() => { scene?.setMountainCollected?.(mtnColl); }, [scene, mtnColl]);
+  useEffect(() => {
+    if (!hud) return;
+    const px = hud.x, pz = hud.z;
+    if (!inMountainRegion(px, pz)) { if (nearMtnAct) setNearMtnAct(null); return; }
+    // Discover hidden mountain locations (including the $250,000 Summit Discovery Reward!)
+    for (const d of MOUNTAIN_DISCOVERIES) {
+      if (mtnDisc.has(d.id)) continue;
+      if (Math.hypot(px - d.x, pz - d.z) <= d.radius) {
+        const next = new Set(mtnDisc); next.add(d.id); setMtnDisc(next); saveMountainSet('disc', next);
+        setMtnBonus((b) => b + d.reward);
+        sfx('fanfare'); haptic('success');
+        setBanner(d.isSummit ? `🏔 SUMMIT REACHED! +${money(d.reward)} Summit Discovery Reward!` : `${d.glyph} Discovered ${d.name}! +${money(d.reward)}`);
+        setTimeout(() => setBanner(null), 4600);
+        break;
+      }
+    }
+    // Collect golden mountain collectibles
+    for (const c of MOUNTAIN_COLLECTIBLES) {
+      if (mtnColl.has(c.id)) continue;
+      if (Math.hypot(px - c.x, pz - c.z) <= 8) {
+        const next = new Set(mtnColl); next.add(c.id); setMtnColl(next); saveMountainSet('coll', next);
+        setMtnBonus((b) => b + c.reward);
+        sfx('fanfare'); toast(`★ ${c.name} +${money(c.reward)}`);
+        break;
+      }
+    }
+    // Proximity to Mountain Activity start markers
+    if (!mtnAct) {
+      const found = MOUNTAIN_ACTIVITIES.find((a) => Math.hypot(px - a.start.x, pz - a.start.z) <= 18) ?? null;
+      if (found?.id !== nearMtnAct?.id) setNearMtnAct(found);
+    } else {
+      const cp = mtnAct.act.checkpoints[mtnAct.idx];
+      if (cp && Math.hypot(px - cp.x, pz - cp.z) <= cp.r) {
+        if (mtnAct.idx + 1 >= mtnAct.act.checkpoints.length) {
+          const rew = mtnAct.act.reward;
+          setMtnBonus((b) => b + rew);
+          setMtnAct(null); scene?.setMountainCheckpoint?.(null);
+          sfx('fanfare'); haptic('success');
+          setBanner(`🏁 ${mtnAct.act.name} Complete! +${money(rew)}`);
+          setTimeout(() => setBanner(null), 4500);
+        } else {
+          const ni = mtnAct.idx + 1;
+          setMtnAct({ ...mtnAct, idx: ni });
+          const ncp = mtnAct.act.checkpoints[ni];
+          scene?.setMountainCheckpoint?.({ x: ncp.x, z: ncp.z, r: ncp.r, color: mtnAct.act.color });
+          sfx('tap');
+        }
+      }
+    }
+  }, [hud?.x, hud?.z]);
+  useEffect(() => {
+    if (!mtnAct) return;
+    const id = setInterval(() => {
+      setMtnAct((cur) => {
+        if (!cur) return null;
+        if (cur.left <= 1) { scene?.setMountainCheckpoint?.(null); toast(`${cur.act.name} timed out — try again!`); return null; }
+        return { ...cur, left: cur.left - 1 };
+      });
+    }, 1000);
+    return () => clearInterval(id);
+  }, [mtnAct?.act.id]);
   useEffect(() => { if (!scene || unlocked.has('airport') || apAsk.current || nw.netWorth < AIRPORT_GATE.required) return; apAsk.current = true;
     claimPlace('airport', AIRPORT_GATE.required, nw.netWorth).then((r) => { if (!r.ok) { apAsk.current = false; return; } const u = new Set(unlocked); u.add('airport'); setUnlocked(u); scene.setAirportOpen(true, true); sfx('fanfare');
       setBanner(r.preview ? tx('Private airport cleared (preview: not saved to your account)') : tx('Private airport cleared for good!')); setTimeout(() => setBanner(null), 4200); }); }, [scene, nw.netWorth, unlocked]);
@@ -345,6 +413,8 @@ export function WorldScreen() {
       <View pointerEvents="box-none" style={{ position: 'absolute', left: 12, right: 12, bottom: ins.bottom + 16, flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between' }}>
         <View style={{ alignItems: 'center', gap: 8 }}>
           {hud?.flying ? <View testID="world-flight-mode" style={{ paddingHorizontal: 8, paddingVertical: 2, borderRadius: 8, backgroundColor: 'rgba(10,14,30,0.6)', borderWidth: 1, borderColor: hexA('#7CF0FF', 0.5) }}><Text style={{ fontFamily: F.black, fontSize: 10, color: '#7CF0FF', letterSpacing: 0.6 }}>{tx('FLIGHT')} · {hud.alt ?? 0} m</Text></View> : null}
+          {(hud && inMountainRegion(hud.x, hud.z)) ? <View style={{ paddingHorizontal: 10, paddingVertical: 3, borderRadius: 10, backgroundColor: 'rgba(10,18,28,0.78)', marginBottom: 4, borderWidth: 1, borderColor: 'rgba(94,230,152,0.45)' }}><Text testID="world-elev" style={{ fontFamily: F.black, fontSize: 12, color: '#7CF0A6' }}>🏔 {hud.elevM ?? 0}m · {(hud.surface ?? 'asphalt').toUpperCase()} · {mountainZoneName(hud.elevM ?? 0)}</Text></View> : null}
+          {mtnAct ? <View style={{ paddingHorizontal: 10, paddingVertical: 4, borderRadius: 10, backgroundColor: 'rgba(16,12,32,0.88)', marginBottom: 4, borderWidth: 1, borderColor: mtnAct.act.color }}><Text style={{ fontFamily: F.black, fontSize: 12, color: '#FFD23F' }}>🏁 {mtnAct.act.name} · CP {mtnAct.idx + 1}/{mtnAct.act.checkpoints.length} · {mtnAct.left}s</Text></View> : nearMtnAct ? <Pressable onPress={() => { setMtnAct({ act: nearMtnAct, idx: 0, left: nearMtnAct.timeLimitSec }); const cp = nearMtnAct.checkpoints[0]; scene?.setMountainCheckpoint?.({ x: cp.x, z: cp.z, r: cp.r, color: nearMtnAct.color }); toast(`Started ${nearMtnAct.name}!`); }} style={{ paddingHorizontal: 12, paddingVertical: 6, borderRadius: 12, backgroundColor: 'rgba(16,28,22,0.92)', marginBottom: 4, borderWidth: 1.5, borderColor: nearMtnAct.color }}><Text style={{ fontFamily: F.black, fontSize: 12, color: '#fff' }}>🏁 START {nearMtnAct.name.toUpperCase()} (+{money(nearMtnAct.reward)})</Text></Pressable> : null}
           {drive ? <View style={{ paddingHorizontal: 10, paddingVertical: 3, borderRadius: 10, backgroundColor: 'rgba(10,14,30,0.7)' }}><Text testID="world-speed" style={{ fontFamily: F.black, fontSize: 15, color: '#fff' }}>{hud?.speedKmh ?? 0} km/h</Text></View> : null}
           <Stick getInput={() => scene?.input} size={stickSize} />
         </View>

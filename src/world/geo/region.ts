@@ -18,6 +18,7 @@ import type { DistrictId } from '../districts';
 export const WATER_Y = -1.2;
 /** playable world extent (sea beyond the coast; edge walls at these lines) */
 import { WORLD_EXTENT } from '../bounds';
+import { mountainRelief } from '../mountainData';
 export { WORLD_EXTENT };
 
 // ---------------------------------------------------------------- coastlines
@@ -26,10 +27,8 @@ const MAINLAND_CTRL: [number, number][] = [
   [-1270, 470], [-1185, 420], [-1195, 335], [-1300, 300], [-1440, 260], // Old Port inlet (Starter)
   [-1460, 50], [-1560, -120], [-1520, -300], [-1600, -420], [-1500, -560], [-1440, -720], [-1330, -880], [-1220, -930], [-1140, -1040], // Hills cliffs + Smugglers Cove
   [-950, -1050], [-830, -1035], [-700, -1050], [-560, -1120], [-430, -1170], [-300, -1100], [-150, -1150], [80, -1110], [300, -1170],
-  [520, -1240], [760, -1270], [1000, -1220], [1180, -1180], [1420, -1060], [1460, -960], [1330, -880], // Meridian Cape
-  [1380, -650], [1300, -470],
-  [1100, -400], [850, -390], [640, -340], [500, -230], [480, -70], [560, 70], [760, 135], [1000, 170], [1180, 260], // East Bay
-  [1200, 420], [1150, 560], [1260, 700], [1300, 820], [1150, 860], [1050, 900], [900, 1020], // Marsh Point
+  [520, -1240], [760, -1270], [1000, -1220], [1180, -1180], [1420, -1060], [1760, -1020], [2200, -1040], [2680, -960], [2980, -680], // North Mountain Headland
+  [3040, -220], [3020, 280], [2900, 720], [2540, 940], [2020, 960], [1560, 900], [1280, 840], [1150, 860], [1050, 900], [900, 1020], // Mount Price Ridge & Marsh Point
   [650, 1100], [480, 1040], [300, 960], [140, 1040], [-20, 1110], [-150, 1080], [-450, 1120], [-600, 1230], [-720, 1220], [-780, 1100], [-1000, 1140], // Sunset Bay + Gull Head
 ];
 export const ISLAND_C = { x: -760, z: -1650 };
@@ -156,7 +155,7 @@ export function natY(x: number, z: number): number {
   const s = coastDist(x, z);
   let y: number;
   if (s < 0) y = -1.9 - Math.min(42, -s * 0.07);
-  else { y = -1.9 + 3.9 * sm(0, 40, s) + Math.max(0, relief(x, z) - 1.5) * sm(14, 230, s); }
+  else { y = -1.9 + 3.9 * sm(0, 40, s) + Math.max(0, relief(x, z) - 1.5) * sm(14, 230, s) + mountainRelief(x, z); }
   // airport plateau (graded level) and the downtown flats
   { const dx = Math.max(AIRPORT.x0 - x, 0, x - AIRPORT.x1), dz = Math.max(AIRPORT.z1 - z, 0, z - AIRPORT.z0); const w = 1 - sm(0, 140, Math.hypot(dx, dz)); if (w > 0 && s > 0) y = y * (1 - w) + AIRPORT.level * w; }
   // river ravine (water surface is the sea level everywhere)
@@ -166,7 +165,7 @@ export function natY(x: number, z: number): number {
 
 // ---------------------------------------------------------------- districts: planar partition from shared border edges
 const J = {
-  w: { x: -1900, z: 120 }, sw: { x: -1900, z: 1500 }, s: { x: -300, z: 1500 }, se: { x: 1800, z: 1500 }, e: { x: 1800, z: 300 }, ne: { x: 1800, z: -430 }, nE: { x: 1800, z: -2250 }, n: { x: 300, z: -2250 }, nw: { x: -1900, z: -2250 },
+  w: { x: -1900, z: 120 }, sw: { x: -1900, z: 1500 }, s: { x: -300, z: 1500 }, se: { x: 3150, z: 1500 }, e: { x: 3150, z: 300 }, ne: { x: 3150, z: -430 }, nE: { x: 3150, z: -2250 }, n: { x: 300, z: -2250 }, nw: { x: -1900, z: -2250 },
   sh: { x: -700, z: 150 },  // Starter | Hills | Downtown
   sd: RIVER_PTS[RIVER_PTS.findIndex((p) => p.z > 250)], // Starter | Downtown | Suburban (on the river)
   ds: { x: 500, z: 330 }, // Downtown | Suburban (East Bay south shore)

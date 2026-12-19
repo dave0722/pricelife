@@ -6,10 +6,34 @@
 import type { WorldVehicle } from './vehicles';
 import { FLY_CLEAR, WORLD_CEILING, WORLD_EXTENT } from './bounds';
 import { stepFlight } from './flight';
+import type { SurfaceType } from './mountainData';
 
 /** Terrain height under (x, z); the scene installs the city's surface function (tunnel / bridge / freeway aware). Flat 0 in unit tests. */
 export let groundAt: (x: number, z: number, y?: number) => number = () => 0;
 export function setGround(f: (x: number, z: number, y?: number) => number): void { groundAt = f; }
+
+/** Terrain driving surface under (x, z, y); installed by scene.ts for mountain/off-road physics. */
+export let surfaceAt: (x: number, z: number, y?: number) => SurfaceType = () => 'asphalt';
+export function setSurfaceAt(f: (x: number, z: number, y?: number) => SurfaceType): void { surfaceAt = f; }
+
+export const SURFACE_PHYSICS: Record<SurfaceType, { grip: number; brake: number; accel: number; drag: number; topMul: number }> = {
+  asphalt: { grip: 1.00, brake: 1.00, accel: 1.00, drag: 1.00, topMul: 1.00 },
+  gravel:  { grip: 0.78, brake: 0.84, accel: 0.90, drag: 1.35, topMul: 0.88 },
+  dirt:    { grip: 0.74, brake: 0.82, accel: 0.88, drag: 1.45, topMul: 0.86 },
+  grass:   { grip: 0.70, brake: 0.78, accel: 0.84, drag: 1.60, topMul: 0.82 },
+  rock:    { grip: 0.68, brake: 0.80, accel: 0.82, drag: 1.55, topMul: 0.76 },
+  mud:     { grip: 0.52, brake: 0.68, accel: 0.66, drag: 2.35, topMul: 0.65 },
+  snow:    { grip: 0.56, brake: 0.64, accel: 0.74, drag: 1.75, topMul: 0.74 },
+};
+
+/** Off-road capability 0..1: SUVs, pickups, 4x4s, police SUVs & trucks gain meaningful traction on rough terrain */
+export function offroadScore(v: WorldVehicle): number {
+  const id = (v.id || '').toLowerCase();
+  if (/offroad|jeep|4x4|monster|buggy|pickup|rally|hummer/.test(id)) return 1.0;
+  if (/suv|truck|range|escalade|g-wagon|ambulance|fire/.test(id)) return 0.72;
+  if (/van|bus|police/.test(id)) return 0.35;
+  return 0.12;
+}
 
 export const STEP = 1 / 120;
 export const BOOST_MUL = 1.35;
@@ -73,38 +97,85 @@ export function flies(v: WorldVehicle): boolean { return !!v.hover || !!v.fly; }
  * gravity (open airspace up to WORLD_CEILING). Boosting raises the top-speed cap (and a bit of accel).
  */
 export function stepCar(s: CarState, v: WorldVehicle, inp: DriveInput, dt = STEP): void {
-  if (flies(v)) { stepFlight(s, v, { throttle: inp.throttle, steer: inp.steer, climb: inp.climb ?? 0, boosting: inp.boosting }, dt, groundAt(s.x, s.z, s.y) + 0.04, WORLD_CEILING); return; } // t967u/t1146u: clean wheel/skid ground contact
+  const cdt = Math.min(dt, 0.05);
+  if (flies(v)) { stepFlight(s, v, { throttle: inp.throttle, steer: inp.steer, climb: inp.climb ?? 0, boosting: inp.boosting }, cdt, groundAt(s.x, s.z, s.y) + 0.04, WORLD_CEILING); return; }
   const thr = clamp(inp.throttle, -1, 1); const st = clamp(inp.steer, -1, 1);
   const mul = inp.boosting ? BOOST_MUL : 1;
-  const top = v.top * mul; const acc0 = v.accel * (inp.boosting ? 1.25 : 1);
-  const lock = v.steer / (1 + Math.abs(s.speed) / 28);
-  s.steer += (st * lock - s.steer) * (1 - Math.exp(-dt * 10));
-  const v0 = s.speed; let a = 0; const braking = inp.brake || (thr < 0 && s.speed > 0.5) || (thr > 0 && s.speed < -0.5);
-  if (braking) a = s.speed === 0 ? 0 : -Math.sign(s.speed) * v.brake;
-  else if (thr > 0) a = acc0 * thr * Math.max(0, 1 - (s.speed / top) * (s.speed / top));
-  else if (thr < 0) a = acc0 * 0.6 * thr * Math.max(0, 1 + s.speed / (top * 0.25));
-  a -= s.speed * 0.02 + Math.sign(s.speed) * 0.2;
-  s.speed += a * dt;
-  if ((braking || thr === 0) && v0 !== 0 && Math.sign(s.speed) !== Math.sign(v0)) s.speed = 0;
-  if (Math.abs(s.speed) < 0.02 && thr === 0) s.speed = 0;
-  s.accel = (s.speed - v0) / dt;
-  s.yawRate = (s.speed * Math.tan(s.steer)) / v.wheelbase;
+
+  // Terrain surface & off-road capability scaling (asphalt / dirt / gravel / mud / rock / grass / snow)
+  const surf = surfaceAt(s.x, s.z, s.y);
+  const sp = SURFACE_PHYSICS[surf] ?? SURFACE_PHYSICS.asphalt;
+  const off = offroadScore(v);
+  // Off-road vehicles recover up to 65% of the rough-terrain penalty on non-asphalt surfaces
+  const blendOff = (val: number) => (surf === 'asphalt' ? 1 : val + (1 - val) * off * 0.65);
+  const gripMul = blendOff(sp.grip);
+  const brakeMul = blendOff(sp.brake);
+  const accelMul = blendOff(sp.accel);
+  const topMul = blendOff(sp.topMul);
+  const dragMul = surf === 'asphalt' ? 1 : 1 + (sp.drag - 1) * (1 - off * 0.55);
+
+  const gyNow = groundAt(s.x, s.z, s.y);
+  const onGround = s.y <= gyNow + 0.16;
+
+  // Estimate forward ground slope for realistic mountain climbing & downhill gravity
+  const fx0 = -Math.sin(s.heading), fz0 = -Math.cos(s.heading);
+  let slopeSin = 0;
+  if (onGround) {
+    const gFwd = groundAt(s.x + fx0 * 2.0, s.z + fz0 * 2.0, s.y);
+    slopeSin = clamp((gFwd - gyNow) / 2.0, -0.45, 0.45);
+  }
+
+  const top = v.top * mul * topMul;
+  const acc0 = v.accel * (inp.boosting ? 1.25 : 1) * accelMul;
+  // Smooth speed-sensitive steering (t1161u: calmer steer response for long buses/vans)
+  const wbScale = Math.max(1, v.wheelbase / 3.0);
+  const lock = (v.steer / (1 + Math.abs(s.speed) / (26 * wbScale)));
+  s.steer += (st * lock - s.steer) * (1 - Math.exp(-cdt * 9.5));
+
+  const v0 = s.speed; let a = 0;
+  const braking = inp.brake || (thr < 0 && s.speed > 0.5) || (thr > 0 && s.speed < -0.5);
+  if (onGround) {
+    if (braking) a = s.speed === 0 ? 0 : -Math.sign(s.speed) * v.brake * brakeMul;
+    else if (thr > 0) a = acc0 * thr * Math.max(0.18, 1 - (s.speed / top) * (s.speed / top));
+    else if (thr < 0) a = acc0 * 0.62 * thr * Math.max(0.15, 1 + s.speed / (top * 0.28));
+    // Slope gravity (gentle enough that all cars can climb Mount Price Highway, while feeling authentic)
+    a -= slopeSin * GRAVITY * (0.28 - off * 0.08);
+    a -= s.speed * 0.02 * dragMul + Math.sign(s.speed) * 0.2 * dragMul;
+  } else {
+    a = -s.speed * 0.008;
+  }
+  s.speed += a * cdt;
+  if ((braking || thr === 0) && Math.abs(slopeSin) < 0.06 && v0 !== 0 && Math.sign(s.speed) !== Math.sign(v0)) s.speed = 0;
+  if (Math.abs(s.speed) < 0.03 && thr === 0 && Math.abs(slopeSin) < 0.08) s.speed = 0;
+  s.accel = (s.speed - v0) / Math.max(1e-4, cdt);
+
+  const effGrip = clamp(v.grip * gripMul, 0.35, 0.99);
+  s.yawRate = (s.speed * Math.tan(s.steer)) / Math.max(2.2, v.wheelbase);
   const latDemand = s.yawRate * Math.abs(s.speed);
-  s.vLat += latDemand * (1 - v.grip) * 0.35 * dt;
-  s.vLat *= Math.exp(-dt * (2 + v.grip * 8));
-  s.heading += s.yawRate * dt;
+  s.vLat += latDemand * (1 - effGrip) * 0.30 * cdt;
+  s.vLat *= Math.exp(-cdt * (2.6 + effGrip * 8.5));
+  s.vLat = clamp(s.vLat, -12, 12);
+  s.heading += s.yawRate * (onGround ? 1 : 0.25) * cdt;
+
   const fx = -Math.sin(s.heading), fz = -Math.cos(s.heading);
   const rx = Math.cos(s.heading), rz = -Math.sin(s.heading);
-  s.x += (fx * s.speed + rx * s.vLat) * dt;
-  s.z += (fz * s.speed + rz * s.vLat) * dt;
+  const prevY = s.y;
+  s.x += (fx * s.speed + rx * s.vLat) * cdt;
+  s.z += (fz * s.speed + rz * s.vLat) * cdt;
+
   const gy = groundAt(s.x, s.z, s.y);
-  if (flies(v)) {
-    const climb = clamp(inp.climb ?? 0, -1, 1);
-    const rate = 22; // m/s vertical
-    const lo = gy + 0.7;
-    s.y = clamp(Math.max(s.y, lo) + climb * rate * dt, lo, WORLD_CEILING);
-    s.vy = climb * rate;
-  } else { s.y = gy; s.vy = 0; }
+  // Airborne launch off crests & stunt ramps + smooth gravity landing
+  if (onGround && gy < prevY - 0.14 && Math.abs(s.speed) > 10) {
+    s.vy = Math.max(s.vy, clamp((prevY - gy) / Math.max(0.02, cdt) * -0.15 + Math.max(0, slopeSin) * Math.abs(s.speed) * 0.85, -2, 11));
+  }
+  if (!onGround || s.vy > 0.1) {
+    s.vy -= GRAVITY * cdt;
+    s.y += s.vy * cdt;
+    if (s.y <= gy) { s.y = gy; s.vy = 0; }
+  } else {
+    s.y = gy;
+    s.vy = 0;
+  }
 }
 
 /** On foot: stick in world space (inp.mx / inp.mz), sprint, jump. Heading faces the move.
@@ -173,6 +244,9 @@ function softResponse(s: CarState, id: string | undefined, nx: number, nz: numbe
 }
 export function collide(s: CarState, r: number, cs: readonly Collider[], air = false, box?: MoverBox, soft = softContacts): string | null {
   let hit: string | null = null; contact.impact = 0;
+  const passes = box ? 2 : 1;
+  for (let pass = 0; pass < passes; pass++) {
+  let anyHit = false;
   for (let i = 0; i < cs.length; i++) {
     const c = cs[i];
     if (air && c.layer !== 'all' && !c.air) continue;
@@ -188,14 +262,22 @@ export function collide(s: CarState, r: number, cs: readonly Collider[], air = f
           const l = s.x - c.minX, rr = c.maxX - s.x, t = s.z - c.minZ, b = c.maxZ - s.z; const m = Math.min(l, rr, t, b);
           dx = m === l ? -1 : m === rr ? 1 : 0; dz = m === t ? -1 : m === b ? 1 : 0; d = 1; pen = m + r; } }
       if (pen <= 0) continue; nx = dx / (d || 1); nz = dz / (d || 1); }
-    s.x += nx * pen; s.z += nz * pen;
+    const sep = pen + (box ? 0.02 : 0); s.x += nx * sep; s.z += nz * sep;
     // t948u: SLIDE, don't stick: remove only the velocity INTO the surface (+10 % bounce), keep the tangential part (light scrape friction)
     const fx = -Math.sin(s.heading), fz = -Math.cos(s.heading), rx = Math.cos(s.heading), rz = -Math.sin(s.heading);
     let vx = fx * s.speed + rx * s.vLat, vz = fz * s.speed + rz * s.vLat; const vn = vx * nx + vz * nz; const imp = Math.max(0, -vn);
     if (imp >= contact.impact) { contact.impact = imp; contact.nx = nx; contact.nz = nz; contact.id = c.id ?? 'wall'; }
-    if (vn < 0 && soft && box) softResponse(s, c.id, nx, nz, vn, fx, fz, rx, rz, vx, vz);
-    else if (vn < 0) { vx -= nx * vn * 1.1; vz -= nz * vn * 1.1; const tf = imp > 6 ? 0.8 : 0.97; vx *= tf; vz *= tf; s.speed = vx * fx + vz * fz; s.vLat = (vx * rx + vz * rz) * 0.6; }
+    // Smooth sliding response for all vehicles (t1161u): prevents buses & vans from snagging/sticking in walls at 0 km/h
+    if (vn < 0 && box) {
+      if (soft || imp < 12) softResponse(s, c.id, nx, nz, vn, fx, fz, rx, rz, vx, vz);
+      else { vx -= nx * vn * 1.05; vz -= nz * vn * 1.05; vx *= 0.86; vz *= 0.86; s.speed = vx * fx + vz * fz; s.vLat = (vx * rx + vz * rz) * 0.45; }
+    } else if (vn < 0) {
+      vx -= nx * vn * 1.08; vz -= nz * vn * 1.08; const tf = imp > 6 ? 0.84 : 0.97; vx *= tf; vz *= tf; s.speed = vx * fx + vz * fz; s.vLat = (vx * rx + vz * rz) * 0.5;
+    }
     if (!hit) hit = c.id ?? 'wall';
+    anyHit = true;
+  }
+  if (!anyHit) break;
   }
   return hit;
 }

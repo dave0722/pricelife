@@ -415,16 +415,17 @@ export function buildCity(env: CityEnv, openIds: ReadonlySet<string>): City {
   const open: Record<string, boolean> = {}; const boomK: Record<string, number> = {}; const booms: Record<string, THREE.Object3D[]> = {}; const fences: Record<string, THREE.Group> = {};
   const colliderSets: Record<string, Collider[]> = {}; const ffMeshes: Record<string, THREE.Mesh> = {};
   for (const id of ['suburban', 'downtown', 'hills', 'island', 'elite'] as DistrictId[]) {
-    const d = DISTRICT_BY_ID[id]; open[id] = openIds.has(id); boomK[id] = open[id] ? 1 : 0; booms[id] = [];
+    const d = DISTRICT_BY_ID[id]; open[id] = true; boomK[id] = 1; booms[id] = []; /* t1159u: Open World unlocked to all wealths */
     const col = new THREE.Color(d.color); ffU[id] = { t: { value: 0 }, a: { value: open[id] ? 0 : 1 }, c: { value: col } };
     const c = document.createElement('canvas'); c.width = 1024; c.height = 160; const texS = new THREE.CanvasTexture(c); texS.colorSpace = THREE.SRGBColorSpace; texS.anisotropy = 4; track(texS);
     const draw = (o: boolean) => { const x = c.getContext('2d')!; x.fillStyle = '#120a24'; x.fillRect(0, 0, 1024, 160); x.strokeStyle = o ? '#4CD07D' : d.color; x.lineWidth = 8; x.strokeRect(8, 8, 1008, 144);
       x.fillStyle = '#FFD23F'; x.font = '900 60px Montserrat, Arial, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(d.name.toUpperCase(), 512, 58);
-      x.fillStyle = o ? '#7CF0A6' : '#E6DCFF'; x.font = '700 32px Inter, Arial, sans-serif'; x.fillText(o ? 'WELCOME  \u2022  UNLOCKED' : `${d.gate.toUpperCase()}  \u2022  NET WORTH ${money(d.required)} TO ENTER`, 512, 120); texS.needsUpdate = true; };
+      x.fillStyle = '#7CF0A6'; x.font = '700 32px Inter, Arial, sans-serif'; x.fillText('WELCOME  \u2022  OPEN WORLD', 512, 120); texS.needsUpdate = true; };
     draw(open[id]); signTex[id] = { c, t: texS, draw };
     const signM = track(new THREE.MeshStandardMaterial({ map: texS, emissiveMap: texS, emissive: '#ffffff', emissiveIntensity: 0.9, roughness: 0.5, side: THREE.DoubleSide }));
     const archGroups: THREE.Group[] = [];
-    for (const g of GATES.filter((q) => q.district === id)) { const grp = new THREE.Group(); archGroups.push(grp); grp.position.set(g.x, g.y + 0.07, g.z); grp.rotation.y = g.heading; gateGroup.add(grp); const half = g.half;
+    const allDG = GATES.filter((q) => q.district === id); const primaryDG = allDG.length ? [allDG.reduce((best, cur) => (cur.half > best.half ? cur : best), allDG[0])] : [];
+    for (const g of primaryDG) { const grp = new THREE.Group(); /* t1159u: ONLY 1 clean district-name welcome gate per district */ archGroups.push(grp); grp.position.set(g.x, g.y + 0.07, g.z); grp.rotation.y = g.heading; gateGroup.add(grp); const half = g.half;
       for (const sx of [-1, 1]) { const px = sx * (half + 1.2);
         const pil = new THREE.Mesh(new THREE.BoxGeometry(1.6, 7.5, 1.6).translate(px, 3.75, 0), stoneM); pil.castShadow = pil.receiveShadow = true; grp.add(pil); track(pil.geometry);
         const cap = new THREE.Mesh(new THREE.BoxGeometry(2, 0.4, 2).translate(px, 7.7, 0), goldM); cap.castShadow = true; grp.add(cap); track(cap.geometry);
@@ -483,7 +484,7 @@ export function buildCity(env: CityEnv, openIds: ReadonlySet<string>): City {
     setTerrainDetail(near) { nearDetail = Math.max(0, Math.min(2, near)); },
     async attachModels() {
       const gate = await env.loadModel('level-crossing-gate'); const fence = await env.loadModel('roundpole-fence');
-      for (const id of Object.keys(open) as DistrictId[]) for (const g of GATES.filter((q) => q.district === id)) { const holder = new THREE.Group(); holder.userData.at = { x: g.x, z: g.z }; holder.visible = false; gateGroup.add(holder); boomHolders.push(holder); for (const sx of [-1, 1]) { const m = gate.clone(true); const cx = Math.cos(g.heading), cz = -Math.sin(g.heading); const off = g.half + 0.2;
+      for (const id of [] as DistrictId[]) for (const g of GATES.filter((q) => q.district === id)) { /* t1159u: no blocking boom barriers */ const holder = new THREE.Group(); holder.userData.at = { x: g.x, z: g.z }; holder.visible = false; gateGroup.add(holder); boomHolders.push(holder); for (const sx of [-1, 1]) { const m = gate.clone(true); const cx = Math.cos(g.heading), cz = -Math.sin(g.heading); const off = g.half + 0.2;
         m.position.set(g.x + cx * sx * off, g.y + 0.07 + CURB, g.z + cz * sx * off); m.rotation.y = g.heading + (sx < 0 ? 0 : Math.PI); m.traverse((q: any) => { if (q.isMesh) { q.castShadow = true; q.receiveShadow = true; } }); holder.add(m);
         const arm = m.getObjectByName('barrier_arm'); if (arm) { booms[id].push(arm); arm.rotation.z = boomK[id] * Math.PI * 0.47; } } }
       fence.updateMatrixWorld(true); const parts: { mesh: THREE.Mesh; local: THREE.Matrix4 }[] = []; fence.traverse((x: any) => { if (x.isMesh) parts.push({ mesh: x, local: x.matrixWorld.clone() }); });
