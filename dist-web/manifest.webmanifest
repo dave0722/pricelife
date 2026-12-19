@@ -3,7 +3,7 @@
   "short_name": "PriceLife",
   "description": "Guess real-world prices, build a virtual fortune and race up the Road to Riches. Free, offline, no account.",
   "id": "./",
-  "start_url": "./",
+  "start_url": "./play",
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait",

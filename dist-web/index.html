@@ -1,56 +1,84 @@
 <!doctype html>
 <html lang="en">
-  <head><script>(function(){var h=location.hostname;if(h==="www.pricelife.app"){location.replace("https://pricelife.app"+location.pathname+location.search+location.hash)}})();</script>
-    <meta charset="utf-8" />
-    <meta http-equiv="X-UA-Compatible" content="IE=edge" />
-    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <title>PriceLife</title>
-    <!-- The `react-native-web` recommended style reset: https://necolas.github.io/react-native-web/docs/setup/#root-element -->
-    <style id="expo-reset">
-      /* These styles make the body full-height */
-      html,
-      body {
-        height: 100%;
-      }
-      /* These styles disable body scrolling if you are using <ScrollView> */
-      body {
-        overflow: hidden;
-      }
-      /* These styles make the root element full-height */
-      #root {
-        display: flex;
-        height: 100%;
-        flex: 1;
-      }
-    </style>
-  <meta name="theme-color" content="#0B0B0F">
-<link rel="icon" href="/favicon.ico"/><link rel="manifest" href="manifest.webmanifest"/>
-<link rel="apple-touch-icon" href="icon-192.png"/>
-<meta name="apple-mobile-web-app-capable" content="yes"/>
-<meta name="mobile-web-app-capable" content="yes"/>
-<meta name="apple-mobile-web-app-title" content="PriceLife"/>
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"/>
-<meta name="format-detection" content="telephone=no"/>
-<meta name="description" content="Guess real-world prices, build a virtual fortune and race up the Road to Riches. Free, offline, no account."/>
-<meta property="og:title" content="PriceLife — Guess the Price"/>
-<meta property="og:description" content="Guess real-world prices, build a virtual fortune and race up the Road to Riches. Free, offline, no account."/>
-<meta property="og:image" content="icon-512.png"/>
-<style>html,body{background:#0B0B0F;height:100%;height:100dvh;overflow:hidden;overscroll-behavior:none;-webkit-tap-highlight-color:transparent;touch-action:manipulation;-webkit-user-select:none;user-select:none;-webkit-text-size-adjust:100%}input,textarea{-webkit-user-select:text;user-select:text}</style>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script>(function(){var l=location;if(l.hostname==="www.pricelife.app"){l.replace("https://pricelife.app"+l.pathname+l.search+l.hash);return}var go=!!l.search;try{if(localStorage.getItem("pricelife.save.v1"))go=true}catch(e){}try{if(matchMedia("(display-mode: standalone)").matches||navigator.standalone)go=true}catch(e){}try{var r=document.referrer&&new URL(document.referrer);if(r&&r.origin===l.origin&&!/^\/play/.test(r.pathname)&&!l.search)go=false}catch(e){}if(go)l.replace("/play"+l.search+l.hash)})();</script>
+<title>PriceLife: Free Price-Guessing Game with Road to Riches and an Open World</title>
+<meta name="description" content="Guess the US price of real items, build a virtual fortune from Broke to Trillionaire, and unlock a 3D Open World with races and deliveries. Free, no account, on phone or desktop.">
+<meta name="robots" content="noindex,nofollow">
+<link rel="canonical" href="https://pricelife.app/">
+<meta name="theme-color" content="#0B0B0F">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="PriceLife">
+<meta property="og:title" content="PriceLife: Free Price-Guessing Game with Road to Riches and an Open World">
+<meta property="og:description" content="Guess the US price of real items, build a virtual fortune from Broke to Trillionaire, and unlock a 3D Open World with races and deliveries. Free, no account, on phone or desktop.">
+<meta property="og:url" content="https://pricelife.app/">
+<meta property="og:image" content="https://pricelife.app/img/rr-round.webp">
+<meta name="twitter:card" content="summary">
+<link rel="icon" href="/favicon.ico">
+<link rel="apple-touch-icon" href="/icon-192.png">
+<link rel="stylesheet" href="/site.css">
 <meta name="google-adsense-account" content="ca-pub-5714506265295616">
-<script>(function(){var h=location.hostname;if(h!=="pricelife.app"&&h!=="www.pricelife.app")return;var s=document.createElement("script");s.async=true;s.crossOrigin="anonymous";s.src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-5714506265295616";document.head.appendChild(s);})();</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"WebSite","name":"PriceLife","url":"https://pricelife.app/","description":"Guess the US price of real items, build a virtual fortune from Broke to Trillionaire, and unlock a 3D Open World with races and deliveries. Free, no account, on phone or desktop.","inLanguage":"en","publisher":{"@type":"Person","name":"David Patchen","jobTitle":"PriceLife developer","url":"https://pricelife.app/about"}}</script>
 </head>
-
-  <body>
-    <!-- Use static rendering with Expo Router to support running without JavaScript. -->
-    <noscript> You need to enable JavaScript to run this app. </noscript>
-    <!-- The root element for your Expo app. -->
-    <div id="root"></div>
-  <script src="/_expo/static/js/web/index-445687a5ff35ad7d3c94db4419f99daa.js" defer></script>
-<script>(function(){var e2e=false;try{e2e=!!localStorage.getItem('pricelife.e2e.nowMs')}catch(_){}
-/* first visit (no save yet): the offline precache (~900 files) waits 45 s so it never competes with the first round (David, Nov 26 2026) */
-var first=true;try{first=!localStorage.getItem('pricelife.save.v1')}catch(_){}
-if('serviceWorker' in navigator&&location.protocol!=='file:'&&!e2e){addEventListener('load',function(){setTimeout(function(){navigator.serviceWorker.register('sw.js').catch(function(){})},first?45000:0)})}
-/* ask the browser not to evict the save (localStorage) under storage pressure; installed PWAs are usually granted this */
-if(navigator.storage&&navigator.storage.persist){navigator.storage.persisted().then(function(p){if(!p)navigator.storage.persist()}).catch(function(){})}})();</script>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="site"><div class="wrap"><a class="logo" href="/" aria-label="PriceLife home">Price<span>Life</span></a><nav class="main" aria-label="Main"><a href="/" aria-current="page">Home</a><a href="/play">Play</a><a href="/guides/open-world">Open World</a><a href="/guides/road-to-riches">Road to Riches</a><a href="/guides">Game Guides</a><a href="/hub">Gaming Hub</a><a href="/about">About</a><a href="/contact">Contact</a></nav><a class="play" href="/play">Play free</a></div></header>
+<main id="main" class="wrap wide">
+<section class="hero">
+<h1>Guess the price. <em>Build a fortune.</em></h1>
+<p class="lead">PriceLife is a free price-guessing game for your phone or computer. See a real item, from a dozen eggs to a private jet, and guess what it costs in the US. Close guesses earn virtual money that carries you from Broke to Trillionaire and unlocks a 3D Open World to drive around. No account, no purchases.</p>
+<p><a class="btn" href="/play">Play now, free</a> <a class="btn ghost" href="/how-to-play">How to play</a></p>
+</section>
+<h2>Two ways to get rich</h2>
+<div class="modes">
+<div class="mode gold"><h3>Road to Riches</h3><p>The main game. Type the price of 10 items, 15 seconds each, with 3 lives. The closer you are, the more you earn, and between questions you drive your ride along a 3D road, from your own two feet to a spaceplane.</p><p><a href="/guides/road-to-riches">How Road to Riches works &rarr;</a></p></div>
+<div class="mode"><h3>Open World</h3><p>A 3D city to walk, drive and fly around. Your net worth unlocks six districts, from the Starter Neighborhood to the Elite International District. Hunt for hidden products and guess their price, run delivery contracts and race five AI rivals at the speedway.</p><p><a href="/guides/open-world">Open World guide &rarr;</a></p></div>
+</div>
+<h2>How it works</h2>
+<ol class="steps">
+<li><strong>See an item.</strong> Groceries, gadgets, cars, homes and record-breaking auction lots, each with a researched US price.</li>
+<li><strong>Guess the price.</strong> Scoring is by percent, so being close is fair on a $3 snack and a $3 million house.</li>
+<li><strong>Grow your fortune.</strong> Points become virtual dollars that move you up ten wealth levels and unlock new rides and districts.</li>
+</ol>
+<h2>Screenshots</h2>
+<div class="shots"><figure><img src="/img/rr-round.webp" width="560" height="953" alt="A Road to Riches question with an item, a price range and the number pad" loading="lazy" decoding="async"><figcaption>Road to Riches: type the price.</figcaption></figure>
+<figure><img src="/img/world-city.webp" width="960" height="600" alt="A street in PriceLife Open World" loading="lazy" decoding="async"><figcaption>Open World: explore the city.</figcaption></figure>
+<figure><img src="/img/race-track.webp" width="960" height="611" alt="The PriceLife speedway hairpin from above" loading="lazy" decoding="async"><figcaption>The speedway.</figcaption></figure>
+<figure><img src="/img/home-map.webp" width="560" height="953" alt="The PriceLife home screen with game mode buttons" loading="lazy" decoding="async"><figcaption>The home screen.</figcaption></figure></div>
+<h2>More ways to play</h2>
+<div class="cards">
+<div class="card"><strong>Daily Price Ladder</strong><span>One puzzle a day, the same for everyone: sort six items by price in two minutes.</span></div>
+<div class="card"><strong>Higher or Lower</strong><span>Does the next item cost more or less? The gaps get tighter as your streak grows.</span></div>
+<div class="card"><strong>Showdown 1v1</strong><span>Send a friend a link: same items, same order, the server picks the winner.</span></div>
+<div class="card"><strong>Speedway racing</strong><span>Sprint, Circuit and Championship races with prizes that grow with your wealth.</span></div>
+</div>
+<h2>What makes PriceLife different</h2>
+<ul>
+<li><strong>Real prices, real sources.</strong> Everyday prices come from public data such as US Bureau of Labor Statistics and USDA averages; rare items from reported sales. <a href="/guides/how-prices-are-researched">How prices are researched</a>.</li>
+<li><strong>Real players only.</strong> The leaderboard has no bots and no made-up numbers.</li>
+<li><strong>Free and account-free.</strong> Your progress stays on your device, with an optional save code to move it.</li>
+<li><strong>Plays anywhere.</strong> Phone or desktop browser, installable to your home screen, works offline, in six languages.</li>
+</ul>
+<h2>From the Gaming Hub</h2>
+<div class="cards">
+<a class="card" href="/guides/price-guessing-guide"><strong>The ultimate price guessing guide</strong><span>Estimate what anything costs.</span></a>
+<a class="card" href="/guides/game-modes"><strong>Game modes explained</strong><span>Pick the right mode.</span></a>
+<a class="card" href="/guides/racing"><strong>Racing guide</strong><span>Formats, rivals and prizes.</span></a>
+<a class="card" href="/guides/us-dollar-pricing"><strong>US dollar pricing</strong><span>Tips for players outside the US.</span></a>
+<a class="card" href="/updates"><strong>Development and updates</strong><span>What's new in PriceLife.</span></a>
+<a class="card" href="/hub"><strong>All articles &rarr;</strong><span>The full PriceLife Gaming Hub.</span></a>
+</div>
+<h2>Quick questions</h2>
+<details><summary>Is PriceLife free?</summary><p>Yes. There are no purchases, and all money in the game is virtual with no cash value.</p></details>
+<details><summary>Do I need an account?</summary><p>No. Tap Play and you are in. Progress is saved on your device.</p></details>
+<details><summary>Does it work on my phone and computer?</summary><p>Yes, in any modern browser on phones, tablets and desktops.</p></details>
+<details><summary>Are the prices real?</summary><p>They are researched approximate US prices in US dollars. <a href="/guides/us-dollar-pricing">More on US pricing</a>.</p></details>
+<p><a href="/faq">All frequently asked questions &rarr;</a></p>
+<p class="cta" style="text-align:center"><a class="btn" href="/play">Start playing</a></p>
+</main>
+<footer class="site"><div class="wrap"><nav aria-label="Footer"><a href="/">Home</a><a href="/play">Play PriceLife</a><a href="/hub">Gaming Hub</a><a href="/guides">Game Guides</a><a href="/how-to-play">How to Play</a><a href="/faq">FAQ</a><a href="/updates">Updates</a><a href="/about">About</a><a href="/contact">Contact</a><a href="/privacy">Privacy Policy</a><a href="/terms">Terms of Use</a><a href="/cookies">Cookies</a><a href="/advertising">Advertising Disclosure</a></nav>
+<p>PriceLife is a free price-guessing game by David Patchen, an independent developer. All money in the game is virtual and has no cash value. Prices are approximate US prices for entertainment. PriceLife is not affiliated with any brand shown. Contact: <a href="mailto:daviddpatchen@gmail.com">daviddpatchen@gmail.com</a></p></div></footer>
 </body>
 </html>

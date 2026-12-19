@@ -53,3 +53,6 @@ export function setPreviewUnlockAll(on: boolean): boolean {
 }
 /** display net worth in unlock-all mode: above every district, the airport and every vehicle tier */
 export const UNLOCK_ALL_NET_WORTH = 1e15;
+
+// v4 polish: cache-bust rebuild so the preview bundle gets a fresh asset hash
+export const PREVIEW_BUILD_TAG = 'v4-polish-rebundle';
