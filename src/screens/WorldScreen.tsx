@@ -280,10 +280,11 @@ export function WorldScreen() {
 
       {/* top-centre small buttons */}
       <View pointerEvents="box-none" style={{ position: 'absolute', top, left: 0, right: 0, alignItems: 'center' }}>
-        <View style={{ flexDirection: 'row', gap: 6, marginLeft: 36 }}>
+        <View style={{ flexDirection: 'row', gap: 4, marginLeft: 12 }}>
           <SmallBtn testID="world-back" glyph="🏠" label={tx('Home / Pause')} onPress={() => setSheet('pause')} />
           <SmallBtn testID="world-map" glyph="🗺" label={tx('Map')} onPress={() => setSheet(sheet === 'map' ? 'none' : 'map')} />
           <SmallBtn testID="world-cam" glyph={cam === 'regular' ? '🎥' : cam === 'far' ? '🔭' : (hud?.mode === 'drive' ? '🏎' : '👁')} label={cam === 'first' && hud?.mode === 'drive' ? tx('Cockpit') : tx('Camera')} onPress={() => { scene?.cycleCamera(); }} />
+          <SmallBtn testID="world-weather" glyph={hud?.weather === 'storm' ? '⛈️' : hud?.weather === 'rain' ? '🌧️' : hud?.weather === 'fog' ? '🌫️' : '☀️'} label={tx('Weather')} onPress={() => { scene?.cycleWeather(); }} />
           <SmallBtn testID="world-menu-btn" glyph="☰" label={tx('Menu')} active={sheet === 'menu'} onPress={() => setSheet(sheet === 'menu' ? 'none' : 'menu')} />
         </View>
       </View>

@@ -27,6 +27,8 @@ import { obbContains } from './geo/math';
 import { JGEO, inJunctionFan } from './geo/junctionGeo';
 import { createCockpitRig } from './cockpit';
 import { buildNeonCity } from './neonCity';
+import { createWeatherSystem, type WeatherId } from './weather';
+import { buildStreetDetail } from './streetDetail';
 import { buildCity } from './cityScene';
 import { buildStations } from './stations';
 import { createTraffic, signalAt, CAR_LEN, CAR_W, type Traffic } from './traffic';
@@ -92,7 +94,7 @@ export interface WorldHud {
   car: { x: number; z: number; heading: number } | null;
   tod: TimeOfDay;
   /** world clock */
-  clock: string; hour: number; phase: Phase;
+  clock: string; hour: number; phase: Phase; weather: WeatherId;
   /** nearest interactable (ENTER car, garage, dealership, repair) */
   interact: { kind: InteractKind; label: string; id?: string } | null;
   charState: CharState; msg: string | null;
@@ -135,6 +137,8 @@ export interface WorldScene {
   setTimeScale(k: number): void;
   setCamera(m: CamMode): void;
   cycleCamera(): CamMode;
+  setWeather(id: WeatherId, instant?: boolean): void;
+  cycleWeather(): WeatherId;
   stats(): WorldStats;
   pose(): { x: number; z: number; y: number; heading: number; speed: number; mode: 'drive' | 'foot' };
   advance(sec: number): void;
@@ -234,6 +238,8 @@ export async function createWorldScene(o: WorldSceneOpts): Promise<WorldScene> {
   scene.add(camera);
   const cockpit = createCockpitRig();
   camera.add(cockpit.group);
+  const weather = createWeatherSystem(qName === 'low');
+  scene.add(weather.group);
   scene.fog = new THREE.Fog(new THREE.Color('#d9b7b8'), 160, q.far);
 
   // ---- progress (real: every awaited asset bumps it)
@@ -390,15 +396,17 @@ export async function createWorldScene(o: WorldSceneOpts): Promise<WorldScene> {
   const CITY_D = new Set(['starter', 'suburban', 'downtown']);
   const TRACK_PAD = trackPad(); // WORLD POLISH: street trees keep off the Speedway parcel
   for (const rd of ROADS) { if (rd.kind === 'drive') continue; let side = 1; const dist = rd.district; const hw = rd.kind === 'highway';
-    const lampStep = (hw ? 90 : dist === 'downtown' ? 44 : rd.kind === 'avenue' ? 52 : rd.kind === 'street' ? 60 : 78) / Math.sqrt(DENS);
-    for (let t = 14; t < rd.length - 4; t += lampStep) { side = -side; const p = roadPoint(rd, t); if (p.deck === 3) continue; const nx = -p.tz, nz = p.tx; // right of travel
-      const off = side * (rd.w / 2 + (rd.walk > 0 ? 0.55 : 1.2)); const x = p.x + nx * off, z = p.z + nz * off; /* WORLD POLISH: pole 0.55 m behind the kerb so the head (1.8 m arm) reaches over the outer lane, not the pavement */ if (nearJunction(x, z, 3) || isWater(x, z) && p.deck === DECK_NONE) continue;
+    const lampStep = (hw ? 84 : dist === 'downtown' ? 30 : rd.kind === 'avenue' ? 34 : rd.kind === 'street' ? 38 : 54) / Math.sqrt(DENS);
+    for (let t = 12; t < rd.length - 4; t += lampStep) { side = -side; const p = roadPoint(rd, t); if (p.deck === 3) continue; const nx = -p.tz, nz = p.tx;
+      const off = side * (rd.w / 2 + (rd.walk > 0 ? 0.55 : 1.2)); const x = p.x + nx * off, z = p.z + nz * off; if (nearJunction(x, z, 3) || isWater(x, z) && p.deck === DECK_NONE) continue;
       const y = p.y + LIFT + (rd.walk > 0 ? CURB : 0); const lr = Math.atan2(-nx * side, -nz * side);
       put({ model: 'street-lamp', x, z, rotY: lr, scale: 1, y }); colliders.push({ kind: 'circle', x, z, r: 0.3, id: 'lamp', minY: y - 3, maxY: y + 3 }); lampHead(x, y, z, lr);
       if (hw || p.deck !== DECK_NONE) continue;
-      if (r() < 0.2 * DENS && rd.walk > 0) put({ model: 'fire-hydrant', x: x + p.tx * 3, z: z + p.tz * 3, rotY: 0, scale: 1, y });
-      if (r() < 0.55 * DENS && CITY_D.has(dist) && rd.walk > 0) { const o2 = -side * (rd.w / 2 + rd.walk + 1.1 + r() * 0.8); const along = 6 + r() * 10; const tx = p.x + nx * o2 + p.tx * along, tz = p.z + nz * o2 + p.tz * along; // WORLD POLISH: behind the pavement, irregular spacing
-        if (!nearJunction(tx, tz, 3) && !onRoad(tx, tz, rd.walk + 0.8) && !(TRACK_PAD && Math.abs(tx - TRACK_PAD.x) < TRACK_PAD.hx + 2 && Math.abs(tz - TRACK_PAD.z) < TRACK_PAD.hz + 2)) { const pl = r() < 0.7; put({ model: pl ? 'plane-tree' : 'olive-tree', x: tx, z: tz, rotY: r() * 6.28, scale: pl ? 0.3 + r() * 0.14 : 0.85 + r() * 0.35 }); colliders.push({ kind: 'circle', x: tx, z: tz, r: 0.5, id: 'tree' }); } } }
+      if (r() < 0.35 * DENS && rd.walk > 0) put({ model: 'fire-hydrant', x: x + p.tx * 2.8, z: z + p.tz * 2.8, rotY: 0, scale: 1, y });
+      if (r() < 0.30 * DENS && rd.walk > 0 && CITY_D.has(dist)) put({ model: 'park-bench', x: x + nx * side * 1.15 + p.tx * 5.2, z: z + nz * side * 1.15 + p.tz * 5.2, rotY: lr, scale: 1, y });
+      if (r() < 0.10 * DENS && rd.walk > 0 && CITY_D.has(dist) && !nearJunction(x + p.tx * 8, z + p.tz * 8, 8)) put({ model: 'bus-stop', x: x + nx * side * 1.45 + p.tx * 8, z: z + nz * side * 1.45 + p.tz * 8, rotY: lr, scale: 1, y });
+      if (r() < 0.85 * DENS && CITY_D.has(dist) && rd.walk > 0) { const o2 = -side * (rd.w / 2 + rd.walk + 1.1 + r() * 1.0); const along = 5 + r() * 9; const tx = p.x + nx * o2 + p.tx * along, tz = p.z + nz * o2 + p.tz * along;
+        if (!nearJunction(tx, tz, 3) && !onRoad(tx, tz, rd.walk + 0.8) && !(TRACK_PAD && Math.abs(tx - TRACK_PAD.x) < TRACK_PAD.hx + 2 && Math.abs(tz - TRACK_PAD.z) < TRACK_PAD.hz + 2)) { const pl = r() < 0.7; put({ model: pl ? 'plane-tree' : 'olive-tree', x: tx, z: tz, rotY: r() * 6.28, scale: pl ? 0.32 + r() * 0.16 : 0.9 + r() * 0.35 }); colliders.push({ kind: 'circle', x: tx, z: tz, r: 0.5, id: 'tree' }); } } }
     if (CITY_D.has(dist) && (rd.kind === 'street' || rd.kind === 'lane')) for (let t = 40; t < rd.length - 30; t += 58) { if (r() < 1 - 0.45 * Math.sqrt(DENS)) continue; const p = roadPoint(rd, t); if (p.deck !== DECK_NONE) continue; const dir = r() < 0.5 ? 1 : -1; const lat = dir * (rd.w / 2 - 1.15);
       const x = p.x - p.tz * lat, z = p.z + p.tx * lat; if (nearJunction(x, z, 6)) continue;
       const pm = PARK_POOL[Math.floor(r() * PARK_POOL.length)]; if (Math.abs(terrainY(x, z) - p.y) > 0.12) continue; /* WORLD POLISH: never park where the ground does not meet the road (road crossing another road / ramp) */
@@ -542,7 +550,9 @@ export async function createWorldScene(o: WorldSceneOpts): Promise<WorldScene> {
     const mul = tall ? 2.2 : small ? 0.45 : heavy ? 0.65 : 1; cullMulBySlug.set(slug, mul); if (slug === 'street-lamp') { pools.setCullMul(mul); const ga = ((city as any).lampGlow as THREE.Points | undefined)?.geometry.getAttribute('aCullMul') as THREE.BufferAttribute | undefined; if (ga) { (ga.array as Float32Array).fill(mul); ga.needsUpdate = true; } } // t969u: lights cull with their host
   };
   /** stage 3 + 4: props closest to the spawn first (the fetcher is a priority queue: prio = 2 + distance/100 m, far ones 10+), a failed model is skipped, never fatal */
-  const neonCity = buildNeonCity(places, DENS, qName === 'low'); scene.add(neonCity.group); disposables.push(neonCity);
+  const neonCity = buildNeonCity(places, DENS, qName === 'low'); scene.add(neonCity.group);
+  const streetDetail = buildStreetDetail(places, DENS, nearJunction); scene.add(streetDetail.group);
+  disposables.push(neonCity, streetDetail, weather, cockpit);
   const instanceAll = () => { const ent = [...places.entries()].map(([slug, ps]) => ({ slug, ps, d: distOf(ps) })).sort((a, b) => a.d - b.d); const nearR = fetcher.profile().nearRadius;
     const run = (e: { slug: string; ps: Place[]; d: number }) => instanceOne(e.slug, e.ps, e.d <= nearR ? 2 + Math.floor(e.d / 100) : 10 + Math.min(15, Math.floor(e.d / 200))).catch((err) => { console.warn('world model skipped', e.slug, err); failedModels.push(e.slug); }).then(() => tick());
     goalN = doneN + ent.filter((e) => e.d <= nearR).length + 3; const near = Promise.all(ent.filter((e) => e.d <= nearR).map(run)).then(() => { nearMs = performance.now() - t0; });
@@ -1060,7 +1070,16 @@ export async function createWorldScene(o: WorldSceneOpts): Promise<WorldScene> {
     // shadow follows the car
     if (q.shadow > 0 && sun.castShadow) { const sn = 160 / q.shadow; const sx = Math.round(draw.x / sn) * sn, sz = Math.round(draw.z / sn) * sn; sun.target.position.set(sx, draw.y, sz); sun.position.set(sx + lightDir.x * 200, draw.y + lightDir.y * 200, sz + lightDir.z * 200); sun.target.updateMatrixWorld(); }
     city.update(dt, t, camera.position); setLamps(t);
-    (city as any).setNight?.(nightK);
+    const wSt = weather.update(dt, camera.position, nightK);
+    (city as any).setNight?.(nightK, wSt.wetK);
+    if (scene.fog instanceof THREE.Fog) {
+      const fNearBase = 120 + (1 - nightK) * 100;
+      scene.fog.near = Math.max(18, fNearBase * (1 - 0.65 * wSt.fogK - 0.35 * wSt.stormK));
+      scene.fog.far = Math.max(115, q.far * (1 - 0.62 * wSt.fogK - 0.30 * wSt.stormK));
+    }
+    if (wSt.stormK > 0.02 || wSt.flashK > 0.01) {
+      sun.intensity = Math.max(0, sun.intensity * (1 - 0.55 * wSt.stormK) + wSt.flashK * 2.2);
+    }
     nightEnvTick();
     const lg = (city as any).lampGlow as THREE.Points | null; if (lg) (lg.material as THREE.PointsMaterial).opacity += (glowK * 0.55 - (lg.material as THREE.PointsMaterial).opacity) * Math.min(1, dt * 2);
     head.intensity = driving && !fly ? 110 * Math.min(1, nightK * 1.4) * (dmgLamp ? 0.55 : 1) : 0;
@@ -1070,7 +1089,7 @@ export async function createWorldScene(o: WorldSceneOpts): Promise<WorldScene> {
     city.tickWater(now / 1000); fountain.update((now - fountainT0) / 1000, nightK, sunDir, camera, renderer.domElement.height);
     windows?.setNight(nightK); nightSky.update(nightK, sunDir, camera.position); traffic?.setNight(nightK);
     neonCity.setNight(nightK); neonCity.update(dt, camera.position, nightK);
-    cockpit.update({ visible: driving && !fly && camMode === 'first', steer: draw.speed >= 0 ? cur.steer : -cur.steer, speedMps: draw.speed, nightK, dt, boost: input.boosting });
+    cockpit.update({ visible: driving && !fly && camMode === 'first', steer: draw.speed >= 0 ? cur.steer : -cur.steer, speedMps: draw.speed, nightK, rainK: wSt.rainK, dt, boost: input.boosting });
     // Storefront / sign emissives pop vibrantly at night; bloom stays crisp
     for (const e of emissives) e.m.emissiveIntensity = Math.min(e.base, 1.5) * (0.22 + 0.48 * nightK) + Math.min(e.base, 3.2) * 0.65 * nightK;
     if (post) post.bloom.strength = 0.10 + 0.14 * nightK; tickLampLights(dt);
@@ -1090,7 +1109,7 @@ export async function createWorldScene(o: WorldSceneOpts): Promise<WorldScene> {
       const g = nearestGate(draw.x, draw.z, locked); const dl = driving && Math.abs(draw.speed) < 16 ? pad(draw.x, draw.z) : (!driving ? pad(draw.x, draw.z) : null);
       const nearCar = mode === 'foot' && !tr && hasParked && nearOwn(draw.x, draw.z);
       if (msg && now - msgT > 2500) msg = null;
-      o.onHud({ vehicle: veh.id, condition: Math.round(dmgOf().condition), dead: eff.dead && dmgMode === 'performance', interact: interactTarget(), charState: runner ? runner.state() : 'IDLE', msg, clock: clockLabel(hour), hour, phase: phaseOf(hour), speedKmh: Math.round(Math.abs(draw.speed) * 3.6), x: draw.x, z: draw.z, heading: draw.heading, mode, nearCar, flying: driving && fly, alt: Math.max(0, Math.round(draw.y - (groundAt(draw.x, draw.z, draw.y) - LIFT))), boostLeft, coolLeft,
+      o.onHud({ vehicle: veh.id, condition: Math.round(dmgOf().condition), dead: eff.dead && dmgMode === 'performance', interact: interactTarget(), charState: runner ? runner.state() : 'IDLE', msg, clock: clockLabel(hour), hour, phase: phaseOf(hour), weather: weather.state.id, speedKmh: Math.round(Math.abs(draw.speed) * 3.6), x: draw.x, z: draw.z, heading: draw.heading, mode, nearCar, flying: driving && fly, alt: Math.max(0, Math.round(draw.y - (groundAt(draw.x, draw.z, draw.y) - LIFT))), boostLeft, coolLeft,
         gate: g ? { district: g.district, dist: g.dist } : null, district: districtAt(draw.z, draw.x), dealer: dl ? { id: dl.id, name: dl.name, district: dl.district, tiers: dl.tiers } : null, car: ((): WorldHud['car'] => { const g = ghosts.find((q) => q.own); if (g) return { x: g.x, z: g.z, heading: g.heading }; return mode === 'foot' && hasParked ? { x: parked.x, z: parked.z, heading: parked.heading } : null; })(), borrowed: !drivingOwn, tod, police: driving && !!veh.emergency, siren, emergency: veh.emergency }); }
   }
 
@@ -1115,9 +1134,10 @@ export async function createWorldScene(o: WorldSceneOpts): Promise<WorldScene> {
       await inst.near; TB.nearModels = Math.round(performance.now() - t0); label = 'Filling the streets';
       const gates = city.attachModels().then(() => tick()).catch((e) => { console.warn('world gates', e); tick(); });
       const env = Promise.all([loadEnv(), loadNightEnv()]).then(() => tick('Lighting the skyline')).catch((e) => { console.warn('world env', e); tick(); });
-      // t983u: the loading screen holds until the spawn area is complete (near models + district libraries + gates + environment + the
-      // character); far cells keep streaming silently afterwards. A 45 s cap so a stuck download can never trap the player on the loader.
-      await Promise.race([Promise.all([gates, env, driver]), sleep(45000)]); if (disposed) return; readyNear();
+      // Upfront preload + GPU warm-up (12 s safety cap so loader never hangs): compile all shaders & warm VRAM before gameplay starts!
+      await Promise.race([Promise.all([gates, env, driver]), sleep(12000)]); if (disposed) return;
+      try { renderer.compile(scene, camera); renderer.render(scene, camera); renderer.render(scene, camera); } catch { /* ignore warm-up error */ }
+      readyNear();
       await sleep(fetcher.profile().trafficStartDelayMs); if (disposed) return;
       createTraffic({ loadModel: (sl: string) => model(sl, 20), parent: scene, isLocked, tick: () => tick('Filling the streets'), cars: q.cars, peds: q.peds }).then((t) => { if (disposed) { t.dispose(); return; } traffic = t; attachDrivers(); }).catch((e) => console.warn('world traffic', e));
       await Promise.all([inst.far, driver]); if (disposed) return; TB.farModels = Math.round(performance.now() - t0); const tw0 = performance.now();
@@ -1202,7 +1222,7 @@ export async function createWorldScene(o: WorldSceneOpts): Promise<WorldScene> {
     setTimeOfDay(t) { applyTod(t); setShadow(); saveClock(hour); },
     setHour(h) { applyHour(((h % 24) + 24) % 24); saveClock(hour); },
     setTimeScale(k) { timeScale = k; },
-    setCamera(m) { camMode = m; }, cycleCamera: cycleCam,
+    setCamera(m) { camMode = m; }, cycleCamera: cycleCam, setWeather(id, instant) { weather.setWeather(id, instant); }, cycleWeather() { return weather.cycleWeather(); },
     stats() { const a = Array.from(ft.subarray(0, fn)).sort((x, y) => x - y); const avg = a.reduce((s, v) => s + v, 0) / Math.max(1, a.length); const ts = traffic?.stats() ?? { cars: 0, peds: 0, stopped: 0 };
       return { build: { ...TB, places: places.size, instances: [...places.values()].reduce((n, a) => n + a.length, 0), cells: cells.length }, terrain: city.terrainStats(), drivers: traffic?.driverStats(), fps: avg ? 1000 / avg : 0, frameMsAvg: avg, p95: a[Math.floor(0.95 * (a.length - 1))] ?? 0, calls: lastCalls, tris: lastTris, loadMs, firstFrameMs, playableMs, nearMs, net: fetcher.stats(), failedAssets: [...failedModels, ...fetcher.stats().failed], geometries: renderer.info.memory.geometries, textures: renderer.info.memory.textures, heapMB: (performance as any).memory ? Math.round((performance as any).memory.usedJSHeapSize / 1048576) : null, dpr, quality: qName, cars: ts.cars, peds: ts.peds, stopped: ts.stopped }; },
     advance(sec) { for (let i = 0; i < Math.round(sec / STEP); i++) { if (mode === 'foot') stepFoot(cur, input, STEP); else stepCar(cur, veh, input, STEP); const air = mode === 'drive' && flies(veh) && cur.y - surfaceY(cur.x, cur.z, cur.y) > 10; collide(cur, mode === 'foot' ? 0.4 : carR, query(cur.x, cur.z, 8), air); } copyCar(prev, cur); acc = 0; },

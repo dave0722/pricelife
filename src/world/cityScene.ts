@@ -52,7 +52,7 @@ export interface CityEnv {
   lite?: boolean;
 }
 export interface City {
-  setNight(k: number): void;
+  setNight(k: number, wetK?: number): void;
   colliders: Collider[];
   /** frame update (force-field time, boom animation, gate celebration); `cam` streams terrain detail around the camera */
   update(dt: number, t: number, cam?: { x: number; z: number }): void;
@@ -93,7 +93,9 @@ export function buildCity(env: CityEnv, openIds: ReadonlySet<string>): City {
   /** kerb faces, pavement skirts, driveways' edges: same concrete, no depth offset (vertical faces) */
   const curbM = track(new THREE.MeshStandardMaterial({ map: walkM.map, normalMap: walkM.normalMap, color: '#dcd8d2', roughness: 0.85 }));
   const wetRoughTex = tex('as_wet_rough.webp', false);
-  const asphaltM = track(antiTile(new THREE.MeshStandardMaterial({ map: tex('as_wet_diff.webp', true), normalMap: tex('as_wet_nor.webp', false), roughnessMap: null, normalScale: new THREE.Vector2(0.85, 0.85), roughness: 0.78, metalness: 0.04, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }), 0.29, 0.02, 0.18, 0.45));
+  const dryRoughTex = track(new THREE.DataTexture(new Uint8Array([255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255]), 2, 2));
+  dryRoughTex.needsUpdate = true;
+  const asphaltM = track(antiTile(new THREE.MeshStandardMaterial({ map: tex('as_wet_diff.webp', true), normalMap: tex('as_wet_nor.webp', false), roughnessMap: dryRoughTex, normalScale: new THREE.Vector2(0.85, 0.85), roughness: 0.78, metalness: 0.04, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }), 0.29, 0.02, 0.18, 0.45));
   /** street asphalt: same maps + a per-vertex tone (wear / resurfacing patches), world-scaled UVs so junctions and roads match */
   const streetM = track(antiTile(new THREE.MeshStandardMaterial({ map: asphaltM.map, normalMap: asphaltM.normalMap, roughnessMap: asphaltM.roughnessMap, normalScale: new THREE.Vector2(0.85, 0.85), roughness: 0.78, metalness: 0.04, vertexColors: true, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }), 0.29, 0.02, 0.18, 0.45));
   /** painted markings (white / yellow per vertex), thermoplastic: a bit smoother than the asphalt */
@@ -132,7 +134,7 @@ export function buildCity(env: CityEnv, openIds: ReadonlySet<string>): City {
     for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) ys[j * n + i] = terrainY(c.x0 + i * cell, c.z0 + j * cell);
     /* WORLD POLISH t1031u: vertices under asphalt (road carriageways and junction surfaces) sink 0.16 m in the MESH only (physics keeps terrainY), so a 4-16 m terrain triangle
      * can never poke through the road beside a crease / slope (grass islands and ragged asphalt edges at hubs). */
-    const sunk = new Float32Array(n * n); for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const x = c.x0 + i * cell, z = c.z0 + j * cell; if (ys[j * n + i] > WATER_Y - 0.5 && (inJunctionFan(x, z) || onGroundRoad(x, z, 0.2))) sunk[j * n + i] = 0.16; }
+    const sunk = new Float32Array(n * n); for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const x = c.x0 + i * cell, z = c.z0 + j * cell; if (ys[j * n + i] > WATER_Y - 0.5 && (inJunctionFan(x, z) || onGroundRoad(x, z, 1.8))) sunk[j * n + i] = 0.32; }
     for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const k = j * n + i, x = c.x0 + i * cell, z = c.z0 + j * cell, y = ys[k];
       pos[k * 3] = x; pos[k * 3 + 1] = y - sunk[k]; pos[k * 3 + 2] = z; uv[k * 2] = x / 7; uv[k * 2 + 1] = z / 7;
       const yl = ys[j * n + Math.max(0, i - 1)], yr = ys[j * n + Math.min(n - 1, i + 1)], yu = ys[Math.max(0, j - 1) * n + i], yd = ys[Math.min(n - 1, j + 1) * n + i];
@@ -459,7 +461,7 @@ export function buildCity(env: CityEnv, openIds: ReadonlySet<string>): City {
 
   const api: City = {
     colliders, lamps, dealerDisplay, lampGlow: null, walkMaps: { map: walkM.map, normalMap: walkM.normalMap },
-    setNight(k: number) { const wet = k > 0.25; for (const m of [asphaltM, streetM, roadM]) { const wantRm = wet ? wetRoughTex : null; if (m.roughnessMap !== wantRm) { m.roughnessMap = wantRm; m.needsUpdate = true; } m.roughness = wet ? (0.88 - 0.44 * k) : 0.90; m.metalness = wet ? (0.06 * k) : 0; m.envMapIntensity = wet ? (0.35 + 0.95 * k) : 0.22; m.color.setRGB(0.90 - 0.44 * k, 0.92 - 0.42 * k, 0.96 - 0.34 * k); } },
+    setNight(k: number, wetK = 0) { const w = Math.max(wetK, k * 0.85); const rm = w > 0.06 ? wetRoughTex : dryRoughTex; for (const m of [asphaltM, streetM, roadM]) { if (m.roughnessMap !== rm) m.roughnessMap = rm; m.roughness = 0.94 - 0.56 * w; m.metalness = 0.22 * w; m.envMapIntensity = 0.04 + 1.42 * w; m.normalScale?.set(0.32 + 0.58 * w, 0.32 + 0.58 * w); m.color.setRGB(0.90 - 0.44 * w - 0.08 * k, 0.91 - 0.42 * w - 0.07 * k, 0.94 - 0.34 * w - 0.05 * k); } },
     update(dt, t, cam) {
       if (cam) { lastCam = { x: cam.x, z: cam.z }; streamTerrain(cam.x, cam.z); boomT -= dt; if (boomT <= 0) { boomT = 0.4; for (const h of boomHolders) { const a = h.userData.at; h.visible = Math.hypot(a.x - cam.x, a.z - cam.z) < 260; } } }
       for (const id of Object.keys(ffU)) { const U = ffU[id]; U.t.value = t; if (open[id] && U.a.value > 0) U.a.value = Math.max(0, U.a.value - dt * 0.7); ffMeshes[id].visible = U.a.value > 0.001;

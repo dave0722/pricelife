@@ -251,7 +251,7 @@ export function buildNeonCity(places: Map<string, Place[]>, density: number, lit
       if (plMats.length > 0) plMesh.visible = true; // PriceLife signs stay crisp in daytime too
     },
     update(dt: number, camPos: THREE.Vector3, nightK: number) {
-      const rVis = nightK > 0.35;
+      const rVis = false; // rain is rendered by weather.ts
       rainLines.visible = rVis;
       if (!rVis) return;
       rainMat.opacity = Math.min(0.28, (nightK - 0.35) * 0.42);
