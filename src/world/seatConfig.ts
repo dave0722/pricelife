@@ -80,9 +80,9 @@ export function resolveSeatConfig(vehicleId: string, carObj: THREE.Object3D | nu
     if (Number.isFinite(_sz.y) && _sz.y > 0.6 && _sz.y < 6) {
       const actualRoof = _sz.y - 0.14;
       roofY = Math.min(roofY, actualRoof);
-      // Seated character head-top is ~0.82 m above seat cushion; clamp y so head stays strictly below roofY
-      const maxSeatY = Math.max(floorY + 0.08, roofY - 0.84);
-      y = Math.max(floorY + 0.06, Math.min(y, maxSeatY));
+      // runner.root origin is at feet; seated head-top is ~1.30 m above root.y — clamp strictly below roofY so hair/head NEVER poke through roof!
+      const maxRootY = Math.max(0.02, roofY - 1.32);
+      y = Math.max(0.02, Math.min(y - 0.34, maxRootY));
       // Keep shoulders strictly inside cabin half-width
       const maxX = Math.max(0.18, _sz.x * 0.22);
       x = THREE.MathUtils.clamp(x, -maxX, maxX);

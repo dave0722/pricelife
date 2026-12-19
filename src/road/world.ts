@@ -10,6 +10,7 @@
  */
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { AntiRepeatPicker, SHOP_ARCHETYPES, buildVariedShopGeometries, type ShopArchetype } from './sceneryVariety';
 import { BEND_GLSL, PATH_BEHIND, PATH_N } from './path';
 
 type Water = 'none' | 'coast' | 'islands' | 'lakes';
@@ -531,7 +532,12 @@ void main(){
   add('strip', [[stripGeo, facade(0x2a262c)]], 20);
   add('palm', [[palmGeo, palmMat]], 36);
   add('pineLo', [[pineLoGeo, loTreeMat]], 24); add('oliveLo', [[oliveLoGeo, loTreeMat]], 24);
-  add('stree', [[oliveLoGeo, loTreeMat]], 24); // street / park trees in town (Dec 1)
+  add('stree', [[oliveLoGeo, loTreeMat]], 24);
+  // t1157u: 6 distinct architectural storefront/building archetypes (shared PBR vertex-color mat, anti-repetition pooled)
+  const variedShopMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.78, metalness: 0.08 });
+  const variedShopGeos = buildVariedShopGeometries();
+  for (const sk of SHOP_ARCHETYPES) add(sk, [[variedShopGeos[sk], variedShopMat]], 8);
+  const shopPicker = new AntiRepeatPicker<ShopArchetype>(SHOP_ARCHETYPES, 3); // street / park trees in town (Dec 1)
   // two more street-tree types / shades (David, Dec 1 12:20 AM "trees are all in a row"): a tall oval lime / plane tree
   // and a dark columnar cypress, mixed at random with the round one
   const streeBGeo = mergeGeometries([vcol(new THREE.CylinderGeometry(0.18, 0.28, 3.2, 4, 1, true).translate(0, 1.6, 0).toNonIndexed(), 0x40342a),
@@ -1019,7 +1025,7 @@ void main(){
     fill('fence', zone.fences ? 16 : 0, (i) => { const side = i % 2 ? 1 : -1; const x = side * (22 + (i % 4 < 2 ? 0 : 26)); const z = z0 + (Math.floor(i / 4) + 0.5) * (CHUNK / 4) + (i % 4 < 2 ? 0 : 6); return land(x, z) && land(x, z - 6) && land(x, z + 6) ? [x, z, 0, 1, 1, 1] : null; });
     fill('dock', zone.docks ? 2 : 0, (i) => { if (!wm || R() * 4 > zone.docks) return null; for (let t = 0; t < 24; t++) { const sx = (i % 2 ? 1 : -1); const x = sx * (40 + R() * (SPREAD - 40)), z = z0 + R() * CHUNK; if (land(x, z) && !land(x + sx * 10, z) && !land(x + sx * 34, z)) return [x - sx * 4, z, sx > 0 ? 0 : Math.PI, 1, 1, 1]; } return null; });
     fill('lamp', zone.lamps ? 8 : 0, (i) => { const side = i % 2 ? 1 : -1; return [side * (life === 'farm' ? 14 : 16.0), z0 + (Math.floor(i / 2) + 0.5) * (CHUNK / 4), side > 0 ? Math.PI : 0, 1, 1, 1]; });
-    fill('lampGlow', zone.lamps ? 8 : 0, (i) => { const side = i % 2 ? 1 : -1; return [side * (life === 'farm' ? 14 : 16.0) + 1.25, z0 + (Math.floor(i / 2) + 0.5) * (CHUNK / 4), 0, 1, 1, 1]; }); /* 16 m: jet wingtips at full steer (x≈12.4) clear the inward lamp head (~1.8 m) */
+    fill('lampGlow', zone.lamps ? 8 : 0, (i) => { const side = i % 2 ? 1 : -1; return [side * (life === 'farm' ? 14 : 16.0) - side * 1.25, z0 + (Math.floor(i / 2) + 0.5) * (CHUNK / 4), 0, 1, 1, 1]; }); /* 16 m: jet wingtips at full steer (x≈12.4) clear the inward lamp head (~1.8 m) */
     // river crossings: a stone bridge with parapets carries the road over (every RIV_L / 2 m, where the river meets x = 0)
     fill('bridge', zone.river ? 1 : 0, () => { const zc = Math.ceil(modP(z0) / (RIV_L / 2)) * (RIV_L / 2); const dz = zc - modP(z0); return dz < CHUNK ? [0, z0 + dz, 0, 1, 1, 1] : null; });
     // round 2: boulders in the country, an overpass over the road on a cross-street line (clear of the lamps / gantry)
@@ -1077,9 +1083,32 @@ void main(){
     one('jersey', neonCity || life === 'estate' || life === 'beach' ? 2 : 0, (i) => [i ? 14.45 : -14.45, z0 + CHUNK / 2, 0, 1, 1, 1]); // premium road: concrete barriers, not neon rails
     one('billboard', near && (neonCity || life === 'town' || life === 'beach') ? 2 : 0, (i) => { const side = i % 2 ? 1 : -1; if (life !== 'city' && R() < 0.5) return null; return [side * (26 + R() * 6), z0 + 25 + i * 70 + R() * 20, face(side), 1, 1, 1]; });
     // town / city: a row of shop fronts behind the sidewalk, a hydrant and parked bikes on the kerb, a bus stop with a bench
-    const shops = near && (life === 'town' || life === 'city') ? 24 : 0;
-    one('shop', shops, (i) => { const side = i % 2 ? 1 : -1; const j = Math.floor(i / 2); if (R() < 0.18) return null; return [side * 20.2, z0 + 6 + j * 12, face(side), 1, 1, 1]; });
-    one('shopSign', shops, (i) => { const side = i % 2 ? 1 : -1; const j = Math.floor(i / 2); if (R() < 0.18) return null; return [side * 20.2, z0 + 6 + j * 12, face(side), 1, 1, 1]; });
+    // t1157u: anti-repetition district storefront placement — varied archetypes, setbacks, heights & occasional alley/park gaps
+    const doVariedShops = near && (life === 'town' || life === 'city' || life === 'suburb' || life === 'beach');
+    one('shop', 0, () => null);
+    one('shopSign', 0, () => null);
+    const shopBuckets: Record<ShopArchetype, [number, number, number, number, number, number][]> = {
+      vshop_brick: [], vshop_sandstone: [], vshop_stucco: [], vshop_glass: [], vshop_loft: [], vshop_timber: [],
+    };
+    if (doVariedShops) {
+      const slotsPerSide = life === 'city' ? 10 : life === 'town' ? 9 : 5;
+      const stepZ = CHUNK / slotsPerSide;
+      for (const side of [-1, 1] as const) {
+        for (let j = 0; j < slotsPerSide; j++) {
+          if (R() < (life === 'suburb' ? 0.42 : 0.22)) continue; // natural alley / pocket park / yard gap
+          const arch = shopPicker.pick(side, R);
+          const setback = 21.8 + R() * 2.8; // strictly clear of sidewalk (|x| <= 18.6)
+          const sz = z0 + 7 + j * stepZ + (R() - 0.5) * 2.4;
+          const sx = 0.88 + R() * 0.26;
+          const sy = (life === 'city' ? 1.05 : 0.85) + R() * 0.35;
+          shopBuckets[arch].push([side * setback, sz, face(side), sx, sy, 0.9 + R() * 0.22]);
+        }
+      }
+    }
+    for (const sk of SHOP_ARCHETYPES) {
+      const arr = shopBuckets[sk];
+      one(sk, arr.length, (i) => arr[i] ?? null);
+    }
     one('vshop', near && life === 'town' && R() < 0.5 ? 1 : 0, () => { const side = R() < 0.5 ? 1 : -1; return [side * 30, z0 + 40 + R() * 60, face(side), 1, 1, 1]; });
     one('hydrant', near && town ? 3 : 0, (i) => { const side = i % 2 ? 1 : -1; return [side * 15.3, z0 + 20 + i * 45 + R() * 10, face(side), 1, 1, 1]; });
     one('bike', near && (life === 'town' || life === 'city' || life === 'beach') ? 4 : 0, (i) => { if (R() < 0.35) return null; const side = i % 2 ? 1 : -1; return [side * 17.9, z0 + 12 + i * 33, side > 0 ? 0.08 : Math.PI - 0.08, 1, 1, 1]; });

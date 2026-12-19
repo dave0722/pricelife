@@ -205,11 +205,30 @@ let _bm: THREE.MeshBasicMaterial | null = null;
 function beaconOf(w: number): THREE.Group { _bm ??= new THREE.MeshBasicMaterial({ color: new THREE.Color(3.2, 1.1, 0.15), toneMapped: false, fog: false }); const g = new THREE.Group(); g.name = 'beacon';
   const col = new THREE.Mesh(new THREE.BoxGeometry(0.55, 22, 0.55), _bm); col.position.y = 11; const strip = new THREE.Mesh(new THREE.BoxGeometry(w + 1.6, 0.12, 1.1), _bm); strip.position.y = 0.08; g.add(col, strip); return g; }
 /** t1098u: stunt ramp for car rides: a yellow / black striped wedge rising to 1.1 m over 7 m, lane-wide */
-function buildRamp(): THREE.Group { const g = new THREE.Group(); const W = 6.2, L = 7, H = 1.1; const sh = new THREE.Shape(); sh.moveTo(0, 0); sh.lineTo(L, 0); sh.lineTo(L, H); sh.closePath();
-  const geo = new THREE.ExtrudeGeometry(sh, { depth: W, bevelEnabled: false }); geo.rotateY(-Math.PI / 2); geo.translate(W / 2, 0, L / 2);
-  const c = document.createElement('canvas'); c.width = 128; c.height = 16; const x = c.getContext('2d')!; for (let i = 0; i < 8; i++) { x.fillStyle = i % 2 ? '#111' : '#ffcc00'; x.fillRect(i * 16, 0, 16, 16); } const tx = new THREE.CanvasTexture(c); tx.wrapS = tx.wrapT = THREE.RepeatWrapping; tx.colorSpace = THREE.SRGBColorSpace;
+function buildRamp(): THREE.Group {
+  // t1158u: Player travels toward -Z; approaching car meets +Z near edge first (y = 0) and launches off -Z far edge (y = H).
+  const g = new THREE.Group(); const W = 6.2, L = 7, H = 1.1;
+  const sh = new THREE.Shape(); sh.moveTo(0, 0); sh.lineTo(L, 0); sh.lineTo(L, H); sh.closePath();
+  const geo = new THREE.ExtrudeGeometry(sh, { depth: W, bevelEnabled: false });
+  geo.rotateY(Math.PI / 2); // x=0 -> z=0 (low), x=L -> z=-L (tall), extrude z=[0..W] -> x=[0..W]
+  geo.translate(-W / 2, 0, L / 2); // x=[-W/2..+W/2], near z=+L/2 (y=0), far z=-L/2 (y=H)
+  // Self-verify vertex heights at near (+Z) vs far (-Z) edges
+  const posAttr = geo.attributes.position as THREE.BufferAttribute;
+  let nearMaxY = 0, farMaxY = 0;
+  for (let i = 0; i < posAttr.count; i++) {
+    const py = posAttr.getY(i), pz = posAttr.getZ(i);
+    if (pz > L * 0.4) nearMaxY = Math.max(nearMaxY, py);
+    if (pz < -L * 0.4) farMaxY = Math.max(farMaxY, py);
+  }
+  (globalThis as any).__rampOrientationCheck = { nearMaxY: +nearMaxY.toFixed(3), farMaxY: +farMaxY.toFixed(3), ok: nearMaxY < 0.05 && farMaxY >= H - 0.05 };
+  const c = document.createElement('canvas'); c.width = 128; c.height = 16; const x = c.getContext('2d')!;
+  for (let i = 0; i < 8; i++) { x.fillStyle = i % 2 ? '#111' : '#ffcc00'; x.fillRect(i * 16, 0, 16, 16); }
+  const tx = new THREE.CanvasTexture(c); tx.wrapS = tx.wrapT = THREE.RepeatWrapping; tx.colorSpace = THREE.SRGBColorSpace;
   const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ map: tx, roughness: 0.6 })); g.add(m);
-  const lip = new THREE.Mesh(new THREE.BoxGeometry(W, 0.12, 0.3), new THREE.MeshBasicMaterial({ color: new THREE.Color(3, 2.2, 0.3), toneMapped: false })); lip.position.set(0, H + 0.05, -L / 2 + 0.1); g.add(lip); g.rotation.y = Math.PI; /* low end faces the approaching car, slope rises in the direction of travel */ g.userData.s0 = 1; return g; }
+  const lip = new THREE.Mesh(new THREE.BoxGeometry(W, 0.12, 0.3), new THREE.MeshBasicMaterial({ color: new THREE.Color(3, 2.2, 0.3), toneMapped: false }));
+  lip.position.set(0, H + 0.05, -L / 2 + 0.15); g.add(lip);
+  g.rotation.y = 0; g.userData.s0 = 1; return g;
+}
 function build(k: Kit, coin: ReturnType<RoadScene['runner']['coinLook']>, kind: Kind, ob?: Item['ob'], power?: E.PowerId, ride?: RideId): THREE.Object3D {
   if (kind === 'obstacle' && ob === 'air') { const d = airModel('drone', 4.4, 0, 0, 0, -1.0, 0); if (d) { d.userData.s0 = 1; return d; } } // CC0 quad-rotor drone, as wide as its collider
   if (kind === 'obstacle' && ob && ob !== 'struct' && ob !== 'ramp') { const o = k.gfx.build(ob, ride ? laneWOf(ride) : 3); if (o) { const gg = new THREE.Group(); gg.add(o); if (ob === 'jump' || ob === 'block') dressBarrier(gg, ob, obstacleWidth(ob, ride ? laneWOf(ride) : 3), coin.glowTex); else if (ob === 'slide') dressGantry(gg, obstacleWidth(ob, ride ? laneWOf(ride) : 3)); gg.userData.s0 = 1; return gg; } } // rr-gfx: the model fitted to this obstacle's collider
