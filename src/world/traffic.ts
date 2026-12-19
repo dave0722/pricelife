@@ -7,15 +7,38 @@
  * Everything is pooled: no allocation per frame.
  */
 import * as THREE from 'three';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
+import { assetUrl } from './netProfile';
 import { ROADS, JUNCTIONS, CURB, districtAt, rng, roadPoint, DECK_TUNNEL, type Road, type Junction } from './layout';
 import type { DistrictId } from './districts';
 import type { Collider } from './physics';
 
 export const LANE = 1.7;
-const CAR_MODELS = ['hatchback', 'kei-van', 'estate-car', 'yellow-taxi', 'pickup-truck', 'city-bus', 'family-minivan', 'police-car'];
-export const CAR_LEN: Record<string, number> = { hatchback: 4.1, 'kei-van': 3.4, 'estate-car': 4.7, 'yellow-taxi': 5.05, 'pickup-truck': 5.3, 'city-bus': 12.4, 'family-minivan': 5.15, 'police-car': 4.6 };
-/** t948u: body widths (mesh bounds minus mirrors) for the tight OBB colliders */
-export const CAR_W: Record<string, number> = { hatchback: 1.83, 'kei-van': 1.6, 'estate-car': 1.87, 'yellow-taxi': 1.92, 'pickup-truck': 1.99, 'city-bus': 2.6, 'family-minivan': 2.02, 'police-car': 2.1 };
+const BLENDER_TRAFFIC = new Set([
+  'compact-hatchback', 'family-sedan', 'luxury-sedan', 'sports-coupe', 'supercar',
+  'muscle-car', 'modern-suv', 'luxury-suv', 'pickup-truck', 'police-sedan',
+  'police-suv', 'delivery-van', 'box-truck', 'city-bus', 'emergency-vehicle',
+]);
+const CAR_MODELS = [
+  'compact-hatchback', 'family-sedan', 'luxury-sedan', 'sports-coupe', 'supercar',
+  'muscle-car', 'modern-suv', 'luxury-suv', 'pickup-truck', 'police-sedan',
+  'police-suv', 'delivery-van', 'box-truck', 'city-bus', 'emergency-vehicle',
+];
+export const CAR_LEN: Record<string, number> = {
+  'compact-hatchback': 3.9, 'family-sedan': 4.65, 'luxury-sedan': 5.15, 'sports-coupe': 4.48, 'supercar': 4.62,
+  'muscle-car': 4.82, 'modern-suv': 4.78, 'luxury-suv': 5.22, 'pickup-truck': 5.45, 'police-sedan': 4.92,
+  'police-suv': 5.08, 'delivery-van': 5.40, 'box-truck': 6.60, 'city-bus': 9.40, 'emergency-vehicle': 6.10,
+  hatchback: 4.1, 'kei-van': 3.4, 'estate-car': 4.7, 'yellow-taxi': 5.05, 'family-minivan': 5.15, 'police-car': 4.6,
+};
+/** body widths for tight OBB colliders */
+export const CAR_W: Record<string, number> = {
+  'compact-hatchback': 1.78, 'family-sedan': 1.84, 'luxury-sedan': 1.94, 'sports-coupe': 1.92, 'supercar': 2.04,
+  'muscle-car': 1.96, 'modern-suv': 1.96, 'luxury-suv': 2.06, 'pickup-truck': 2.04, 'police-sedan': 1.92,
+  'police-suv': 2.02, 'delivery-van': 2.06, 'box-truck': 2.28, 'city-bus': 2.48, 'emergency-vehicle': 2.22,
+  hatchback: 1.83, 'kei-van': 1.6, 'estate-car': 1.87, 'yellow-taxi': 1.92, 'family-minivan': 2.02, 'police-car': 2.1,
+};
+const SKY_CRAFT_SLUGS = ['flying-car', 'hover-compact', 'air-cruiser', 'delivery-drone', 'transport-craft'] as const;
 const PED_MODELS = ['casual-walker', 'hiker', 'dog-walker', 'road-worker'];
 const PED_FRAMES = 4;
 const LIFT = 0.07;
@@ -68,8 +91,20 @@ export async function createTraffic(d: Deps): Promise<Traffic> {
   const carB: Bucket[] = []; const seats: THREE.Vector3[] = []; const tailSpots: THREE.Vector3[][] = []; const QT = new THREE.Quaternion(), PT = new THREE.Vector3();
   const M = new THREE.Matrix4(), M2 = new THREE.Matrix4(), Q = new THREE.Quaternion(), QP = new THREE.Quaternion(), QF = new THREE.Quaternion(), P = new THREE.Vector3(), S1 = new THREE.Vector3(1, 1, 1), AX = new THREE.Vector3(1, 0, 0), AY = new THREE.Vector3(0, 1, 0);
   QF.setFromAxisAngle(AY, Math.PI);
+  const blenderLoader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+  const loadTrafficModel = async (slug: string): Promise<THREE.Group> => {
+    if (BLENDER_TRAFFIC.has(slug)) {
+      try {
+        const g = await blenderLoader.loadAsync(assetUrl('/road/models/vehicles/' + slug + '.glb'));
+        return (g.scene || g.scenes?.[0]) as THREE.Group;
+      } catch {
+        // fallback to legacy world model
+      }
+    }
+    return d.loadModel(slug === 'police-sedan' ? 'police-car' : 'hatchback');
+  };
   for (const slug of CAR_MODELS) {
-    const root = (await d.loadModel(slug)); root.updateMatrixWorld(true);
+    const root = (await loadTrafficModel(slug)); root.updateMatrixWorld(true);
     const parts: { mesh: THREE.Mesh; local: THREE.Matrix4 }[] = []; root.traverse((x: any) => { if (x.isMesh) parts.push({ mesh: x, local: x.matrixWorld.clone() }); });
     const bb = new THREE.Box3().setFromObject(root);
     // Grounding fix: lift model parts so min.y sits cleanly on top of the road (+1.5 cm clearance, zero tire sinking)
@@ -148,7 +183,29 @@ export async function createTraffic(d: Deps): Promise<Traffic> {
     }
     return false;
   };
-  const pedPlace = (p: Ped) => { const q = roadPoint(p.s, p.a); const lat = p.lat + p.side * p.aside; p.x = q.x - q.tz * lat; p.z = q.z + q.tx * lat; p.y = q.y + LIFT + CURB; p.heading = Math.atan2(q.tx * p.dir, q.tz * p.dir); };
+  // Ambient Open World sky traffic: 5 Blender-sculpted flying craft cruising high above the city (pooled, zero per-frame allocs)
+  interface SkyCraft { obj: THREE.Object3D; cx: number; cz: number; rx: number; rz: number; alt: number; speed: number; phase: number }
+  const skyCraft: SkyCraft[] = [];
+  Promise.all(SKY_CRAFT_SLUGS.map((slug, idx) =>
+    blenderLoader.loadAsync(assetUrl('/road/models/air/' + slug + '.glb')).then((g) => {
+      const obj = (g.scene || g.scenes?.[0]) as THREE.Object3D;
+      if (!obj) return;
+      obj.scale.setScalar(1.35);
+      group.add(obj);
+      skyCraft.push({
+        obj,
+        cx: (idx - 2) * 55,
+        cz: (idx % 2 === 0 ? -40 : 60),
+        rx: 130 + idx * 35,
+        rz: 110 + idx * 28,
+        alt: 42 + idx * 6.5,
+        speed: 0.14 + idx * 0.025,
+        phase: idx * 1.25,
+      });
+    }).catch(() => null)
+  )).catch(() => null);
+
+    const pedPlace = (p: Ped) => { const q = roadPoint(p.s, p.a); const lat = p.lat + p.side * p.aside; p.x = q.x - q.tz * lat; p.z = q.z + q.tx * lat; p.y = q.y + LIFT + CURB; p.heading = Math.atan2(q.tx * p.dir, q.tz * p.dir); };
   const spawnPed = (px: number, pz: number): boolean => {
     const slot = peds.find((p) => !p.on); if (!slot) return false;
     for (let tries = 0; tries < 10; tries++) {
@@ -245,6 +302,19 @@ export async function createTraffic(d: Deps): Promise<Traffic> {
     for (const p of peds) { if (!p.on) continue; const f = Math.floor((p.phase % 1) * PED_FRAMES) % PED_FRAMES; const idx = p.kind * PED_FRAMES + f; const k = pc[idx]; if (k >= pedB[idx][0].instanceMatrix.count) continue; pc[idx]++;
       Q.setFromAxisAngle(AY, p.heading); M.compose(P.set(p.x, p.y, p.z), Q, S1); for (const im of pedB[idx]) im.setMatrixAt(k, M); }
     for (let k = 0; k < pedB.length; k++) for (const im of pedB[k]) { im.count = pc[k]; im.instanceMatrix.needsUpdate = true; }
+    // Tick ambient Blender sky traffic (hidden on ultra-low traffic budget)
+    const showSky = maxCars >= 10;
+    for (const sc of skyCraft) {
+      sc.obj.visible = showSky;
+      if (!showSky) continue;
+      const a = t * sc.speed + sc.phase;
+      const nx = sc.cx + Math.cos(a) * sc.rx;
+      const nz = sc.cz + Math.sin(a) * sc.rz;
+      const tx = -Math.sin(a) * sc.rx;
+      const tz = Math.cos(a) * sc.rz;
+      sc.obj.position.set(nx, sc.alt + Math.sin(t * 1.6 + sc.phase) * 1.1, nz);
+      sc.obj.rotation.set(0, Math.atan2(tx, tz), -0.08);
+    }
   }
   return {
     update,

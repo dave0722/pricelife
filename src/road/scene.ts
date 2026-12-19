@@ -26,6 +26,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { KTX2Loader } from './vendor/KTX2Loader.js';
 import { setObstacleLoader } from './gfx/obstacles';
 import { setAirLoader } from '../runner/airObstacles';
+import { validateSceneLights, attachVehicleLightRig, type VehicleLightRig } from '../world/lightValidation';
 import { HDRLoader } from 'three/examples/jsm/loaders/HDRLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { createWorld } from './world';
@@ -1466,7 +1467,9 @@ if (uHasLogo > 0.5 && natural > 0.5 && goldBody < 0.5 && jk > 0.5 && vBind.z < -
     if (old && runOn && camInit) { /* t1094u: no hard swap: the old ride stays and animates out while the new one animates in (swapTick) */ swapOld = old; swapOldMode = oldMode; swapOldS = old.scale.x; swapNewS = group.scale.x; swapT = 0; }
     else if (old) { root.remove(old); releaseRide(old); }
     vehicle = group; vehicleMode = m; root.add(group); shadowDirty = true;
-    frameCamera(!(runOn && camInit)); if (shadowOn) setShadowExtent(dim.len); /* after frameCamera: the extent of the NEW ride (the car's extent left a dark square under the runner) */ frame(0);
+    if (vehicle && !def.rider && mode !== 'walk' && !def.air) { try { vehicle.userData._lightRig = attachVehicleLightRig(vehicle, -1); } catch {} }
+    frameCamera(!(runOn && camInit)); if (shadowOn) setShadowExtent(dim.len);
+    validateSceneLights(scene, () => 0, 'road-to-riches'); /* after frameCamera: the extent of the NEW ride (the car's extent left a dark square under the runner) */ frame(0);
     // once, after the first ride is up: every effect that only appears mid-drive (coins, the boost coin, bursts, flyers,
     // sparks, nitro, warp lines, glows) gets its shaders compiled now, on the menu / first question, not on first use
     if (!warmedFx) { warmedFx = true; setTimeout(() => { void warmUpSliced(scene); }, 400); }
@@ -1514,9 +1517,9 @@ if (uHasLogo > 0.5 && natural > 0.5 && goldBody < 0.5 && jk > 0.5 && vBind.z < -
   // ride's yaw and its centring offset ease to it over ~0.65 s (smoothstep, driven by dt: frame-rate independent, no allocations per frame)
   // runner chase on a full-width multi-lane road (7 x 3.57 m foot / car, 5 x 5 m heli): the camera follows the runner only part of the
   // way across and stands far enough back that the whole carriageway (+-12.5 m) fits a portrait phone a short way ahead of the ride
-  const RUN_CAM = { follow: 0.9, edge: 12.5, aheadAir: 18, thH: 0.4, foot: { dd: 5.9, h: 2.63, pitch: 0.088, fov: 58 } as { dd: number; h: number; pitch: number; fov?: number } /* t1102u: low shoulder-height chase, horizon ~42%, runner ~27% of the screen, no 80-degree portrait widening */, car: { dd: 19, h: 14, pitch: 0.55 } /* t1095u: higher / further back: rows readable 1-1.5 s ahead at 160-270 m/s */, ...((globalThis as any).__runCam || {}) };
+  const RUN_CAM = { follow: 0.92, edge: 12.5, aheadAir: 22, thH: 0.42, foot: { dd: 5.6, h: 2.52, pitch: 0.09, fov: 58 } as { dd: number; h: number; pitch: number; fov?: number }, car: { dd: 9.2, h: 4.15, pitch: 0.175, fov: 62 } as { dd: number; h: number; pitch: number; fov?: number } /* v5 cinematic: modern close third-person chase camera — player vehicle prominently framed in lower-middle with clear road & lane sightlines */, ...((globalThis as any).__runCam || {}) };
   // portrait phones: widen the runner's vertical FOV so the horizontal half-angle reaches tan = RUN_CAM.thH (the 25 m road fits near the ride)
-  const runFov = () => (RUN_CAM.foot.fov && ((def as any)?.rider || mode === 'walk') ? RUN_CAM.foot.fov : Math.min(80, Math.max(44, (2 * Math.atan(RUN_CAM.thH / Math.max(0.3, camera.aspect)) * 180) / Math.PI)));
+  const runFov = () => { if ((def as any)?.rider || mode === 'walk') return RUN_CAM.foot.fov ?? 58; if (!(def as any)?.air && RUN_CAM.car.fov) return RUN_CAM.car.fov; return Math.min(72, Math.max(50, (2 * Math.atan(RUN_CAM.thH / Math.max(0.35, camera.aspect)) * 180) / Math.PI)); };
   // t1094u ride swap: one ease-in-out over SWAP_S. walk -> ride: the ride rolls in under the runner from behind while the runner
   // shrinks into it; ride -> walk: the runner grows out of it while a car accelerates away ahead / a heli lifts off and away;
   // ride -> ride: the old one peels off ahead and up, the new one rolls in. Pure transforms: no material or shader change mid-blend.
@@ -1570,11 +1573,12 @@ if (uHasLogo > 0.5 && natural > 0.5 && goldBody < 0.5 && jk > 0.5 && vBind.z < -
       // idle / start screens (menu, finale): the aircraft sits in the upper part of the clear band, smaller, so it stays clear above the bottom
       // HUD (zone label, RESUME / PLAY) and the side cards, the way cars stand clear above it. Low flight only matters during the drive.
       const idleAir = view === 'menu' || view === 'finale';
-      const hf = idleAir ? Math.min(0.27, (b0 - t0) * 0.6) : Math.min(0.34, (b0 - t0) * 0.78), e = runOn ? Math.max(fc.e, 0.36) : fc.e; /* t1080u runner: a higher chase angle, so obstacles ahead in the heli's own lane show above it, not behind it */ const cyA = idleAir ? t0 + (b0 - t0) * 0.42 : cy;
+      const hf = idleAir ? Math.min(0.27, (b0 - t0) * 0.6) : Math.min(0.38, (b0 - t0) * 0.82), e = runOn ? Math.max(fc.e, 0.24) : fc.e; const cyA = idleAir ? t0 + (b0 - t0) * 0.42 : cy + 0.04;
       const wProj = dim.w * (1 - side) + dim.len * side;
       const hProj = dim.h * Math.cos(e) + dim.len * Math.sin(e) * (1 - side);
-      const wf = view === 'question' ? fc.wf * 0.8 : idleAir ? fc.wf * 0.82 : runOn ? Math.min(fc.wf, 0.58) : fc.wf;
-      const D = Math.max(wProj / (2 * thH * wf), hProj / (2 * th * hf), 2, mode === 'rocket' ? dim.len * 1.6 : 0, runOn ? (RUN_CAM.edge * (1 + RUN_CAM.follow * 0.8)) / thH - RUN_CAM.aheadAir : 0); // a long thin missile: stand well back so it reads as a small arrow, not a wall
+      const wf = view === 'question' ? fc.wf * 0.8 : idleAir ? fc.wf * 0.82 : runOn ? Math.min(fc.wf, 0.68) : fc.wf;
+      const rawD = Math.max(wProj / (2 * thH * wf), hProj / (2 * th * hf), 2, mode === 'rocket' ? dim.len * 1.6 : 0, runOn ? 11.5 : 0);
+      const D = runOn && mode !== 'rocket' ? Math.min(15.5, Math.max(9.8, rawD)) : rawD;
       const pitch = e - Math.atan((cyA - 0.5) * 2 * th);
       alt = fc.alt ?? FLY_ALT; flyBase = alt; root.position.set(0, alt, 0); worldOn = !!fc.alt;
       // low flight: a ground-like view distance (the camera rides ~10-20 m up, not 560 m)
@@ -2071,6 +2075,11 @@ if (uHasLogo > 0.5 && natural > 0.5 && goldBody < 0.5 && jk > 0.5 && vBind.z < -
         // no clipping into a hill behind you in low flight: the camera keeps 2 m over the analytic ground under it
         if (lowAir()) { const gc = world.groundAt(camera.position.x, camera.position.z) + 2; if (camera.position.y < gc) camera.position.y = gc; }
       }
+      // v5 cinematic: update player vehicle wheel spin, headlight road beams & brake lights, plus anti-clipping floor clamp
+      if (vehicle && vehicle.userData._lightRig) {
+        (vehicle.userData._lightRig as VehicleLightRig).update({ dt, speedMps: moving ? speed : 0, braking: !moving || runHitT > 0.05, nightK: 0.45, t });
+      }
+      if (runOn && !def.air && camera.position.y < 1.15) camera.position.y = 1.15;
       if (runOn && (runShake > 0 || runHitT > 0)) { // v2 polish: City Run hit shake (fades over 0.3 s) + damage tint decay, on the finished chase camera
         if (runShake > 0) { runShake = Math.max(0, runShake - (dt > 0 ? dt : 0)); const k = runShake / RUN_SHAKE_S; runShakeOff = (Math.random() - 0.5) * 0.22 * k; camera.position.x += runShakeOff; camera.position.y += (Math.random() - 0.5) * 0.12 * k; }
         if (runHitT > 0) { runHitT = Math.max(0, runHitT - (dt > 0 ? dt : 0)); if (runHitT === 0) runHitMatsRestore(); } }

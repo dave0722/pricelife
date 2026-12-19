@@ -26,9 +26,9 @@ export function buildWindows(places: Map<string, Place[]>, density: number): { m
         for (let f = 0; f < floors; f++) for (let c = 0; c < colsN; c++) {
           if (r() > onP) continue;
           const lx0 = (c + 0.5) / colsN - 0.5; const along = lx0 * fw * 0.86; const yy = tower ? 3.2 + f * 3.4 + 1.2 : 1.4 + f * 2.8;
-          if (yy > H - 0.8) continue;
+          if (yy > H * 0.86) continue;
           // local point on the face, then rotate by rotY
-          const lx = nx !== 0 ? nx * (hd + 0.06) : along, lz = nz !== 0 ? nz * (hd + 0.06) : along;
+          const lx = nx !== 0 ? nx * (hd + 0.03) : along, lz = nz !== 0 ? nz * (hd + 0.03) : along;
           const wx = p.x + lx * cs + lz * sn, wz = p.z - lx * sn + lz * cs;
           const faceYaw = p.rotY + Math.atan2(nx, nz);
           M.compose(P.set(wx, y0 + yy, wz), new THREE.Quaternion().setFromAxisAngle(UP, faceYaw), S.set(tower ? 1.05 : 0.7, tower ? 1.3 : 0.9, 1)); mats.push(M.clone()); // t961u: window-sized, not glowing squares

@@ -89,13 +89,13 @@ export function buildCity(env: CityEnv, openIds: ReadonlySet<string>): City {
       diffuseColor.rgb *= mix(tA.rgb, tB.rgb, 0.4) * mix(1.0, macro, ${amt.toFixed(2)});
     #endif`); }; m.customProgramCacheKey = () => 'antitile' + k1 + k2; return m; };
   const grassM = track(antiTile(new THREE.MeshStandardMaterial({ map: tex('lawn_detail_diff.jpg', true), normalMap: tex('lawn_detail_nor_gl.jpg', false), normalScale: new THREE.Vector2(0.7, 0.7), roughness: 0.97, vertexColors: true }), 0.37, 0.045, 0.55, 0.55));
-  const walkM = track(new THREE.MeshStandardMaterial({ map: tex('sidewalk_slab_diff.jpg', true), normalMap: tex('sidewalk_slab_nor_gl.jpg', false), normalScale: new THREE.Vector2(0.5, 0.5), roughness: 0.9, color: '#ece8e2', polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
+  const walkM = track(new THREE.MeshStandardMaterial({ map: (() => { const t = texL.load(assetUrl('/textures/pbr/sidewalk_albedo.png')); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; track(t); return t; })(), normalMap: (() => { const t = texL.load(assetUrl('/textures/pbr/sidewalk_normal.png')); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; track(t); return t; })(), normalScale: new THREE.Vector2(0.5, 0.5), roughness: 0.9, color: '#ece8e2', polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
   /** kerb faces, pavement skirts, driveways' edges: same concrete, no depth offset (vertical faces) */
   const curbM = track(new THREE.MeshStandardMaterial({ map: walkM.map, normalMap: walkM.normalMap, color: '#dcd8d2', roughness: 0.85 }));
-  const wetRoughTex = tex('as_wet_rough.webp', false);
-  const dryRoughTex = track(new THREE.DataTexture(new Uint8Array([255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255]), 2, 2));
-  dryRoughTex.needsUpdate = true;
-  const asphaltM = track(antiTile(new THREE.MeshStandardMaterial({ map: tex('as_wet_diff.webp', true), normalMap: tex('as_wet_nor.webp', false), roughnessMap: dryRoughTex, normalScale: new THREE.Vector2(0.85, 0.85), roughness: 0.78, metalness: 0.04, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }), 0.29, 0.02, 0.18, 0.45));
+  const pbrTex = (p: string, srgb: boolean) => { const t = texL.load(assetUrl('/textures/pbr/' + p)); t.wrapS = t.wrapT = THREE.RepeatWrapping; if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; track(t); return t; };
+  const wetRoughTex = pbrTex('asphalt_roughness.png', false);
+  const dryRoughTex = wetRoughTex;
+  const asphaltM = track(antiTile(new THREE.MeshStandardMaterial({ map: pbrTex('asphalt_albedo.png', true), normalMap: pbrTex('asphalt_normal.png', false), roughnessMap: dryRoughTex, normalScale: new THREE.Vector2(0.95, 0.95), roughness: 0.82, metalness: 0.04, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }), 0.29, 0.02, 0.18, 0.45));
   /** street asphalt: same maps + a per-vertex tone (wear / resurfacing patches), world-scaled UVs so junctions and roads match */
   const streetM = track(antiTile(new THREE.MeshStandardMaterial({ map: asphaltM.map, normalMap: asphaltM.normalMap, roughnessMap: asphaltM.roughnessMap, normalScale: new THREE.Vector2(0.85, 0.85), roughness: 0.78, metalness: 0.04, vertexColors: true, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }), 0.29, 0.02, 0.18, 0.45));
   /** painted markings (white / yellow per vertex), thermoplastic: a bit smoother than the asphalt */

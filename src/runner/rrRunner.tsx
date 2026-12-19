@@ -267,7 +267,7 @@ export function useRoadRunner(o: { scene: RoadScene | null; top: number; bottom:
   const [qPaused, setQPaused] = useState(false); const contRef = useRef<null | (() => void)>(null); const [swapFx, setSwapFx] = useState(0); const swapA = useRef(new Animated.Value(0)).current; useEffect(() => { if (!swapFx) return; swapA.setValue(1); Animated.timing(swapA, { toValue: 0, duration: 420, useNativeDriver: true }).start(); }, [swapFx]); const landRef = useRef<null | (() => void)>(null); const { width: WW, height: HH } = useWindowDimensions();
   const openQ = (S: RunState) => { S.g = GS.startQuestion(S.g, Date.now()); const it = GS.currentItem(S.g) as any; setTyped(''); setQ({ item: { id: it.id, name: it.name, image: it.image, price: it.price }, n: S.R.answered + 1, phase: 'question', rec: null }); };
   // Classic's keypad rules (RoadScreen press): whole dollars, '000' appends three zeros, a leading 0 is replaced, 13 digits max
-  const pressQ = (k: string) => { haptic('tap'); setTyped((t) => (k === '⌫' ? t.slice(0, -1) : k === '000' ? (t ? (t + '000').slice(0, 13) : t) : t === '0' ? k : (t + k).slice(0, 13))); };
+  const pressQ = (k: string) => { if (k.startsWith('SET:')) { setTyped(k.slice(4)); return; } haptic('tap'); setTyped((t) => (k === '⌫' ? t.slice(0, -1) : k === '000' ? (t ? (t + '000').slice(0, 13) : t) : t === '0' ? k : (t + k).slice(0, 13))); };
   const submitQ = (atBuzzer: boolean) => {
     const S = st.current; const cq = qRef.current; if (!S || !cq || cq.phase !== 'question' || S.qPaused) return;
     const tv = Number(typedRef.current) || 0; const v = atBuzzer ? null : tv > 0 ? tv : null; if (!atBuzzer && v == null) return;
@@ -381,13 +381,13 @@ export function useRoadRunner(o: { scene: RoadScene | null; top: number; bottom:
         const sys = air ? MODE_SYS.air : car ? MODE_SYS.ground : MODE_SYS.foot; const LN = laneIds(S.ride), nL = LN.length; const far = S.D + Math.min(Math.max(600, RS.reach() - 80), Math.max(sys.spawnAhead, S.v * sys.aheadT)); RS.fogFar(Math.min(4500, Math.max(air ? 1500 : 1300, (far - S.D) * 1.15))); /* t1085u: fast rides see their reaction distance */ /* stage 5: reaction distance grows with speed (seconds, not metres) */
         if (far > S.nextOb) { const r = S.rnd(); const free = !busy(far, null, 7) && !S.items.some((it) => it.alive && it.kind === 'qmark' && Math.abs(it.d - far) < Math.max(12, S.v * 0.3)); const shuf = <T,>(a: T[]) => a.map((v) => [S.rnd(), v] as [number, T]).sort((p, q) => p[0] - q[0]).map((p) => p[1]); /* stage 6: a clear 12 m around every ? mark */
           if (air) { /* t1086u: real-scale aerial structures in low / mid / high bands (airObstacles.ts) + drones at varied altitudes; never all avoidable at one altitude */
-            const r2 = S.rnd(); const lx = LN.map((l) => l * laneWOf(S.ride)); const kinds: AirKind[] = ['boom', 'deck', 'lines', 'tower'];
+            const r2 = S.rnd(); const lx = LN.map((l) => l * laneWOf(S.ride)); const kinds: AirKind[] = ['flycar', 'hover', 'cruiser', 'airdrone', 'transport', 'flycar', 'hover', 'boom', 'deck', 'lines', 'tower'];
             if (r2 < 0.72) { const kind = kinds[Math.floor(S.rnd() * kinds.length)]; const sp = airSpec(kind, S.rnd, lx); if (free) { add('obstacle', far, 0, { ob: 'struct', spec: sp }); } }
             else { const cells = shuf(LN.flatMap((l) => AIR_ALTS.map((_, k) => [l, k] as [number, number]))).slice(0, 4 + Math.min(5, Math.floor(R.active / 30))); /* drones: 4-9 of 15 lane x altitude cells (3 lanes x 5 altitudes); >= 6 cells always open */
               if (free) cells.forEach(([l, k]) => add('obstacle', far, l, { ob: 'air', band: k - 2, y: AIR_ALTS[k] })); } }
           else if (car && S.rnd() < 0.22 && S.D - ((S as any).lastRamp ?? -1e9) > S.v * 9) { /* t1098u: a stunt ramp in one lane, a shield coin at the top of its arc, often a blocking row behind it that the jump clears */
             if (free) { const rl = LN[Math.floor(S.rnd() * LN.length)]; (S as any).lastRamp = S.D; add('obstacle', far, rl, { ob: 'ramp' }); const sc = add('power', far + S.v * RAMP_T * 0.5, rl, { power: 'shield' }); sc.y = RAMP_H + 0.6; sc.h0 = sc.y - 1.0; sc.h1 = sc.y + 1.0; sc.rampCoin = true; sc.obj.position.y = sc.y;
-              if (S.rnd() < 0.6) { const bd = far + S.v * RAMP_T * 0.55; for (const l of LN) if (l !== rl || S.rnd() < 0.7) add('obstacle', bd, l, { ob: 'block' }); } } }
+              if (S.rnd() < 0.6) { const bd = far + S.v * RAMP_T * 0.55; const openCandidates = LN.filter((l) => l !== rl); const guaranteedOpen = openCandidates[Math.floor(S.rnd() * openCandidates.length)]; for (const l of LN) if (l !== guaranteedOpen && (l !== rl || S.rnd() < 0.6)) add('obstacle', bd, l, { ob: 'block' }); } } }
           else { const ob: Item['ob'] = car ? (r < 0.65 ? 'car' : 'block') : r < 0.34 ? 'jump' : r < 0.6 ? 'slide' : 'block';
             if ((ob === 'block' || ob === 'car') && nL <= 3) { const two = S.rnd() < Math.min(0.65, 0.45 + R.active / 600); const lanes = shuf(LN).slice(0, two ? nL - 1 : 1); /* t1088u: 3 lanes: 1- or 2-lane blocking rows (2-lane more often as the run goes on); always >= 1 lane open */ if (free) lanes.forEach((l) => add('obstacle', far, l, { ob })); }
             else if (ob === 'block' || ob === 'car') { const pr = S.rnd(); const kMax = Math.min(nL - 2, 2 + Math.floor(R.active / 45)); let lanes: number[]; /* patterns across every lane; >= 2 lanes always free */
@@ -395,8 +395,10 @@ export function useRoadRunner(o: { scene: RoadScene | null; top: number; bottom:
               else if (pr < 0.4) { const w = 2 + Math.floor(S.rnd() * Math.max(1, kMax - 1)); const s0 = Math.floor(S.rnd() * (nL - w + 1)); lanes = LN.slice(s0, s0 + w); } /* contiguous run */
               else lanes = shuf(LN).slice(0, 1 + Math.floor(S.rnd() * kMax)); /* scatter */
               if (free) lanes.forEach((l) => add('obstacle', far, l, { ob })); }
-            else if (free) { const full = S.rnd() < 0.4; const w = full ? nL : Math.min(nL, 2 + Math.floor(S.rnd() * 3)); const s0 = full ? 0 : Math.floor(S.rnd() * (nL - w + 1)); LN.slice(s0, s0 + w).forEach((l) => add('obstacle', far, l, { ob })); } } /* jump / slide bars: full width (always passable by jump / slide) or a 2-4 lane run */
-          S.nextOb = !free ? far + 4 /* a coin row / mark is there: try again 4 m on, not a whole gap later (stage 5: rows were being skipped) */ : far + (sys === MODE_SYS.foot ? ROW_DENSITY_K : ROW_DENSITY_RIDE_K) /* t1104u: rides now have mul 1 too */ * Math.max(sys.gapT * 0.75, sys.gapT * 1.5 - R.active * 0.0025) * Math.max(S.v, V0 * sys.mul) * (0.8 + S.rnd() * 0.6); } /* stage 5: rows spaced in time (s x speed): denser over ~4 min of play, never under 0.75x the base gap */
+            else if (free) { const maxW = Math.max(1, nL - 1); const w = Math.min(maxW, 1 + Math.floor(S.rnd() * maxW)); const s0 = Math.floor(S.rnd() * (nL - w + 1)); LN.slice(s0, s0 + w).forEach((l) => add('obstacle', far, l, { ob })); } } /* t1153u: ALWAYS leave >= 1 completely clear open lane */
+          const rawGap = (sys === MODE_SYS.foot ? ROW_DENSITY_K : ROW_DENSITY_RIDE_K) * Math.max(sys.gapT * 0.75, sys.gapT * 1.5 - R.active * 0.0025) * Math.max(S.v, V0 * sys.mul) * (0.8 + S.rnd() * 0.6);
+          const safeMinGap = air ? Math.max(44, S.v * 0.75) : Math.max(24, S.v * 0.58);
+          S.nextOb = !free ? far + 4 : far + Math.max(safeMinGap, rawGap); } /* stage 5: rows spaced in time (s x speed): denser over ~4 min of play, never under 0.75x the base gap */
         // passability (David 12/15): every stretch of barrier rows must leave a way through. Walk the obstacles ahead in road order; a lane is
         // open through a row if nothing blocks it, or the obstacle there is a jump / slide bar (cleared by jumping / sliding). Rows closer
         // together than a lane change takes (~0.45 s per lane at the current speed) are treated as one: the open lane must be reachable.
@@ -408,7 +410,7 @@ export function useRoadRunner(o: { scene: RoadScene | null; top: number; bottom:
           while (i < obs.length) {
             let j = i; while (j + 1 < obs.length && obs[j + 1].d - obs[i].d < 3) j++;
             const d = obs[i].d;
-            const blocked = (l: number) => { for (let q = i; q <= j; q++) { const o = obs[q]; if ((o.ob === 'block' || o.ob === 'car') && Math.abs(o.x - l * lw) < o.hw + 0.34) return true; } return false; };
+            const blocked = (l: number) => { for (let q = i; q <= j; q++) { const o = obs[q]; if ((o.ob === 'block' || o.ob === 'car' || o.ob === 'jump' || o.ob === 'slide') && Math.abs(o.x - l * lw) < o.hw + 0.34) return true; } return false; };
             const gap = d - prevD; const steps: number = hasReach ? Math.floor(gap / perLane) : 99;
             if (!hasReach) { passFrom.length = 0; passFrom.push(prevLane); }
             passOk.length = 0; let openN = 0, openNear = 0;
@@ -553,9 +555,24 @@ export function useRoadRunner(o: { scene: RoadScene | null; top: number; bottom:
         <View style={{ width: 34, height: 34, borderRadius: 17, borderWidth: 1, borderColor: hexA(CYAN, 0.6), marginTop: 6, alignItems: 'center', justifyContent: 'center' }}><View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: '#fff', transform: [{ translateX: (hud.ax ?? 0) * 11 }, { translateY: -(hud.ay ?? 0) * 11 }] }} /></View>
       </View> : null}
       {joyVis && hud?.ride === RIDE_AIR ? <View testID="rr-fly-joy" pointerEvents="none" style={{ position: 'absolute', left: joyVis.bx - JOY_R, top: joyVis.by - JOY_R, width: JOY_R * 2, height: JOY_R * 2, borderRadius: JOY_R, borderWidth: 2, borderColor: hexA(CYAN, 0.7), backgroundColor: 'rgba(10,6,30,0.25)' }}><View style={{ position: 'absolute', left: JOY_R - 22 + joyVis.kx, top: JOY_R - 22 + joyVis.ky, width: 44, height: 44, borderRadius: 22, backgroundColor: hexA(CYAN, 0.55), borderWidth: 2, borderColor: '#fff' }} /></View> : null}
-      {pause ? <View testID="rr-run-paused" style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(5,2,15,0.6)', alignItems: 'center', justifyContent: 'center', padding: 28, gap: 12 }]}>
+      {pause ? <View testID="rr-run-paused" style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(5,2,15,0.72)', alignItems: 'center', justifyContent: 'center', padding: 28, gap: 12 }]}>
         <Headline>{tx('PAUSED')}</Headline>
         <View style={{ width: '100%' }}><BigButton testID="rr-run-resume" title={tx('RESUME') + ' ▸'} gold onPress={() => inp()?.togglePause()} /></View>
+        <View style={{ width: '100%', padding: 10, borderRadius: 16, borderWidth: 1, borderColor: hexA(CYAN, 0.35), backgroundColor: 'rgba(10,6,30,0.75)' }}>
+          <Text style={{ fontFamily: F.hud, fontSize: 11, color: '#9EE8FF', letterSpacing: 1, marginBottom: 8, textAlign: 'center' }}>{tx('GRAPHICS QUALITY')}</Text>
+          <View style={{ flexDirection: 'row', gap: 6 }}>
+            {(['low', 'medium', 'high'] as const).map((tierId) => {
+              const curQ = getStore().game.settings.quality;
+              const on = curQ === tierId || (curQ === 'auto' && tierId === 'medium');
+              return (
+                <Pressable key={tierId} testID={'rr-quality-' + tierId} onPress={() => { sfx('tick'); actions.settings({ quality: tierId }); setHud((h) => h ? { ...h } : h); }}
+                  style={{ flex: 1, paddingVertical: 8, borderRadius: 12, alignItems: 'center', backgroundColor: on ? hexA(CYAN, 0.25) : 'rgba(255,255,255,0.06)', borderWidth: 1.5, borderColor: on ? CYAN : 'rgba(255,255,255,0.14)' }}>
+                  <Text style={{ fontFamily: F.hud, fontSize: 12, color: on ? '#fff' : '#CFC4F2', textTransform: 'uppercase' }}>{tierId}</Text>
+                </Pressable>
+              );
+            })}
+          </View>
+        </View>
         <View style={{ width: '100%' }}><BigButton testID="rr-fly-ctl" title={tx('FLIGHT CONTROLS') + ': ' + (ctl === 'stick' ? tx('JOYSTICK') : tx('DRAG'))} small onPress={() => setCtl(ctl === 'stick' ? 'drag' : 'stick')} /></View>
         <View style={{ width: '100%' }}><BigButton testID="rr-run-quit" title={tx('QUIT RUN')} small onPress={() => { stopRun(); o.onExit(); }} /></View>
       </View> : null}

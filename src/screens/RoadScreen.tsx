@@ -215,6 +215,123 @@ function LiveSpeedo({ scene, mph, alt }: { scene: { speedFactor?: () => number; 
  * RoadScreen 5x a second while the 3D road kept drawing under it; now only this ring re-renders.
  */
 /** RR's price question (Classic and the runner render this same component): QUESTION n OF 10 + dots, product image + name, the price prompt, the $ field with the RANGE hint, the 1-9 / 000 / 0 / backspace keypad and the gold SUBMIT; 'locked' shows ANSWER LOCKED IN */
+function sliderStepFor(span: number): number {
+  if (span <= 60) return 1;
+  if (span <= 300) return 5;
+  if (span <= 1200) return 10;
+  if (span <= 3000) return 25;
+  if (span <= 12000) return 50;
+  if (span <= 60000) return 100;
+  if (span <= 300000) return 500;
+  if (span <= 1500000) return 1000;
+  return 10000;
+}
+
+/** t1153u: Touch-friendly left-to-right Price Slider replacing keypad typing. Deterministic asymmetric range so center never gives away the real price. */
+function PriceSliderPanel({ bandMark, itemQ, small, bottom, typedValue, press, submit }: {
+  bandMark: (side: 't' | 'b', id: string) => any;
+  itemQ: { id: string; name: string; price: number };
+  small: boolean;
+  bottom: number;
+  typedValue: number;
+  press: (k: string) => void;
+  submit: (atBuzzer: boolean) => void;
+}) {
+  const [lo, hi] = priceHint(wholePrice(itemQ.price), itemQ.id);
+  const span = Math.max(1, hi - lo);
+  const step = sliderStepFor(span);
+  const snap = (v: number) => Math.max(lo, Math.min(hi, Math.round((v - lo) / step) * step + lo));
+
+  useEffect(() => {
+    const initVal = snap(lo + span * 0.5);
+    press('SET:' + String(initVal));
+  }, [itemQ.id]);
+
+  const currentVal = typedValue >= lo && typedValue <= hi ? typedValue : snap(lo + span * 0.5);
+  const frac = Math.max(0, Math.min(1, (currentVal - lo) / span));
+  const trackW = useRef(300);
+
+  const updateFromX = (x: number, w: number) => {
+    if (w <= 0) return;
+    const f = Math.max(0, Math.min(1, x / w));
+    press('SET:' + String(snap(lo + f * span)));
+  };
+
+  return (
+    <View {...bandMark('b', 'q-keypad')} testID="road-price-slider-panel" style={{ position: 'absolute', left: 16, right: 16, bottom: bottom + 18 }}>
+      <Glass color={CYAN} style={{ paddingVertical: small ? 14 : 18, paddingHorizontal: 16, marginBottom: 12 }}>
+        <Text style={{ fontFamily: F.hud, fontSize: 10, letterSpacing: 1.5, color: '#9EE8FF', textAlign: 'center' }}>{tx('SLIDE TO GUESS PRICE')}</Text>
+        <Text testID="road-typed" style={[{ fontFamily: F.black, fontSize: small ? 34 : 40, color: '#fff', textAlign: 'center', marginTop: 4 }, textGlow(CYAN, 8, 0.7)]}>
+          ${currentVal.toLocaleString('en-US')}
+        </Text>
+
+        <View
+          onLayout={(e) => { trackW.current = e.nativeEvent.layout.width; }}
+          style={{ height: 48, justifyContent: 'center', marginTop: 10, position: 'relative' }}
+        >
+          <View style={{ height: 10, borderRadius: 5, backgroundColor: 'rgba(255,255,255,0.16)', overflow: 'hidden' }}>
+            <View style={{ width: `${(frac * 100).toFixed(2)}%` as any, height: '100%', backgroundColor: CYAN }} />
+          </View>
+          <View pointerEvents="none" style={[{
+            position: 'absolute',
+            left: `${(frac * 100).toFixed(2)}%` as any,
+            marginLeft: -16,
+            width: 32,
+            height: 32,
+            borderRadius: 16,
+            backgroundColor: GOLD,
+            borderWidth: 3,
+            borderColor: '#fff',
+          }, boxGlow(GOLD, 10, 0.9)]} />
+          {Platform.OS === 'web' ? (
+            <input
+              data-testid="road-price-slider"
+              aria-label="Price guess slider"
+              type="range"
+              min={lo}
+              max={hi}
+              step={step}
+              value={currentVal}
+              onChange={(e: any) => press('SET:' + String(snap(Number(e.target.value))))}
+              onInput={(e: any) => press('SET:' + String(snap(Number(e.target.value))))}
+              style={{
+                position: 'absolute',
+                inset: 0,
+                width: '100%',
+                height: '100%',
+                opacity: 0,
+                cursor: 'pointer',
+                touchAction: 'none',
+                margin: 0,
+              }}
+            />
+          ) : (
+            <View
+              style={StyleSheet.absoluteFill}
+              onStartShouldSetResponder={() => true}
+              onMoveShouldSetResponder={() => true}
+              onResponderGrant={(e) => updateFromX(e.nativeEvent.locationX, trackW.current)}
+              onResponderMove={(e) => updateFromX(e.nativeEvent.locationX, trackW.current)}
+            />
+          )}
+        </View>
+
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 2 }}>
+          <Text testID="road-slider-min" style={{ fontFamily: F.hud, fontSize: 11, color: '#CFC4F2' }}>{whole(lo)}</Text>
+          <Text testID="road-hint" style={{ fontFamily: F.hud, fontSize: 10, color: '#9EE8FF' }}>{tx('RANGE')}: {whole(lo)}–{whole(hi)}</Text>
+          <Text testID="road-slider-max" style={{ fontFamily: F.hud, fontSize: 11, color: '#CFC4F2' }}>{whole(hi)}</Text>
+        </View>
+      </Glass>
+
+      <View style={{ flexDirection: 'row', gap: 8 }}>
+        <View style={{ flex: 1 }}>
+          <BigButton testID="road-submit" title={tx('SUBMIT')} gold small={small} onPress={() => submit(false)} />
+        </View>
+      </View>
+    </View>
+  );
+}
+
 export interface RoadQuestionProps { top: number; bandMark: (side: 't' | 'b', id: string) => any; qIndex: number; small: boolean; itemQ: { id: string; name: string; image: string; price: number }; W: number; potNote: React.ReactNode; phase: string; ins: { bottom: number }; typed: string; press: (k: string) => void; typedValue: number; submit: (atBuzzer: boolean) => void; last: { rec: { pick: number | null } } | null }
 export function RoadQuestionPanel({ top, bandMark, qIndex, small, itemQ, W, potNote, phase, ins, typed, press, typedValue, submit, last }: RoadQuestionProps) {
   return (
@@ -234,28 +351,15 @@ export function RoadQuestionPanel({ top, bandMark, qIndex, small, itemQ, W, potN
           {potNote}
         </View>
         {phase === 'question' ? (
-          <View {...bandMark('b', 'q-keypad')} style={{ position: 'absolute', left: 16, right: 16, bottom: ins.bottom + 14 }}>
-            <Glass color={CYAN} style={{ height: 58, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 14, marginBottom: 10 }}>
-              <Text testID="road-typed" style={[{ fontFamily: F.black, fontSize: 30, color: '#fff' }, textGlow(CYAN, 6, 0.5)]}>${typed ? Number(typed).toLocaleString('en-US') : ''}</Text>
-              <View style={{ width: 2, height: 30, backgroundColor: CYAN, marginLeft: 2 }} />
-              <View style={{ flex: 1 }} />
-              {/* input help (David 6:38 PM): a range that always holds the real price (nudge buttons removed 8:58 PM) */}
-              {(() => { const [lo, hi] = priceHint(wholePrice(itemQ.price), itemQ.id); return <Text testID="road-hint" style={{ fontFamily: F.hud, fontSize: 9.5, letterSpacing: 1, color: '#CFC4F2', textAlign: 'right' }} numberOfLines={2}>{tx('RANGE') + '\n'}{whole(lo)}–{whole(hi)}</Text>; })()}
-            </Glass>
-            {[['1', '2', '3'], ['4', '5', '6'], ['7', '8', '9'], ['000', '0', '⌫']].map((row, ri) => (
-              <View key={ri} style={{ flexDirection: 'row', gap: 8, marginBottom: 7 }}>
-                {row.map((k) => (
-                  <Pressable key={k} testID={`road-key-${k === '⌫' ? 'del' : k}`} accessibilityRole="button" accessibilityLabel={k === '⌫' ? tx('Delete') : k} onPress={() => press(k)}
-                    style={({ pressed }) => [{ flex: 1, height: small ? 40 : 46, borderRadius: 10, borderWidth: 1.2, borderColor: hexA(PURPLE, 0.8), backgroundColor: pressed ? 'rgba(80,40,160,0.9)' : 'rgba(26,12,64,0.88)', alignItems: 'center', justifyContent: 'center' }]}>
-                    <Text style={{ fontFamily: F.hud, fontSize: 19, color: '#fff' }}>{k}</Text>
-                  </Pressable>
-                ))}
-              </View>
-            ))}
-            <View style={{ flexDirection: 'row', gap: 8, marginTop: 2 }}>
-              <View style={{ flex: 1, opacity: typedValue > 0 ? 1 : 0.5 }}><BigButton testID="road-submit" title={tx('SUBMIT')} gold small={small} onPress={() => submit(false)} /></View>
-            </View>
-          </View>
+          <PriceSliderPanel
+            bandMark={bandMark}
+            itemQ={itemQ}
+            small={small}
+            bottom={ins.bottom}
+            typedValue={typedValue}
+            press={press}
+            submit={submit}
+          />
         ) : (
           <View {...bandMark('b', 'q-locked')} style={{ position: 'absolute', left: 24, right: 24, bottom: ins.bottom + 120, alignItems: 'center' }} pointerEvents="none">
             <Glass color={'#4CD07D'} testID="road-locked" style={{ width: '100%', paddingVertical: 22, alignItems: 'center' }}>
@@ -460,7 +564,7 @@ export function RoadScreen() {
 
   // the drag pad follows the finger: the whole width, and for aircraft full steer is reached at 80% of the width (easy to reach the sides)
   const padSteer = (pageX: number) => { const u = (pageX / Math.max(1, W)) * 2 - 1; return Math.max(-1, Math.min(1, u * 1.15)); };
-  const press = (k: string) => {
+  const press = (k: string) => { if (k.startsWith('SET:')) { setTyped(k.slice(4)); return; }
     haptic('tap');
     setTyped((t) => {
       if (k === '⌫') return t.slice(0, -1);

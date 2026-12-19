@@ -37,6 +37,7 @@ import { repairCost, componentLevels, componentCost, componentMinutes, groupCost
 import { WORLD_VEHICLES } from '../world/vehicles';
 import { loadWorld, claimDistrict, claimPlace, localPrefs, saveLocalPrefs, WORLD_SERVER_READY } from '../world/server';
 import type { WorldScene, WorldHud, WorldQuality, TimeOfDay, CamMode } from '../world/scene';
+import { PAINT_SWATCHES, RIM_SWATCHES, UNDERGLOW_SWATCHES, loadVehicleCustom, saveVehicleCustom, type VehicleCustom } from '../world/customization';
 import { roadConfigFor } from '../road/quality';
 import { detectProfile } from '../world/netProfile';
 import { t as tx } from '../i18n';
@@ -119,6 +120,8 @@ export function WorldScreen() {
   const quality = useStore((s) => s.game.settings.quality);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const [scene, setScene] = useState<WorldScene | null>(null);
+  const [customOpen, setCustomOpen] = useState(false);
+  const [vehCustom, setVehCustom] = useState<VehicleCustom>(() => loadVehicleCustom(DEFAULT_WORLD_VEHICLE));
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const [fatal, setFatal] = useState<string | null>(null);
@@ -380,7 +383,64 @@ export function WorldScreen() {
                   <Btn testID="world-repair" title={tx('FULL FACTORY REPAIR · {amount}', { amount: money(repairPrice) })} color={GREEN} disabled={wallet.cash < repairPrice} onPress={() => doRepair(null, repairPrice, tx('Full repair'))} /></View>
                 : <Text style={{ fontFamily: F.body, fontSize: 11, color: GOLD, marginTop: 6 }}>{tx('Drive to your garage or a repair shop to fix it (full repair {amount}).', { amount: money(repairPrice) })}</Text>) : <Text style={{ fontFamily: F.body, fontSize: 11, color: GREEN, marginTop: 6 }}>{tx('Showroom fresh')}</Text>}
             </View> : null}
-            <ScrollView style={{ marginTop: 8 }}>{tierTable().map((t) => <VehicleTier key={t.tier} t={t} nw={nw.netWorth} vehicle={vehicle} pick={pickVehicle} owned={ownedExtras} cash={wallet.cash} buy={buyExtra} shop={!!dealer} />)}</ScrollView>
+            {customOpen ? (
+              <ScrollView style={{ marginTop: 10 }}>
+                <Text style={{ fontFamily: F.hud, fontSize: 11, color: '#9EE8FF', marginBottom: 6 }}>PAINT COLOR</Text>
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 12 }}>
+                  {PAINT_SWATCHES.map((sw) => {
+                    const on = vehCustom.paint === sw.hex;
+                    return (
+                      <Pressable key={sw.id} testID={'cust-paint-' + sw.id} onPress={() => {
+                        const next = { ...vehCustom, paint: sw.hex };
+                        setVehCustom(next); saveVehicleCustom(vehicle, next); scene?.applyCustom(next);
+                      }} style={{ paddingHorizontal: 10, paddingVertical: 6, borderRadius: 10, borderWidth: 1.5, borderColor: on ? HC.cyan : 'rgba(255,255,255,0.16)', backgroundColor: sw.hex ?? 'rgba(255,255,255,0.12)' }}>
+                        <Text style={{ fontFamily: F.hud, fontSize: 10, color: sw.id === 'pearl' || sw.id === 'solar' ? '#111' : '#fff' }}>{sw.label}</Text>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+                <Text style={{ fontFamily: F.hud, fontSize: 11, color: '#9EE8FF', marginBottom: 6 }}>RIM COLOR</Text>
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 12 }}>
+                  {RIM_SWATCHES.map((sw) => {
+                    const on = vehCustom.rimColor === sw.hex;
+                    return (
+                      <Pressable key={sw.id} onPress={() => {
+                        const next = { ...vehCustom, rimColor: sw.hex };
+                        setVehCustom(next); saveVehicleCustom(vehicle, next); scene?.applyCustom(next);
+                      }} style={{ paddingHorizontal: 10, paddingVertical: 6, borderRadius: 10, borderWidth: 1.5, borderColor: on ? HC.cyan : 'rgba(255,255,255,0.16)', backgroundColor: 'rgba(255,255,255,0.08)' }}>
+                        <Text style={{ fontFamily: F.hud, fontSize: 10, color: '#fff' }}>{sw.label}</Text>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+                <Text style={{ fontFamily: F.hud, fontSize: 11, color: '#9EE8FF', marginBottom: 6 }}>UNDERGLOW &amp; AERO</Text>
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 12 }}>
+                  {UNDERGLOW_SWATCHES.map((sw) => {
+                    const on = vehCustom.underglow === sw.hex;
+                    return (
+                      <Pressable key={sw.id} onPress={() => {
+                        const next = { ...vehCustom, underglow: sw.hex };
+                        setVehCustom(next); saveVehicleCustom(vehicle, next); scene?.applyCustom(next);
+                      }} style={{ paddingHorizontal: 10, paddingVertical: 6, borderRadius: 10, borderWidth: 1.5, borderColor: on ? HC.gold : 'rgba(255,255,255,0.16)', backgroundColor: 'rgba(255,255,255,0.08)' }}>
+                        <Text style={{ fontFamily: F.hud, fontSize: 10, color: sw.hex ?? '#fff' }}>{sw.label}</Text>
+                      </Pressable>
+                    );
+                  })}
+                  <Pressable onPress={() => {
+                    const next = { ...vehCustom, spoiler: !vehCustom.spoiler };
+                    setVehCustom(next); saveVehicleCustom(vehicle, next); scene?.applyCustom(next);
+                  }} style={{ paddingHorizontal: 10, paddingVertical: 6, borderRadius: 10, borderWidth: 1.5, borderColor: vehCustom.spoiler ? HC.cyan : 'rgba(255,255,255,0.16)', backgroundColor: 'rgba(255,255,255,0.08)' }}>
+                    <Text style={{ fontFamily: F.hud, fontSize: 10, color: '#fff' }}>GT Spoiler: {vehCustom.spoiler ? 'ON' : 'OFF'}</Text>
+                  </Pressable>
+                  <Pressable onPress={() => {
+                    const next = { ...vehCustom, windowTint: vehCustom.windowTint > 0.75 ? 0.42 : 0.88 };
+                    setVehCustom(next); saveVehicleCustom(vehicle, next); scene?.applyCustom(next);
+                  }} style={{ paddingHorizontal: 10, paddingVertical: 6, borderRadius: 10, borderWidth: 1.5, borderColor: vehCustom.windowTint > 0.75 ? HC.cyan : 'rgba(255,255,255,0.16)', backgroundColor: 'rgba(255,255,255,0.08)' }}>
+                    <Text style={{ fontFamily: F.hud, fontSize: 10, color: '#fff' }}>Tint: {vehCustom.windowTint > 0.75 ? 'Limo' : 'Light'}</Text>
+                  </Pressable>
+                </View>
+              </ScrollView>
+            ) : <ScrollView style={{ marginTop: 8 }}>{tierTable().map((t) => <VehicleTier key={t.tier} t={t} nw={nw.netWorth} vehicle={vehicle} pick={pickVehicle} owned={ownedExtras} cash={wallet.cash} buy={buyExtra} shop={!!dealer} />)}</ScrollView>}
           </Glass>
         </View>) : null}
       {dealer && sheet === 'none' ? (

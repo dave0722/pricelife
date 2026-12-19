@@ -128,8 +128,8 @@ export function buildNeonCity(places: Map<string, Place[]>, density: number, lit
 
         // Horizontal PriceLife neon storefront sign on ~22% of selected buildings
         if (fi === 0 && r() < 0.24) {
-          const lx = nx !== 0 ? nx * (hd + 0.16) : 0;
-          const lz = nz !== 0 ? nz * (hd + 0.16) : 0;
+          const lx = nx !== 0 ? nx * (hd + 0.08) : 0;
+          const lz = nz !== 0 ? nz * (hd + 0.08) : 0;
           const wx = p.x + lx * cs + lz * sn;
           const wz = p.z - lx * sn + lz * cs;
           const sw = Math.min(fw * 0.78, 6.2);

@@ -29,6 +29,8 @@ import { createCockpitRig } from './cockpit';
 import { buildNeonCity } from './neonCity';
 import { createWeatherSystem, type WeatherId } from './weather';
 import { buildStreetDetail } from './streetDetail';
+import { validateSceneLights, attachVehicleLightRig, type VehicleLightRig } from './lightValidation';
+import { loadVehicleCustom, applyVehicleCustomization, type VehicleCustom } from './customization';
 import { buildCity } from './cityScene';
 import { buildStations } from './stations';
 import { createTraffic, signalAt, CAR_LEN, CAR_W, type Traffic } from './traffic';
@@ -139,6 +141,7 @@ export interface WorldScene {
   cycleCamera(): CamMode;
   setWeather(id: WeatherId, instant?: boolean): void;
   cycleWeather(): WeatherId;
+  applyCustom(c: VehicleCustom): void;
   stats(): WorldStats;
   pose(): { x: number; z: number; y: number; heading: number; speed: number; mode: 'drive' | 'foot' };
   advance(sec: number): void;
@@ -388,7 +391,7 @@ export async function createWorldScene(o: WorldSceneOpts): Promise<WorldScene> {
   for (const dl of DEALERS) { const pad = city.dealerDisplay.find((p) => p.id === dl.id)!; const cars = NEW_VEHICLES.filter((v) => dl.tiers.includes(v.tier)).slice(0, 2); const lx = Math.cos(dl.rotY), lz = -Math.sin(dl.rotY);
     cars.forEach((v, i) => { const s = i === 0 ? -1 : 1; const sc = v.fly ? 0.38 : 1; (v.fly ? put : dispPlaces.push.bind(dispPlaces))({ model: v.id, x: pad.x + lx * s * 8.4, z: pad.z + lz * s * 8.4, rotY: dl.rotY + (s > 0 ? 0.5 : -0.5) + Math.PI, scale: sc, y: pad.y + 0.12 }); }); }
   // street furniture: lamps (also night glow), trees, benches, hydrants, parked cars, signals
-  /* WORLD POLISH: pool sits above the new road (+0.07) and pavement (+0.22) tops, which hid it */ const lampPts: number[] = []; const poolPts: number[] = []; const lampHead = (x: number, y: number, z: number, rotY: number) => { const hx = x + Math.sin(rotY) * 1.81, hz = z + Math.cos(rotY) * 1.81; lampPts.push(hx, y + 7.75, hz); poolPts.push(hx + Math.sin(rotY) * 0.5, surfaceY(hx + Math.sin(rotY) * 0.5, hz + Math.cos(rotY) * 0.5) + 0.26, hz + Math.cos(rotY) * 0.5); }; /* t969u: glow at the lamp HOUSING (model 'light' node 0,7.91,+1.81 local), pool under it */ const parkedCars: Place[] = []; parkedCars.push(...dispPlaces, ...stationSet.vehicles, ...(AIRPORT_GATE_ON ? airport.vehicles : [])); // + the emergency fleet on the station aprons (t949u) // dealership display cars are enterable too
+  /* WORLD POLISH: pool sits above the new road (+0.07) and pavement (+0.22) tops, which hid it */ const lampPts: number[] = []; const poolPts: number[] = []; const lampHead = (x: number, y: number, z: number, rotY: number) => { const hx = x + Math.sin(rotY) * 1.81, hz = z + Math.cos(rotY) * 1.81; lampPts.push(hx, y + 7.91, hz); poolPts.push(hx + Math.sin(rotY) * 0.5, surfaceY(hx + Math.sin(rotY) * 0.5, hz + Math.cos(rotY) * 0.5) + 0.26, hz + Math.cos(rotY) * 0.5); }; /* t969u: glow at the lamp HOUSING (model 'light' node 0,7.91,+1.81 local), pool under it */ const parkedCars: Place[] = []; parkedCars.push(...dispPlaces, ...stationSet.vehicles, ...(AIRPORT_GATE_ON ? airport.vehicles : [])); // + the emergency fleet on the station aprons (t949u) // dealership display cars are enterable too
   const PARK_POOL = ['hatchback', 'kei-van', 'estate-car', 'yellow-taxi', 'pickup-truck', 'family-minivan', 'police-car'];
   // junction radius lookup (furniture stays clear of every intersection disc)
   const JG = new Map<string, { x: number; z: number; r: number }[]>(); for (const jg of JGEO) { const c = jg.j; let R = 0; for (const e of c.roads) { const rd = ROADS[e.road]; if (rd) R = Math.max(R, rd.w / 2 + rd.walk); } const it = { x: c.x, z: c.z, r: jg.ok ? Math.min(jg.reach, R * 1.2 + 14) : R * 1.2 + 1 }; /* WORLD POLISH: the real junction surface (+ crosswalks) */ const k = Math.floor(c.x / 64) + ':' + Math.floor(c.z / 64); const a = JG.get(k) ?? []; a.push(it); JG.set(k, a); }
@@ -497,20 +500,21 @@ export async function createWorldScene(o: WorldSceneOpts): Promise<WorldScene> {
   statics.add(armIM);
   statics.add(poleIM, headIM, lampIM.r, lampIM.y, lampIM.g); let lastPhase = '';
   const setLamps = (t: number) => { const s = signalAt(t); const key = s.ns + s.ew; if (key === lastPhase) return; lastPhase = key; const n = { r: 0, y: 0, g: 0 };
-    poles.forEach((p) => { const st = p.ax === 'ns' ? s.ns : s.ew; const k = st === 'r' ? 'r' : st === 'y' ? 'y' : 'g'; const dy = k === 'r' ? 0.3 : k === 'y' ? 0 : -0.3; TMP_M.makeTranslation(p.hx + p.fx * 0.28, p.y + (p.arm ? HEAD_Y : 4.1) + dy, p.hz + p.fz * 0.28); lampIM[k].setMatrixAt(n[k]++, TMP_M); });
+    poles.forEach((p) => { const st = p.ax === 'ns' ? s.ns : s.ew; const k = st === 'r' ? 'r' : st === 'y' ? 'y' : 'g'; const dy = k === 'r' ? 0.3 : k === 'y' ? 0 : -0.3; TMP_M.makeTranslation(p.hx + p.fx * 0.17, p.y + (p.arm ? HEAD_Y : 4.1) + dy, p.hz + p.fz * 0.17); lampIM[k].setMatrixAt(n[k]++, TMP_M); });
     for (const k of ['r', 'y', 'g'] as const) { lampIM[k].count = n[k]; lampIM[k].instanceMatrix.needsUpdate = true; } };
   // night glow: soft additive lamp halos (Points) over every street lamp
   { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(lampPts, 3)); const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d')!; const gr = x.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, 'rgba(255,225,160,1)'); gr.addColorStop(0.3, 'rgba(255,200,110,0.45)'); gr.addColorStop(1, 'rgba(255,190,90,0)'); x.fillStyle = gr; x.fillRect(0, 0, 64, 64);
-    const t = new THREE.CanvasTexture(c); const m = new THREE.PointsMaterial({ map: t, size: 1.7, sizeAttenuation: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0, fog: true }); setCullMul(g, new Float32Array(lampPts.length / 3).fill(1), false); distCull(m, false); const pts = new THREE.Points(g, m); pts.frustumCulled = false; scene.add(pts); disposables.push(g, t, m); (city as any).lampGlow = pts; }
+    const t = new THREE.CanvasTexture(c); const m = new THREE.PointsMaterial({ map: t, size: 1.7, sizeAttenuation: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0, fog: true }); setCullMul(g, new Float32Array(lampPts.length / 3).fill(0.75), false); distCull(m, false); const pts = new THREE.Points(g, m); pts.frustumCulled = false; pts.userData.isLampGlow = true; scene.add(pts); disposables.push(g, t, m); (city as any).lampGlow = pts; }
   // t961u: light pools on the ground under every lamp (fake, one instanced draw) + 4 real warm point lights that follow the
   // lamps nearest the camera (High/Ultra only; fixed count so shaders never recompile), so nearby facades and cars catch lamp light
   let roadMat: THREE.MeshStandardMaterial | null = null;
   const pools = buildLightPools(poolPts, () => (globalThis as any).__poolK); scene.add(pools.mesh); disposables.push(pools);
-  const lampPL: THREE.PointLight[] = q.post ? [0, 1, 2, 3].map(() => { const l = new THREE.PointLight(0xffd29a, 0, 26, 2); scene.add(l); return l; }) : []; let plT = 0;
+  validateSceneLights(scene, surfaceY, 'open-world');
+  const lampPL: THREE.PointLight[] = q.post ? [0, 1, 2, 3].map(() => { const l = new THREE.PointLight(0xffd29a, 0, 26, 2); l.userData.pooledLampLight = true; scene.add(l); return l; }) : []; let plT = 0;
   const tickLampLights = (dt: number) => { pools.setNight(nightK); if (!lampPL.length) return; plT -= dt; if (plT > 0) { for (const l of lampPL) l.intensity = ((globalThis as any).__plK ?? 16) * nightK * (l.userData.on ? 1 : 0); return; } plT = 0.35;
     const cx = camera.position.x, cz = camera.position.z; const best: { d: number; i: number }[] = [];
     for (let i = 0; i < lampPts.length; i += 3) { const d = (lampPts[i] - cx) ** 2 + (lampPts[i + 2] - cz) ** 2; if (best.length < 4 || d < best[3].d) { best.push({ d, i }); best.sort((a, b) => a.d - b.d); if (best.length > 4) best.pop(); } }
-    lampPL.forEach((l, k) => { const b = best[k]; l.userData.on = !!b && b.d < 90 * 90; if (b) l.position.set(lampPts[b.i], lampPts[b.i + 1] - 0.8, lampPts[b.i + 2]); l.intensity = 16 * nightK * (l.userData.on ? 1 : 0); }); };
+    lampPL.forEach((l, k) => { const b = best[k]; l.userData.on = !!b && b.d < 90 * 90; if (b) l.position.set(lampPts[b.i], lampPts[b.i + 1] - 0.18, lampPts[b.i + 2]); l.intensity = 16 * nightK * (l.userData.on ? 1 : 0); }); };
 
   // ---- instancing, chunked into 140 m cells, culled by distance (small props sooner than towers)
   const cullMulBySlug = new Map<string, number>(); const CELL = 360; /* WORLD REBUILD: 3.7 km world -> bigger instancing cells (fewer instanced draws) */ interface Cell { slug?: string; lowMul?: number; mesh: THREE.InstancedMesh; tall: boolean; small: boolean; caster: boolean; heavy: boolean }
@@ -729,7 +733,11 @@ export async function createWorldScene(o: WorldSceneOpts): Promise<WorldScene> {
     lightBar = null; siren = 0; try { audio.siren(null); } catch { /* audio not created yet */ }
     if (car) await renderer.compileAsync(holder, camera, scene).catch(() => undefined);
     if (tok !== vehToken) return;
-    if (car) carRoot.remove(car); veh = v; car = holder; carRoot.add(holder); carRoot.visible = true; blob.visible = true; footOnly = false; hasParked = true;
+    if (car) carRoot.remove(car); veh = v; car = holder; carRoot.add(holder);
+    if (!v.fly) {
+      try { applyVehicleCustomization(holder, loadVehicleCustom(v.id)); } catch {}
+      try { holder.userData._lightRig = attachVehicleLightRig(holder, 1); } catch {}
+    } carRoot.visible = true; blob.visible = true; footOnly = false; hasParked = true;
     { holder.updateMatrixWorld(true); const bb = new THREE.Box3().setFromObject(holder); const tmp = new THREE.Vector3(); bb.getSize(tmp); carH0 = Math.max(0.6, tmp.y); }
     wheels = []; thrusters = []; spins = [];
     // t944u: each wheel turns on a PIVOT at its own centre (no orbiting / detaching when the node's origin is off-centre) whose axes are the CAR's:
@@ -1027,11 +1035,15 @@ export async function createWorldScene(o: WorldSceneOpts): Promise<WorldScene> {
     for (const th of thrusters) th.rotation.x = -draw.speed * 0.004;
     blob.position.set(carX, carY + 0.08, carZ); blob.rotation.set(0, carH, 0); blob.visible = carRoot.visible && !fly;
     // chase camera
-    if (free) { camPos.copy(free.pos); camLook.copy(free.look); camera.position.copy(camPos); camera.lookAt(camLook); }
+    if (free) { camPos.copy(free.pos); camLook.copy(free.look); camera.position.copy(camPos); camera.lookAt(camLook);
+      if (driving && !fly && camMode !== 'first') { camera.rotation.z += -cur.steer * Math.min(1, Math.abs(draw.speed) / 18) * 0.045; }
+      if (car && car.userData._lightRig) {
+        (car.userData._lightRig as VehicleLightRig).update({ dt, speedMps: draw.speed, braking: input.throttle < -0.05 || (Math.abs(draw.speed) < 0.3 && driving), nightK, sirenOn: siren > 0, t });
+      } }
     else {
       const fx = -Math.sin(draw.heading), fz = -Math.cos(draw.heading); const bigV = driving ? Math.max(1, carR / 1.2) : 1;
-      const zf = camMode === 'far' ? 2.1 : 1; const back = ((driving ? 9 * Math.min(2.2, bigV) : 4.6) + Math.min(4, Math.abs(draw.speed) * 0.08)) * zf;
-      const camH = ((driving ? 3.8 * Math.min(1.9, bigV) : 2.4) + Math.min(1.5, Math.abs(draw.speed) * 0.03)) * (camMode === 'far' ? 2.4 : 1);
+      const zf = camMode === 'far' ? 2.0 : 1; const back = ((driving ? 6.2 * Math.min(1.85, bigV) : 4.3) + Math.min(2.4, Math.abs(draw.speed) * 0.05)) * zf;
+      const camH = ((driving ? 2.55 * Math.min(1.65, bigV) : 2.25) + Math.min(0.95, Math.abs(draw.speed) * 0.02)) * (camMode === 'far' ? 2.2 : 1);
       // look-drag (right side on touch, mouse drag on desktop): free orbit on foot, a temporary glance while driving
       const lookIdle = now - lastLook > 1600;
       if (!driving) { const tx = tr ? tr.x : draw.x, tz = tr ? tr.z : draw.z, ty = tr ? tr.y : draw.y;
@@ -1043,7 +1055,9 @@ export async function createWorldScene(o: WorldSceneOpts): Promise<WorldScene> {
       } else {
         if (lookIdle) glance *= Math.exp(-dt * 2.5); const ang = draw.heading + glance; const fx2 = -Math.sin(ang), fz2 = -Math.cos(ang);
         const accK = THREE.MathUtils.clamp(-cur.accel * 0.06, -0.8, 0.8); // subtle push-back on acceleration
-        wantPos.set(draw.x - fx2 * (back + accK), draw.y + camH, draw.z - fz2 * (back + accK)); wantLook.set(draw.x + fx * 6, draw.y + 1.3, draw.z + fz * 6);
+        const minCamY = surfaceY(draw.x - fx2 * (back + accK), draw.z - fz2 * (back + accK)) + 1.15;
+        wantPos.set(draw.x - fx2 * (back + accK), Math.max(minCamY, draw.y + camH), draw.z - fz2 * (back + accK));
+        wantLook.set(draw.x + fx * (7.5 + Math.min(5, Math.abs(draw.speed) * 0.14)), draw.y + 1.15, draw.z + fz * (7.5 + Math.min(5, Math.abs(draw.speed) * 0.14)));
       }
       const gc = surfaceY(wantPos.x, wantPos.z, draw.y) + (driving ? 1.2 : 0.4); if (wantPos.y < gc) wantPos.y = gc;
       if (camMode === 'first' && isLamborfeetiesFpv(camMode, veh)) { // t1017u: eye-level look (yaw/pitch), damped; third-person orbit unchanged
@@ -1226,6 +1240,7 @@ export async function createWorldScene(o: WorldSceneOpts): Promise<WorldScene> {
     setHour(h) { applyHour(((h % 24) + 24) % 24); saveClock(hour); },
     setTimeScale(k) { timeScale = k; },
     setCamera(m) { camMode = m; }, cycleCamera: cycleCam, setWeather(id, instant) { weather.setWeather(id, instant); }, cycleWeather() { return weather.cycleWeather(); },
+    applyCustom(c: VehicleCustom) { if (car && !veh.fly) applyVehicleCustomization(car, c); },
     stats() { const a = Array.from(ft.subarray(0, fn)).sort((x, y) => x - y); const avg = a.reduce((s, v) => s + v, 0) / Math.max(1, a.length); const ts = traffic?.stats() ?? { cars: 0, peds: 0, stopped: 0 };
       return { build: { ...TB, places: places.size, instances: [...places.values()].reduce((n, a) => n + a.length, 0), cells: cells.length }, terrain: city.terrainStats(), drivers: traffic?.driverStats(), fps: avg ? 1000 / avg : 0, frameMsAvg: avg, p95: a[Math.floor(0.95 * (a.length - 1))] ?? 0, calls: lastCalls, tris: lastTris, loadMs, firstFrameMs, playableMs, nearMs, net: fetcher.stats(), failedAssets: [...failedModels, ...fetcher.stats().failed], geometries: renderer.info.memory.geometries, textures: renderer.info.memory.textures, heapMB: (performance as any).memory ? Math.round((performance as any).memory.usedJSHeapSize / 1048576) : null, dpr, quality: qName, cars: ts.cars, peds: ts.peds, stopped: ts.stopped }; },
     advance(sec) { for (let i = 0; i < Math.round(sec / STEP); i++) { if (mode === 'foot') stepFoot(cur, input, STEP); else stepCar(cur, veh, input, STEP); const air = mode === 'drive' && flies(veh) && cur.y - surfaceY(cur.x, cur.z, cur.y) > 10; collide(cur, mode === 'foot' ? 0.4 : carR, query(cur.x, cur.z, 8), air); } copyCar(prev, cur); acc = 0; },
