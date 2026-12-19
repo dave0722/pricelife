@@ -1461,7 +1461,15 @@ if (uHasLogo > 0.5 && natural > 0.5 && goldBody < 0.5 && jk > 0.5 && vBind.z < -
     // warm-up (perf audit): the new ride's shaders compile (in parallel where the GPU driver allows) and its textures upload
     // BEFORE it is shown, in every fog / light state it will be drawn in, so a first appearance or the first drive after a
     // switch never compiles mid-frame; the old ride stays on screen meanwhile
-    await warmUp(group, false); if (token !== vehicleToken) return;
+    const _swT0 = performance.now();
+    if (!warmedRideModes.has(m)) {
+      await warmUp(group, false);
+      if (token !== vehicleToken) return;
+      warmedRideModes.add(m);
+    }
+    const _swMs = +(performance.now() - _swT0).toFixed(1);
+    switchLatencies.push(_swMs);
+    if (switchLatencies.length > 20) switchLatencies.shift();
     if (swapOld) swapEnd();
     const old = vehicle, oldMode = vehicleMode;
     if (old && runOn && camInit) { /* t1094u: no hard swap: the old ride stays and animates out while the new one animates in (swapTick) */ swapOld = old; swapOldMode = oldMode; swapOldS = old.scale.x; swapNewS = group.scale.x; swapT = 0; }
@@ -1472,7 +1480,18 @@ if (uHasLogo > 0.5 && natural > 0.5 && goldBody < 0.5 && jk > 0.5 && vBind.z < -
     validateSceneLights(scene, () => 0, 'road-to-riches'); /* after frameCamera: the extent of the NEW ride (the car's extent left a dark square under the runner) */ frame(0);
     // once, after the first ride is up: every effect that only appears mid-drive (coins, the boost coin, bursts, flyers,
     // sparks, nitro, warp lines, glows) gets its shaders compiled now, on the menu / first question, not on first use
-    if (!warmedFx) { warmedFx = true; setTimeout(() => { void warmUpSliced(scene); }, 400); }
+    if (!warmedFx) {
+      warmedFx = true;
+      setTimeout(() => {
+        void warmUpSliced(scene);
+        // t1155u: background-preload common Road to Riches vehicles so switching is instant & non-blocking
+        for (const rm of ['sedan', 'sportscar', 'supercar', 'heli'] as RideId[]) {
+          const rd = VEHICLES[rm] as any;
+          const fn = rd?.file ?? rd?.glb;
+          if (fn) void fetch(base + 'models/' + fn).catch(() => null);
+        }
+      }, 400);
+    }
   }
 
   // ---- camera framing per view
@@ -1523,7 +1542,10 @@ if (uHasLogo > 0.5 && natural > 0.5 && goldBody < 0.5 && jk > 0.5 && vBind.z < -
   // t1094u ride swap: one ease-in-out over SWAP_S. walk -> ride: the ride rolls in under the runner from behind while the runner
   // shrinks into it; ride -> walk: the runner grows out of it while a car accelerates away ahead / a heli lifts off and away;
   // ride -> ride: the old one peels off ahead and up, the new one rolls in. Pure transforms: no material or shader change mid-blend.
-  let swapT = 1, swapOld: THREE.Object3D | null = null, swapOldMode: RideId | null = null, swapOldS = 1, swapNewS = 1, vehicleMode: RideId | null = null; const SWAP_S = 1.2;
+  let swapT = 1, swapOld: THREE.Object3D | null = null, swapOldMode: RideId | null = null, swapOldS = 1, swapNewS = 1, vehicleMode: RideId | null = null; const SWAP_S = 0.20; /* t1155u: crisp ~200ms non-blocking in-place vehicle swap */
+  const warmedRideModes = new Set<RideId>();
+  const switchLatencies: number[] = [];
+  (globalThis as any).__rrSwitchLatencyMs = switchLatencies;
   const isWalkM = (mm: RideId | null) => mm === 'walk' || !!(mm && (VEHICLES as any)[mm]?.rider);
   function swapEnd() { if (swapOld) { root.remove(swapOld); releaseRide(swapOld); } swapOld = null; swapT = 1; if (vehicle) vehicle.scale.setScalar(swapNewS); }
   function swapTick(dt: number) { if (swapT >= 1 || !vehicle) return; swapT = Math.min(1, swapT + dt / SWAP_S); const k = swapT * swapT * (3 - 2 * swapT); const inWalk = isWalkM(vehicleMode), outWalk = isWalkM(swapOldMode);
