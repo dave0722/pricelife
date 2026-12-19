@@ -298,7 +298,7 @@ export async function createRoadScene(o: RoadSceneOpts) {
   const maxAniso = renderer.capabilities.getMaxAnisotropy();
   // Ultra honours the selected maximum-quality pixel-ratio cap immediately; High retains its conservative 1.75x
   // startup and runtime governor. Ultra remains subject to the existing governor so sustained frame drops can recover.
-  let dpr = (o.tier ?? 'high') === 'ultra' ? Math.min(maxDpr, 1.75) : (o.tier ?? 'high') === 'high' ? Math.min(maxDpr, 1.5) : Math.min(maxDpr, (o.tier ?? 'high') === 'medium' ? 1.1 : 1); /* phone frame rate: pixel-ratio caps (High 1.5, Medium 1.25, Low 1) */
+  let dpr = (o.tier ?? 'high') === 'ultra' ? Math.min(maxDpr, 1.85) : (o.tier ?? 'high') === 'high' ? Math.min(maxDpr, 1.6) : Math.min(maxDpr, (o.tier ?? 'high') === 'medium' ? 1.35 : 1.05); /* t1146u: crisp clarity on phones */
   // effects tier: low-memory / few-core / Save-Data devices (or the low quality setting: no HD plates) start with
   // reduced particles and no warp lines; anyone whose frame rate can't hold at 1x resolution drops to it too
   const nav: any = typeof navigator !== 'undefined' ? navigator : {};
@@ -805,14 +805,14 @@ export async function createRoadScene(o: RoadSceneOpts) {
         else { if (c.emissive.getHex() === 0) c.emissive.set(/red/i.test(nm) ? 0xff2020 : /green/i.test(nm) ? 0x20ff60 : 0xffffff); c.emissiveIntensity = Math.max(c.emissiveIntensity ?? 1, lamp === 'glow' ? 2.5 : 4);
           if (/strobe|beacon/i.test(nm)) blinkers.push({ m: c, k: c.emissiveIntensity, ph: /beacon/i.test(nm) ? 0.5 : 0 }); }
         if (c.transparent && c.opacity < 0.6) c.opacity = 0.85;
-      } else if (GLASS_RE.test(nm)) {
-        c.transparent = true; c.depthWrite = false; c.opacity = 0.5; c.color.set(0x0b121c); c.roughness = 0.03; c.metalness = 0; c.envMapIntensity = 1.8;
-        if ('clearcoat' in c) { c.clearcoat = 1; c.clearcoatRoughness = 0.02; }
-      } else if (/^lens/i.test(nm)) { c.transparent = true; c.depthWrite = false; c.opacity = 0.28; c.roughness = 0.02; c.envMapIntensity = 1.6; }
-      else if (/mirror_glass|^mirror$/i.test(nm)) { c.color.set(0xdfe6ef); c.metalness = 1; c.roughness = 0.03; c.envMapIntensity = 1.6; }
-      else if (TIRE_RE.test(nm)) { c.metalness = 0; c.roughness = Math.max(c.roughness ?? 0.9, 0.85); c.envMapIntensity = 0.35; }
-      else if (METAL_RE.test(nm)) { c.metalness = Math.max(c.metalness ?? 0, 0.92); c.roughness = Math.min(c.roughness ?? 0.3, 0.2); c.envMapIntensity = 1.5; }
-      else if (/trim_gloss|carbon|grille/i.test(nm)) { c.roughness = Math.min(c.roughness ?? 0.4, 0.22); c.envMapIntensity = 1.2; }
+      } else if (GLASS_RE.test(nm) || /canopy|cockpit_glass|windshield|visor/i.test(nm)) {
+        const gMat = new THREE.MeshPhysicalMaterial({ color: 0x070d18, transparent: true, depthWrite: false, opacity: 0.56, roughness: 0.03, metalness: 0.05, clearcoat: 1.0, clearcoatRoughness: 0.02, envMapIntensity: 1.9, side: c.side });
+        gMat.name = nm; gMat.userData = { ...c.userData, fin: true }; ownedMats.add(gMat); done.set(m0, gMat); return gMat;
+      } else if (/^lens/i.test(nm)) { c.transparent = true; c.depthWrite = false; c.opacity = 0.28; c.roughness = 0.02; c.envMapIntensity = 1.7; }
+      else if (/mirror_glass|^mirror$/i.test(nm)) { c.color.set(0xe4ebf5); c.metalness = 1; c.roughness = 0.02; c.envMapIntensity = 1.75; }
+      else if (TIRE_RE.test(nm)) { c.metalness = 0.02; c.roughness = Math.max(c.roughness ?? 0.9, 0.88); c.envMapIntensity = 0.28; }
+      else if (METAL_RE.test(nm) || /rim|alloy|hub|exhaust|muffler|pipe|intake|rotor/i.test(nm)) { c.metalness = Math.max(c.metalness ?? 0, 0.94); c.roughness = Math.min(c.roughness ?? 0.28, 0.16); c.envMapIntensity = 1.65; }
+      else if (/trim_gloss|carbon|grille|spoiler|diffuser|vent/i.test(nm)) { c.metalness = Math.max(c.metalness ?? 0, 0.35); c.roughness = Math.min(c.roughness ?? 0.38, 0.22); c.envMapIntensity = 1.3; }
       else if (!m0.transmission) { done.set(m0, m0); return m0; } // untouched: keep the shared material
       done.set(m0, c); return c;
     };
@@ -831,9 +831,24 @@ export async function createRoadScene(o: RoadSceneOpts) {
       if (n.isMesh) for (const m of (Array.isArray(n.material) ? n.material : [n.material])) for (const k of ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'emissiveMap', 'aoMap']) { const t = m?.[k]; if (t && t.anisotropy !== maxAniso) { t.anisotropy = maxAniso; t.needsUpdate = true; } }
       if (!n.isMesh) return; const mats = Array.isArray(n.material) ? n.material : [n.material];
       mats.forEach((m: any, i: number) => {
-        if (def.paint.includes(m.name)) { const c = m.userData.cloned ? m : m.clone(); c.userData.cloned = true; c.color = paintColor.clone().lerp(GOLD_C, gp.body);
-          c.emissive = GOLD_C.clone().multiplyScalar(0.05 * gp.glow + (gp.solid ? 0.12 : 0) + 0.1 * gp.body * gp.glow); if (gp.solid) c.metalness = 1;
-          if ('clearcoat' in c) { c.clearcoat = 1; c.clearcoatRoughness = 0.05; } c.metalness = Math.max(c.metalness, 0.55 + 0.4 * gp.body); c.roughness = Math.min(c.roughness, 0.35 - 0.15 * gp.body); c.envMapIntensity = 1.3; if (Array.isArray(n.material)) n.material[i] = c; else n.material = c; }
+        if (def.paint.includes(m.name)) {
+          const isPhys = (m as any).isMeshPhysicalMaterial;
+          const c: any = (m.userData.cloned && isPhys) ? m : new THREE.MeshPhysicalMaterial({
+            name: m.name, color: paintColor.clone().lerp(GOLD_C, gp.body), map: m.map ?? null, normalMap: m.normalMap ?? null,
+            roughnessMap: m.roughnessMap ?? null, metalnessMap: m.metalnessMap ?? null, aoMap: m.aoMap ?? null,
+            vertexColors: !!m.vertexColors, side: m.side,
+            clearcoat: 1.0, clearcoatRoughness: 0.055,
+            metalness: gp.solid ? 1 : Math.max(m.metalness ?? 0, 0.62 + 0.35 * gp.body),
+            roughness: Math.min(m.roughness ?? 0.35, 0.24 - 0.1 * gp.body),
+            envMapIntensity: 1.45,
+          });
+          c.userData = { ...m.userData, cloned: true, fin: true };
+          c.color = paintColor.clone().lerp(GOLD_C, gp.body);
+          c.emissive = GOLD_C.clone().multiplyScalar(0.05 * gp.glow + (gp.solid ? 0.12 : 0) + 0.1 * gp.body * gp.glow);
+          if (gp.solid) c.metalness = 1;
+          ownedMats.add(c);
+          if (Array.isArray(n.material)) n.material[i] = c; else n.material = c;
+        }
         else if (gp.body > 0 && def.goldOnly?.includes(m.name)) { const c = m.clone(); c.color = (m.color as THREE.Color).clone().lerp(GOLD_C, gp.body); c.metalness = Math.max(c.metalness, 0.4 + 0.5 * gp.body); c.roughness = Math.min(c.roughness, 0.4 - 0.15 * gp.body);
           if (c.emissive) c.emissive = GOLD_C.clone().multiplyScalar(0.05 * gp.glow + 0.1 * gp.body * gp.glow); if (Array.isArray(n.material)) n.material[i] = c; else n.material = c; }
         else if (LIGHT_RE.test(m.name ?? '') && m.emissive && !m.userData.lit) { const c = m.clone(); c.userData.lit = true; if (c.emissive.getHex() === 0) c.emissive.set(/tail|brake|rear/i.test(m.name) ? 0xff2030 : 0xfff1d6); c.emissiveIntensity = Math.max(c.emissiveIntensity ?? 1, 2.2); c.toneMapped = false; if (Array.isArray(n.material)) n.material[i] = c; else n.material = c; }
@@ -986,8 +1001,8 @@ export async function createRoadScene(o: RoadSceneOpts) {
   const resetBones = () => { for (const n in bones) bones[n].quaternion.copy(bones[n].userData.q0); };
   /** t1080u stage 3: the runner's procedural jump tuck, landing knee-bend and a real baseball slide (body leans back from the hips,
    *  lead leg out straight in front, trail leg folded under) layered on the jog clip; the slide hitbox in rrRunner is 1.0 m */
-  const _pq = new THREE.Quaternion(), _rq = new THREE.Quaternion(), _ax = new THREE.Vector3(); let pb: Record<string, THREE.Object3D> = {}; let pbOf: THREE.Object3D | null = null;
-  function boneRot(b: THREE.Object3D | undefined, ang: number) { if (!b || !b.parent || !ang) return; b.parent.getWorldQuaternion(_pq); _rq.setFromAxisAngle(_ax, ang); b.quaternion.premultiply(_pq.clone().invert().multiply(_rq).multiply(_pq)); b.updateMatrixWorld(true); }
+  const _pq = new THREE.Quaternion(), _pqInv = new THREE.Quaternion(), _rq = new THREE.Quaternion(), _ax = new THREE.Vector3(); let pb: Record<string, THREE.Object3D> = {}; let pbOf: THREE.Object3D | null = null;
+  function boneRot(b: THREE.Object3D | undefined, ang: number) { if (!b || !b.parent || !ang) return; b.parent.getWorldQuaternion(_pq); _rq.setFromAxisAngle(_ax, ang); _pqInv.copy(_pq).invert().multiply(_rq).multiply(_pq); b.quaternion.premultiply(_pqInv); b.updateMatrixWorld(true); }
   function runnerPose() {
     if (!rider || !tilt || !vehicle) return;
     placeBackPatch();
@@ -1404,6 +1419,28 @@ if (uHasLogo > 0.5 && natural > 0.5 && goldBody < 0.5 && jk > 0.5 && vBind.z < -
       if (m === 'rocket') { f.position.set(0, dim.h * 0.5, -dim.len * 0.5 - 1.5); f.scale.set(1.15, 1.35, 1); group.add(f); } else if (m === 'spaceplane') { f.position.set(p[0], p[1], p[2] - 1.2); f.scale.set(2, 3, 1); b.add(f); } else b.add(f);
       flames.push(f);
     }
+    if ((isCar || m === 'sportbike' || m === 'moped') && def.tail?.length) { // t1146u: crisp glowing LED taillight/brake strips
+      const tailBarMat = new THREE.MeshBasicMaterial({ color: 0xff1c32, toneMapped: false }); ownedMats.add(tailBarMat);
+      for (const p of def.tail) {
+        const bar = new THREE.Mesh(new THREE.BoxGeometry(isCar ? 0.42 : 0.18, isCar ? 0.07 : 0.06, 0.05), tailBarMat);
+        bar.position.set(p[0], p[1], p[2] - 0.02); b.add(bar);
+      }
+    }
+    if (def.air) { // t1146u: crisp aircraft wingtip/fuselage nav lights (red port, green starboard, white tail strobe) + jet afterburner cones
+      const halfX = Math.max(0.9, (def.w * (def.scale ?? 1)) * 0.46), midY = dim.h * 0.45;
+      const portS = new THREE.Sprite(additive(new THREE.Color(2.8, 0.18, 0.18), glowTex, 0.92)); portS.position.set(-halfX, midY, 0); portS.scale.set(0.65, 0.65, 1); group.add(portS); glows.push(portS);
+      const stbdS = new THREE.Sprite(additive(new THREE.Color(0.18, 2.8, 0.45), glowTex, 0.92)); stbdS.position.set(halfX, midY, 0); stbdS.scale.set(0.65, 0.65, 1); group.add(stbdS); glows.push(stbdS);
+      const tailS = new THREE.Sprite(additive(new THREE.Color(2.4, 2.5, 2.8), glowTex, 0.85)); tailS.position.set(0, dim.h * 0.65, -dim.len * 0.48); tailS.scale.set(0.55, 0.55, 1); group.add(tailS); glows.push(tailS);
+      if (m === 'jet' || m === 'fighter' || m === 'spaceplane' || m === 'rocket') {
+        const abMat = new THREE.MeshBasicMaterial({ color: 0x38b6ff, transparent: true, opacity: 0.72, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }); ownedMats.add(abMat);
+        const coneG = new THREE.ConeGeometry(m === 'rocket' ? 0.55 : 0.32, m === 'rocket' ? 2.4 : 1.5, 12, 1, true); coneG.rotateX(-Math.PI / 2);
+        for (const p of def.tail ?? []) {
+          const cone = new THREE.Mesh(coneG, abMat);
+          if (m === 'rocket') { cone.position.set(0, dim.h * 0.5, -dim.len * 0.5 - 1.2); group.add(cone); }
+          else { cone.position.set(p[0], p[1], p[2] - 0.75); b.add(cone); }
+        }
+      }
+    }
     if (def.wheelR && !def.air && m !== 'walk') for (const p of headGlowSpots(b)) { // lit head lamps glow (seen in the garage / menu orbit)
       const s = new THREE.Sprite(additive(new THREE.Color(2.2, 2.0, 1.7), glowTex, 0.85)); s.position.copy(p); s.scale.set(isCar ? 0.6 : 0.4, isCar ? 0.36 : 0.4, 1); b.add(s); glows.push(s); }
     for (const p of def.contrail ?? (m === 'rocket' ? [[0, 0, 0] as V3] : [])) {
@@ -1768,7 +1805,7 @@ if (uHasLogo > 0.5 && natural > 0.5 && goldBody < 0.5 && jk > 0.5 && vBind.z < -
           const v = Math.max(0, speed) * boostSpeedMul(boost) * rush * dbMul; qRun.w += ((v > 0.4 ? 1 : 0) - qRun.w) * Math.min(1, dt * 3.5); // eased crossfades (David 8:58 PM: no pops)
           const skT = qRun.sprint ? Math.min(1, Math.max(boost * 1.5, rushK * 1.5)) : 0; qRun.sk = (qRun.sk ?? skT) + (skT - (qRun.sk ?? skT)) * Math.min(1, dt * 3); const sk = qRun.sk;
           const rw = qRun.w * (runOn ? 1 - 0.85 * runSlide : 1); qRun.run.setEffectiveWeight(rw * (1 - sk)); qRun.sprint?.setEffectiveWeight(rw * sk); qRun.idle.setEffectiveWeight(1 - rw);
-          qRun.run.timeScale = v > 0.4 ? Math.min(v / qRun.cycle, 4.5) * LEG_SLOW * qRun.dur : 1; if (qRun.sprint) qRun.sprint.timeScale = v > 0.4 ? Math.min(v / qRun.scycle, 4.5) * LEG_SLOW * qRun.sdur : 1; /* on foot (Lamborfeeties) the legs cycle at 1/5 the old rate (cap 4.5 -> 0.9 strides/s) */ mixer.update(dt); if (runOn) runnerPose();
+          qRun.run.timeScale = v > 0.4 ? Math.min(v / qRun.cycle, 4.5) * LEG_SLOW * qRun.dur : 1; if (qRun.sprint) qRun.sprint.timeScale = v > 0.4 ? Math.min(v / qRun.scycle, 4.5) * LEG_SLOW * qRun.sdur : 1; /* on foot (Lamborfeeties) the legs cycle at 1/5 the old rate (cap 4.5 -> 0.9 strides/s) */ mixer.update(dt); if (runOn && dt > 0) runnerPose();
         } else mixer.update(dt);
         if (qRun) { /* clip-driven */ } else if (mode === 'walk') {
           // stride: cycles per second = ground speed / metres per cycle (measured from the planted foot's sweep)
@@ -1815,7 +1852,7 @@ if (uHasLogo > 0.5 && natural > 0.5 && goldBody < 0.5 && jk > 0.5 && vBind.z < -
     }
     // BOOST you can see: a field-of-view kick and speed lines while it lasts (plus the ride's own flames / squat)
     coinPunch = Math.max(0, coinPunch - dt * 3.5);
-    { const fov = (runOn && view === 'chase' ? runFov() : 44) + 9 * Math.max(boost, fxB * 0.8) + 8 * rushK + 4 * bdK + 2.2 * coinPunch + (coinPhase && !coinReduced ? 4 : 0); /* a subtle speed push while you drive */ if (Math.abs(camera.fov - fov) > 0.01) { camera.fov += (fov - camera.fov) * Math.min(1, dt * (coinPunch > 0.01 ? 9 : 4)); camera.updateProjectionMatrix(); } }
+    { const fov = (runOn && view === 'chase' ? runFov() : 44) + 9 * Math.max(boost, fxB * 0.8) + 8 * rushK + 4 * bdK + 2.2 * coinPunch + (coinPhase && !coinReduced ? 4 : 0); /* a subtle speed push while you drive */ if (Math.abs(camera.fov - fov) > 0.01) { camera.fov += (fov - camera.fov) * (dt > 0 ? 1 - Math.exp(-dt * (coinPunch > 0.01 ? 9 : 4)) : 1); camera.updateProjectionMatrix(); } }
     // warp lines + boost light pool + boost sparks off the back of the ride (ground and air, never in the garage / menu)
     { const want = view !== 'garage' && view !== 'menu' && !coinReduced ? Math.max(boost, fxB, rushK * 0.8, bdK * 0.75) : 0; boostVis += (want - boostVis) * Math.min(1, dt * 5);
       const wOn = boostVis > 0.02 && fxQ > 0.5; warp.visible = wOn;
@@ -1956,7 +1993,7 @@ if (uHasLogo > 0.5 && natural > 0.5 && goldBody < 0.5 && jk > 0.5 && vBind.z < -
         else rushT = Math.max(1.3, Math.min(trip.k, (baseV + Math.sqrt(2 * trip.acc * rem)) / Math.max(0.1, baseV)));
       }
       const dist = baseV * rush * dbMul * dt; lastDist = dist;
-      roadDist += dist; world.update(dt, dist, t); downtown?.update(); if (runOn && runRim.parent) { const dtOn = !!downtown?.isActive(); const tgt = dtOn ? 0.22 : 1.6; runRim.intensity = runManual || Math.abs(tgt - runRim.intensity) < 0.02 ? tgt : runRim.intensity + (tgt - runRim.intensity) * Math.min(1, dt * 4); rim.intensity = dtOn ? 0.22 : (thumb ? 1.35 : 0.9); } /* the runner's white rim lit the whole Downtown asphalt pale grey (3x its luminance): keep it for the character only off-Downtown */
+      roadDist += dist; world.update(dt, dist, t); downtown?.update(); if (runOn && runRim.parent) { const dtOn = !!downtown?.isActive(); const tgt = dtOn ? 0.16 : 0.55; runRim.intensity = runManual || Math.abs(tgt - runRim.intensity) < 0.02 ? tgt : runRim.intensity + (tgt - runRim.intensity) * (1 - Math.exp(-dt * 4)); rim.intensity = dtOn ? 0.18 : (thumb ? 1.35 : 0.45); } /* the runner's white rim lit the whole Downtown asphalt pale grey (3x its luminance): keep it for the character only off-Downtown */
       markers.update(world.travel(), !groundWorld, groundWorld ? 0 : alt, 11.6, Math.max(dim.w, dim.h, dim.len));
       // the road is a fixed path along the distance travelled (path.ts): real turns and hills you drive through, one
       // drive's worth (L) per path unit so every ride sweeps a turn and a hill in its 8 s; aircraft: banked turns and a
@@ -2102,7 +2139,7 @@ if (uHasLogo > 0.5 && natural > 0.5 && goldBody < 0.5 && jk > 0.5 && vBind.z < -
     const el = now - last; if (el < minInterval) return;
     // QA frame stepping (qa/power-shots.mjs): with __roadStepDt set, advance exactly one fixed step per granted frame
     const QA = globalThis as any; if (QA.__roadStepDt) { if (!(QA.__roadSteps > 0)) { last = now; return; } QA.__roadSteps--; }
-    let dt = QA.__roadStepDt; if (!dt) { rawDtS = Math.min(0.5, el / 1000); const raw = Math.min(coinPhase ? 0.25 : 0.1, rawDtS); /* in a drive a slow device (< 10 fps) still gets the drive in real time: the 60 Hz sim substeps up to 0.25 s a frame */ dtSm = dtSm <= 0 || raw > dtSm * 1.9 || raw < dtSm * 0.5 ? raw : dtSm + (raw - dtSm) * 0.4; dt = dtSm; } last = now;
+    let dt = QA.__roadStepDt; if (!dt) { rawDtS = Math.min(0.5, el / 1000); const raw = Math.min(coinPhase ? 0.15 : 0.05, rawDtS); /* in a drive a slow device (< 10 fps) still gets the drive in real time: the 60 Hz sim substeps up to 0.25 s a frame */ dtSm = dtSm <= 0 || raw > dtSm * 1.9 || raw < dtSm * 0.5 ? raw : dtSm + (raw - dtSm) * 0.4; dt = dtSm; } last = now;
     const f0 = performance.now(); frame(dt); const work = performance.now() - f0;
     if (!readyMarked && vehicle && plateName) { readyMarked = true; readyRes(); loadMark('ready'); world.loadProps(); void loadHdr(); if (!deferBg) for (const n of platesLater.splice(0)) void loadPlate(n); }
     if (perf) perf.record(now, el, Math.max(0, perfSimEnd - f0), perfRenMs);
@@ -2123,7 +2160,7 @@ if (uHasLogo > 0.5 && natural > 0.5 && goldBody < 0.5 && jk > 0.5 && vBind.z < -
   // question (a resize is a reallocation), so nothing changes size mid-drive; no notch recompiles a shader.
   let winFrames = 0, winMiss = 0, winMax = 0, okWindows = 0, effCap = cap, pendingDpr = 0, lastUpAt = -1e9, upHold = 30000, sinceUp = 99;
   let worldLite = !!lowTier;
-  const dprFloor = Math.min(maxDpr, tier === 'low' ? 1 : tier === 'medium' ? 1 : 1.25);
+  const dprFloor = Math.min(maxDpr, tier === 'low' ? 1.0 : tier === 'medium' ? 1.15 : tier === 'high' ? 1.25 : 1.35);
   const setCap = (c: number) => { effCap = c; minInterval = 1000 / c - Math.min(4, 250 / c); };
   const curDpr = () => pendingDpr || dpr;
   function stepDown(): boolean {
@@ -2220,6 +2257,23 @@ if (uHasLogo > 0.5 && natural > 0.5 && goldBody < 0.5 && jk > 0.5 && vBind.z < -
       step(n: number, dt: number) { runStepping = true; try { for (let i = 0; i < n; i++) frame(dt); } finally { runStepping = false; } },
       pose(x: number, y: number, crouch: number, slide = 0) { runX = x; runY = y; runCrouch = Math.max(0, Math.min(1, crouch)); runSlide = Math.max(0, Math.min(1, slide)); },
       freeze(v: boolean) { if ((globalThis as any).__runLog && v !== runFrozen) (globalThis as any).__runLog.push({ e: 'freeze', v, at: Math.round(performance.now()), st: new Error().stack?.split('\n').slice(2, 4).join(' | ') }); runFrozen = v; },
+      /** t1146u: clean Game Over settle — stop any spinning/tumbling, clear red hit tint & camera shake, stand cleanly upright, then freeze */
+      settle() {
+        runHitT = 0; runShake = 0;
+        if (runShakeOff !== 0) { camera.position.x -= runShakeOff; runShakeOff = 0; }
+        runHitMatsRestore();
+        runY = 0; runCrouch = 0; runSlide = 0; runLean = 0; runPitch = 0;
+        if (tilt) { tilt.rotation.set(0, 0, 0); tilt.position.set(0, 0, 0); tilt.scale.set(1, 1, 1); }
+        if (vehicle) { vehicle.position.y = 0; vehicle.rotation.set(0, Math.PI, 0); }
+        if (qRun && mixer) {
+          qRun.w = 0;
+          qRun.run.setEffectiveWeight(0);
+          qRun.sprint?.setEffectiveWeight(0);
+          qRun.idle.setEffectiveWeight(1);
+          mixer.update(1 / 60);
+        }
+        runFrozen = true;
+      },
       dist: () => roadDist,
       lanes(w: number) { world.setRunLanes(w); downtown?.setLanes(w); },
       /** metres of road path ahead of the ride (path table reach: PATH_N samples x spacing) */

@@ -73,7 +73,7 @@ export function flies(v: WorldVehicle): boolean { return !!v.hover || !!v.fly; }
  * gravity (open airspace up to WORLD_CEILING). Boosting raises the top-speed cap (and a bit of accel).
  */
 export function stepCar(s: CarState, v: WorldVehicle, inp: DriveInput, dt = STEP): void {
-  if (flies(v)) { stepFlight(s, v, { throttle: inp.throttle, steer: inp.steer, climb: inp.climb ?? 0, boosting: inp.boosting }, dt, groundAt(s.x, s.z, s.y) + 0.7, WORLD_CEILING); return; } // t967u
+  if (flies(v)) { stepFlight(s, v, { throttle: inp.throttle, steer: inp.steer, climb: inp.climb ?? 0, boosting: inp.boosting }, dt, groundAt(s.x, s.z, s.y) + 0.04, WORLD_CEILING); return; } // t967u/t1146u: clean wheel/skid ground contact
   const thr = clamp(inp.throttle, -1, 1); const st = clamp(inp.steer, -1, 1);
   const mul = inp.boosting ? BOOST_MUL : 1;
   const top = v.top * mul; const acc0 = v.accel * (inp.boosting ? 1.25 : 1);

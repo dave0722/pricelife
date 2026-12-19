@@ -21,7 +21,7 @@ interface Put { k: string; x: number; y: number; z: number; ry: number; s: numbe
 const L = 150, NEAR = opts_near(), AHEAD = 1300, AHEAD_MAX = 2700, BEHIND = 60, ROAD = 12.5, WALK = 5;
 function opts_near() { return 480; }
 /** Downtown Lights (road.ts ZONES 'downtown', plate road-city) only, for now */
-export const DOWNTOWN_ZONES = new Set(['backroads', 'road-town', 'suburbs', 'uptown', 'road-city', 'checkpoint']);
+export const DOWNTOWN_ZONES = new Set(['road-city']);
 const fract = (v: number) => v - Math.floor(v);
 const rnd = (seed: number) => { let s = seed >>> 0 || 1; return () => { s = (s + 0x6d2b79f5) >>> 0; let t = s; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; };
 
@@ -128,7 +128,7 @@ export function createDowntown(world: World, load: Load, base: string, texLoader
     // the Downtown road: Poly Haven asphalt_02 PBR (albedo, normal, roughness), damp (low roughness, the night HDRI reflects
     // in it), drawn just over world.ts's procedural ribbon; white lane dashes on the runner's lane boundaries, solid edge lines
     const roadG = new THREE.PlaneGeometry(25.2, L, 1, 24).rotateX(-Math.PI / 2).translate(0, 0.045, 0); geos.push(roadG);
-    const roadM = world.bendMat(new THREE.MeshStandardMaterial({ map: tex('as_wet_diff.webp', true, 3, 24), normalMap: tex('as_wet_nor.webp', false, 3, 24), normalScale: new THREE.Vector2(0.75, 0.75), roughnessMap: tex('as_wet_rough.webp', false, 3, 24), roughness: 1.0, metalness: 0.03, color: 0x0a0c12, envMapIntensity: 0.24, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), undefined, false); mats.push(roadM);
+    const roadM = world.bendMat(new THREE.MeshStandardMaterial({ map: tex('as_wet_diff.webp', true, 3, 24), normalMap: tex('as_wet_nor.webp', false, 3, 24), normalScale: new THREE.Vector2(0.65, 0.65), roughnessMap: tex('as_wet_rough.webp', false, 3, 24), roughness: 1.0, metalness: 0.0, color: 0x080a0f, envMapIntensity: 0.12, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = clamp(roughnessFactor, 0.38, 0.88);'); }, false); mats.push(roadM);
     (roadM as THREE.MeshStandardMaterial).normalScale.set(0.8, 0.8); roadM.name = 'dtRoad';
     addKind('road', [[roadG, roadM]], 24);
     const paint = (c: number, e: number) => { const m = world.bendMat(new THREE.MeshStandardMaterial({ color: c, roughness: 0.5, emissive: c, emissiveIntensity: e, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 })); mats.push(m); return m; };

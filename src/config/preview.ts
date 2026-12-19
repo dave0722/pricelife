@@ -17,21 +17,39 @@ export function rpcAllowed(fn: string, preview = IS_PREVIEW): boolean {
 }
 
 /**
- * t964u: PREVIEW-ONLY "everything unlocked" mode: open the preview with `?unlockAll=1`.
- * Inert on prod: IS_PREVIEW is a build-time constant (false in the pricelife.app build, so this folds to `false` and is
- * dead code there), and it also requires the preview worker host (or localhost QA). Session-only: the flag lives in
- * sessionStorage for this tab, unlocks are an in-memory override, and nothing is written to saved progress or any server.
+ * t964u / t1146u: PREVIEW-ONLY "everything unlocked" mode: open the preview with `?unlockAll=1` or tap the
+ * preview-only Unlock All button in Open World. Inert on prod: IS_PREVIEW is a build-time constant (false in the
+ * pricelife.app build, so this folds to `false` and is dead code there), and it also requires a preview worker host
+ * (or localhost QA). Never writes to any live server.
  */
-export const PREVIEW_HOST_RE = /^(pricelife-preview-[a-z0-9-]+\.pricelife\.workers\.dev|localhost|127\.0\.0\.1)$/;
+export const PREVIEW_HOST_RE = /^(pricelife-[a-z0-9-]*preview[a-z0-9-]*\.pricelife\.workers\.dev|localhost|127\.0\.0\.1)$/;
+const UNLOCK_KEY = 'pricelife.preview.unlockAll';
 function readUnlockAll(): boolean {
   if (!IS_PREVIEW) return false;
   try {
     const loc = (globalThis as any).location; if (!loc || !PREVIEW_HOST_RE.test(loc.hostname)) return false;
-    const ss = (globalThis as any).sessionStorage as Storage | undefined; const q = new URLSearchParams(loc.search).get('unlockAll');
-    if (q === '1') ss?.setItem('pricelife.preview.unlockAll', '1'); else if (q === '0') ss?.removeItem('pricelife.preview.unlockAll');
-    return q === '1' || ss?.getItem('pricelife.preview.unlockAll') === '1';
+    const ss = (globalThis as any).sessionStorage as Storage | undefined;
+    const ls = (globalThis as any).localStorage as Storage | undefined;
+    const q = new URLSearchParams(loc.search).get('unlockAll');
+    if (q === '1') { ss?.setItem(UNLOCK_KEY, '1'); ls?.setItem(UNLOCK_KEY, '1'); }
+    else if (q === '0') { ss?.removeItem(UNLOCK_KEY); ls?.removeItem(UNLOCK_KEY); }
+    return q === '1' || ss?.getItem(UNLOCK_KEY) === '1' || ls?.getItem(UNLOCK_KEY) === '1';
   } catch { return false; }
 }
-export const UNLOCK_ALL: boolean = IS_PREVIEW && readUnlockAll();
+export let UNLOCK_ALL: boolean = IS_PREVIEW && readUnlockAll();
+export function isUnlockAll(): boolean { return IS_PREVIEW && UNLOCK_ALL; }
+/** Preview-only live toggle for Unlock All (no-op on prod). */
+export function setPreviewUnlockAll(on: boolean): boolean {
+  if (!IS_PREVIEW) return false;
+  try {
+    const loc = (globalThis as any).location; if (!loc || !PREVIEW_HOST_RE.test(loc.hostname)) return false;
+    const ss = (globalThis as any).sessionStorage as Storage | undefined;
+    const ls = (globalThis as any).localStorage as Storage | undefined;
+    if (on) { ss?.setItem(UNLOCK_KEY, '1'); ls?.setItem(UNLOCK_KEY, '1'); }
+    else { ss?.removeItem(UNLOCK_KEY); ls?.removeItem(UNLOCK_KEY); }
+    UNLOCK_ALL = on;
+    return UNLOCK_ALL;
+  } catch { return false; }
+}
 /** display net worth in unlock-all mode: above every district, the airport and every vehicle tier */
 export const UNLOCK_ALL_NET_WORTH = 1e15;

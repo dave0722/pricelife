@@ -14,7 +14,7 @@
  */
 import * as THREE from 'three';
 
-export type AirKind = 'boom' | 'deck' | 'lines' | 'tower' | 'gate'; // 'tower' = the airborne floating hazard (t1097u): an ad blimp or a hot-air balloon in one lane at a flight band (no building on the road)
+export type AirKind = 'boom' | 'deck' | 'lines' | 'tower'; // 'tower' = the airborne floating hazard (t1097u): an ad blimp or a hot-air balloon in one lane at a flight band (no building on the road)
 export interface AirPart { x: number; hw: number; h0: number; h1: number }
 export interface AirSpec { kind: AirKind; variant: string; parts: AirPart[]; hl: number; coinSafe: (x: number, y: number) => boolean }
 /** flight corridor (relative to base flight height): -5 = ~2.6 m above the ground, +30 = ~38 m */
@@ -31,8 +31,7 @@ export function airSpec(kind: AirKind, rnd: () => number, laneXs: number[]): Air
   else if (kind === 'tower') { const lx = laneXs[Math.floor(rnd() * laneXs.length)]; const balloon = rnd() < 0.45; const cy = [-1, 6, 13, 20][Math.floor(rnd() * 4)] + (balloon ? 2 : 0); variant = (balloon ? 'B' : 'Z') + lx.toFixed(1) + ':' + cy;
     if (balloon) { parts.push({ x: lx, hw: 3.6, h0: cy, h1: cy + 7.6 }, { x: lx, hw: 1.1, h0: cy - 2.6, h1: cy }); hl = 3.8; } /* envelope + basket */
     else { parts.push({ x: lx, hw: 3.4, h0: cy - 2.6, h1: cy + 2.6 }, { x: lx, hw: 4.6, h0: cy - 3.4, h1: cy - 1.6 }); hl = 9; } /* hull; the side ad panels reach +-4.6 m */ }
-  else { const lx = laneXs[1 + Math.floor(rnd() * Math.max(1, laneXs.length - 2))]; const cy = 4 + Math.floor(rnd() * 3) * 7; variant = 'g' + lx.toFixed(1) + ':' + cy; const R = 5.5, t = 0.7;
-    parts.push({ x: lx, hw: R + t, h0: cy + R - t, h1: cy + R + t }, { x: lx, hw: R + t, h0: cy - R - t, h1: cy - R + t }, { x: lx - R, hw: t, h0: cy - R, h1: cy + R }, { x: lx + R, hw: t, h0: cy - R, h1: cy + R }); hl = 0.7; }
+
   const coinSafe = (x: number, y: number) => !parts.some((p) => Math.abs(x - p.x) < p.hw + 1.2 && y > p.h0 - 1.6 && y < p.h1 + 1.6);
   return { kind, variant, parts, hl, coinSafe };
 }
@@ -94,10 +93,7 @@ export function buildAir(s: AirSpec, groundY: number): THREE.Group {
       const tailTxt = new THREE.Mesh(new THREE.BoxGeometry(4.2, 0.55, 0.12), mat('adTT', '#ffffff', 2.2)); tailTxt.position.set(p.x, cy - 0.2, 8.8); g.add(tailTxt);
       for (const [fx, fy, rz] of [[0, 1, 0], [0, -1, 0], [-1, 0, Math.PI / 2], [1, 0, Math.PI / 2]] as const) { const tf = new THREE.Mesh(new THREE.BoxGeometry(0.3, 3.4, 2.2), mat('fin', '#ff3fa4', 0.3)); tf.rotation.z = rz; tf.position.set(p.x + fx * 2.6, cy + fy * 2.4, 7.4); g.add(tf); }
       const nose = new THREE.Mesh(new THREE.SphereGeometry(0.55, 10, 8), mat('nose', '#ff3b3b', 2)); nose.position.set(p.x, cy, -9); g.add(nose); } }
-  else { const [top, , left, right] = s.parts; const cy = (top.h0 + top.h1) / 2 - 5.5 + 0.0; const cx = (left.x + right.x) / 2; const R = 5.5; // ring gate on a mast
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(R, 0.6, 10, 40), mat('ring', '#22e6ff', 0.9)); ring.position.set(cx, cy, 0); ring.visible = false; /* David 12/15: no blue ring on flying-mode gate obstacles; collider parts unchanged */
-    const rim = new THREE.Mesh(new THREE.TorusGeometry(R + 0.75, 0.18, 6, 40), mat('rim', '#ffd23f', 0.6)); rim.position.set(cx, cy, 0); g.add(rim);
-    cyl(g, 0.3, cy - R - groundY, cx, (groundY + cy - R) / 2, 0, steel); }
+
   g.userData.air = s.kind; return g;
 }
 /** blink warning lamps (light animation only) */

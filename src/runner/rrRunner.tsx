@@ -295,8 +295,9 @@ export function useRoadRunner(o: { scene: RoadScene | null; top: number; bottom:
     const R = S.R; const best = Math.max(Number((globalThis as any).localStorage?.getItem('rrRunnerBest') || 0), Math.round(R.distance));
     try { (globalThis as any).localStorage?.setItem('rrRunnerBest', String(best)); } catch {}
     setEnd({ R: { ...R }, pay: null, best }); sfx(R.state === 'over' ? 'miss' : 'fanfare');
+    S.slideT = 0; S.y = 0; S.vy = 0; S.land = 0;
     submitRunnerRun(S.runId, R).then((pay) => setEnd((e) => (e ? { ...e, pay } : e))).catch(() => {});
-    scene?.runner.freeze(true);
+    scene?.runner.settle();
   }, [scene]);
 
   // rr-gfx loading screen (t1090u): the first start preloads everything the run needs with real progress, then starts
@@ -311,7 +312,7 @@ export function useRoadRunner(o: { scene: RoadScene | null; top: number; bottom:
       /* a preload that fails or stalls no longer leaves the Retry screen: the run starts and the rest loads in the background */
       /* safety cap (David 12/15): if the preload has not finished after 15 s (stalled or failed optional asset), start the run anyway */
       let started = false;
-      const startOnce = () => { if (started) return; started = true; preloaded.current = true; loadingRef.current = false; { const bg = scene.runner.backgroundLoad(); /* run start: Downtown + next plates + props first, then the rides (their pickups wait) */ void Promise.all([bg, scene.runner.preloadRide(RIDE_GROUND), scene.runner.preloadRide(RIDE_AIR)]).then(() => { ridesReady.current = true; (globalThis as any).__rrBgDone = Math.round(performance.now()); }).catch(() => { ridesReady.current = true; }); } /* background: rides (pickups held until in) + Downtown */ (globalThis as any).__rrLoadMs = Math.round(performance.now() - t0); setLoadUi(null); startNow(); };
+      const startOnce = () => { if (started) return; started = true; preloaded.current = true; loadingRef.current = false; { void scene.runner.backgroundLoad(); /* t1147u: preload ground + air rides right away so the early vehicle-switch coin spawns within the first ~6-10 s */ void Promise.all([scene.runner.preloadRide(RIDE_GROUND), scene.runner.preloadRide(RIDE_AIR)]).then(() => { ridesReady.current = true; (globalThis as any).__rrBgDone = Math.round(performance.now()); }).catch(() => { ridesReady.current = true; }); } /* background: rides (pickups held until in) + Downtown */ (globalThis as any).__rrLoadMs = Math.round(performance.now() - t0); setLoadUi(null); startNow(); };
       setTimeout(() => { if (!started && loadingRef.current) { console.warn('runner preload: 15 s safety cap reached, starting'); startOnce(); } }, 15000);
       pre.catch((e) => { console.warn('runner preload', e); }).then(startOnce)
         .catch((e) => { loadingRef.current = false; setLoadUi((u) => ({ ...(u ?? { done: 0, total: 1, label: '' }), err: String(e?.message ?? e) })); });
@@ -323,7 +324,7 @@ export function useRoadRunner(o: { scene: RoadScene | null; top: number; bottom:
     if (!scene || st.current) return;
     const RS = scene.runner; const seed = (Date.now() ^ Math.floor(Math.random() * 1e9)) >>> 0; const k = kit(RS.coinLook().glowTex); const coin = RS.coinLook();
     const D0 = RS.dist();
-    const S: RunState = { g: null as any, qPaused: false, airTX: 0, airTY: 0, fog: 0, ride: 'walk' as RideId, rideLeft: 0, band: 0, yA: 0, land: 0, rideBusy: 0, nextRide: D0 + V0 * 51, rideAlt: false, R: E.newRound(seed), yp: 0, slideP: 0, D0, D: D0, Dp: D0, lane: 0, x: 0, y: 0, vy: 0, slideT: 0, v: V0, items: [], pool: {}, nextOb: D0 + V0 * 5, nextCoin: D0 + V0 * 2.2, nextPow: D0 + V0 * 27, rnd: E.rngOf(seed ^ 0x9e37), k, zone: 0, notice: null, hudT: 0, flash: 0, invuln: 0, used: new Set(), runId: uuid(), stop: () => {}, pending: null, paused: false, frames: [], qaSpawn: () => {} };
+    const S: RunState = { g: null as any, qPaused: false, airTX: 0, airTY: 0, fog: 0, ride: 'walk' as RideId, rideLeft: 0, band: 0, yA: 0, land: 0, rideBusy: 0, nextRide: D0 + Math.max(150, V0 * 2.5), rideAlt: false, R: E.newRound(seed), yp: 0, slideP: 0, D0, D: D0, Dp: D0, lane: 0, x: 0, y: 0, vy: 0, slideT: 0, v: V0, items: [], pool: {}, nextOb: D0 + V0 * 5, nextCoin: D0 + V0 * 2.2, nextPow: D0 + V0 * 27, rnd: E.rngOf(seed ^ 0x9e37), k, zone: 0, notice: null, hudT: 0, flash: 0, invuln: 0, used: new Set(), runId: uuid(), stop: () => {}, pending: null, paused: false, frames: [], qaSpawn: () => {} };
     S.qPaused = false; { const g0 = JSON.parse(JSON.stringify(getStore().game)); g0.run = null; g0.pausedModes = {}; S.g = GS.startRun(g0, 'practice', Date.now(), S.rnd, { road: true, avoid: readRecentItems() }); { const pr = S.g.practice; rememberRecentItems(S.g.run?.itemIds ?? []); actions.saveRoadBag({ bag: pr.bag, last: pr.last, bagRev: pr.bagRev, lux: pr.lux, luxLast: pr.luxLast, luxRev: pr.luxRev }); /* t1099u: no-repeat across runs: the dealt items leave the shared shuffle bag */ } } // private practice Road run (never saved)
     const key = (kind: Kind, ob?: string, p?: string) => kind + (ob ?? '') + (p ?? '');
     const add = (kind: Kind, d0: number, lane: number, ex: { ob?: Item['ob']; power?: E.PowerId; y?: number; ride?: RideId; band?: number; spec?: AirSpec } = {}) => {
@@ -380,9 +381,8 @@ export function useRoadRunner(o: { scene: RoadScene | null; top: number; bottom:
         const sys = air ? MODE_SYS.air : car ? MODE_SYS.ground : MODE_SYS.foot; const LN = laneIds(S.ride), nL = LN.length; const far = S.D + Math.min(Math.max(600, RS.reach() - 80), Math.max(sys.spawnAhead, S.v * sys.aheadT)); RS.fogFar(Math.min(4500, Math.max(air ? 1500 : 1300, (far - S.D) * 1.15))); /* t1085u: fast rides see their reaction distance */ /* stage 5: reaction distance grows with speed (seconds, not metres) */
         if (far > S.nextOb) { const r = S.rnd(); const free = !busy(far, null, 7) && !S.items.some((it) => it.alive && it.kind === 'qmark' && Math.abs(it.d - far) < Math.max(12, S.v * 0.3)); const shuf = <T,>(a: T[]) => a.map((v) => [S.rnd(), v] as [number, T]).sort((p, q) => p[0] - q[0]).map((p) => p[1]); /* stage 6: a clear 12 m around every ? mark */
           if (air) { /* t1086u: real-scale aerial structures in low / mid / high bands (airObstacles.ts) + drones at varied altitudes; never all avoidable at one altitude */
-            const r2 = S.rnd(); const lx = LN.map((l) => l * laneWOf(S.ride)); const kinds: AirKind[] = ['boom', 'deck', 'lines', 'tower', 'gate'];
-            if (r2 < 0.75) { const kind = kinds[Math.floor(S.rnd() * kinds.length)]; const sp = airSpec(kind, S.rnd, lx); if (free) { add('obstacle', far, 0, { ob: 'struct', spec: sp });
-                if (kind === 'gate') { const [tp, , lf, rt] = sp.parts; const cx = (lf.x + rt.x) / 2, cy = (tp.h0 + tp.h1) / 2 - 5.5; for (let i = -2; i <= 2; i++) add('coin', far + i * 0.12 * S.v, 0, { y: cy }).x = cx; } } }
+            const r2 = S.rnd(); const lx = LN.map((l) => l * laneWOf(S.ride)); const kinds: AirKind[] = ['boom', 'deck', 'lines', 'tower'];
+            if (r2 < 0.72) { const kind = kinds[Math.floor(S.rnd() * kinds.length)]; const sp = airSpec(kind, S.rnd, lx); if (free) { add('obstacle', far, 0, { ob: 'struct', spec: sp }); } }
             else { const cells = shuf(LN.flatMap((l) => AIR_ALTS.map((_, k) => [l, k] as [number, number]))).slice(0, 4 + Math.min(5, Math.floor(R.active / 30))); /* drones: 4-9 of 15 lane x altitude cells (3 lanes x 5 altitudes); >= 6 cells always open */
               if (free) cells.forEach(([l, k]) => add('obstacle', far, l, { ob: 'air', band: k - 2, y: AIR_ALTS[k] })); } }
           else if (car && S.rnd() < 0.22 && S.D - ((S as any).lastRamp ?? -1e9) > S.v * 9) { /* t1098u: a stunt ramp in one lane, a shield coin at the top of its arc, often a blocking row behind it that the jump clears */
@@ -428,7 +428,7 @@ export function useRoadRunner(o: { scene: RoadScene | null; top: number; bottom:
           S.nextCoin = far + (3.85 + S.rnd() * 2.2) * S.v; }
         if (far > S.nextPow) { const ids: E.PowerId[] = car ? ['grip', 'grip', 'magnet', 'shield', 'mult'] : air ? ['stab', 'stab', 'magnet', 'shield', 'mult'] : ['magnet', 'shield', 'mult', 'speed', 'second']; const l = LN[Math.floor(S.rnd() * nL)];
           if (!busy(far, l, 8) && !busy(far, null, 4)) { add('power', far, l, { power: ids[Math.floor(S.rnd() * ids.length)] }); S.nextPow = far + ((car || air ? 12 : 30) + S.rnd() * 18) * S.v; } else S.nextPow = far + 0.25 * S.v; }
-        if (S.ride === 'walk' && far > S.nextRide && ridesReady.current) { const l = LN[Math.floor(S.rnd() * nL)]; if (!busy(far, null, 8)) { S.rideAlt = !S.rideAlt; add('ride', far, l, { ride: S.rideAlt ? RIDE_GROUND : RIDE_AIR }); S.nextRide = far + (55 + S.rnd() * 30) * S.v; } else S.nextRide = far + 0.25 * S.v; }
+        if (S.ride === 'walk' && far > S.nextRide && ridesReady.current) { const first = !(S as any).firstRideSpawned; const dSpawn = first ? Math.min(far, S.D + Math.max(160, S.v * 4.5)) : far; const l = LN[Math.floor(S.rnd() * nL)]; if (!busy(dSpawn, null, 8)) { (S as any).firstRideSpawned = true; S.rideAlt = !S.rideAlt; add('ride', dSpawn, l, { ride: S.rideAlt ? RIDE_GROUND : RIDE_AIR }); S.nextRide = dSpawn + (24 + S.rnd() * 14) * S.v; } else S.nextRide = far + 0.25 * S.v; }
         if (E.questionDue(R)) { const l = LN[Math.floor(S.rnd() * nL)]; const qb = air ? Math.floor(S.rnd() * 5) - 2 : 0; /* stage 6: any reachable cell: foot / car at chest height in a lane, heli in a lane x band */ if (!busy(far, null, 9)) { add('qmark', far, l, { band: qb }); E.markSpawned(R); } }
       }
       // ---- place items on this frame's path + pickups / hits (swept along the road, real lane x, jump height / air band)

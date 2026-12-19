@@ -27,7 +27,7 @@ export function stepFlight(s: FlightState, v: WorldVehicle, inp: FlightInput, dt
   const thr = cl(inp.throttle, -1, 1), st = cl(inp.steer, -1, 1), c = cl(inp.climb, -1, 1); const mul = inp.boosting ? 1.35 : 1;
   const v0 = s.speed; const grounded = s.y <= lo + 0.05;
   if (isVtol(v)) {
-    const T = HELI_TUNE; s.spool = Math.min(1, (s.spool ?? 0) + dt / 2.2); const lift = cl((s.spool - 0.45) / 0.45, 0, 1); // rotor spin-up before it lifts
+    const T = HELI_TUNE; s.spool = Math.min(1, (s.spool ?? 0) + dt / 1.1); const lift = cl((s.spool - 0.3) / 0.45, 0, 1); // t1146u: responsive rotor spin-up
     let tvy = c > 0 ? c * T.climb * lift : c * T.descend; if (grounded && tvy < 0) tvy = 0;
     s.vy = cl(toward(s.vy, tvy, T.vAcc * dt), -MAX_VY, MAX_VY); s.y += s.vy * dt;
     if (s.y <= lo) { s.y = lo; if (s.vy < 0) s.vy = 0; } if (s.y > ceil) { s.y = ceil; s.vy = Math.min(0, s.vy); }
@@ -46,7 +46,7 @@ export function stepFlight(s: FlightState, v: WorldVehicle, inp: FlightInput, dt
       s.yawRate = Math.abs(s.speed) > 0.2 ? s.speed * Math.tan(st * 0.45) / Math.max(4, v.wheelbase) : 0; s.yawRate = cl(s.yawRate, -0.6, 0.6);
       s.roll = (s.roll ?? 0) * Math.exp(-dt * 6);
     } else { // airborne: auto-throttle to cruise, bank to turn
-      const cruise = top * 0.75; s.speed += (cruise - s.speed) * ease(0.35, dt) - s.vy * 0.12 * dt;
+      const cruise = top * (0.72 + Math.max(-0.22, thr * 0.28)); s.speed += (cruise - s.speed) * ease(0.65, dt) - s.vy * 0.1 * dt;
       s.roll = (s.roll ?? 0) + (st * 0.65 - (s.roll ?? 0)) * ease(3, dt); s.yawRate = (s.roll ?? 0) * T.yaw * 1.6 * Math.min(1, s.speed / 20);
     }
     const L = cl((s.speed - Vs) / (Vs * 0.5), 0, 1); // lift from airspeed

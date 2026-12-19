@@ -26,7 +26,7 @@ type Life = 'farm' | 'town' | 'suburb' | 'beach' | 'city' | 'estate';
 export const WORLD_ZONES: Record<string, ZoneWorld> = {
   // Every district receives the same upgraded material, facade, lighting and world-detail pipeline, while retaining
   // its own architectural language and landscape. Density is deliberately tiered rather than cloning Downtown.
-  backroads: { river: true, highway: true, life: 'farm', poles: true, fences: true, docks: 0, ground: [0x16120e, 0x1d1a10], water: 'none', town: 0.18, lights: 0.55, olive: 16, pine: 27, palm: 0, houses: 10, mansions: 0, towers: 0, towerH: [0, 0], boats: 0, lamps: true },
+  backroads: { river: true, highway: true, life: 'farm', poles: true, fences: true, docks: 0, ground: [0x13110e, 0x191810], water: 'none', town: 0.28, lights: 0.85, olive: 22, pine: 34, palm: 0, houses: 16, mansions: 0, towers: 0, towerH: [0, 0], boats: 0, lamps: true },
   'road-town': { river: true, highway: true, life: 'town', poles: true, fences: false, docks: 0, ground: [0x121417, 0x1a1720], water: 'none', town: 0.62, lights: 0.95, olive: 17, pine: 13, palm: 0, houses: 36, mansions: 0, towers: 6, towerH: [18, 38], boats: 0, lamps: true },
   suburbs: { river: true, highway: true, life: 'suburb', poles: true, fences: false, docks: 0, ground: [0x101611, 0x181c18], water: 'none', town: 0.68, lights: 1.0, olive: 24, pine: 11, palm: 8, houses: 46, mansions: 5, towers: 2, towerH: [18, 34], boats: 0, lamps: true },
   coast: { highway: true, life: 'beach', poles: false, fences: false, docks: 5, ground: [0x1c1714, 0x2a2219], water: 'coast', town: 0.62, lights: 1.05, olive: 5, pine: 0, palm: 34, houses: 29, mansions: 6, towers: 9, towerH: [24, 58], boats: 12, lamps: true },
@@ -300,7 +300,7 @@ void main(){
 
   // ---- the neon road ribbon (asphalt, magenta / cyan edge lines, dashes, moving headlights + tail lights)
   const runLaneWU = { value: 0 };
-  const roadTexL = new THREE.TextureLoader(); const roadTex = (f: string, srgb: boolean) => { const t = roadTexL.load('road/gfx/tex/' + f); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4; if (srgb) t.colorSpace = THREE.SRGBColorSpace; return t; };
+  const roadTexL = new THREE.TextureLoader(); const roadTex = (f: string, srgb: boolean) => { const t = roadTexL.load('road/gfx/tex/' + f); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = Math.min(8, maxAniso); if (srgb) t.colorSpace = THREE.SRGBColorSpace; return t; };
   const roadMat = new THREE.ShaderMaterial({
     fog: true, uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, {}]),
     vertexShader: `${FOG_PARS_V}\n${BEND_GLSL}varying vec3 vW; void main(){ vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; w.xyz = bend(w.xyz); vec4 mvPosition = viewMatrix * w; gl_Position = projectionMatrix * mvPosition;\n#include <fog_vertex>\n}`,
@@ -310,7 +310,7 @@ float hash11(float n){ return fract(fract(n * 0.1031) * (fract(n * 0.1031) + 33.
 void main(){
   float x = vW.x - off.x; float z = mod(vW.z - travel, 3000.0); float px = fwidth(x);
   // premium asphalt (Dec 1): aggregate grain, repair patches, hairline cracks, a lighter shoulder with rumble strips
-  vec3 col = vec3(0.052, 0.05, 0.056) * (0.86 + 0.28 * vn(vec2(x * 1.7, z * 1.7)));
+  vec3 col = vec3(0.036, 0.039, 0.046) * (0.88 + 0.24 * vn(vec2(x * 1.7, z * 1.7)));
   { float far = 1.0 - smoothstep(0.02, 0.25, length(vec2(fwidth(z), px)));
     col *= 1.0 - 0.18 * smoothstep(0.55, 0.62, vn(vec2(x * 0.09, z * 0.03) + 4.0));
     col = mix(col, col * 1.25, smoothstep(0.7, 0.75, vn(vec2(x * 0.05, z * 0.011) + 9.0)) * step(abs(x), 11.5));
@@ -326,7 +326,7 @@ void main(){
     float sh = smoothstep(12.75, 12.85, abs(x)); col = mix(col, vec3(0.085, 0.082, 0.08) * (0.9 + 0.2 * vn(vec2(x, z) * 2.0)), sh);
     col *= 1.0 - 0.25 * sh * step(0.5, fract(z / 0.7)) * step(abs(x), 13.6) * far; }
   // HD PBR asphalt (Poly Haven asphalt_02, CC0, already in the repo): albedo detail + roughness-driven sheen, all districts
-  { vec2 tuv = vec2(x, z) * 0.2; vec3 td = texture2D(asDiff, tuv).rgb; float lum = dot(td, vec3(0.333)); col *= 0.72 + 0.62 * lum; float rg = texture2D(asRough, tuv).g; col *= 1.0 + (0.55 - rg) * 0.25; }
+  { vec2 tuv = vec2(x, z) * 0.22; vec3 td = texture2D(asDiff, tuv).rgb; float lum = dot(td, vec3(0.333)); col *= 0.68 + 0.56 * lum; float rg = texture2D(asRough, tuv).g; col *= 0.92 + (0.55 - rg) * 0.16; }
   float edge = abs(abs(x) - 12.5); vec3 neon = x < 0.0 ? vec3(1.0, 0.9, 0.78) : vec3(0.88, 0.92, 1.0); // 3D upgrade: painted white edge lines, not neon tubes
   col += neon * (1.0 - smoothstep(0.0, 0.22 + px, edge)) * 0.75;
   float dash = (1.0 - smoothstep(0.0, 0.07 + px, abs(abs(x) - 0.2))); // double solid yellow centre line
@@ -334,7 +334,7 @@ void main(){
   // white lane dashes between the two lanes each way, asphalt grain and wheel-worn tracks
   float ldash = step(0.62, fract(z / 9.0)) * (1.0 - smoothstep(0.0, 0.1 + px, abs(abs(x) - 6.0)));
   if (runLaneW > 0.0) { ldash = step(0.55, fract(z / 9.0)) * step(abs(x), 12.3) * (1.0 - smoothstep(0.0, 0.1 + px, abs(fract(x / runLaneW) - 0.5) * runLaneW)); } // runner: lane dashes on the runner's own lane boundaries (7 x 3.57 m / 5 x 5 m)
-  col += vec3(0.75, 0.75, 0.85) * ldash * 0.55;
+  col += vec3(0.88, 0.90, 0.96) * ldash * 0.72;
   // street lamp light pools on the asphalt under every lamp (both sides, every 37.5 m, like the lamp props)
   { float lz = (fract((z - 18.75) / 37.5 + 0.5) - 0.5) * 37.5; float dx = 12.0 - abs(x); col += lampsOn * vec3(1.0, 0.62, 0.32) * 0.22 * exp(-lz * lz / 40.0 - dx * dx / 30.0); }
   col *= 0.93 + 0.1 * smoothstep(0.0, 1.0, fract(sin(dot(vec2(floor(z * 4.0), floor(x * 4.0)), vec2(12.9898, 78.233))) * 43758.5453)) * (1.0 - smoothstep(0.02, 0.2, length(vec2(fwidth(z), px))));
@@ -345,14 +345,14 @@ void main(){
     vec2 pq = vec2(x * 0.16, z * 0.045); float wet = max(wetness, wetFloorU); float pud = smoothstep(0.6, 0.72, vn(pq) * 0.7 + vn(pq * 2.7 + 5.3)) * (1.0 - smoothstep(10.5, 12.0, abs(x)));
     vec3 V = normalize(cameraPosition - vW); float fres = pow(1.0 - clamp(abs(V.y), 0.0, 1.0), 4.0);
     float shim = 0.88 + 0.12 * sin(z * 0.9 + time * (1.4 + wet * 1.5) + vn(vec2(x, z) * 0.5) * 6.0);
-    vec3 refl = vec3(1.0, 0.75, 0.5) * 0.025 + skyHaze * 0.07;
-    col = mix(col, col * 0.55, pud * wet * 0.6);
-    col += refl * shim * wet * (pud * (0.25 + 0.75 * fres) + fres * 0.12);
+    vec3 refl = vec3(0.85, 0.52, 0.36) * 0.018 + skyHaze * 0.035 + vec3(0.10, 0.04, 0.16) * 0.02;
+    col = mix(col, col * 0.58, pud * wet * 0.55);
+    col += refl * shim * wet * (pud * (0.18 + 0.42 * fres) + fres * 0.05);
     float sz = (fract((z - 18.75) / 37.5 + 0.5) - 0.5) * 37.5;
     float along = sz > 0.0 ? exp(-sz / 9.0) : exp(-sz * sz / 2.0);
     float sx = abs(x) - 11.3; float across = exp(-sx * sx / (0.18 + 0.02 * abs(sz)));
     float rip = 0.55 + 0.45 * vn(vec2(x * 2.5, z * 0.9 + time * (0.25 + wet * 0.6)));
-    col += lampsOn * vec3(1.0, 0.6, 0.3) * along * across * rip * wet * (0.35 + 0.65 * fres) * (0.6 + 0.8 * pud) * 0.9; }
+    col += lampsOn * vec3(1.0, 0.62, 0.34) * along * across * rip * wet * (0.28 + 0.45 * fres) * (0.55 + 0.65 * pud) * 0.62; }
   gl_FragColor = vec4(col, 1.0);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
@@ -360,7 +360,7 @@ void main(){
 }` });
   const lampsU = { value: 1 };
   const wetnessU = { value: 0 }; const wetFloorU = { value: 0 };
-  Object.assign(roadMat.uniforms, { runLaneW: runLaneWU, travel: travelU, time: timeU, bendTex: bendTexU, bendD: bendDU, lampsOn: lampsU, wetness: wetnessU, wetFloorU, asDiff: { value: roadTex('as_diff.webp', true) }, asRough: { value: roadTex('as_rough.webp', false) }, off: offU, skyHaze: envU.skyHaze });
+  Object.assign(roadMat.uniforms, { runLaneW: runLaneWU, travel: travelU, time: timeU, bendTex: bendTexU, bendD: bendDU, lampsOn: lampsU, wetness: wetnessU, wetFloorU, asDiff: { value: roadTex('as_wet_diff.webp', true) }, asRough: { value: roadTex('as_wet_rough.webp', false) }, off: offU, skyHaze: envU.skyHaze });
   const roadGeo = (() => { // rows 1.5 m apart for the first 150 m, growing to ~150 m at the horizon: a curve is smooth where you see it, and fewer rows overall (~330) than the old uniform 600
     const zs: number[] = []; let z = 100; while (z > -12000) { zs.push(z); const a = Math.max(0, -z); z -= Math.max(1.5, Math.min(150, 1.5 + a * 0.045)); } zs.push(-12000);
     const pos: number[] = [], uv: number[] = [], idx: number[] = []; zs.forEach((zz, i) => { pos.push(-14, 0.15, zz, 14, 0.15, zz); uv.push(0, i, 1, i); if (i) { const a = (i - 1) * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); } });

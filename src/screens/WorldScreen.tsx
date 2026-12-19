@@ -17,7 +17,7 @@ import { C, F } from '../ui/theme';
 import { useFrame } from '../ui/frame';
 import { hexA, boxGlow, textGlow, Sky } from '../ui/neon/kit';
 import { sfx, haptic } from '../ui/feedback';
-import { IS_PREVIEW, UNLOCK_ALL, UNLOCK_ALL_NET_WORTH } from '../config/preview';
+import { IS_PREVIEW, UNLOCK_ALL, UNLOCK_ALL_NET_WORTH, setPreviewUnlockAll } from '../config/preview';
 import { DISTRICTS, DISTRICT_BY_ID, gateInfo, wealthRank, nextDistrict, canClaim, netWorthOf, type NetWorth } from '../world/districts';
 import { WORLD_VEHICLE_BY_ID, DEFAULT_WORLD_VEHICLE, vehicleUnlocked, statBars, tierTable, vehiclesFor, WORLD_VEHICLES as ALL_WV } from '../world/vehicles';
 import { isExtra, extraPrice, loadOwnedExtras, saveOwnedExtra } from '../world/vehicleExtras';
@@ -128,7 +128,8 @@ export function WorldScreen() {
   const [tod, setTod] = useState<TimeOfDay>('day');
   const [tip] = useState(() => TIPS[Math.floor(Math.random() * TIPS.length)]);
   const [hud, setHud] = useState<WorldHud | null>(null);
-  const qaNW = UNLOCK_ALL ? UNLOCK_ALL_NET_WORTH : IS_PREVIEW ? Number((globalThis as any).__worldNetWorth) : NaN; // preview QA only (t964u: ?unlockAll=1)
+  const [previewUnlocked, setPreviewUnlocked] = useState<boolean>(UNLOCK_ALL);
+  const qaNW = (IS_PREVIEW && previewUnlocked) ? UNLOCK_ALL_NET_WORTH : IS_PREVIEW ? Number((globalThis as any).__worldNetWorth) : NaN; // preview QA only (t964u/t1146u)
   const baseCash = Number.isFinite(qaNW) ? qaNW : fortune;
   const [nwBase, setNw] = useState<NetWorth>(() => netWorthOf(baseCash, 0));
   const [unlocked, setUnlocked] = useState<Set<string>>(new Set());
@@ -254,6 +255,22 @@ export function WorldScreen() {
   useEffect(() => { if (act.serverVehicles.length) setOwnedExtras((o) => new Set([...o, ...act.serverVehicles])); }, [act.serverVehicles]);
   const doRepair = async (kinds: RepairKind[] | null, cost: number, what: string) => { if (!vNow) return; if (await act.spend(cost, `${vNow.id}:${kinds ? kinds.join('+') : 'full'}:${Date.now()}`, tx('Repair: {v}', { v: `${vNow.name} (${what})` }))) { scene?.repair(kinds ?? undefined); sfx('coin'); toast(tx('Repaired!')); setRepTick((n) => n + 1); if (!kinds) { setSheet('none'); setAtShop(false); } } };
   const ownedVehicles = WORLD_VEHICLES.filter((v) => vehicleUnlocked(v, nw.netWorth, ownedExtras));
+  const unlockAllPreview = () => {
+    if (!IS_PREVIEW) return;
+    const on = setPreviewUnlockAll(true);
+    setPreviewUnlocked(on);
+    if (!on) return;
+    const allDistricts = new Set([...Object.keys(DISTRICT_BY_ID), 'airport']);
+    setUnlocked(allDistricts);
+    setOwnedExtras(new Set(ALL_WV.filter(isExtra).map((v) => v.id)));
+    setNw(netWorthOf(UNLOCK_ALL_NET_WORTH, 0));
+    if (scene) {
+      for (const id of Object.keys(DISTRICT_BY_ID)) scene.setDistrictOpen(id as any, true, false);
+      scene.setAirportOpen(true, false);
+    }
+    sfx('fanfare');
+    toast(tx('Preview: All districts & vehicles unlocked!'));
+  };
   const buyExtra = (id: string) => { const v = WORLD_VEHICLE_BY_ID[id]; if (!v || !isExtra(v) || ownedExtras.has(id) || nw.netWorth < v.threshold) return; const price = extraPrice(v);
     void act.buyVehicle(id, price, tx('Unlocked: {v}', { v: v.name })).then((r) => { if (r === 'ok') { saveOwnedExtra(id); setOwnedExtras((o) => new Set([...o, id])); sfx('coin'); haptic('success'); toast(tx('{v} is yours!', { v: v.name })); } else toast(r === 'error' ? tx('Could not reach the server. Try again.') : tx('Not enough cash')); }); };
   const stars = STAR_OF(rank.index);
@@ -290,14 +307,14 @@ export function WorldScreen() {
       </View>
 
       {/* top-right: clock, big cash, net worth, wealth stars */}
-      <Pressable testID="world-cash-box" onPress={() => setSheet('wallet')} hitSlop={frame.tablet ? 12 : 0} style={{ position: 'absolute', top, right: 10, alignItems: 'flex-end' }}>
+      <Pressable testID="world-cash-box" onPress={() => setSheet('wallet')} hitSlop={frame.tablet ? 12 : 0} style={{ position: 'absolute', top: frame.tablet ? top : top + 46, right: 10, alignItems: 'flex-end' }}>
         <Text testID="world-clock" style={{ fontFamily: F.black, fontSize: 13, color: '#fff', textShadowColor: '#000', textShadowRadius: 4 }}>{hud?.clock ?? ''} {hud ? (hud.phase === 'Night' || hud.phase === 'Pre-dawn' ? '🌙' : hud.phase === 'Dusk' || hud.phase === 'Sunset' || hud.phase === 'Sunrise' ? '🌇' : '☀') : ''}</Text>
         <Text testID="world-cash" style={{ fontFamily: F.black, fontSize: 24, color: '#5BE38A', textShadowColor: '#000', textShadowRadius: 6 }}>{money(wallet.cash)}</Text>
         <Text testID="world-networth-value" style={{ fontFamily: F.black, fontSize: 11, color: HC.gold, textShadowColor: '#000', textShadowRadius: 4 }}>{tx('Net worth')} {money(nw.netWorth)}</Text>
         <Text testID="world-stars" accessibilityLabel={tx('Wealth level {n} of 5: {rank}', { n: stars, rank: rank.name })} style={{ fontSize: 13, color: HC.gold, letterSpacing: 1 }}>{'★'.repeat(stars)}<Text style={{ color: 'rgba(255,255,255,0.3)' }}>{'★'.repeat(5 - stars)}</Text></Text>
         <Text style={{ fontFamily: F.body, fontSize: 10, color: rank.color, textShadowColor: '#000', textShadowRadius: 3 }}>{rank.name}</Text>
       </Pressable>
-      {UNLOCK_ALL ? <View pointerEvents="none" testID="world-preview-unlockall" style={{ position: 'absolute', top: top + 52, left: 0, right: 0, alignItems: 'center' }}><Text style={{ fontFamily: F.black, fontSize: 10, color: '#111', backgroundColor: '#FFD23F', paddingHorizontal: 8, paddingVertical: 3, borderRadius: 6, overflow: 'hidden', letterSpacing: 0.5 }}>PREVIEW: ALL UNLOCKED</Text></View> : null}
+      {(IS_PREVIEW && previewUnlocked) ? <View pointerEvents="none" testID="world-preview-unlockall" style={{ position: 'absolute', top: top + 52, left: 0, right: 0, alignItems: 'center' }}><Text style={{ fontFamily: F.black, fontSize: 10, color: '#111', backgroundColor: '#FFD23F', paddingHorizontal: 8, paddingVertical: 3, borderRadius: 6, overflow: 'hidden', letterSpacing: 0.5 }}>PREVIEW: ALL UNLOCKED</Text></View> : null}
 
       {banner ? <View pointerEvents="none" testID="world-unlock-banner" style={{ position: 'absolute', top: top + 120, left: 20, right: 20, alignItems: 'center' }}><Glass color={GOLD} style={{ paddingHorizontal: 16, paddingVertical: 12 }}><Text style={[{ fontFamily: F.black, fontSize: 16, color: GOLD, textAlign: 'center' }, textGlow(GOLD, 10)]}>{banner}</Text></Glass></View> : null}
       <CashPopView pop={act.pop} />
@@ -349,7 +366,7 @@ export function WorldScreen() {
       {sheet === 'garage' ? (
         <View style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(6,3,18,0.72)', paddingTop: top + 40, paddingHorizontal: 12, paddingBottom: ins.bottom + 12, zIndex: 40 }]}>
           <Glass testID="world-garage-sheet" color={CYAN} style={{ flex: 1, padding: 12 }}>
-            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}><Text style={{ fontFamily: F.black, fontSize: 18, color: '#fff' }}>{tx('World Garage')}</Text><Btn small title={tx('Close')} color={PURPLE} onPress={() => { setSheet('none'); setAtShop(false); }} /></View>
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}><Text style={{ fontFamily: F.black, fontSize: 18, color: '#fff' }}>{tx('World Garage')}</Text><View style={{ flexDirection: 'row', gap: 8 }}>{IS_PREVIEW && !previewUnlocked ? <Btn small testID="world-garage-unlockall" title={tx('🔓 Unlock All')} color={GOLD} onPress={unlockAllPreview} /> : null}<Btn small title={tx('Close')} color={PURPLE} onPress={() => { setSheet('none'); setAtShop(false); }} /></View></View>
             {dmg && vNow && drive ? <View testID="world-condition" style={{ marginTop: 8, padding: 10, borderRadius: 12, backgroundColor: 'rgba(255,255,255,0.05)' }}>
               <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><Text style={{ fontFamily: F.black, fontSize: 13, color: '#fff' }}>{vNow.name} · {tx('Condition')}</Text><Text testID="world-condition-value" style={{ fontFamily: F.black, fontSize: 14, color: dmg.condition > 60 ? GREEN : dmg.condition > 30 ? GOLD : MAG }}>{Math.round(dmg.condition)}%</Text></View>
               <View style={{ height: 8, borderRadius: 4, backgroundColor: 'rgba(255,255,255,0.12)', marginTop: 6, overflow: 'hidden' }}><View style={{ width: `${dmg.condition}%`, height: '100%', backgroundColor: dmg.condition > 60 ? GREEN : dmg.condition > 30 ? GOLD : MAG }} /></View>
@@ -378,6 +395,7 @@ export function WorldScreen() {
       {act.board ? <JobBoard district={act.board} vehicle={vNow} owned={ownedVehicles} ledger={act.ledger} active={act.job?.id ?? null} top={top} onAccept={(c) => { if (act.accept(c)) sfx('tap'); }} onClose={() => act.setBoard(null)} /> : null}
       {sheet === 'wallet' ? <WalletSheet wallet={wallet} ledger={act.ledger} top={top} nwSource={WORLD_MONEY_LIVE ? tx('World earnings count on the leaderboard. Spending lowers your cash, never your lifetime earnings.') : IS_PREVIEW ? tx('Preview: World earnings are kept on this device and never sent to the live leaderboard.') : tx('World earnings are saved on this device.')} onClose={() => setSheet('none')} /> : null}
       {sheet === 'menu' ? <Menu top={top - 40} onClose={() => setSheet('none')} items={[
+        ...(IS_PREVIEW && !previewUnlocked ? [{ id: 'unlock-all', glyph: '🔓', label: tx('Unlock All (Preview)'), onPress: () => { unlockAllPreview(); setSheet('none'); } }] : []),
         { id: 'garage', glyph: '🚗', label: tx('Garage'), onPress: () => { setAtShop(false); setSheet('garage'); } },
         { id: 'map', glyph: '🗺', label: tx('Map'), onPress: () => setSheet('map') },
         { id: 'wallet', glyph: '💰', label: tx('Wallet & history'), onPress: () => setSheet('wallet') },
@@ -398,6 +416,7 @@ export function WorldScreen() {
         { id: 'showdown', glyph: '⚡', label: tx('Showdown 1v1'), sub: tx('Play a friend'), color: HC.gold, onPress: () => leave(() => go('showdown')) },
         { id: 'challenges', glyph: '🏆', label: tx('Challenges'), sub: tx("Today's set"), color: HC.cyan, onPress: () => leave(() => go('challenges')) },
         { id: 'minigames', glyph: '🎲', label: tx('Mini Games'), sub: tx('Every other mode'), color: HC.cyan, onPress: () => leave(() => go('minigames')) },
+        ...(IS_PREVIEW && !previewUnlocked ? [{ id: 'unlock-all', glyph: '🔓', label: tx('Unlock All'), sub: tx('Preview test mode'), color: HC.gold, onPress: () => { unlockAllPreview(); setSheet('none'); } }] : []),
         { id: 'garage', glyph: '🚗', label: tx('Garage'), sub: tx('Your World cars'), color: HC.cyan, onPress: () => { setAtShop(false); setSheet('garage'); } },
         { id: 'settings', glyph: '⚙', label: tx('Settings'), color: HC.purple, onPress: () => leave(() => go('settings')) },
       ]} /> : null}

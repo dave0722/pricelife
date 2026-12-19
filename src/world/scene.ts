@@ -941,10 +941,13 @@ export async function createWorldScene(o: WorldSceneOpts): Promise<WorldScene> {
   function frameBody(now: number) {
     if (paused) { lastT = now; return; } // pause menu: the sim and the renderer both stop (the last frame stays on screen)
     if (lastDraw && now - lastDraw < minInterval()) return;
-    const rawDt = lastT ? (now - lastT) / 1000 : 1 / 60; const dt = Math.min(0.1, rawDt); lastT = now; lastDraw = now; frameNo++;
+    const rawDt = lastT ? (now - lastT) / 1000 : 1 / 60; const clampedDt = Math.min(0.05, Math.max(0.001, rawDt));
+    const dt = lastT ? (clampedDt * 0.65 + (ft[(fi + RING - 1) % RING] ? Math.min(0.05, ft[(fi + RING - 1) % RING] / 1000) : clampedDt) * 0.35) : 1 / 60;
+    lastT = now; lastDraw = now; frameNo++;
     ft[fi] = dt * 1000; fi = (fi + 1) % RING; fn = Math.min(RING, fn + 1);
-    if (dt > 0.026) slowT += dt; else slowT = Math.max(0, slowT - dt * 0.5);
-    if (slowT > 2 && dpr > 1) { dpr = Math.max(1, dpr - 0.25); slowT = 0; resize(); }
+    const dprFloor = qName === 'low' ? 1.0 : qName === 'medium' ? 1.15 : 1.25;
+    if (rawDt > 0.036) slowT += rawDt; else slowT = Math.max(0, slowT - rawDt * 0.5);
+    if (slowT > 2.5 && dpr > dprFloor + 0.01) { dpr = Math.max(dprFloor, dpr - 0.2); slowT = 0; resize(); }
     if (boostMode !== mode) { boostLeft = 0; coolLeft = 0; boostHeld = false; boostMode = mode; } // t1057u: foot meter is not a vehicle burst
     { const st = { boostLeft, coolLeft, boostHeld }; input.boosting = tickWorldBoost(mode, input.boost, st, dt); boostLeft = st.boostLeft; coolLeft = st.coolLeft; boostHeld = st.boostHeld; }
     if (mode === 'foot') { let thr = input.throttle, st = input.steer;
@@ -1016,7 +1019,7 @@ export async function createWorldScene(o: WorldSceneOpts): Promise<WorldScene> {
       runner.update(dt); if (driving && car && !veh.fly && camMode !== 'first' && runner.root.visible && !(globalThis as any).__noSeatFit) { try { fitDriver(); } catch (e) { if ((seatCache as any)?.s) (seatCache as any).s.done = true; if (!(globalThis as any).__seatWarned) { (globalThis as any).__seatWarned = true; console.warn('driver fit', e); } } }
       if (exitActor && !qaFrozen && !exitActor.tick(dt)) exitActor = null;
     }
-    bodyRoll += ((-cur.yawRate * cur.speed * 0.006) - bodyRoll) * Math.min(1, dt * 6); bodyPitch += ((cur.accel * 0.004) - bodyPitch) * Math.min(1, dt * 6);
+    bodyRoll += ((-cur.yawRate * cur.speed * 0.006) - bodyRoll) * (1 - Math.exp(-dt * 6)); bodyPitch += ((cur.accel * 0.004) - bodyPitch) * (1 - Math.exp(-dt * 6));
     if (car) { car.rotation.z = THREE.MathUtils.clamp(bodyRoll, -0.07, 0.07); car.rotation.x = THREE.MathUtils.clamp(-bodyPitch, -0.04, 0.04); }
     if (wheels.length) { const rr0 = wheels[0].r; wheelSpin += (draw.speed * dt) / rr0; const dd = car ? dmgOf() : null; for (const w of wheels) { WQ1.setFromAxisAngle(w.up, w.front ? cur.steer : 0); WQ2.setFromAxisAngle(w.axle, wheelSpin); w.o.quaternion.multiplyQuaternions(WQ1, WQ2);
         if (dd && w.idx >= 0 && (dd.wheels[w.idx] > 0.05 || dd.tires[w.idx] >= 0.8)) { const side = w.idx % 2 === 0 ? -1 : 1; WQ1.setFromAxisAngle(w.fwd, side * (0.16 * dd.wheels[w.idx] + (dd.tires[w.idx] >= 0.8 ? 0.06 : 0))); w.o.quaternion.premultiply(WQ1); } } } // bent rim = visible camber, a flat tire leans the wheel
@@ -1065,7 +1068,7 @@ export async function createWorldScene(o: WorldSceneOpts): Promise<WorldScene> {
       camera.position.copy(camPos); camera.lookAt(camLook);
       if (shakeAdd > 0) { shake = Math.max(shake, shakeAdd); shakeAdd = 0; }
       if (shake > 0.001) { camera.position.x += (Math.random() - 0.5) * shake; camera.position.y += (Math.random() - 0.5) * shake * 0.6; camera.position.z += (Math.random() - 0.5) * shake; shake *= Math.exp(-dt * 7); }
-      const fovT = baseFov + (driving ? Math.min(7, Math.abs(draw.speed) * 0.12) : 0); if (Math.abs(camera.fov - fovT) > 0.05) { camera.fov += (fovT - camera.fov) * Math.min(1, dt * 3); camera.updateProjectionMatrix(); }
+      const fovT = baseFov + (driving ? Math.min(7, Math.abs(draw.speed) * 0.12) : 0); if (Math.abs(camera.fov - fovT) > 0.05) { camera.fov += (fovT - camera.fov) * (1 - Math.exp(-dt * 4)); camera.updateProjectionMatrix(); }
     }
     // shadow follows the car
     if (q.shadow > 0 && sun.castShadow) { const sn = 160 / q.shadow; const sx = Math.round(draw.x / sn) * sn, sz = Math.round(draw.z / sn) * sn; sun.target.position.set(sx, draw.y, sz); sun.position.set(sx + lightDir.x * 200, draw.y + lightDir.y * 200, sz + lightDir.z * 200); sun.target.updateMatrixWorld(); }
