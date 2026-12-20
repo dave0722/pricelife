@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { STATIONS, STATION_APRON, stationLevel, type Station } from './layout';
 import type { Collider } from './physics';
 import { stationPieces, type Deck } from './geo/roofs';
+import { buildEnterablePoliceHQ, type PoliceStationInterior } from './policeSystem';
 
 export interface StationVehicle { model: string; x: number; z: number; rotY: number; scale: number; y: number }
 const sign = (text: string, bg: string, fg: string, w = 1024, h = 160) => { const c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d')!;
@@ -14,8 +15,8 @@ const sign = (text: string, bg: string, fg: string, w = 1024, h = 160) => { cons
 const crossTex = () => { const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d')!; x.fillStyle = '#ffffff'; x.fillRect(0, 0, 128, 128); x.fillStyle = '#e0202a'; x.fillRect(46, 14, 36, 100); x.fillRect(14, 46, 100, 36);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; };
 
-export function buildStations(): { group: THREE.Group; colliders: Collider[]; vehicles: StationVehicle[]; signs: THREE.MeshStandardMaterial[]; decks: Deck[] } {
-  const group = new THREE.Group(); group.name = 'stations'; const colliders: Collider[] = []; const decks: Deck[] = []; const vehicles: StationVehicle[] = []; const signs: THREE.MeshStandardMaterial[] = [];
+export function buildStations(): { group: THREE.Group; colliders: Collider[]; vehicles: StationVehicle[]; signs: THREE.MeshStandardMaterial[]; decks: Deck[]; policeInterior: PoliceStationInterior | null } {
+  const group = new THREE.Group(); group.name = 'stations'; let policeInterior: PoliceStationInterior | null = null; const colliders: Collider[] = []; const decks: Deck[] = []; const vehicles: StationVehicle[] = []; const signs: THREE.MeshStandardMaterial[] = [];
   const box = (g: THREE.Group, w: number, h: number, d: number, x: number, y: number, z: number, m: THREE.Material) => { const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); b.position.set(x, y + h / 2, z); b.castShadow = true; b.receiveShadow = true; g.add(b); return b; };
   const std = (c: number, r = 0.8, extra: THREE.MeshStandardMaterialParameters = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: r, ...extra });
   const glass = std(0x1c2a38, 0.15, { metalness: 0.4 }); const concrete = std(0x9a9a96, 0.95); const white = std(0xf1f1ee, 0.7);
@@ -29,10 +30,8 @@ export function buildStations(): { group: THREE.Group; colliders: Collider[]; ve
       box(g, W * 0.8, 1.5, 0.2, 0, 6.4, F + 0.12, signMat(sign('FIRE STATION 1', '#7d1d16', '#ffffff')));
       for (const dx of [-8, 0]) vehicles.push(place(st, y0, dx, 'fire-truck'));
     } else if (st.kind === 'police') {
-      const navy = std(0x24375e, 0.7); box(g, W, 4, D, 0, 0, 0, navy); box(g, W, 6, D, 0, 4, 0, std(0xc9ccd1, 0.8)); box(g, W + 0.3, 0.6, D + 0.3, 0, 10, 0, navy);
-      box(g, 6, 3.2, 0.25, 0, 0, F + 0.05, glass); for (let i = -2; i <= 2; i++) if (i) box(g, 3.6, 2, 0.2, i * 5.2, 5.5, F + 0.06, glass);
-      box(g, W * 0.6, 1.4, 0.2, 0, 8.2, F + 0.12, signMat(sign('POLICE', '#14254a', '#ffffff', 768)));
-      const lamp = new THREE.MeshStandardMaterial({ color: 0x2a5cff, emissive: 0x2a5cff, emissiveIntensity: 1.4 }); signs.push(lamp); for (const dx of [-3.6, 3.6]) { box(g, 0.25, 3, 0.25, dx, 0, F + 0.6, std(0x222222)); box(g, 0.6, 0.6, 0.6, dx, 3, F + 0.6, lamp); }
+      policeInterior = buildEnterablePoliceHQ(g, st, y0, colliders, signs);
+      const lamp = new THREE.MeshStandardMaterial({ color: 0x2a5cff, emissive: 0x2a5cff, emissiveIntensity: 1.4 }); signs.push(lamp); for (const dx of [-4.2, 4.2]) { box(g, 0.25, 3, 0.25, dx, 0, F + 0.6, std(0x222222)); box(g, 0.6, 0.6, 0.6, dx, 3, F + 0.6, lamp); }
       for (const dx of [-9, -3, 3]) vehicles.push(place(st, y0, dx, 'police-car'));
     } else {
       box(g, W, 15, D, 0, 0, 0, white); box(g, W * 0.45, 6, D + 0.2, W * 0.22, 15, 0, white); for (let fl = 0; fl < 4; fl++) box(g, W - 2, 1.4, 0.2, 0, 2.6 + fl * 3.4, F + 0.05, glass);
@@ -44,9 +43,9 @@ export function buildStations(): { group: THREE.Group; colliders: Collider[]; ve
       for (const dx of [-8, -1.5]) vehicles.push(place(st, y0, dx, 'ambulance'));
     }
     group.add(g);
-    const sp = stationPieces(st, y0); colliders.push(...sp.cols); decks.push(...sp.decks); // t1041u: walls up to the true roof, walkable roof tiers (+ the EMERGENCY canopy)
+    const sp = stationPieces(st, y0); if (st.kind !== 'police') colliders.push(...sp.cols); decks.push(...sp.decks); // t1041u: walls up to the true roof, walkable roof tiers (+ the EMERGENCY canopy)
   }
-  return { group, colliders, vehicles, signs, decks };
+  return { group, colliders, vehicles, signs, decks, policeInterior };
 }
 /** a vehicle on the apron, nose to the street (model +Z = building front) */
 /** t949u: the ground under building + apron is graded level (layout.ts STATION_PADS), so the slab sits flush on it */

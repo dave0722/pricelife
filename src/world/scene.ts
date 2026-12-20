@@ -43,6 +43,8 @@ import { onGroundRoad } from './geo/world';
 import { setSurfaceAt } from './physics';
 import { buildStations } from './stations';
 import { buildMechanicShop } from './mechanicShop';
+import { createPolicePursuitController, type PoliceMission, type PolicePursuitHud } from './policeSystem';
+import { buildExoticDealership, type ShowroomCar } from './exoticDealership';
 import { loadGraphicsSettings, saveGraphicsSettings, presetToWorldQuality, type GraphicsSettings } from './graphicsSettings';
 import { createTraffic, signalAt, CAR_LEN, CAR_W, type Traffic } from './traffic';
 import { createWorldAudio } from './audio';
@@ -139,6 +141,10 @@ export interface WorldHud {
   hasMilitaryCard?: boolean;
   airspace?: { zone: AirspaceZone; stage: 0 | 1 | 2 | 3; countdown: number; title: string; detail: string } | null;
   nearMilitaryCommand?: boolean;
+  nearPoliceBoard?: boolean;
+  policePursuit?: PolicePursuitHud | null;
+  nearShowroomCar?: ShowroomCar | null;
+  airborne?: boolean;
 }
 export interface Racer { group: THREE.Group; hw: number; hl: number; setPose(x: number, y: number, z: number, heading: number, steer: number, speed: number, pitch?: number, roll?: number): void; dispose(): void }
 export type InteractKind = 'car' | 'garage' | 'dealer' | 'repair' | 'hunt' | 'board' | 'pickup' | 'drop' | 'race' | 'kiosk';
@@ -147,7 +153,8 @@ export interface WorldPoi { id: string; kind: 'hunt' | 'board' | 'pickup' | 'dro
 export interface WorldStats { build?: Record<string, number>; terrain?: { chunks: number; lod: [number, number, number]; built: number; ms: number }; drivers?: { shown: number; meshes: number }; fps: number; frameMsAvg: number; p95: number; calls: number; tris: number; loadMs: number | null; firstFrameMs: number | null; playableMs: number | null; nearMs: number | null; net: NetStats; failedAssets: string[]; geometries: number; textures: number; heapMB: number | null; dpr: number; quality: WorldQuality; cars: number; peds: number; stopped: number }
 export interface WorldSceneOpts {
   canvas: HTMLCanvasElement; base?: string; roadBase?: string; quality: WorldQuality; vehicle: string; unlocked: ReadonlySet<string>;
-  onHud?: (h: WorldHud) => void; onLoad?: (p: number, label: string, stage?: 'boot' | 'playable' | 'ready') => void; /** unrecoverable (context lost, blank output): the screen shows an explanation + Retry */ onFatal?: (reason: string) => void; net?: NetProfile; onBump?: () => void; soundOn?: () => boolean;
+  onHud?: (h: WorldHud) => void; onLoad?: (p: number, label: string, stage?: 'boot' | 'playable' | 'ready') => void; /** unrecoverable (context lost, blank output): the screen shows an explanation + Retry */ onFatal?: (reason: string) => void; net?: NetProfile; onBump?: () => void;
+  onPoliceComplete?: (m: PoliceMission) => void; soundOn?: () => boolean;
   camera?: CamMode; onCamera?: (m: CamMode) => void;
   /** real minutes per in-game day (default 30) */
   dayMinutes?: number;
@@ -237,6 +244,9 @@ export interface WorldScene {
   hasMilitaryCard(): boolean;
   setMilitaryCard(owned: boolean): void;
   collectMilitaryCard(): void;
+  startPoliceMission(m: PoliceMission): void;
+  stopPoliceMission(): void;
+  driveOutShowroom(vehicleId: string): void;
   /** preview QA only */
   qaDraw(): Record<string, number | string>;
   /** QA: what the screen centre ray hits (name chain, material, instanced slug) */
@@ -436,6 +446,11 @@ export async function createWorldScene(o: WorldSceneOpts): Promise<WorldScene> {
   // t1180u: Fort Price Military Base + hidden Military Access Card site + AI Interceptor Jet
   const fleetGlbLoader: FleetGlbLoader = (source, file) => source === 'road' ? loadAt(`${roadBase}models/${file}`, `rr:${file}`, 0) : model(file.replace(/\.glb$/i, ''), 0);
   const militaryBase = buildMilitaryBase(fleetGlbLoader); scene.add(militaryBase.group); colliders.push(...militaryBase.colliders); for (const m of militaryBase.signs) emissives.push({ m, base: m.emissiveIntensity });
+  const exoticDealership = buildExoticDealership(); scene.add(exoticDealership.group); colliders.push(...exoticDealership.colliders); for (const m of exoticDealership.emissiveMats) emissives.push({ m, base: m.emissiveIntensity }); disposables.push(exoticDealership);
+  const policePursuit = createPolicePursuitController(scene); disposables.push(policePursuit);
+  let policePursuitHud: PolicePursuitHud | null = null;
+  let nearPoliceBoard = false;
+  let nearShowroomCar: ShowroomCar | null = null;
   let hasMilitaryCard = loadMilitaryCard();
   militaryBase.setAuthorized(hasMilitaryCard);
   militaryBase.setCardCollected(hasMilitaryCard);
@@ -461,7 +476,7 @@ export async function createWorldScene(o: WorldSceneOpts): Promise<WorldScene> {
     staticMerge = { before, after }; mark('staticMerge'); }
   // t976u: ground = terrain / roads, raised by walkable decks (lot plazas, podiums, flat roofs) when you are at or above them
   // (step-up 0.6 m), so feet stay on the plaza, aircraft can land on a roof and you walk it, and you fall off its edge with gravity
-  const DECK_CELL = 32; const deckGrid = new Map<string, Deck[]>(); /* t1041u: roofs of every building: lots, landmarks (shops, hangars, tower, ...) and the stations (hospital, fire, police) */ const allDecks: Deck[] = [...lots.flatMap((l) => l.decks ?? []), ...landmarkPieces().decks, ...stationSet.decks, ...mechanicShop.decks, ...fountainDecks(), ...airport.decks, ...militaryBase.decks]; (globalThis as any).__allDecks = allDecks; for (const d of allDecks) for (let gx = Math.floor(d.minX / DECK_CELL); gx <= Math.floor(d.maxX / DECK_CELL); gx++) for (let gz = Math.floor(d.minZ / DECK_CELL); gz <= Math.floor(d.maxZ / DECK_CELL); gz++) { const k = gx + ':' + gz; const a = deckGrid.get(k); if (a) a.push(d); else deckGrid.set(k, [d]); }
+  const DECK_CELL = 32; const deckGrid = new Map<string, Deck[]>(); /* t1041u: roofs of every building: lots, landmarks (shops, hangars, tower, ...) and the stations (hospital, fire, police) */ const allDecks: Deck[] = [...lots.flatMap((l) => l.decks ?? []), ...landmarkPieces().decks, ...stationSet.decks, ...mechanicShop.decks, ...fountainDecks(), ...airport.decks, ...militaryBase.decks, ...exoticDealership.decks]; (globalThis as any).__allDecks = allDecks; for (const d of allDecks) for (let gx = Math.floor(d.minX / DECK_CELL); gx <= Math.floor(d.maxX / DECK_CELL); gx++) for (let gz = Math.floor(d.minZ / DECK_CELL); gz <= Math.floor(d.maxZ / DECK_CELL); gz++) { const k = gx + ':' + gz; const a = deckGrid.get(k); if (a) a.push(d); else deckGrid.set(k, [d]); }
   const deckAt = (x: number, z: number, y: number | undefined, base: number) => { const a = deckGrid.get(Math.floor(x / DECK_CELL) + ':' + Math.floor(z / DECK_CELL)); if (!a) return base; let best = base;
     for (const d of a) if (x >= d.minX && x <= d.maxX && z >= d.minZ && z <= d.maxZ && (!d.obb || obbContains(d.obb, x, z))) { const top = d.topAt ? d.topAt(x, z) : d.top; if (top > best && (y === undefined ? top - base < 1.0 : y >= top - 0.75)) best = top; } return best; };
   setGround((x, z, y) => {
@@ -1467,12 +1482,51 @@ export async function createWorldScene(o: WorldSceneOpts): Promise<WorldScene> {
     const lf = Math.max(1.6, carR * 1.4);
     const fxn = -Math.sin(carH), fzn = -Math.cos(carH), rxn = Math.cos(carH), rzn = -Math.sin(carH);
     const gF = surfaceY(carX + fxn * lf, carZ + fzn * lf, carY) , gB = surfaceY(carX - fxn * lf, carZ - fzn * lf, carY), gR = surfaceY(carX + rxn * carR, carZ + rzn * carR, carY), gL = surfaceY(carX - rxn * carR, carZ - rzn * carR, carY);
-    const fly = flies(veh); const pit = fly ? (driving ? cur.pitch ?? 0 : 0) : Math.atan2(gF - gB, lf * 2), rol = fly ? (driving ? cur.roll ?? 0 : 0) : Math.atan2(gR - gL, carR * 2); // t967u: banking / pitching in flight
+    const fly = flies(veh);
+    // t1181u: Landing dust/spark feedback when touching down from an airborne jump/fall
+    if (driving && !fly && cur.landImpact && cur.landImpact > 2.2) {
+      const imp = cur.landImpact;
+      cur.landImpact = 0;
+      fx.burst('debris', carX, carY + 0.15, carZ, fxn, fzn, Math.min(18, Math.round(imp * 2.2)), Math.min(9, imp * 0.9));
+      fx.smoke(carX, carY + 0.1, carZ, Math.min(1, imp / 8), 0.35);
+      if (imp > 5.8) {
+        fx.burst('spark', carX, carY + 0.12, carZ, fxn, fzn, Math.min(16, Math.round(imp * 1.8)), Math.min(10, imp));
+        o.onBump?.();
+      }
+    }
+    const pit = fly ? (driving ? cur.pitch ?? 0 : 0) : (driving && cur.suspPitch !== undefined ? cur.suspPitch : Math.atan2(gF - gB, lf * 2));
+    const rol = fly ? (driving ? cur.roll ?? 0 : 0) : (driving && cur.suspRoll !== undefined ? cur.suspRoll : Math.atan2(gR - gL, carR * 2));
+    const suspOffset = driving && !fly ? (cur.suspY ?? 0) : 0;
     const avgWheelY = (gF + gB + gR + gL) * 0.25 + LIFT;
-    const groundedCar = !fly && carY <= groundAt(carX, carZ, carY) + 0.18;
-    const renderCarY = groundedCar ? Math.max(carY, avgWheelY) : carY;
+    const groundedCar = !fly && !cur.airborne && carY <= groundAt(carX, carZ, carY) + 0.18;
+    const renderCarY = (groundedCar ? Math.max(carY, avgWheelY) : carY) + suspOffset;
     carRoot.rotation.order = 'YXZ'; carRoot.position.set(carX, renderCarY, carZ); let pitD = pit, rolD = rol; if (car && !fly) { const d = dmgOf(); const fl = (i: number) => (d.tires[i] >= 0.8 ? 1 : 0); rolD += (fl(1) + fl(3) - fl(0) - fl(2)) * 0.035; pitD += (fl(0) + fl(1) - fl(2) - fl(3)) * -0.025; }
     carRoot.rotation.set(Math.max(-0.5, Math.min(0.5, pitD)), carH, Math.max(-0.4, Math.min(0.4, rolD)));
+    // Animated garage doors, enterable Police HQ sliding doors & board, enterable Exotic Showroom, and Police Chase AI
+    mechanicShop.update(dt, draw.x, draw.z);
+    if (stationSet.policeInterior) {
+      const pi = stationSet.policeInterior.update(dt, draw.x, draw.z);
+      nearPoliceBoard = pi.nearBoard;
+    }
+    {
+      const ed = exoticDealership.update(dt, draw.x, draw.z);
+      nearShowroomCar = mode === 'foot' ? ed.nearCar : null;
+    }
+    if (policePursuit.active()) {
+      const pr = policePursuit.step(dt, draw.x, draw.z, draw.speed, siren > 0, (ix, iy, iz) => {
+        fx.burst('spark', ix, iy, iz, 0, 1, 16, 8);
+        o.onBump?.();
+      });
+      policePursuitHud = pr.hud;
+      if (pr.completed) {
+        say(`SUSPECT CAPTURED! +${pr.completed.reward.toLocaleString()}`);
+        o.onPoliceComplete?.(pr.completed);
+      } else if (pr.failed) {
+        say(pr.failed);
+      }
+    } else if (policePursuitHud) {
+      policePursuitHud = null;
+    }
     if (runner) {
       crouchK += (crouchT - crouchK) * Math.min(1, dt * 18); runner.root.scale.set(1, 1, 1);
       const attachSeated = driving && !!car && camMode !== 'first';
@@ -1673,7 +1727,7 @@ export async function createWorldScene(o: WorldSceneOpts): Promise<WorldScene> {
       const nearCar = mode === 'foot' && !tr && hasParked && nearOwn(draw.x, draw.z);
       if (msg && now - msgT > 2500) msg = null;
       o.onHud({ vehicle: veh.id, condition: Math.round(dmgOf().condition), dead: !veh.fly && eff.dead && dmgMode === 'performance', interact: interactTarget(), charState: runner ? runner.state() : 'IDLE', msg, clock: clockLabel(hour), hour, phase: phaseOf(hour), weather: weather.state.id, speedKmh: Math.round((fly ? Math.hypot(draw.speed, draw.vLat) : Math.abs(draw.speed)) * 3.6), x: draw.x, z: draw.z, heading: draw.heading, mode, nearCar, flying: driving && fly, alt: Math.max(0, Math.round(draw.y - (groundAt(draw.x, draw.z, draw.y) - LIFT))), boostLeft, coolLeft,
-        gate: g ? { district: g.district, dist: g.dist } : null, district: districtAt(draw.z, draw.x), dealer: dl ? { id: dl.id, name: dl.name, district: dl.district, tiers: dl.tiers } : null, car: ((): WorldHud['car'] => { const g = ghosts.find((q) => q.own); if (g) return { x: g.x, z: g.z, heading: g.heading }; return mode === 'foot' && hasParked ? { x: parked.x, z: parked.z, heading: parked.heading } : null; })(), borrowed: !drivingOwn, tod, police: driving && !!veh.emergency, siren, emergency: veh.emergency, elevM: Math.max(0, Math.round(draw.y)), surface: surfaceTypeAt(draw.x, draw.z, draw.y, onGroundRoad(draw.x, draw.z, 1.5)), waterPosture: mode === 'foot' ? swimState.posture : 'dry', swimming: mode === 'foot' && swimState.swimming, underwater: mode === 'foot' && swimState.underwater, canDive: mode === 'foot' && swimState.canDive, canClimbOut: mode === 'foot' && swimState.canClimbOut, oxygen: swimState.oxygen, waterDepth: Math.round(swimState.depth * 100) / 100, inBoat: driving && isBoatId(veh.id), hasMilitaryCard, airspace: milAirspaceHud, nearMilitaryCommand: hasMilitaryCard && Math.hypot(draw.x - MILITARY_COMMAND_SPOT.x, draw.z - MILITARY_COMMAND_SPOT.z) < 24 }); }
+        gate: g ? { district: g.district, dist: g.dist } : null, district: districtAt(draw.z, draw.x), dealer: dl ? { id: dl.id, name: dl.name, district: dl.district, tiers: dl.tiers } : null, car: ((): WorldHud['car'] => { const g = ghosts.find((q) => q.own); if (g) return { x: g.x, z: g.z, heading: g.heading }; return mode === 'foot' && hasParked ? { x: parked.x, z: parked.z, heading: parked.heading } : null; })(), borrowed: !drivingOwn, tod, police: driving && !!veh.emergency, siren, emergency: veh.emergency, elevM: Math.max(0, Math.round(draw.y)), surface: surfaceTypeAt(draw.x, draw.z, draw.y, onGroundRoad(draw.x, draw.z, 1.5)), waterPosture: mode === 'foot' ? swimState.posture : 'dry', swimming: mode === 'foot' && swimState.swimming, underwater: mode === 'foot' && swimState.underwater, canDive: mode === 'foot' && swimState.canDive, canClimbOut: mode === 'foot' && swimState.canClimbOut, oxygen: swimState.oxygen, waterDepth: Math.round(swimState.depth * 100) / 100, inBoat: driving && isBoatId(veh.id), hasMilitaryCard, airspace: milAirspaceHud, nearMilitaryCommand: hasMilitaryCard && Math.hypot(draw.x - MILITARY_COMMAND_SPOT.x, draw.z - MILITARY_COMMAND_SPOT.z) < 24, nearPoliceBoard, policePursuit: policePursuitHud, nearShowroomCar, airborne: driving && !!cur.airborne }); }
   }
 
   // ---- load everything (real progress), then start the loop
@@ -1990,6 +2044,30 @@ export async function createWorldScene(o: WorldSceneOpts): Promise<WorldScene> {
       militaryBase.setAuthorized(true);
       militaryBase.setCardCollected(true);
       say('MILITARY ACCESS CARD ACQUIRED — FORT PRICE UNLOCKED!');
+    },
+    startPoliceMission(m: PoliceMission) {
+      policePursuit.start(m);
+      say(`POLICE CHASE: ${m.title} — intercept ${m.suspectName}!`);
+    },
+    stopPoliceMission() {
+      policePursuit.stop();
+      policePursuitHud = null;
+    },
+    driveOutShowroom(vehicleId: string) {
+      const sp = exoticDealership.driveOutSpawn;
+      setVehicle(vehicleId).then(() => {
+        cur.x = sp.x;
+        cur.z = sp.z;
+        cur.y = surfaceY(sp.x, sp.z) + LIFT;
+        cur.heading = sp.heading;
+        cur.speed = 0;
+        cur.vLat = 0;
+        cur.vy = 0;
+        mode = 'drive';
+        copyCar(prev, cur);
+        copyCar(parked, cur);
+        say('Enjoy your new exotic — drive safe!');
+      });
     },
     qaFountain(visible) { if (visible !== undefined) fountain.group.visible = visible; return fountain.stats(); },
     qaNight(o?: { dy?: number; k?: number; pl?: number; depth?: boolean }) { const m = pools.mesh; if (o) { (globalThis as any).__poolK = o.k; (globalThis as any).__plK = o.pl; if (o.dy) { const e = new THREE.Matrix4(); for (let i = 0; i < m.count; i++) { m.getMatrixAt(i, e); e.elements[13] += o.dy; m.setMatrixAt(i, e); } m.instanceMatrix.needsUpdate = true; } if ((o as any).solid) { const mm = m.material as THREE.MeshBasicMaterial; mm.map = null; mm.blending = THREE.NormalBlending; mm.transparent = false; mm.side = THREE.DoubleSide; (globalThis as any).__poolK = 3; mm.needsUpdate = true; } if ((o as any).side) { (m.material as THREE.Material).side = THREE.DoubleSide; (m.material as THREE.Material).needsUpdate = true; } if (o.depth !== undefined) { (m.material as THREE.Material).depthTest = o.depth; (m.material as THREE.Material).needsUpdate = true; } } const e = new THREE.Matrix4(); m.getMatrixAt(0, e); const p0 = new THREE.Vector3().setFromMatrixPosition(e); return { vis: m.visible, count: m.count, col: (m.material as THREE.MeshBasicMaterial).color.getHexString(), p0: [p0.x, p0.y, p0.z], inScene: !!m.parent, nightK, pl: lampPL.map((l) => [Math.round(l.position.x), Math.round(l.position.z), +l.intensity.toFixed(1)]) }; },

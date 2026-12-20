@@ -85,7 +85,7 @@ const DEALER_SCALE = 1.35, DEALER_EXTRA = 15;
 export const DEALERS: Dealer[] = (globalThis as any).__noDealers ? [] : DEALER_DEF.map(([id, district, name, tiers, near]) => { for (const k in SITE_DBG) delete SITE_DBG[k]; const [fw, fd] = FOOT['corner-shop-block'] ?? [20, 14]; const sc = DEALER_SCALE;
   const f = findSite({ district, near, w: fw * sc + 6, d: fd * sc + DEALER_EXTRA, extra: 0, maxSlope: 7, kinds: ['avenue', 'street', 'highway', 'lane'], maxDist: 1500 }) ?? fail(id);
   claim(f); const back = DEALER_EXTRA / 2; const c = Math.cos(f.rotY), sn = Math.sin(f.rotY); const x = f.x - back * sn, z = f.z - back * c; void c;
-  LANDMARKS.push({ model: 'corner-shop-block', x, z, rotY: f.rotY, scale: sc, y: f.y }); return { id, district, name, x, z, rotY: f.rotY, tiers, scale: sc }; });
+  if (id !== 'd-downtown-1') LANDMARKS.push({ model: 'corner-shop-block', x, z, rotY: f.rotY, scale: sc, y: f.y }); return { id, district, name, x, z, rotY: f.rotY, tiers, scale: sc }; });
 
 // ---------------------------------------------------------------- emergency stations (Starter): building + 14 m apron toward the street
 export interface Station { id: string; kind: 'fire' | 'police' | 'hospital'; name: string; x: number; z: number; rotY: number; w: number; d: number }

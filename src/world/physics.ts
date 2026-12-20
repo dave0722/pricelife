@@ -46,7 +46,7 @@ export const JUMP_VY = 5.4;
 export const GRAVITY = 18;
 export const ENTER_R = 3.8;
 
-export interface CarState { x: number; z: number; y: number; heading: number; speed: number; vLat: number; steer: number; yawRate: number; accel: number; vy: number; /** t967u flight: rotor spool 0..1, visual bank / pitch (rad) */ spool?: number; roll?: number; pitch?: number; /** t1168u flight wall-slide memory: chosen tangent sign, contact time, anchor */ airSlideDir?: number; airTouchT?: number; airAx?: number; airAz?: number; airStuck?: number; airFreeT?: number; airTx?: number; airTz?: number; airTv?: number; airHold?: number }
+export interface CarState { x: number; z: number; y: number; heading: number; speed: number; vLat: number; steer: number; yawRate: number; accel: number; vy: number; /** t967u flight: rotor spool 0..1, visual bank / pitch (rad) */ spool?: number; roll?: number; pitch?: number; /** t1181u 4-wheel bump suspension & airborne fall physics */ airborne?: boolean; airTime?: number; suspY?: number; suspVy?: number; suspPitch?: number; suspRoll?: number; landImpact?: number; /** t1168u flight wall-slide memory: chosen tangent sign, contact time, anchor */ airSlideDir?: number; airTouchT?: number; airAx?: number; airAz?: number; airStuck?: number; airFreeT?: number; airTx?: number; airTz?: number; airTv?: number; airHold?: number }
 export interface DriveInput {
   throttle: number; steer: number; brake: boolean;
   climb: number; boost: boolean; jump: boolean;
@@ -90,7 +90,7 @@ export function tickWorldBoost(mode: 'foot' | 'drive', want: boolean, st: { boos
 }
 export function newCar(x = 0, z = 0, heading = 0): CarState { return { x, z, y: 0, heading, speed: 0, vLat: 0, steer: 0, yawRate: 0, accel: 0, vy: 0 }; }
 export function copyCar(dst: CarState, src: CarState): CarState {
-  dst.x = src.x; dst.z = src.z; dst.y = src.y; dst.heading = src.heading; dst.speed = src.speed; dst.vLat = src.vLat; dst.steer = src.steer; dst.yawRate = src.yawRate; dst.accel = src.accel; dst.vy = src.vy; dst.spool = src.spool; dst.roll = src.roll; dst.pitch = src.pitch; return dst;
+  dst.x = src.x; dst.z = src.z; dst.y = src.y; dst.heading = src.heading; dst.speed = src.speed; dst.vLat = src.vLat; dst.steer = src.steer; dst.yawRate = src.yawRate; dst.accel = src.accel; dst.vy = src.vy; dst.spool = src.spool; dst.roll = src.roll; dst.pitch = src.pitch; dst.airborne = src.airborne; dst.airTime = src.airTime; dst.suspY = src.suspY; dst.suspVy = src.suspVy; dst.suspPitch = src.suspPitch; dst.suspRoll = src.suspRoll; dst.landImpact = src.landImpact; return dst;
 }
 const clamp = (v: number, a: number, b: number) => (v < a ? a : v > b ? b : v);
 
@@ -170,19 +170,82 @@ export function stepCar(s: CarState, v: WorldVehicle, inp: DriveInput, dt = STEP
   s.x += (fx * s.speed + rx * s.vLat) * cdt;
   s.z += (fz * s.speed + rz * s.vLat) * cdt;
 
-  const gy = groundAt(s.x, s.z, s.y);
-  // Airborne launch off crests & stunt ramps + smooth gravity landing
-  if (onGround && gy < prevY - 0.14 && Math.abs(s.speed) > 10) {
-    s.vy = Math.max(s.vy, clamp((prevY - gy) / Math.max(0.02, cdt) * -0.15 + Math.max(0, slopeSin) * Math.abs(s.speed) * 0.85, -2, 11));
+  // t1181u: Sample ground/deck height at all 4 wheel contact points (FL, FR, RL, RR)
+  const hwLen = Math.max(1.15, v.wheelbase * 0.5);
+  const hwWid = Math.max(0.82, v.wheelbase * 0.34);
+  const gFL = groundAt(s.x + fx * hwLen - rx * hwWid, s.z + fz * hwLen - rz * hwWid, s.y);
+  const gFR = groundAt(s.x + fx * hwLen + rx * hwWid, s.z + fz * hwLen + rz * hwWid, s.y);
+  const gRL = groundAt(s.x - fx * hwLen - rx * hwWid, s.z - fz * hwLen - rz * hwWid, s.y);
+  const gRR = groundAt(s.x - fx * hwLen + rx * hwWid, s.z - fz * hwLen + rz * hwWid, s.y);
+  const gCenter = groundAt(s.x, s.z, s.y);
+  const gMean = (gFL + gFR + gRL + gRR) * 0.25;
+  const gy = Math.max(gCenter, gMean);
+  const wheelPitch = Math.atan2(((gFL + gFR) - (gRL + gRR)) * 0.5, hwLen * 2);
+  const wheelRoll = Math.atan2(((gFR + gRR) - (gFL + gRL)) * 0.5, hwWid * 2);
+
+  // Real airborne launch off crests, ramps, cliffs & elevated decks + gravity fall
+  const dropRate = prevY - gy;
+  const launchThresh = Math.max(0.08, Math.abs(s.speed) * cdt * 0.28);
+  if (onGround && dropRate > launchThresh && Math.abs(s.speed) > 7.5) {
+    const rampBoost = Math.max(0, slopeSin) * Math.abs(s.speed) * 0.92;
+    s.vy = Math.max(s.vy, clamp(rampBoost + (dropRate > 0.28 ? 1.2 : 0), -1.2, 13.5));
+    s.airborne = true;
   }
-  if (!onGround || s.vy > 0.1) {
+
+  let suspY = s.suspY ?? 0;
+  let suspVy = s.suspVy ?? 0;
+  let suspPitch = s.suspPitch ?? wheelPitch;
+  let suspRoll = s.suspRoll ?? wheelRoll;
+
+  if (!onGround || s.airborne || s.vy > 0.08) {
     s.vy -= GRAVITY * cdt;
     s.y += s.vy * cdt;
-    if (s.y <= gy) { s.y = gy; s.vy = 0; }
+    s.airborne = true;
+    s.airTime = (s.airTime ?? 0) + cdt;
+    // Natural mid-air pitch & roll with auto-stabilization (never flips or traps upside down)
+    const airPitchTgt = clamp(s.vy * 0.032, -0.34, 0.34);
+    const airRollTgt = clamp(-s.steer * 0.14, -0.22, 0.22);
+    suspPitch += (airPitchTgt - suspPitch) * (1 - Math.exp(-cdt * 4.5));
+    suspRoll += (airRollTgt - suspRoll) * (1 - Math.exp(-cdt * 5.0));
+    if (s.y <= gy) {
+      const impactVy = Math.abs(s.vy);
+      if ((s.airTime ?? 0) > 0.16 && impactVy > 2.0) {
+        // Spring compression dip + nose pitch on touchdown + feedback flag for dust/sparks
+        suspVy -= clamp(impactVy * 0.44, 0.7, 4.4);
+        suspPitch -= clamp(impactVy * 0.015, 0.02, 0.12);
+        s.landImpact = Math.max(s.landImpact ?? 0, impactVy);
+      }
+      s.y = gy;
+      s.vy = 0;
+      s.airborne = false;
+      s.airTime = 0;
+    }
   } else {
+    // Smooth bump absorption when wheels hit curbs, crests, or sloped parking-garage ramps
+    const bumpDelta = gy - prevY;
+    if (Math.abs(bumpDelta) > 0.035 && Math.abs(s.speed) > 2) {
+      suspVy -= clamp(bumpDelta * 14, -2.4, 2.4);
+    }
     s.y = gy;
     s.vy = 0;
+    s.airborne = false;
+    s.airTime = 0;
+    // Smooth 4-wheel pitch & roll + dynamic accel squat / cornering body roll
+    const squat = clamp(-s.accel * 0.006, -0.06, 0.06);
+    const bodyRoll = clamp(s.yawRate * Math.abs(s.speed) * 0.0038, -0.10, 0.10);
+    suspPitch += (clamp(wheelPitch + squat, -0.44, 0.44) - suspPitch) * (1 - Math.exp(-cdt * 11.5));
+    suspRoll += (clamp(wheelRoll + bodyRoll, -0.36, 0.36) - suspRoll) * (1 - Math.exp(-cdt * 11.5));
   }
+
+  // Spring-damper vertical suspension rebound (k=68, c=11.5)
+  const springA = -68 * suspY - 11.5 * suspVy;
+  suspVy += springA * cdt;
+  suspY = clamp(suspY + suspVy * cdt, -0.38, 0.24);
+  s.suspY = suspY;
+  s.suspVy = suspVy;
+  // Auto-stabilize clamp so vehicle can never flip upside down
+  s.suspPitch = clamp(suspPitch, -0.46, 0.46);
+  s.suspRoll = clamp(suspRoll, -0.38, 0.38);
 }
 
 /** On foot: stick in world space (inp.mx / inp.mz), sprint, jump. Heading faces the move.

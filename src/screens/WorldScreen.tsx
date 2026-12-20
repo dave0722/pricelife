@@ -29,6 +29,9 @@ import { useWorldRace } from './worldRace';
 import { useWorldRunner } from '../runner/useWorldRunner';
 import { STATIONS, AIRPORT_GATE, MILITARY_GATE, MILITARY_CARD_SPOT, inAirport, curveNameAt } from '../world/layout';
 import { MILITARY_MISSIONS, MILITARY_COMMAND_SPOT, type MilitaryMission } from '../world/militaryAccess';
+import { POLICE_MISSIONS, type PoliceMission } from '../world/policeSystem';
+import { loadGarageSlots, saveGarageSlot, clearGarageSlot, type GarageSlotEntry } from '../world/garageStorage';
+import type { ShowroomCar } from '../world/exoticDealership';
 import { FOUNTAIN } from '../world/fountainSpec';
 import { loadGraphicsSettings, saveGraphicsSettings, GFX_PRESETS, presetToWorldQuality, type GraphicsSettings, type GfxPreset, type TextureQuality } from '../world/graphicsSettings';
 import { DEALERS, SPAWN, GARAGE_APRON, SUMMIT, BRIDGE_POI, TUNNEL_POI, PARK, RUNWAY_POI, MARINA, districtAt } from '../world/layout';
@@ -145,6 +148,9 @@ export function WorldScreen() {
   const [mtnAct, setMtnAct] = useState<{ act: MountainActivity; idx: number; left: number } | null>(null);
   const [milOpsOpen, setMilOpsOpen] = useState(false);
   const [milMission, setMilMission] = useState<{ m: MilitaryMission; idx: number } | null>(null);
+  const [policeOpsOpen, setPoliceOpsOpen] = useState(false);
+  const [garageSlots, setGarageSlots] = useState<(GarageSlotEntry | null)[]>(() => loadGarageSlots());
+  const [inspectCar, setInspectCar] = useState<ShowroomCar | null>(null);
   const [nearMtnAct, setNearMtnAct] = useState<MountainActivity | null>(null);
   const [server, setServer] = useState<'live' | 'off' | 'error'>('off');
   const prefs = useMemo(() => localPrefs(), []);
@@ -223,7 +229,7 @@ export function WorldScreen() {
   useEffect(() => {
     if (!web || !canvasRef.current) { setFailed(true); return; }
     let alive = true; let made: WorldScene | null = null;
-    import('../world/scene').then(({ createWorldScene }) => createWorldScene({ canvas: canvasRef.current!, quality: q, vehicle, unlocked, camera: (prefs.cam as CamMode) || 'regular', onCamera: (m) => { setCam(m); saveLocalPrefs({ cam: m }); }, soundOn: () => (globalThis as any).__sound !== false,
+    import('../world/scene').then(({ createWorldScene }) => createWorldScene({ canvas: canvasRef.current!, quality: q, vehicle, unlocked, camera: (prefs.cam as CamMode) || 'regular', onCamera: (m) => { setCam(m); saveLocalPrefs({ cam: m }); }, soundOn: () => (globalThis as any).__sound !== false, onPoliceComplete: (m) => { actions.roadCreditCoins(m.reward, 0, true); sfx('fanfare'); haptic('success'); toast(`🚔 ${m.title} Complete! +${money(m.reward)}`); },
       onHud: (h) => setHud(h), onLoad: (p, l) => { setLoad(p); setLoadLabel(l); }, onFatal: (r) => { if (alive) setFatal(r); }, onBump: () => haptic('tap'), onTreasure: (reward, name) => { setMtnBonus((b) => b + reward); sfx('fanfare'); haptic('success'); toast(`💎 ${name} · +${money(reward)}`); }, onFrame: () => frameFn.current(), onImpact: (lv) => actRef.current.impact(lv),
       onInteract: (k, id) => { if (k === 'kiosk') { raceRef.current.openKiosk(true); return; } if (actRef.current.onInteract(k, id)) { haptic('tap'); return; } if (k === 'dealer') { setDealerOpen(id ?? null); haptic('tap'); return; } if (k === 'garage' || k === 'repair') { setAtShop(true); setSheet('garage'); haptic('tap'); } } }))
       .then((s) => { if (!alive) { s.dispose(); return; } made = s; setScene(s); (globalThis as any).__worldStats = () => s.stats(); (globalThis as any).__worldScene = s; })
@@ -433,15 +439,61 @@ export function WorldScreen() {
     scene.setExtraPois([{ id: 'mil-wp', kind: 'drop', x: first.x, z: first.z, color: '#F59E0B', label: first.label, r: 16, beam: 48 }]);
     toast(`🎖️ Mission Started: ${m.title}`);
   };
+
+  const startPoliceMission = (m: PoliceMission) => {
+    if (!scene) return;
+    setPoliceOpsOpen(false);
+    scene.startPoliceMission(m);
+    toast(`🚔 Pursuit Active: ${m.title}`);
+  };
+
+  const handleStoreGarageSlot = (slotIdx: number) => {
+    const curId = hud?.vehicle || vehicle;
+    const curCust = loadVehicleCustom(curId);
+    const next = saveGarageSlot(slotIdx, curId, curCust);
+    setGarageSlots(next);
+    toast(`Stored ${WORLD_VEHICLE_BY_ID[curId]?.name ?? curId} in Slot ${slotIdx + 1}`);
+  };
+
+  const handleRetrieveGarageSlot = (entry: GarageSlotEntry) => {
+    if (entry.custom) {
+      saveVehicleCustom(entry.vehicleId, entry.custom);
+      setVehCustom(entry.custom);
+    }
+    pickVehicle(entry.vehicleId);
+    if (entry.custom) scene?.applyCustom(entry.custom);
+    setSheet('none');
+    setAtShop(false);
+    toast(`Retrieved ${WORLD_VEHICLE_BY_ID[entry.vehicleId]?.name ?? entry.vehicleId} from Slot ${entry.slot + 1}`);
+  };
+
+  const handleDriveOutShowroom = (car: ShowroomCar) => {
+    if (!scene) return;
+    const freePreview = IS_PREVIEW && previewUnlocked;
+    if (!freePreview && wallet.cash < car.price && !ownedExtras.has(car.vehicleId)) {
+      toast(`Need ${money(car.price)} to purchase ${car.label}`);
+      return;
+    }
+    if (!freePreview && !ownedExtras.has(car.vehicleId)) {
+      actions.roadCreditCoins(-car.price, 0, true);
+    }
+    setInspectCar(null);
+    setVehicle(car.vehicleId);
+    scene.driveOutShowroom(car.vehicleId);
+    sfx('fanfare');
+    haptic('success');
+  };
+
+  const isLandscapeTablet = frame.width >= 768 && frame.width > frame.height;
   return (
     <View testID="screen-world" style={{ flex: 1, backgroundColor: '#0b0618' }}>
       {failed || fatal ? <Sky /> : host}
       {runner.view /* t1076u: the runner HUD replaces the World HUD while a run is on */}
 
-      <View testID="world-ui" pointerEvents="box-none" style={runner.active ? { display: 'none' } : frame.tablet ? { position: 'absolute', top: 0, bottom: 0, left: Math.round((frame.width - frame.col) / 2), width: frame.col } : StyleSheet.absoluteFill}>
+      <View testID="world-ui" pointerEvents="box-none" style={runner.active ? { display: 'none' } : isLandscapeTablet ? { position: 'absolute', top: 0, bottom: 0, left: 10, right: 10 } : frame.tablet ? { position: 'absolute', top: 0, bottom: 0, left: Math.round((frame.width - frame.col) / 2), width: frame.col } : StyleSheet.absoluteFill}>
       {/* top-left: circular minimap (+ distance pill, condition bar) and the objective line */}
       <View pointerEvents="box-none" style={{ position: 'absolute', top, left: 10, width: 150 }}>
-        <Minimap painter={painter} northUp={northUp} distance={tgtDist != null ? fmtDist(tgtDist) : null} condition={hud?.condition ?? 100} onPress={() => setSheet('map')} size={frame.tablet ? 136 : 118} />
+        <Minimap painter={painter} northUp={northUp} distance={tgtDist != null ? fmtDist(tgtDist) : null} condition={hud?.condition ?? 100} onPress={() => setSheet('map')} size={isLandscapeTablet ? 142 : frame.tablet ? 134 : 118} />
       </View>
       <View pointerEvents="none" style={{ position: 'absolute', top: top + 140, left: 10, right: 110 }}>
         <Text testID="world-objective" numberOfLines={2} style={{ fontFamily: F.black, fontSize: 12.5, color: '#fff', textShadowColor: '#000', textShadowRadius: 5 }}>{objective}{timeLeft != null ? `  ⏱ ${timeLeft}s` : ''}{act.job && act.job.stage === 'drop' && act.contract && act.contract.type !== 'standard' ? `  · ${tx('Cargo')} ${Math.round(act.job.condition)}%` : ''}</Text>
@@ -548,7 +600,7 @@ export function WorldScreen() {
 
       {milOpsOpen ? (
         <View style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(6,10,18,0.78)', paddingTop: top + 44, paddingHorizontal: 14, paddingBottom: ins.bottom + 14, zIndex: 45 }]}>
-          <Glass testID="world-military-ops-sheet" color={GOLD} style={{ flex: 1, padding: 14 }}>
+          <Glass testID="world-military-ops-sheet" color={GOLD} style={{ flex: 1, width: '100%', maxWidth: 680, alignSelf: 'center', padding: 14 }}>
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
               <Text style={{ fontFamily: F.black, fontSize: 17, color: '#FFD23F', letterSpacing: 0.8 }}>🎖️ FORT PRICE MILITARY OPS</Text>
               <Pressable onPress={() => setMilOpsOpen(false)} style={{ paddingHorizontal: 10, paddingVertical: 4, borderRadius: 8, backgroundColor: 'rgba(255,255,255,0.12)' }}>
@@ -573,7 +625,92 @@ export function WorldScreen() {
         </View>
       ) : null}
 
-      {/* Phase B: Underwater teal caustic vignette + O2 breath indicator */}
+      {/* Active Police Pursuit HUD OR Police Chase Ops trigger (at Police HQ Mission Board or inside a Police vehicle) */}
+      {hud?.policePursuit ? (
+        <View pointerEvents="box-none" style={{ position: 'absolute', top: top + (hud?.airspace ? 116 : 58), alignSelf: 'center', zIndex: 32, maxWidth: 420, paddingHorizontal: 14, paddingVertical: 8, borderRadius: 14, backgroundColor: 'rgba(12, 20, 42, 0.94)', borderWidth: 1.5, borderColor: '#38BDF8', gap: 4 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
+            <Text style={{ fontFamily: F.black, fontSize: 12, color: '#38BDF8' }}>🚔 {hud.policePursuit.title} · {hud.policePursuit.distM}m · {hud.policePursuit.timeLeft}s</Text>
+            <Pressable onPress={() => scene?.stopPoliceMission()} style={{ paddingHorizontal: 6, paddingVertical: 2, borderRadius: 6, backgroundColor: 'rgba(255,59,92,0.28)' }}>
+              <Text style={{ fontFamily: F.black, fontSize: 10, color: '#FF99AA' }}>✕</Text>
+            </Pressable>
+          </View>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+            <Text style={{ fontFamily: F.hud, fontSize: 10.5, color: '#e2e8f0' }}>{hud.policePursuit.suspectName}</Text>
+            <View style={{ flex: 1, height: 7, borderRadius: 4, backgroundColor: 'rgba(255,255,255,0.14)', overflow: 'hidden' }}>
+              <View style={{ width: `${hud.policePursuit.progress}%` as any, height: '100%', backgroundColor: '#38BDF8' }} />
+            </View>
+            <Text style={{ fontFamily: F.black, fontSize: 10.5, color: '#4CD07D' }}>{hud.policePursuit.progress}%</Text>
+          </View>
+        </View>
+      ) : (hud?.nearPoliceBoard || hud?.emergency === 'police') ? (
+        <View pointerEvents="box-none" style={{ position: 'absolute', top: top + 58, alignSelf: 'center', zIndex: 31 }}>
+          <Pressable testID="world-police-ops-btn" onPress={() => setPoliceOpsOpen(true)} style={{ paddingHorizontal: 14, paddingVertical: 7, borderRadius: 12, backgroundColor: 'rgba(12, 24, 52, 0.94)', borderWidth: 1.5, borderColor: '#38BDF8' }}>
+            <Text style={{ fontFamily: F.black, fontSize: 11.5, color: '#7DD3FC' }}>🚔 POLICE CHASE OPS (10 MISSIONS)</Text>
+          </Pressable>
+        </View>
+      ) : null}
+
+      {/* Walk-up Exotic Showroom Pedestal Prompt */}
+      {hud?.nearShowroomCar && !inspectCar && sheet === 'none' ? (
+        <View pointerEvents="box-none" style={{ position: 'absolute', bottom: ins.bottom + 150, alignSelf: 'center', zIndex: 33 }}>
+          <Pressable testID="world-showroom-inspect-btn" onPress={() => setInspectCar(hud.nearShowroomCar ?? null)} style={{ paddingHorizontal: 16, paddingVertical: 10, borderRadius: 14, backgroundColor: 'rgba(15, 23, 42, 0.95)', borderWidth: 1.5, borderColor: GOLD }}>
+            <Text style={{ fontFamily: F.black, fontSize: 12.5, color: GOLD }}>✨ INSPECT / BUY · {hud.nearShowroomCar.label.toUpperCase()}</Text>
+          </Pressable>
+        </View>
+      ) : null}
+
+      {/* 10-Mission Police Chase Ops Modal */}
+      {policeOpsOpen ? (
+        <View style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(6,10,18,0.8)', paddingTop: top + 36, paddingHorizontal: 14, paddingBottom: ins.bottom + 14, zIndex: 46, alignItems: 'center' }]}>
+          <Glass testID="world-police-ops-sheet" color={CYAN} style={{ flex: 1, width: '100%', maxWidth: 680, padding: 14 }}>
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
+              <Text style={{ fontFamily: F.black, fontSize: 17, color: '#38BDF8', letterSpacing: 0.8 }}>🚔 POLICE HQ · 10 CHASE MISSIONS</Text>
+              <Pressable onPress={() => setPoliceOpsOpen(false)} style={{ paddingHorizontal: 10, paddingVertical: 4, borderRadius: 8, backgroundColor: 'rgba(255,255,255,0.12)' }}>
+                <Text style={{ fontFamily: F.black, fontSize: 12, color: '#fff' }}>CLOSE</Text>
+              </Pressable>
+            </View>
+            <ScrollView contentContainerStyle={{ gap: 10 }}>
+              {POLICE_MISSIONS.map((m) => (
+                <View key={m.id} style={{ padding: 12, borderRadius: 12, backgroundColor: 'rgba(15, 23, 42, 0.9)', borderWidth: 1, borderColor: 'rgba(56,189,248,0.38)' }}>
+                  <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <Text style={{ fontFamily: F.black, fontSize: 14, color: '#fff' }}>#{m.num} {m.title}</Text>
+                    <Text style={{ fontFamily: F.black, fontSize: 13, color: '#4CD07D' }}>+{money(m.reward)}</Text>
+                  </View>
+                  <Text style={{ fontFamily: F.body, fontSize: 11.5, color: '#cbd5e1', marginTop: 4 }}>{m.subtitle}</Text>
+                  <View style={{ marginTop: 8 }}>
+                    <Btn small testID={`police-start-${m.id}`} title="START PURSUIT" color={CYAN} onPress={() => startPoliceMission(m)} />
+                  </View>
+                </View>
+              ))}
+            </ScrollView>
+          </Glass>
+        </View>
+      ) : null}
+
+      {/* Enterable Exotic Showroom Inspect / Buy / Drive-Out Modal */}
+      {inspectCar ? (
+        <View style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(6,10,18,0.8)', justifyContent: 'center', alignItems: 'center', padding: 16, zIndex: 47 }]}>
+          <Glass testID="world-showroom-modal" color={GOLD} style={{ width: '100%', maxWidth: 440, padding: 18 }}>
+            <Text style={{ fontFamily: F.hud, fontSize: 11, color: GOLD, letterSpacing: 1 }}>SKYLINE EXOTICS SHOWROOM</Text>
+            <Text style={{ fontFamily: F.black, fontSize: 21, color: '#fff', marginTop: 4 }}>{inspectCar.label}</Text>
+            <Text style={{ fontFamily: F.body, fontSize: 12.5, color: '#cbd5e1', marginTop: 6 }}>{inspectCar.tagline}</Text>
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 14, padding: 10, borderRadius: 10, backgroundColor: 'rgba(255,255,255,0.06)' }}>
+              <Text style={{ fontFamily: F.hud, fontSize: 12, color: '#94a3b8' }}>SHOWROOM PRICE</Text>
+              <Text style={{ fontFamily: F.black, fontSize: 16, color: IS_PREVIEW && previewUnlocked ? GREEN : GOLD }}>
+                {IS_PREVIEW && previewUnlocked ? 'UNLOCKED (PREVIEW)' : money(inspectCar.price)}
+              </Text>
+            </View>
+            <View style={{ flexDirection: 'row', gap: 10, marginTop: 16 }}>
+              <View style={{ flex: 1 }}>
+                <Btn testID="showroom-buy-drive" title="BUY & DRIVE OUT" color={GREEN} onPress={() => handleDriveOutShowroom(inspectCar)} />
+              </View>
+              <Btn title="CLOSE" color={PURPLE} onPress={() => setInspectCar(null)} />
+            </View>
+          </Glass>
+        </View>
+      ) : null}
+
+            {/* Phase B: Underwater teal caustic vignette + O2 breath indicator */}
       {hud?.underwater ? (
         <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(6, 78, 108, 0.28)', borderWidth: 6, borderColor: 'rgba(34, 211, 238, 0.22)' }]}>
           <View style={{ position: 'absolute', top: top + 88, alignSelf: 'center', paddingHorizontal: 12, paddingVertical: 5, borderRadius: 12, backgroundColor: 'rgba(6,24,42,0.82)', borderWidth: 1, borderColor: (hud.oxygen ?? 1) < 0.28 ? '#ff5566' : '#38e8ff', flexDirection: 'row', alignItems: 'center', gap: 8 }}>
@@ -632,7 +769,7 @@ export function WorldScreen() {
 
       {sheet === 'garage' ? (
         <View style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(6,3,18,0.72)', paddingTop: top + 40, paddingHorizontal: 12, paddingBottom: ins.bottom + 12, zIndex: 40 }]}>
-          <Glass testID="world-garage-sheet" color={CYAN} style={{ flex: 1, padding: 12 }}>
+          <Glass testID="world-garage-sheet" color={CYAN} style={{ flex: 1, width: '100%', maxWidth: 680, alignSelf: 'center', padding: 12 }}>
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}><View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}><Text style={{ fontFamily: F.black, fontSize: 18, color: '#fff' }}>{tx('World Garage')}</Text><Pressable testID="world-customize-toggle" onPress={() => { setVehCustom(loadVehicleCustom(activeVehId)); setCustomOpen((v) => !v); }} style={{ paddingHorizontal: 9, paddingVertical: 4, borderRadius: 10, backgroundColor: customOpen ? 'rgba(34,230,255,0.28)' : 'rgba(255,255,255,0.1)', borderWidth: 1, borderColor: HC.cyan }}><Text style={{ fontFamily: F.hud, fontSize: 10.5, color: '#fff' }}>🎨 {customOpen ? tx('Vehicles') : tx('Customize 3D')}</Text></Pressable></View><View style={{ flexDirection: 'row', gap: 8 }}>{IS_PREVIEW && !previewUnlocked ? <Btn small testID="world-garage-unlockall" title={tx('🔓 Unlock All')} color={GOLD} onPress={unlockAllPreview} /> : null}<Btn small title={tx('Close')} color={PURPLE} onPress={() => { setSheet('none'); setAtShop(false); }} /></View></View>
             {dmg && vNow && drive ? <View testID="world-condition" style={{ marginTop: 8, padding: 10, borderRadius: 12, backgroundColor: 'rgba(255,255,255,0.05)' }}>
               <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><Text style={{ fontFamily: F.black, fontSize: 13, color: '#fff' }}>{vNow.name} · {tx('Condition')}</Text><Text testID="world-condition-value" style={{ fontFamily: F.black, fontSize: 14, color: dmg.condition > 60 ? GREEN : dmg.condition > 30 ? GOLD : MAG }}>{Math.round(dmg.condition)}%</Text></View>
@@ -703,7 +840,42 @@ export function WorldScreen() {
                   </Pressable>
                 </View>
               </ScrollView>
-            ) : <ScrollView style={{ marginTop: 8 }}>{tierTable().map((t) => <VehicleTier key={t.tier} t={t} nw={nw.netWorth} vehicle={vehicle} pick={pickVehicle} owned={ownedExtras} cash={wallet.cash} buy={buyExtra} shop={!!dealer} />)}</ScrollView>}
+            ) : (
+              <ScrollView style={{ marginTop: 8 }}>
+                <View testID="world-garage-slots" style={{ marginBottom: 12, padding: 10, borderRadius: 12, backgroundColor: 'rgba(15, 23, 42, 0.72)', borderWidth: 1, borderColor: 'rgba(34,230,255,0.32)' }}>
+                  <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
+                    <Text style={{ fontFamily: F.black, fontSize: 12.5, color: '#7DD3FC', letterSpacing: 0.6 }}>🏠 SAVED GARAGE SLOTS (6 FAVORITES)</Text>
+                    <Text style={{ fontFamily: F.hud, fontSize: 10, color: '#94a3b8' }}>Auto-saved</Text>
+                  </View>
+                  <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+                    {garageSlots.map((entry, idx) => (
+                      <View key={idx} style={{ width: '48%', minWidth: 145, padding: 8, borderRadius: 10, backgroundColor: 'rgba(255,255,255,0.05)', borderWidth: 1, borderColor: entry ? 'rgba(76,208,125,0.45)' : 'rgba(255,255,255,0.12)', gap: 4 }}>
+                        <Text style={{ fontFamily: F.black, fontSize: 11, color: entry ? '#fff' : '#94a3b8' }}>
+                          Slot {idx + 1}: {entry ? (WORLD_VEHICLE_BY_ID[entry.vehicleId]?.name ?? entry.vehicleId) : 'Empty'}
+                        </Text>
+                        <View style={{ flexDirection: 'row', gap: 6, marginTop: 2 }}>
+                          {entry ? (
+                            <>
+                              <Pressable onPress={() => handleRetrieveGarageSlot(entry)} style={{ flex: 1, alignItems: 'center', paddingVertical: 4, borderRadius: 6, backgroundColor: 'rgba(76,208,125,0.25)' }}>
+                                <Text style={{ fontFamily: F.black, fontSize: 10, color: '#86EFAC' }}>DRIVE</Text>
+                              </Pressable>
+                              <Pressable onPress={() => setGarageSlots(clearGarageSlot(idx))} style={{ paddingHorizontal: 8, paddingVertical: 4, borderRadius: 6, backgroundColor: 'rgba(255,59,92,0.22)' }}>
+                                <Text style={{ fontFamily: F.black, fontSize: 10, color: '#FF99AA' }}>✕</Text>
+                              </Pressable>
+                            </>
+                          ) : (
+                            <Pressable onPress={() => handleStoreGarageSlot(idx)} style={{ flex: 1, alignItems: 'center', paddingVertical: 4, borderRadius: 6, backgroundColor: 'rgba(34,230,255,0.2)' }}>
+                              <Text style={{ fontFamily: F.black, fontSize: 10, color: '#7DD3FC' }}>+ STORE CURRENT</Text>
+                            </Pressable>
+                          )}
+                        </View>
+                      </View>
+                    ))}
+                  </View>
+                </View>
+                {tierTable().map((t) => <VehicleTier key={t.tier} t={t} nw={nw.netWorth} vehicle={vehicle} pick={pickVehicle} owned={ownedExtras} cash={wallet.cash} buy={buyExtra} shop={!!dealer} />)}
+              </ScrollView>
+            )}
           </Glass>
         </View>) : null}
       {dealer && sheet === 'none' ? (
@@ -719,7 +891,7 @@ export function WorldScreen() {
       {sheet === 'wallet' ? <WalletSheet wallet={wallet} ledger={act.ledger} top={top} nwSource={WORLD_MONEY_LIVE ? tx('World earnings count on the leaderboard. Spending lowers your cash, never your lifetime earnings.') : IS_PREVIEW ? tx('Preview: World earnings are kept on this device and never sent to the live leaderboard.') : tx('World earnings are saved on this device.')} onClose={() => setSheet('none')} /> : null}
       {sheet === 'graphics' ? (
         <View style={{ position: 'absolute', left: 12, right: 12, top: top + 6, bottom: ins.bottom + 14, zIndex: 40 }}>
-          <Glass testID="world-graphics-sheet" color={CYAN} style={{ flex: 1, padding: 14 }}>
+          <Glass testID="world-graphics-sheet" color={CYAN} style={{ flex: 1, width: '100%', maxWidth: 680, alignSelf: 'center', padding: 14 }}>
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
               <Text style={{ fontFamily: F.black, fontSize: 18, color: '#fff' }}>🎨 {tx('Graphics Settings')}</Text>
               <Btn small testID="world-graphics-close" title={tx('Done')} color={PURPLE} onPress={() => setSheet('none')} />

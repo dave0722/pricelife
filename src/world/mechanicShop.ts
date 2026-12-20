@@ -85,6 +85,8 @@ export interface MechanicShopResult {
   emissiveMats: THREE.MeshStandardMaterial[];
   /** Clean paved service apron point facing out toward the street */
   apronSpawn: { x: number; z: number; heading: number };
+  /** Smoothly opens/closes the 3 service bay garage doors as player approaches */
+  update(dt: number, px: number, pz: number): void;
   dispose(): void;
 }
 
@@ -203,14 +205,19 @@ export function buildMechanicShop(): MechanicShopResult {
   box(0.32, 0.55, D + 0.6, -W / 2 - 0.12, H + 0.35, 0, darkSteelM);
   box(0.32, 0.55, D + 0.6, W / 2 + 0.12, H + 0.35, 0, darkSteelM);
 
-  // 3. Service Bay Doors (Bay 1 & Bay 2 OPEN with interior visible; Bay 3 half-raised ribbed aluminum door)
+  // 3. Animated Roll-Up Service Bay Doors (all 3 lift open smoothly when approaching the shop!)
   const doorTex = track(makeRollupDoorTexture());
   const doorMat = track(new THREE.MeshStandardMaterial({ map: doorTex, roughness: 0.45, metalness: 0.55 }));
-  // Rolled-up door headers in Bays 1 & 2
-  box(bayW + 0.1, 0.55, 0.28, bayXs[0], bayH - 0.55, D / 2 - 0.24, doorMat);
-  box(bayW + 0.1, 0.55, 0.28, bayXs[1], bayH - 0.55, D / 2 - 0.24, doorMat);
-  // Half-open ribbed roll-up door in Bay 3
-  box(bayW + 0.1, 2.15, 0.18, bayXs[2], bayH - 2.15, D / 2 - 0.22, doorMat);
+  const doorGeo = track(new THREE.BoxGeometry(bayW + 0.1, bayH - 0.2, 0.16));
+  const bayDoors: THREE.Mesh[] = bayXs.map((bxLocal) => {
+    const m = new THREE.Mesh(doorGeo, doorMat);
+    m.position.set(bxLocal, (bayH - 0.2) / 2, D / 2 - 0.22);
+    m.castShadow = true;
+    m.receiveShadow = true;
+    root.add(m);
+    return m;
+  });
+  let doorOpenK = 0.25;
 
   // Side office window on right exterior wall
   box(0.14, 1.8, 3.6, W / 2 + 0.04, 1.5, 1.4, glassM, false);
@@ -318,6 +325,17 @@ export function buildMechanicShop(): MechanicShopResult {
     decks,
     emissiveMats,
     apronSpawn,
+    update(dt: number, px: number, pz: number) {
+      const dist = Math.hypot(px - apronSpawn.x, pz - apronSpawn.z);
+      const want = dist < 20 ? 1 : 0.15;
+      doorOpenK += (want - doorOpenK) * Math.min(1, dt * 4.5);
+      for (const m of bayDoors) {
+        const hScale = Math.max(0.14, 1 - doorOpenK * 0.84);
+        m.scale.y = hScale;
+        const hCur = (bayH - 0.2) * hScale;
+        m.position.y = bayH - hCur / 2;
+      }
+    },
     dispose() {
       for (const d of disposables) d.dispose();
     },
