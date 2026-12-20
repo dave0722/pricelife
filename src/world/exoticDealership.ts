@@ -174,9 +174,9 @@ export function buildExoticDealership(): ExoticDealershipResult {
   box(4.2, 1.1, 1.15, 0, 0.18, 2.8, darkSlate);
   box(4.4, 0.1, 1.3, 0, 1.28, 2.8, goldTrim);
   // Salesperson NPC in dark suit behind reception desk
-  box(0.42, 0.84, 0.28, 0, 0.18, 1.9, std(0x111827, 0.7));
-  box(0.5, 0.66, 0.3, 0, 1.02, 1.9, std(0x1e293b, 0.6));
-  box(0.3, 0.32, 0.3, 0, 1.7, 1.9, std(0xe8b896, 0.75));
+  { const ng = new THREE.Group(); ng.position.set(0, 0.18, 1.9); ng.userData.blockyNpc = 0.18; root.add(ng); // t1202u: swapped for a real human GLB in scene.ts
+    const nb = (w: number, h: number, d: number, y: number, m: THREE.Material) => { const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); b.position.set(0, y - 0.18 + h / 2, 0); ng.add(b); };
+    nb(0.42, 0.84, 0.28, 0.18, std(0x111827, 0.7)); nb(0.5, 0.66, 0.3, 1.02, std(0x1e293b, 0.6)); nb(0.3, 0.32, 0.3, 1.7, std(0xe8b896, 0.75)); }
 
   // 3. Four Lit Rotating Display Pedestals + Stylized Clearcoat Display Exotics
   const cos = Math.cos(rotY);

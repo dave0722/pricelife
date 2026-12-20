@@ -319,9 +319,11 @@ export function buildEnterablePoliceHQ(
   const npcUniform = std(0x1e3a8a, 0.7);
   const npcSkin = std(0xe8b896, 0.75);
   const addNpc = (nx: number, nz: number, shirtMat: THREE.Material) => {
-    box(0.46, 0.85, 0.3, nx, 0.18, nz, std(0x0f172a, 0.8)); // legs
-    box(0.54, 0.68, 0.32, nx, 1.03, nz, shirtMat); // torso
-    box(0.32, 0.34, 0.32, nx, 1.73, nz, npcSkin); // head
+    const ng = new THREE.Group(); ng.position.set(nx, 0.18, nz); ng.userData.blockyNpc = 0.18; g.add(ng); // t1202u: swapped for a real human GLB in scene.ts
+    const nb = (w: number, h: number, d: number, y: number, m: THREE.Material) => { const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); b.position.set(0, y - 0.18 + h / 2, 0); ng.add(b); };
+    nb(0.46, 0.85, 0.3, 0.18, std(0x0f172a, 0.8));
+    nb(0.54, 0.68, 0.32, 1.03, shirtMat);
+    nb(0.32, 0.34, 0.32, 1.73, npcSkin);
   };
   addNpc(0, -3.5, npcUniform);
 

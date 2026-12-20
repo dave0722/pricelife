@@ -74,7 +74,7 @@ export function deckRails(): Collider[] {
     for (const sd of [-1, 1]) { const x = (a.x + b.x) / 2 - tz * sd * lat, z = (a.z + b.z) / 2 + tx * sd * lat;
       if (dk === DECK_TUNNEL) c.push({ kind: 'obb', x, z, hx: 0.4, hz: L / 2 + 0.3, h, id: 'tunnel-wall', maxY: y + 6.5 });
       else if (y - terrainY(x, z) > 1.2 || dk === DECK_BRIDGE) c.push({ kind: 'obb', x, z, hx: 0.4, hz: L / 2 + 0.3, h, id: 'rail', minY: y - 3 }); } }
-  for (const p of expresswayPillars()) c.push({ kind: 'circle', x: p.x, z: p.z, r: 1.1, id: 'pillar', layer: 'ground', maxY: p.ground + p.lift - 3 });
+  for (const p of expresswayPillars()) c.push({ kind: 'circle', x: p.x, z: p.z, r: 1.1, id: 'pillar', layer: 'ground', maxY: terrainY(p.x, p.z) + p.lift - 3 }); // t1203u: top = deck - 3 (p.ground is clamped at WATER_Y-6, which pushed deep-water pier colliders up through the deck and pinned cars on Fort Price Causeway)
   return c;
 }
 /** pillars under the elevated expressway and long viaducts (every ~20 m, never on a street below) */

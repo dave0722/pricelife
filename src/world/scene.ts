@@ -451,7 +451,7 @@ export async function createWorldScene(o: WorldSceneOpts): Promise<WorldScene> {
   let policePursuitHud: PolicePursuitHud | null = null;
   let nearPoliceBoard = false;
   let nearShowroomCar: ShowroomCar | null = null;
-  let hasMilitaryCard = loadMilitaryCard();
+  let hasMilitaryCard = UNLOCK_ALL || loadMilitaryCard(); // t1199u: ?unlockAll=1 preview treats the Military Access Card as owned
   militaryBase.setAuthorized(hasMilitaryCard);
   militaryBase.setCardCollected(hasMilitaryCard);
   let milAirspaceHud: WorldHud['airspace'] = null;
@@ -530,7 +530,8 @@ export async function createWorldScene(o: WorldSceneOpts): Promise<WorldScene> {
       (exPlace as any).tint = exTint;
       const exCol: Collider = { kind: 'circle', x: p0.x, z: p0.z, r: 1.3, id: 'car' }; (exPlace as any).col = exCol; put(exPlace); colliders.push(exCol); }
     if (!isProc && r() < 0.7 * DENS) { const tx = h.x + fx * (6 + 2) - sx * (5 + r() * 3) * (r() < 0.5 ? 1 : -1), tz = h.z + fz * 8 - sz * (5 + r() * 3);
-      if (!onRoad(tx, tz, 4) && !isWater(tx, tz) && !lots.some((o2) => Math.abs(o2.house.x - tx) < 5 && Math.abs(o2.house.z - tz) < 5)) { if (l.district === 'hills' || l.district === 'elite') put({ model: 'scots-pine', x: tx, z: tz, rotY: r() * 6.28, scale: 0.5 + r() * 0.2 }); else if (r() < 0.6) put({ model: 'plane-tree', x: tx, z: tz, rotY: r() * 6.28, scale: 0.42 + r() * 0.12 }); else put({ model: 'olive-tree', x: tx, z: tz, rotY: r() * 6.28, scale: 0.9 + r() * 0.3 }); colliders.push({ kind: 'circle', x: tx, z: tz, r: 0.6, id: 'tree' }); } }
+      if (!onRoad(tx, tz, 4) && !isWater(tx, tz) && !lots.some((o2) => Math.abs(o2.house.x - tx) < 22 && Math.abs(o2.house.z - tz) < 22) && Math.max(Math.abs(terrainY(tx + 1.5, tz) - terrainY(tx - 1.5, tz)), Math.abs(terrainY(tx, tz + 1.5) - terrainY(tx, tz - 1.5))) / 3 <= 0.55) { // t1198u: off mansion yards/driveways & cliff walls
+      if (l.district === 'hills' || l.district === 'elite') put({ model: 'scots-pine', x: tx, z: tz, rotY: r() * 6.28, scale: 0.5 + r() * 0.2 }); else if (r() < 0.6) put({ model: 'plane-tree', x: tx, z: tz, rotY: r() * 6.28, scale: 0.42 + r() * 0.12 }); else put({ model: 'olive-tree', x: tx, z: tz, rotY: r() * 6.28, scale: 0.9 + r() * 0.3 }); colliders.push({ kind: 'circle', x: tx, z: tz, r: 0.6, id: 'tree' }); } }
   }
   if (foundG.length) { const merged = new THREE.BufferGeometry(); const parts = foundG; let nv = 0, ni = 0; for (const g of parts) { nv += g.attributes.position.count; ni += g.index!.count; }
     const pos = new Float32Array(nv * 3), nor = new Float32Array(nv * 3), idx = new Uint32Array(ni); let vo = 0, io = 0; for (const g of parts) { pos.set(g.attributes.position.array as Float32Array, vo * 3); nor.set(g.attributes.normal.array as Float32Array, vo * 3); for (let i = 0; i < g.index!.count; i++) idx[io + i] = g.index!.array[i] + vo; vo += g.attributes.position.count; io += g.index!.count; g.dispose(); }
@@ -581,6 +582,19 @@ export async function createWorldScene(o: WorldSceneOpts): Promise<WorldScene> {
     };
     buildDriveBatch(driveways.filter((d) => !d.estate), '#d4cfc7', 'driveways', 3.0);
     buildDriveBatch(driveways.filter((d) => d.estate), '#e2d8c5', 'driveways-estate', 2.4);
+  }
+  // t1200u: every driveway is a real sloped walkable/drivable deck so players on foot and cars glide from the kerb up onto the estate pad
+  for (const d of driveways) {
+    const fx = Math.sin(d.rotY), fz = Math.cos(d.rotY);
+    const z0 = -d.d / 2 - d.inLot, z1 = d.d / 2 + d.walk + 0.45;
+    const yRoad = d.roadY + 0.025, yLot = d.lotY + 0.065;
+    const hw = (d.w + (d.estate ? 2.4 : 1.7)) / 2 + 0.2, hl = (z1 - z0) / 2;
+    const cz = (z0 + z1) / 2; const cx = d.x + fx * cz, ccz = d.z + fz * cz;
+    const ex = Math.abs(Math.cos(d.rotY)) * hw + Math.abs(fx) * hl, ez = Math.abs(Math.sin(d.rotY)) * hw + Math.abs(fz) * hl;
+    const dk: Deck = { minX: cx - ex, maxX: cx + ex, minZ: ccz - ez, maxZ: ccz + ez, top: Math.max(yLot, yRoad), obb: { x: cx, z: ccz, hx: hw, hz: hl, h: d.rotY },
+      topAt: (x: number, z: number) => { const lz = (x - d.x) * fx + (z - d.z) * fz; const t = Math.max(0, Math.min(1, (lz - (-d.d / 2)) / Math.max(1, z1 - (-d.d / 2)))); const sm2 = t * t * (3 - 2 * t); return yLot * (1 - sm2) + yRoad * sm2; } };
+    allDecks.push(dk);
+    for (let gx = Math.floor(dk.minX / DECK_CELL); gx <= Math.floor(dk.maxX / DECK_CELL); gx++) for (let gz = Math.floor(dk.minZ / DECK_CELL); gz <= Math.floor(dk.maxZ / DECK_CELL); gz++) { const k = gx + ':' + gz; const a = deckGrid.get(k); if (a) a.push(dk); else deckGrid.set(k, [dk]); }
   }
   mark('lotProps'); for (const L of LANDMARKS) put(L);
   const dispPlaces: Place[] = [];
@@ -636,12 +650,14 @@ export async function createWorldScene(o: WorldSceneOpts): Promise<WorldScene> {
       let cx = 0, cz = 0; for (const q of a.poly) { cx += q.x; cz += q.z; } cx /= a.poly.length; cz /= a.poly.length;
       const n = Math.round(DENS * Math.min(a.kind === 'forest' ? 200 : 70, Math.round(((x1 - x0) * (z1 - z0)) / (a.kind === 'forest' ? 500 : a.kind === 'golf' ? 2600 : 900))));
       for (let i = 0, tries = 0; i < n && tries < n * 6; tries++) { const x = x0 + pr() * (x1 - x0), z = z0 + pr() * (z1 - z0); if (areaAt(x, z)?.id !== a.id || onRoad(x, z, 6) || isWater(x, z)) continue; if (a.kind === 'park' && Math.hypot(x - cx, z - cz) < 26) continue; i++;
+        if (Math.max(Math.abs(terrainY(x + 1.5, z) - terrainY(x - 1.5, z)), Math.abs(terrainY(x, z + 1.5) - terrainY(x, z - 1.5))) / 3 > 0.55) continue; // t1198u: no trees on steep cliff walls
         const pine = a.kind === 'forest' || terrainY(x, z) > 30; colliders.push({ kind: 'circle', x, z, r: 0.6, id: 'tree' });
         put(pine ? { model: 'scots-pine', x, z, rotY: pr() * 6.28, scale: 0.45 + pr() * 0.35 } : { model: pr() < 0.6 ? 'plane-tree' : 'olive-tree', x, z, rotY: pr() * 6.28, scale: 0.4 + pr() * 0.12 }); }
       if (a.kind === 'park') for (let k = 0; k < 4; k++) { const ang = (k / 4) * Math.PI * 2 + 0.4; put({ model: 'park-bench', x: cx + Math.cos(ang) * 25, z: cz + Math.sin(ang) * 25, rotY: Math.atan2(-Math.cos(ang), -Math.sin(ang)), scale: 1 }); } }
     const E = WORLD_EXTENT; let nt = 0, tries = 0; while (nt < 450 * DENS && tries < 30000) { tries++; const x = E.minX + pr() * (E.maxX - E.minX), z = E.minZ + pr() * (E.maxZ - E.minZ); if (onRoad(x, z, 8) || isWater(x, z) || terrainY(x, z) < 1.2) continue; const ds = districtAt(z, x); if (ds === 'starter' && pr() < 0.6) continue;
       if (inArea(x, z, ['park', 'forest', 'golf', 'plaza', 'port', 'industrial', 'marina', 'reserved'])) continue;
       if (lots.some((l) => Math.abs(l.house.x - x) < 24 && Math.abs(l.house.z - z) < 24) || LANDMARKS.some((l) => Math.hypot(l.x - x, l.z - z) < 30)) continue;
+      if (Math.max(Math.abs(terrainY(x + 1.5, z) - terrainY(x - 1.5, z)), Math.abs(terrainY(x, z + 1.5) - terrainY(x, z - 1.5))) / 3 > 0.55) continue; // t1198u: no trees on steep cliff walls
       if (inAirport(x, z, 10)) continue; if (Math.hypot(x - SUMMIT.x, z - SUMMIT.z) < 22) continue; nt++;
       const pine = ds === 'hills' || ds === 'elite' || ds === 'island' || terrainY(x, z) > 30; colliders.push({ kind: 'circle', x, z, r: 0.6, id: 'tree' });
       put(pine ? { model: 'scots-pine', x, z, rotY: pr() * 6.28, scale: 0.45 + pr() * 0.35 } : { model: pr() < 0.5 ? 'plane-tree' : 'olive-tree', x, z, rotY: pr() * 6.28, scale: 0.42 + pr() * 0.15 }); } }
@@ -1024,7 +1040,7 @@ export async function createWorldScene(o: WorldSceneOpts): Promise<WorldScene> {
     if (car) await renderer.compileAsync(holder, camera, scene).catch(() => undefined);
     if (tok !== vehToken) return;
     if (car) carRoot.remove(car); veh = v; car = holder; carRoot.add(holder);
-    try { applyVehicleCustomization(holder, loadVehicleCustom(v.id)); } catch {}
+    try { const cst = loadVehicleCustom(v.id); applyVehicleCustomization(holder, v.fly || isBoatId(v.id) ? { ...cst, spoiler: false, underglow: v.fly ? null : cst.underglow } : cst); } catch {} // t1202u: no GT spoiler wing on helicopters / aircraft / boats
     if (!v.fly && !v.foot && !v.rider) { try { holder.userData._lightRig = attachVehicleLightRig(holder, 1); } catch {} } carRoot.visible = true; blob.visible = true; footOnly = false; hasParked = true;
     { holder.updateMatrixWorld(true); const bb = new THREE.Box3().setFromObject(holder); const tmp = new THREE.Vector3(); bb.getSize(tmp); carH0 = Math.max(0.6, tmp.y); }
     wheels = []; thrusters = []; spins = [];
@@ -1861,6 +1877,26 @@ export async function createWorldScene(o: WorldSceneOpts): Promise<WorldScene> {
       setPose(x, y, z, heading, steer, speed, pitch = 0, roll = 0) { group.visible = true; group.position.set(x, y, z); group.rotation.set(pitch, heading, roll, 'YXZ'); spin += speed * (1 / 60);
         for (const w of wl) { qa.setFromAxisAngle(w.axle, -spin / w.r); if (w.front) { qb.setFromAxisAngle(w.up, steer * 0.8); w.o.quaternion.copy(qb).multiply(qa); } else w.o.quaternion.copy(qa); } } };
   }
+    // t1199u: a watercraft chosen from the garage while on land is moored at the nearest deep-water spot off a marina / shore
+  const boatOnLand = (x: number, z: number) => terrainY(x, z) >= WATER_Y - 0.3 || WATER_Y - terrainY(x, z) < 0.6 || !!dockDeckAt(x, z);
+  const nearestDeepWater = (x: number, z: number) => {
+    let best: { x: number; z: number; h: number; d: number } | null = null;
+    for (const dk of getMarinaDocks()) { for (const b of dk.boats) { const d = Math.hypot(b.x - x, b.z - z); if (!best || d < best.d) best = { x: b.x, z: b.z, h: b.heading, d }; } }
+    for (let r = 6; r < 260; r += 6) for (let k = 0; k < 24; k++) { const a = (k / 24) * Math.PI * 2; const px = x + Math.cos(a) * r, pz = z + Math.sin(a) * r;
+      if (WATER_Y - terrainY(px, pz) > 1.2 && !dockDeckAt(px, pz)) { const d = r; if (!best || d < best.d) best = { x: px, z: pz, h: Math.atan2(-(x - px), -(z - pz)) + Math.PI, d }; r = 1e9; break; } }
+    return best;
+  };
+  const moorBoatIfOnLand = () => {
+    if (!isBoatId(veh.id)) return;
+    const drivingBoat = mode === 'drive';
+    const tx = drivingBoat ? cur.x : parked.x, tz = drivingBoat ? cur.z : parked.z;
+    if (!boatOnLand(tx, tz)) return;
+    const spot = nearestDeepWater(tx, tz); if (!spot) return;
+    const y = WATER_Y - 0.04;
+    if (drivingBoat) { cur.x = spot.x; cur.z = spot.z; cur.y = y; cur.speed = 0; cur.vLat = 0; copyCar(prev, cur); }
+    parked.x = spot.x; parked.z = spot.z; parked.y = y; parked.speed = 0;
+    say('Your ' + (BOAT_SPECS[veh.id as BoatTypeId].name) + ' is moored at the nearest marina');
+  };
   const api: WorldScene = {
     toggleSiren: () => { if (!veh.emergency) return 0; siren = (siren + 1) % 3; audio.siren(siren === 1 ? veh.emergency : null); return siren; },
     input,
@@ -1894,7 +1930,7 @@ export async function createWorldScene(o: WorldSceneOpts): Promise<WorldScene> {
       if (same && !wasFoot) return; const g = ghosts.find((q) => q.own); if (g) dropGhost(g); drivingOwn = true; await setVehicle(id);
       if (wasFoot && hasParked && !footOnly) { const h = cur.heading; const fx = -Math.sin(h), fz = -Math.cos(h), rx = Math.cos(h), rz = -Math.sin(h); let spot: [number, number] | null = null;
         for (const [a, b] of [[5, 0], [4.2, 3], [4.2, -3], [0, 5.5], [0, -5.5], [-5, 0], [7, 0]] as const) { const x = cur.x + fx * a + rx * b, z = cur.z + fz * a + rz * b; if (freeSpot(x, z, cur.y)) { spot = [x, z]; break; } }
-        const [px, pz] = spot ?? [cur.x + fx * 6, cur.z + fz * 6]; parked.x = px; parked.z = pz; parked.y = surfaceY(px, pz, cur.y) + LIFT; parked.heading = h + Math.PI / 2; parked.speed = 0; copyCar(prev, cur); say('Your ' + (WORLD_VEHICLE_BY_ID[id]?.name ?? 'car') + ' is ready: tap ENTER'); } },
+        const [px, pz] = spot ?? [cur.x + fx * 6, cur.z + fz * 6]; parked.x = px; parked.z = pz; parked.y = surfaceY(px, pz, cur.y) + LIFT; parked.heading = h + Math.PI / 2; parked.speed = 0; copyCar(prev, cur); say('Your ' + (WORLD_VEHICLE_BY_ID[id]?.name ?? 'car') + ' is ready: tap ENTER'); } moorBoatIfOnLand(); },
     setQuality(nq) { const norm = normalizeWorldQuality(nq); if (qName === norm) return; qName = norm; fountain.setQuality(fountainQ(norm)); city.setTerrainDetail(0); q = QUAL[norm]; dpr = canvasDpr(q.dpr); setShadow(); camera.far = q.far * 2; (scene.fog as THREE.Fog).far = q.far; makePost(); resize(); traffic?.setLevel(q.cars, q.peds);
       scene.traverse((m: any) => { if (m.material?.needsUpdate !== undefined && m.isMesh) { const ms = Array.isArray(m.material) ? m.material : [m.material]; ms.forEach((x: any) => (x.needsUpdate = true)); } }); },
     setGraphics(cfg: GraphicsSettings) {
@@ -2137,6 +2173,30 @@ export async function createWorldScene(o: WorldSceneOpts): Promise<WorldScene> {
       const fx = -Math.sin(h), fz = -Math.cos(h); camPos.set(px - fx * 6, g.gy + 3, pz - fz * 6); camLook.set(px, g.gy + 1.2, pz); return true; } catch { return false; } })();
   (globalThis as any).__resumed = resumed;
   if (!resumed && !UNLOCK_ALL) try { const sp = JSON.parse(localStorage.getItem(POSE_KEY) ?? 'null'); if (sp && sp.geo === GEO_VERSION && Number.isFinite(sp.x) && Number.isFinite(sp.z) && !isWater(sp.x, sp.z) && !isLocked(districtAt(sp.z, sp.x)) && !footOnly) api.teleport(sp.x, sp.z, sp.h ?? 0); } catch { /* fresh start */ }
+  // t1202u: replace every blocky box+sphere interior NPC (airport, police HQ, dealership, military base) with a real human GLB
+  try {
+    const human = await loadAt(`${roadBase}models/casual-walker.glb`, 'casual-walker', 2);
+    const slots: THREE.Object3D[] = [];
+    scene.traverse((o) => { if (o.userData && o.userData.blockyNpc !== undefined) slots.push(o); });
+    slots.forEach((slot, i) => {
+      const feet = Number(slot.userData.blockyNpc) || 0;
+      for (const c of slot.children) c.visible = false;
+      const h = human.clone(true);
+      h.traverse((m: any) => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; if (Array.isArray(m.material)) m.material = m.material.map((q: THREE.Material) => q.clone()); else if (m.material) m.material = m.material.clone(); } });
+      h.updateMatrixWorld(true);
+      const bb = new THREE.Box3().setFromObject(h); const size = bb.getSize(new THREE.Vector3());
+      const upright = size.y >= Math.max(size.x, size.z) * 0.9;
+      if (!upright) { h.rotation.x = -Math.PI / 2; h.updateMatrixWorld(true); }
+      const bb2 = new THREE.Box3().setFromObject(h); const hgt = bb2.max.y - bb2.min.y;
+      const k = hgt > 0.1 ? 1.76 / hgt : 1; h.scale.multiplyScalar(k);
+      h.updateMatrixWorld(true);
+      const bb3 = new THREE.Box3().setFromObject(h);
+      h.position.y -= bb3.min.y + feet;
+      h.rotation.y += (i * 1.7) % (Math.PI * 2);
+      h.userData.attachedFixture = true;
+      slot.add(h);
+    });
+  } catch (e) { console.warn('interior npc models', e); }
   await loading.ready; nearReady = true;
   return api;
 }

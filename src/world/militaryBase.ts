@@ -357,6 +357,7 @@ export function buildMilitaryBase(loadGlb?: FleetGlbLoader): MilitaryBaseBuild {
   const guards: { g: THREE.Group; bx: number; bz: number; phase: number; axis: 'x' | 'z' }[] = [];
   const addGuard = (x: number, z: number, axis: 'x' | 'z') => {
     const g = new THREE.Group();
+    g.userData.blockyNpc = 0;
     g.position.set(x, baseY, z);
     addBox(g, 0.44, 0.85, 0.25, 0, 0, 0, M_OLIVE_DARK);
     addBox(g, 0.52, 0.65, 0.3, 0, 0.85, 0, M_OLIVE);

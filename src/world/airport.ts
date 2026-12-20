@@ -289,6 +289,7 @@ export function buildAirport(): AirportBuild {
   const npcs: { g: THREE.Group; baseX: number; baseZ: number; phase: number; amp: number }[] = [];
   const addNpc = (x: number, z: number, shirt: THREE.Material, amp = 2.6) => {
     const g = new THREE.Group();
+    g.userData.blockyNpc = 0.24;
     g.position.set(x, ty + 0.24, z);
     addBox(g, 0.42, 0.82, 0.24, 0, 0, 0, M_DARK);
     addBox(g, 0.48, 0.62, 0.28, 0, 0.82, 0, shirt);
@@ -444,6 +445,18 @@ export function buildAirport(): AirportBuild {
     // Paved Entry/Exit Apron connecting South Portal (z = -822) to Terminal Drop-off Road (z = -796)
     addBox(gGarage, GW, 0.24, 26, px, yP1 - 0.24, z1 + 13, M_ASPHALT);
     decks.push({ minX: x0, maxX: x1, minZ: z1, maxZ: z1 + 26, top: yP1 - LIFT });
+    // t1198u: extend the paved apron + a connector lane south/east so it joins curved Airport Road (z ~ -761) with no grass strip
+    {
+      const zA = z1 + 26, zB = -754;
+      addBox(gGarage, GW + 4, 0.24, zB - zA + 0.5, px + 2, yP1 - 0.24, (zA + zB) / 2, M_ASPHALT);
+      decks.push({ minX: x0 - 2, maxX: x1 + 6, minZ: zA - 0.5, maxZ: zB, top: yP1 - LIFT });
+      // sloped connector from apron level down to the road edge if heights differ
+      const roadY = 4.73;
+      const drop = yP1 - (roadY + 0.08);
+      if (Math.abs(drop) > 0.05) {
+        const ramp = new THREE.BoxGeometry(GW + 4, 0.24, 6.2); ramp.rotateX(Math.atan2(drop, 6)); ramp.translate(px + 2, (yP1 + roadY + 0.08) / 2 - 0.12, zB + 2.6); gGarage.add(new THREE.Mesh(ramp, M_ASPHALT));
+      }
+    }
     // Center yellow double line + white lane lines on apron
     addBox(gGarage, 0.14, 0.02, 24, px - 0.16, yP1 + 0.01, z1 + 12.5, M_YELLOW);
     addBox(gGarage, 0.14, 0.02, 24, px + 0.16, yP1 + 0.01, z1 + 12.5, M_YELLOW);

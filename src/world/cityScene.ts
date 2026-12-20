@@ -533,11 +533,13 @@ export function buildCity(env: CityEnv, openIds: ReadonlySet<string>): City {
     if (!g.empty) addMesh(g.build(), mat);
     const lampM = track(new THREE.MeshBasicMaterial({ color: new THREE.Color(2.2, 1.9, 1.3), toneMapped: false })); const lg = new THREE.BoxGeometry(0.5, 0.12, 1.6); track(lg);
     const lim = new THREE.InstancedMesh(lg, lampM, Math.max(1, lampPos.length)); const M = new THREE.Matrix4(); lampPos.forEach((p, i) => { M.makeTranslation(p.x, p.y, p.z); lim.setMatrixAt(i, M); }); lim.count = lampPos.length; statics.add(lim);
-    for (const pt of portals) { const grp = new THREE.Group(); grp.position.set(pt.x, pt.y, pt.z); grp.rotation.y = pt.h; statics.add(grp); const W = 7.5;
+    // t1198u: drop duplicate portals that sit close together (double-arch look on the Ridge Tunnel bridge) and the overhead name signs
+    const uniqPortals = portals.filter((p, i) => !portals.slice(0, i).some((q) => Math.hypot(q.x - p.x, q.z - p.z) < 45));
+    for (const pt of uniqPortals) { const grp = new THREE.Group(); grp.position.set(pt.x, pt.y, pt.z); grp.rotation.y = pt.h; statics.add(grp); const W = 7.5;
       const mk = (w: number, h: number, d: number, x: number, y: number, m: THREE.Material) => { const gg = new THREE.BoxGeometry(w, h, d); gg.translate(x, y, 0); track(gg); const me = new THREE.Mesh(gg, m); me.castShadow = true; grp.add(me); };
       mk(2.4, H + 3.4, 2.2, -W - 1.2, (H + 3.4) / 2, stoneM); mk(2.4, H + 3.4, 2.2, W + 1.2, (H + 3.4) / 2, stoneM); mk(W * 2 + 4.8, 3.0, 2.2, 0, H + 1.9, stoneM);
       const c = document.createElement('canvas'); c.width = 512; c.height = 80; const x = c.getContext('2d')!; x.fillStyle = '#10182a'; x.fillRect(0, 0, 512, 80); x.fillStyle = '#ffd23f'; x.font = '900 40px Arial'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(pt.name, 256, 42);
-      const tt = new THREE.CanvasTexture(c); tt.colorSpace = THREE.SRGBColorSpace; track(tt); const sm2 = track(new THREE.MeshStandardMaterial({ map: tt, emissiveMap: tt, emissive: '#ffffff', emissiveIntensity: 0.7, side: THREE.DoubleSide })); const sg = new THREE.PlaneGeometry(10, 1.6); track(sg); const me = new THREE.Mesh(sg, sm2); me.position.set(0, H + 1.9, 1.15); grp.add(me); } }
+      const tt = new THREE.CanvasTexture(c); tt.colorSpace = THREE.SRGBColorSpace; track(tt); const sm2 = track(new THREE.MeshStandardMaterial({ map: tt, emissiveMap: tt, emissive: '#ffffff', emissiveIntensity: 0.7, side: THREE.DoubleSide })); const sg = new THREE.PlaneGeometry(10, 1.6); track(sg); const me = new THREE.Mesh(sg, sm2); me.position.set(0, H + 1.9, 1.15); /* t1198u: overhead tunnel name signs removed */ } }
 
   // ---- Crown suspension bridge (Billionaire Island strait): towers, main cables, suspenders, anchorages
   { const B = CROWN_BRIDGE; const deckAt = (z: number) => { const r = ROADS.find((q) => q.name === 'Crown Bridge'); if (!r) return WATER_Y + B.deck; const s = Math.abs(z - r.pts[0].z); return roadPoint(r, s).y; };
@@ -588,8 +590,10 @@ export function buildCity(env: CityEnv, openIds: ReadonlySet<string>): City {
   const dealerDisplay: City['dealerDisplay'] = [];
   for (const d of DEALERS) {
     const [, fd] = FOOT['corner-shop-block'] ?? [20, 20]; const out = (fd * d.scale) / 2 + 9; const dx = Math.sin(d.rotY) * out, dz = Math.cos(d.rotY) * out; const cx = d.x + dx, cz = d.z + dz;
-    const y = terrainY(cx, cz); const pad = new THREE.PlaneGeometry(24, 12); pad.rotateX(-Math.PI / 2); pad.rotateY(d.rotY); pad.translate(cx, y + 0.1, cz); worldUV(pad, 4); addMesh(pad, asphaltM);
-    const rg = new THREE.RingGeometry(5.6, 6.2, 48); rg.rotateX(-Math.PI / 2); rg.translate(cx, y + 0.16, cz); const rm = track(new THREE.MeshBasicMaterial({ color: new THREE.Color(2.4, 1.7, 0.4), toneMapped: false, transparent: true, opacity: 0.85 })); const rme = new THREE.Mesh(rg, rm); rme.renderOrder = 3; statics.add(rme); track(rg);
+    const y = terrainY(cx, cz); const pad = new THREE.PlaneGeometry(24, 12, 8, 6); pad.rotateX(-Math.PI / 2); pad.rotateY(d.rotY); pad.translate(cx, 0, cz);
+    { const pa = pad.attributes.position as THREE.BufferAttribute; for (let vi = 0; vi < pa.count; vi++) pa.setY(vi, terrainY(pa.getX(vi), pa.getZ(vi)) + 0.07); pa.needsUpdate = true; pad.computeVertexNormals(); } /* t1201u: forecourt pad conforms to the sloped terrain (never floats waist-high) */
+    worldUV(pad, 4); addMesh(pad, asphaltM);
+    const rg = new THREE.RingGeometry(5.6, 6.2, 48); rg.rotateX(-Math.PI / 2); rg.translate(cx, 0, cz); { const ra = rg.attributes.position as THREE.BufferAttribute; for (let vi = 0; vi < ra.count; vi++) ra.setY(vi, terrainY(ra.getX(vi), ra.getZ(vi)) + 0.1); ra.needsUpdate = true; } const rm = track(new THREE.MeshBasicMaterial({ color: new THREE.Color(2.4, 1.7, 0.4), toneMapped: false, transparent: true, opacity: 0.85 })); const rme = new THREE.Mesh(rg, rm); rme.renderOrder = 3; statics.add(rme); track(rg);
     const c = document.createElement('canvas'); c.width = 768; c.height = 120; const x = c.getContext('2d')!; x.fillStyle = '#120a24'; x.fillRect(0, 0, 768, 120); x.strokeStyle = '#B07BFF'; x.lineWidth = 6; x.strokeRect(6, 6, 756, 108); x.fillStyle = '#FFD23F'; x.font = '900 54px Arial, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(d.name.toUpperCase(), 384, 48); x.fillStyle = '#E6DCFF'; x.font = '700 26px Arial, sans-serif'; x.fillText('DEALERSHIP', 384, 96);
     const tt = new THREE.CanvasTexture(c); tt.colorSpace = THREE.SRGBColorSpace; tt.anisotropy = 4; track(tt); const sm2 = track(new THREE.MeshStandardMaterial({ map: tt, emissiveMap: tt, emissive: '#ffffff', emissiveIntensity: 0.95 }));
     const sgm = new THREE.PlaneGeometry(14, 14 * 120 / 768); const me = new THREE.Mesh(sgm, sm2); const sx = d.x + Math.sin(d.rotY) * ((fd * d.scale) / 2 + 0.2), sz = d.z + Math.cos(d.rotY) * ((fd * d.scale) / 2 + 0.2); me.position.set(sx, terrainY(d.x, d.z) + 7.5, sz); me.rotation.y = d.rotY; statics.add(me); track(sgm);
@@ -651,7 +655,7 @@ export function buildCity(env: CityEnv, openIds: ReadonlySet<string>): City {
 
   const api: City = {
     colliders, lamps, dealerDisplay, lampGlow: null, walkMaps: { map: walkM.map, normalMap: walkM.normalMap },
-    setNight(k: number, wetK = 0) { const w = Math.max(wetK, k * 0.85); const rm = w > 0.06 ? wetRoughTex : dryRoughTex; for (const m of [asphaltM, streetM, roadM]) { if (m.roughnessMap !== rm) m.roughnessMap = rm; m.roughness = 0.94 - 0.56 * w; m.metalness = 0.22 * w; m.envMapIntensity = 0.04 + 1.42 * w; m.normalScale?.set(0.32 + 0.58 * w, 0.32 + 0.58 * w); m.color.setRGB(0.90 - 0.44 * w - 0.08 * k, 0.91 - 0.42 * w - 0.07 * k, 0.94 - 0.34 * w - 0.05 * k); } },
+    setNight(k: number, wetK = 0) { const w = Math.max(wetK, k * 0.85); const rm = w > 0.06 ? wetRoughTex : dryRoughTex; for (const m of [asphaltM, streetM, roadM]) { if (m.roughnessMap !== rm) m.roughnessMap = rm; m.roughness = Math.max(0.34, 0.94 - 0.5 * w); m.metalness = 0.12 * w; m.envMapIntensity = 0.04 + 0.7 * w; m.normalScale?.set(0.3 + 0.18 * w, 0.3 + 0.18 * w); /* t1201u: smooth dark-satin wet sheen, no white sparkle */ m.color.setRGB(0.90 - 0.44 * w - 0.08 * k, 0.91 - 0.42 * w - 0.07 * k, 0.94 - 0.34 * w - 0.05 * k); } },
     update(dt, t, cam) {
       if (cam) { lastCam = { x: cam.x, z: cam.z }; streamTerrain(cam.x, cam.z); boomT -= dt; if (boomT <= 0) { boomT = 0.4; for (const h of boomHolders) { const a = h.userData.at; h.visible = Math.hypot(a.x - cam.x, a.z - cam.z) < 260; } } }
       for (const id of Object.keys(ffU)) { const U = ffU[id]; U.t.value = t; if (open[id] && U.a.value > 0) U.a.value = Math.max(0, U.a.value - dt * 0.7); ffMeshes[id].visible = U.a.value > 0.001;
@@ -673,12 +677,14 @@ export function buildCity(env: CityEnv, openIds: ReadonlySet<string>): City {
     setTerrainDetail(near) { nearDetail = Math.max(0, Math.min(2, near)); },
     setRoadWetness(wet) {
       const w = Math.max(0, Math.min(1, wet));
-      asphaltM.roughness = 0.82 - w * 0.56;
-      streetM.roughness = 0.78 - w * 0.54;
-      roadM.roughness = 0.86 - w * 0.58;
-      asphaltM.envMapIntensity = 1.0 + w * 0.85;
-      streetM.envMapIntensity = 1.0 + w * 0.85;
-      roadM.envMapIntensity = 1.0 + w * 0.75;
+      // t1201u: keep wet roads/pads >= 0.24 roughness with softer reflections (smooth dark satin, not noisy white glare)
+      asphaltM.roughness = Math.max(0.34, 0.82 - w * 0.44);
+      streetM.roughness = Math.max(0.34, 0.78 - w * 0.4);
+      roadM.roughness = Math.max(0.34, 0.86 - w * 0.46);
+      asphaltM.envMapIntensity = 1.0 + w * 0.4;
+      streetM.envMapIntensity = 1.0 + w * 0.4;
+      roadM.envMapIntensity = 1.0 + w * 0.35;
+      for (const m of [asphaltM, streetM, roadM]) m.normalScale?.set(0.3 + 0.18 * w, 0.3 + 0.18 * w);
       asphaltM.roughnessMap = w > 0.35 ? wetRoughTex : dryRoughTex;
       streetM.roughnessMap = w > 0.35 ? wetRoughTex : dryRoughTex;
     },

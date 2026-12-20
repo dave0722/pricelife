@@ -64,7 +64,8 @@ export function buildLots(): Lot[] {
       const ys = cs.map((c) => terrainY(c.x, c.z)); const yMin = Math.min(...ys), yMax = Math.max(...ys);
       if (yMin < 0.6 || yMax - yMin > st.maxSlope) { W_(dz + ':slope'); continue; }
       if (Math.abs((yMin + yMax) / 2 - pc.y) > st.maxSlope + 2.5) { W_(dz + ':kerb'); continue; }
-      const ps = PROC[pick]; const yy = ps && st.onPodium ? yMax + 0.05 : (yMin + yMax) / 2;
+      const ps = PROC[pick]; // t1200u: podium estates never sit > 1.4 m above their front curb (driveways stay <= ~13 deg)
+      const yy = ps && st.onPodium ? Math.max(Math.min(yMax + 0.05, pc.y + 1.4), Math.min(yMax + 0.05, yMin + 0.05)) : (yMin + yMax) / 2;
       const hp: Place = { model: pick, x: o.x, z: o.z, rotY: o.h, scale: sc, y: yy };
       const lx = Math.cos(o.h), lz = -Math.sin(o.h); // the lot's local +x in world
       const dLen = ps ? extra + 0.5 : 6.5; const off = ps ? (ps.drive ?? 0) * sc : (w / 2 - 2) * (r() < 0.5 ? -1 : 1);
@@ -79,7 +80,16 @@ export function buildLots(): Lot[] {
             for (const q of rf.parapet) bx(q, 0.9, 'parapet'); for (const b5 of rf.boxes) { bx([b5[0], b5[1], b5[2], b5[3]], b5[4], 'rooftop-unit'); if (b5[4] <= 0.75) decks.push(deckOf(lotObb(hp, b5[0], b5[1], b5[2], b5[3]), top + b5[4] * sc)); } } }
         for (const so of ps.solids ?? []) { if (so.c) { const q = lotObb(hp, so.c[0], so.c[1], 0, 0); solids.push({ kind: 'circle', x: q.x, z: q.z, r: so.c[2] * sc, id: 'fountain', maxY: yy + so.h }); }
           else if (so.b) solids.push(obbCol(lotObb(hp, so.b[0], so.b[1], so.b[2], so.b[3]), 'pool', { maxY: yy + so.h })); }
-        if (yy - yMin > 0.7) solids.push(obbCol(lotObb(hp, 0, 0, ps.lot[0], ps.lot[1]), 'podium', { maxY: yy - 0.6 })); }
+        if (yy - yMin > 0.7) {
+          // t1200u: the podium retaining wall never spans the driveway opening (local +z faces the street)
+          const lw = ps.lot[0], ld = ps.lot[1];
+          if (drive) {
+            const dcx = ps.drive ?? 0; const gap = (drive.w + 1.2) / sc;
+            const lx0 = -lw / 2, lx1 = Math.max(-lw / 2, dcx - gap / 2), rx0 = Math.min(lw / 2, dcx + gap / 2), rx1 = lw / 2;
+            if (lx1 - lx0 > 0.3) solids.push(obbCol(lotObb(hp, (lx0 + lx1) / 2, 0, lx1 - lx0, ld), 'podium', { maxY: yy - 0.6 }));
+            if (rx1 - rx0 > 0.3) solids.push(obbCol(lotObb(hp, (rx0 + rx1) / 2, 0, rx1 - rx0, ld), 'podium', { maxY: yy - 0.6 }));
+          } else solids.push(obbCol(lotObb(hp, 0, 0, lw, ld), 'podium', { maxY: yy - 0.6 }));
+        } }
       LG.add(o, o.x - 40, o.z - 40, o.x + 40, o.z + 40);
       out.push({ house: hp, district: st === INDUSTRIAL_STYLE ? districtOf(o.x, o.z) : dz, obb: o,
         // WORLD POLISH: level lots are graded into the terrain (setLotGrades below), so only podium estates keep a retaining wall

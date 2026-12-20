@@ -257,6 +257,19 @@ export async function createTraffic(d: Deps): Promise<Traffic> {
       // ends of a road (dead end / court): U-turn
       if (!c.s.loop && ((c.a < 3 && c.dir < 0) || (c.a > c.s.length - 3 && c.dir > 0))) { c.dir = (c.dir === 1 ? -1 : 1); c.speed *= 0.3; c.a = Math.min(Math.max(c.a, 3), c.s.length - 3); c.ox = c.oz = 0; }
       c.ox *= Math.exp(-dt * 2.2); c.oz *= Math.exp(-dt * 2.2); place(c);
+      // t1203u: if this traffic car overlaps the player's vehicle, it backs off / steps aside instead of pinning the player
+      if (pl && !pl.foot) {
+        const dx = c.x - pl.x, dz = c.z - pl.z; const dist = Math.hypot(dx, dz);
+        const need = L / 2 + 2.6;
+        if (dist < need && dist > 1e-3) {
+          const push = Math.min(need - dist, 6 * dt + 0.02);
+          const fxh = -Math.sin(c.heading), fzh = -Math.cos(c.heading);
+          const behind = (pl.x - c.x) * fxh + (pl.z - c.z) * fzh > 0; // player is ahead of me
+          if (behind) { c.a -= c.dir * push; c.speed = 0; }
+          else { c.ox += (dx / dist) * push; c.oz += (dz / dist) * push; c.speed *= 0.5; }
+          place(c);
+        }
+      }
     }
     // pedestrians
     for (const p of peds) {

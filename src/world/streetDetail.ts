@@ -10,7 +10,7 @@ import * as THREE from 'three';
 import { DIMS } from './footprints';
 import { GLB_ROOFS } from './geo/roofs';
 const LIFT = 0.07;
-import { ROADS, DECK_NONE, CURB, roadPoint, surfaceY, onRoad, onOtherGroundRoad, isWater, rng, type Place } from './layout';
+import { ROADS, DECK_NONE, CURB, roadPoint, surfaceY, onRoad, onOtherGroundRoad, isWater, rng, buildLots, type Place } from './layout';
 
 const BLDG_RE = /proc-|house|cottage|lodge|tower|block|diner|garage|building|shop|store/;
 const COMMERCIAL_RE = /proc-dt-|proc-el-|proc-st-|proc-sb-|corner-shop|mixed-tenant|roadside-diner|general-store|village-shop|apartment|office/;
@@ -115,9 +115,9 @@ export function buildStreetDetail(
           const poff = rd.w / 2 + rd.walk + 1.4 + r() * 1.4;
           const px = p.x + nx * sd * poff + p.tx * 5;
           const pz = p.z + nz * sd * poff + p.tz * 5;
-          if (!nearJunction(px, pz, 5) && !onRoad(px, pz, rd.walk + 0.8) && !isWater(px, pz)) {
+          if (!nearJunction(px, pz, 5) && !onRoad(px, pz, rd.walk + 0.8) && !isWater(px, pz) && !buildLots().some((l) => Math.abs(l.house.x - px) < 26 && Math.abs(l.house.z - pz) < 26)) { // t1198u: never inside mansion yards / driveways
             const py = surfaceY(px, pz);
-            if (Math.max(Math.abs(surfaceY(px + 1, pz) - py), Math.abs(surfaceY(px - 1, pz) - py), Math.abs(surfaceY(px, pz + 1) - py), Math.abs(surfaceY(px, pz - 1) - py)) > 0.85) continue;
+            if (Math.max(Math.abs(surfaceY(px + 1, pz) - py), Math.abs(surfaceY(px - 1, pz) - py), Math.abs(surfaceY(px, pz + 1) - py), Math.abs(surfaceY(px, pz - 1) - py)) > 0.55) continue; // t1198u: never on steep slopes
             const h = 6.2 + r() * 3.4;
             const lean = (r() - 0.5) * 0.14;
             const rot = r() * Math.PI * 2;
@@ -246,13 +246,20 @@ export function buildStreetDetail(
   );
 
   // 3. Palm fronds (elongated diamond blade offset from crown)
-  const frondG = new THREE.ConeGeometry(0.45, 2.8, 4);
-  frondG.scale(1, 1, 0.22);
-  frondG.rotateX(Math.PI / 2);
-  frondG.translate(0, 0, 1.35);
+  // t1198u: arched feather frond: 7 segments drooping outward, with leaflet serration
+  const frondG = (() => {
+    const pos: number[] = [], idx: number[] = []; const N = 8;
+    for (let i = 0; i <= N; i++) {
+      const t = i / N; const z = t * 3.3; const y = 0.55 * t - 1.35 * t * t; // rises then droops
+      const w = (0.12 + 0.62 * Math.sin(Math.PI * Math.min(1, t * 0.9 + 0.08))) * (i % 2 ? 0.72 : 1);
+      pos.push(-w, y - 0.06 * (1 - t), z, 0, y + 0.05, z, w, y - 0.06 * (1 - t), z);
+    }
+    for (let i = 0; i < N; i++) { const a = i * 3, b = a + 3; idx.push(a, b, a + 1, a + 1, b, b + 1, a + 1, b + 1, a + 2, a + 2, b + 1, b + 2); }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); return g;
+  })();
   makeIM(
     frondG,
-    new THREE.MeshStandardMaterial({ color: '#2b6e34', roughness: 0.78 }),
+    new THREE.MeshStandardMaterial({ color: '#2f7a36', roughness: 0.78, side: THREE.DoubleSide }),
     frondMats,
     undefined,
     false
