@@ -58,7 +58,7 @@ import { createDamageVisual, type DamageVisual } from './deform';
 import { createCrashFx } from './fx';
 import { buildAirport, type ProcVehicleSpawn } from './airport';
 import { buildMilitaryBase } from './militaryBase';
-import { createProcFleetMesh, isProcFleetId } from './militaryVehicles';
+import { createProcFleetMesh, loadProcFleetMesh, isProcFleetId, type FleetGlbLoader } from './militaryVehicles';
 import { loadMilitaryCard, saveMilitaryCard, checkMilitaryAirspace, isInsideMilitaryGround, MILITARY_COMMAND_SPOT, MILITARY_EJECT_SPOT, type AirspaceZone } from './militaryAccess';
 import { buildFountain } from './fountain';
 import { fountainColliders, fountainDecks } from './fountainSpec';
@@ -434,7 +434,8 @@ export async function createWorldScene(o: WorldSceneOpts): Promise<WorldScene> {
   // t946u: airport security perimeter ($20B gate) + parked aircraft on the apron
   const airport = buildAirport(); scene.add(airport.group); colliders.push(...airport.colliders); for (const m of airport.signs) emissives.push({ m, base: m.emissiveIntensity }); let airportOpen = true; airport.setOpen(true, false);
   // t1180u: Fort Price Military Base + hidden Military Access Card site + AI Interceptor Jet
-  const militaryBase = buildMilitaryBase(); scene.add(militaryBase.group); colliders.push(...militaryBase.colliders); for (const m of militaryBase.signs) emissives.push({ m, base: m.emissiveIntensity });
+  const fleetGlbLoader: FleetGlbLoader = (source, file) => source === 'road' ? loadAt(`${roadBase}models/${file}`, `rr:${file}`, 0) : model(file.replace(/\.glb$/i, ''), 0);
+  const militaryBase = buildMilitaryBase(fleetGlbLoader); scene.add(militaryBase.group); colliders.push(...militaryBase.colliders); for (const m of militaryBase.signs) emissives.push({ m, base: m.emissiveIntensity });
   let hasMilitaryCard = loadMilitaryCard();
   militaryBase.setAuthorized(hasMilitaryCard);
   militaryBase.setCardCollected(hasMilitaryCard);
@@ -462,7 +463,7 @@ export async function createWorldScene(o: WorldSceneOpts): Promise<WorldScene> {
   // (step-up 0.6 m), so feet stay on the plaza, aircraft can land on a roof and you walk it, and you fall off its edge with gravity
   const DECK_CELL = 32; const deckGrid = new Map<string, Deck[]>(); /* t1041u: roofs of every building: lots, landmarks (shops, hangars, tower, ...) and the stations (hospital, fire, police) */ const allDecks: Deck[] = [...lots.flatMap((l) => l.decks ?? []), ...landmarkPieces().decks, ...stationSet.decks, ...mechanicShop.decks, ...fountainDecks(), ...airport.decks, ...militaryBase.decks]; (globalThis as any).__allDecks = allDecks; for (const d of allDecks) for (let gx = Math.floor(d.minX / DECK_CELL); gx <= Math.floor(d.maxX / DECK_CELL); gx++) for (let gz = Math.floor(d.minZ / DECK_CELL); gz <= Math.floor(d.maxZ / DECK_CELL); gz++) { const k = gx + ':' + gz; const a = deckGrid.get(k); if (a) a.push(d); else deckGrid.set(k, [d]); }
   const deckAt = (x: number, z: number, y: number | undefined, base: number) => { const a = deckGrid.get(Math.floor(x / DECK_CELL) + ':' + Math.floor(z / DECK_CELL)); if (!a) return base; let best = base;
-    for (const d of a) if (x >= d.minX && x <= d.maxX && z >= d.minZ && z <= d.maxZ && (!d.obb || obbContains(d.obb, x, z)) && d.top > best && (y === undefined ? d.top - base < 1.0 : y >= d.top - 0.75)) best = d.top; return best; };
+    for (const d of a) if (x >= d.minX && x <= d.maxX && z >= d.minZ && z <= d.maxZ && (!d.obb || obbContains(d.obb, x, z))) { const top = d.topAt ? d.topAt(x, z) : d.top; if (top > best && (y === undefined ? top - base < 1.0 : y >= top - 0.75)) best = top; } return best; };
   setGround((x, z, y) => {
     const base = deckAt(x, z, y === undefined ? undefined : y - LIFT, surfaceY(x, z, y)) + LIFT;
     const dk = dockDeckAt(x, z);
@@ -952,7 +953,7 @@ export async function createWorldScene(o: WorldSceneOpts): Promise<WorldScene> {
     activeBoatRig = null;
     if (isBoatId(v.id)) { activeBoatRig = createBoatMesh(v.id); inner = activeBoatRig.root; }
     else if (v.file === 'proc:chinook') inner = buildChinook();
-    else if (isProcFleetId(v.id)) inner = createProcFleetMesh(v.id); else { try { inner = (await (v.source === 'rr' ? loadAt(`${roadBase}models/${v.file}`, `rr:${v.file}`, 0) : model(v.id, 0))).clone(true); } catch (e) { console.warn('world vehicle', v.id, e); failedModels.push(v.id); say('Car model could not load: using a placeholder'); inner = placeholderCar(); } }
+    else if (isProcFleetId(v.id)) inner = await loadProcFleetMesh(v.id, fleetGlbLoader); else { try { inner = (await (v.source === 'rr' ? loadAt(`${roadBase}models/${v.file}`, `rr:${v.file}`, 0) : model(v.id, 0))).clone(true); } catch (e) { console.warn('world vehicle', v.id, e); failedModels.push(v.id); say('Car model could not load: using a placeholder'); inner = placeholderCar(); } }
     if (tok !== vehToken) return;
     const holder = new THREE.Group(); const b = inner;
     if (v.stretch) { b.traverse((n: any) => { if (n.isMesh && !/wheel|caliper|brake|tire|rim/i.test(n.name) && !/wheel_/i.test(n.parent?.name || '')) { n.scale.z *= v.stretch!; n.position.z *= v.stretch!; } }); ['wheel_FL', 'wheel_FR', 'wheel_RL', 'wheel_RR'].forEach((nm) => { const x = b.getObjectByName(nm); if (x) x.position.z *= v.stretch!; }); }
@@ -973,7 +974,7 @@ export async function createWorldScene(o: WorldSceneOpts): Promise<WorldScene> {
       } else if (!isWheel) {
         for (let mi = 0; mi < mats.length; mi++) {
           const mt = mats[mi];
-          if (mt && !mt.transparent && mt.roughness !== undefined && !/tire|rubber|glass|lamp|light/i.test(mt.name || '')) {
+          if (mt && !mt.transparent && !mt.userData?.preserveFinish && mt.roughness !== undefined && !/tire|rubber|glass|lamp|light/i.test(mt.name || '')) {
             if (mt.isMeshStandardMaterial && !mt.isMeshPhysicalMaterial) {
               const pm = new THREE.MeshPhysicalMaterial({
                 color: mt.color?.clone() ?? new THREE.Color(0xffffff),
@@ -1203,18 +1204,25 @@ export async function createWorldScene(o: WorldSceneOpts): Promise<WorldScene> {
   const parkedProcFleet: ParkedProcVeh[] = [];
   for (const sp of [...airport.procVehicles, ...militaryBase.procVehicles]) {
     const holder = new THREE.Group();
-    const inner = createProcFleetMesh(sp.id);
-    holder.add(inner);
     holder.rotation.y = Math.PI;
-    holder.updateMatrixWorld(true);
-    const bb = new THREE.Box3().setFromObject(inner);
-    if (Number.isFinite(bb.min.y)) inner.position.y -= bb.min.y - 0.02;
     const wrap = new THREE.Group();
     wrap.add(holder);
     wrap.position.set(sp.x, groundAt(sp.x, sp.z), sp.z);
     wrap.rotation.y = sp.rotY;
     scene.add(wrap);
-    parkedProcFleet.push({ spawn: sp, mesh: wrap, taken: false });
+    const entry: ParkedProcVeh = { spawn: sp, mesh: wrap, taken: false };
+    parkedProcFleet.push(entry);
+    void loadProcFleetMesh(sp.id, fleetGlbLoader).then((inner) => {
+      if (disposed || entry.taken) return;
+      holder.add(inner);
+      holder.updateMatrixWorld(true);
+      const bb = new THREE.Box3().setFromObject(inner);
+      if (Number.isFinite(bb.min.y)) inner.position.y -= bb.min.y - 0.02;
+    }).catch(() => {
+      if (disposed || entry.taken) return;
+      const fallback = createProcFleetMesh(sp.id);
+      holder.add(fallback);
+    });
   }
   const nearProcFleet = (x: number, z: number): ParkedProcVeh | null => {
     let best: ParkedProcVeh | null = null, bd = 10.5;

@@ -12,7 +12,7 @@
  */
 import * as THREE from 'three';
 import { MILITARY_BASE, MILITARY_GATE, MILITARY_RUNWAY, MILITARY_CARD_SPOT, surfaceY, type Deck } from './layout';
-import { createInterceptorJetMesh } from './militaryVehicles';
+import { createInterceptorJetMesh, type FleetGlbLoader } from './militaryVehicles';
 import type { ProcVehicleSpawn } from './airport';
 import type { Collider } from './physics';
 
@@ -82,7 +82,7 @@ function makeHelipadTex(label: string): THREE.CanvasTexture {
   return t;
 }
 
-export function buildMilitaryBase(): MilitaryBaseBuild {
+export function buildMilitaryBase(loadGlb?: FleetGlbLoader): MilitaryBaseBuild {
   const group = new THREE.Group();
   group.name = 'fort-price-military-base';
   const colliders: Collider[] = [];
@@ -405,7 +405,7 @@ export function buildMilitaryBase(): MilitaryBaseBuild {
   // ===========================================================================
   // 8. AI MILITARY INTERCEPTOR JET (for restricted airspace escalation)
   // ===========================================================================
-  const interceptor = createInterceptorJetMesh();
+  const interceptor = createInterceptorJetMesh(loadGlb);
   interceptor.visible = false;
   group.add(interceptor);
 

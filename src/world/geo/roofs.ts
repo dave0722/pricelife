@@ -9,7 +9,7 @@ import type { Collider } from '../physics';
 import type { OBB2 } from './math';
 import ROOF_DATA from './roofData.json';
 
-export interface Deck { minX: number; maxX: number; minZ: number; maxZ: number; top: number; obb?: OBB2 }
+export interface Deck { minX: number; maxX: number; minZ: number; maxZ: number; top: number; obb?: OBB2; topAt?: (x: number, z: number) => number }
 export interface PlaceLike { x: number; z: number; rotY: number; scale: number; y?: number }
 type Rect = [number, number, number, number];
 export interface RoofRec { top: number; deck?: { tiers: { y: number; rect: Rect }[]; up?: { rect: Rect; top: number } } }

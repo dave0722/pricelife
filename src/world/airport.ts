@@ -384,15 +384,310 @@ export function buildAirport(): AirportBuild {
     addBox(group, 29, 0.8, 43, cx, cy + 8.5, cz, M_GOLD);
     addCollider(cx - 14.5, cx + 14.5, cz - 21.5, cz + 21.5, 'airport-cargo', cy, 9.5);
   }
-  // Multi-level Parking Garage (outside east drop-off)
+  // ===========================================================================
+  // 5B. COMPLETE 3-LEVEL DRIVABLE AIRPORT PARKING GARAGE (P1 - P3, t1194u)
+  // ===========================================================================
   {
-    const px = 8, pz = -842, py = Y(px, pz);
-    for (let fl = 0; fl < 3; fl++) {
-      addBox(group, 22, 0.5, 36, px, py + fl * 3.6, pz, M_CONCRETE);
-      addBox(group, 22.2, 0.9, 0.4, px, py + fl * 3.6 + 0.5, pz - 17.8, M_NAVY);
-      addBox(group, 22.2, 0.9, 0.4, px, py + fl * 3.6 + 0.5, pz + 17.8, M_NAVY);
+    const px = 8;
+    const pz = -846;
+    const GW = 28; // X: -6 .. 22
+    const GD = 48; // Z: -870 .. -822
+    const x0 = px - GW / 2; // -6
+    const x1 = px + GW / 2; // 22
+    const z0 = pz - GD / 2; // -870 (North)
+    const z1 = pz + GD / 2; // -822 (South - faces terminal drop-off road)
+    const py = Y(px, pz);
+    const FLOOR_H = 3.9;
+    const SLAB_T = 0.36;
+    const yP1 = py + 0.16;
+    const yP2 = yP1 + FLOOR_H;
+    const yP3 = yP2 + FLOOR_H;
+    const RAMP_Z_S = -834;
+    const RAMP_Z_N = -860;
+    const RAMP_LEN = RAMP_Z_S - RAMP_Z_N; // 26m -> 15% smooth grade
+    const clamp01 = (v: number) => (v < 0 ? 0 : v > 1 ? 1 : v);
+
+    const gGarage = new THREE.Group();
+    gGarage.name = 'airport-parking-garage';
+    group.add(gGarage);
+
+    const M_ASPHALT = std(0x2c333d, 0.88);
+    const M_DECK = std(0x9aa3ae, 0.82);
+    const M_STRIPE = std(0xf8fafc, 0.55);
+    const M_YELLOW = std(0xf5b800, 0.42);
+    const M_LED_COOL = std(0xe6f7ff, 0.15, { emissive: 0xcbeeff, emissiveIntensity: 1.65 });
+    signs.push(M_LED_COOL);
+
+    // Hazard yellow/black striped texture for column corner bumpers & clearance bar
+    const hazCanvas = document.createElement('canvas');
+    hazCanvas.width = 128;
+    hazCanvas.height = 128;
+    const hctx = hazCanvas.getContext('2d')!;
+    hctx.fillStyle = '#f5b800';
+    hctx.fillRect(0, 0, 128, 128);
+    hctx.fillStyle = '#111827';
+    for (let i = -128; i < 256; i += 32) {
+      hctx.beginPath();
+      hctx.moveTo(i, 0);
+      hctx.lineTo(i + 16, 0);
+      hctx.lineTo(i - 48, 128);
+      hctx.lineTo(i - 64, 128);
+      hctx.closePath();
+      hctx.fill();
     }
-    addCollider(px - 11.2, px + 11.2, pz - 18.2, pz + 18.2, 'airport-garage', py, 12);
+    const hazTex = new THREE.CanvasTexture(hazCanvas);
+    hazTex.wrapS = THREE.RepeatWrapping;
+    hazTex.wrapT = THREE.RepeatWrapping;
+    hazTex.colorSpace = THREE.SRGBColorSpace;
+    const M_HAZARD = new THREE.MeshStandardMaterial({ map: hazTex, roughness: 0.55 });
+
+    // Paved Entry/Exit Apron connecting South Portal (z = -822) to Terminal Drop-off Road (z = -796)
+    addBox(gGarage, GW, 0.24, 26, px, yP1 - 0.24, z1 + 13, M_ASPHALT);
+    decks.push({ minX: x0, maxX: x1, minZ: z1, maxZ: z1 + 26, top: yP1 - LIFT });
+    // Center yellow double line + white lane lines on apron
+    addBox(gGarage, 0.14, 0.02, 24, px - 0.16, yP1 + 0.01, z1 + 12.5, M_YELLOW);
+    addBox(gGarage, 0.14, 0.02, 24, px + 0.16, yP1 + 0.01, z1 + 12.5, M_YELLOW);
+    addBox(gGarage, 0.18, 0.02, 24, x0 + 0.8, yP1 + 0.01, z1 + 12.5, M_STRIPE);
+    addBox(gGarage, 0.18, 0.02, 24, x1 - 0.8, yP1 + 0.01, z1 + 12.5, M_STRIPE);
+
+    // Helper for level slab + matching Deck registration
+    const addDeckSlab = (minX: number, maxX: number, minZ: number, maxZ: number, topY: number, thick = SLAB_T, mat: THREE.Material = M_DECK) => {
+      addBox(gGarage, maxX - minX, thick, maxZ - minZ, (minX + maxX) / 2, topY - thick, (minZ + maxZ) / 2, mat);
+      decks.push({ minX, maxX, minZ, maxZ, top: topY - LIFT });
+    };
+
+    // P1 (Ground Level): Full solid 28 x 48 concrete floor
+    addDeckSlab(x0, x1, z0, z1, yP1, 0.3, M_ASPHALT);
+
+    // P2 (Level 2): Full West + Center + North/South East turnarounds (cleanly open for Ramp 1 at x=14.4..22, z=-860..-834)
+    addDeckSlab(x0, 14.4, z0, z1, yP2);
+    addDeckSlab(14.4, x1, z0, RAMP_Z_N, yP2);
+    addDeckSlab(14.4, x1, RAMP_Z_S, z1, yP2);
+
+    // P3 (Rooftop Level 3): Full Center + East + North/South West turnarounds (cleanly open for Ramp 2 at x=-6..1.6, z=-860..-834)
+    addDeckSlab(1.6, x1, z0, z1, yP3);
+    addDeckSlab(x0, 1.6, z0, RAMP_Z_N, yP3);
+    addDeckSlab(x0, 1.6, RAMP_Z_S, z1, yP3);
+
+    // Smooth Wide Drivable Concrete Ramps (6.8m wide, 26m long)
+    const buildRamp = (rx0: number, rx1: number, yLow: number, yHigh: number, northUp: boolean) => {
+      const rw = rx1 - rx0;
+      const rx = (rx0 + rx1) / 2;
+      const rz = (RAMP_Z_S + RAMP_Z_N) / 2;
+      const diag = Math.hypot(RAMP_LEN, yHigh - yLow);
+      const slope = Math.atan2(yHigh - yLow, RAMP_LEN);
+      const rampMesh = new THREE.Mesh(new THREE.BoxGeometry(rw, SLAB_T, diag), M_DECK);
+      rampMesh.position.set(rx, (yLow + yHigh) / 2 - SLAB_T / 2, rz);
+      rampMesh.rotation.x = northUp ? slope : -slope;
+      rampMesh.castShadow = true;
+      rampMesh.receiveShadow = true;
+      gGarage.add(rampMesh);
+
+      // Painted center dashed guide on ramp
+      const guide = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.02, diag - 1.2), M_YELLOW);
+      guide.position.set(rx, (yLow + yHigh) / 2 + 0.02, rz);
+      guide.rotation.x = northUp ? slope : -slope;
+      gGarage.add(guide);
+
+      // Inner concrete safety curb along ramp edge
+      const curbX = northUp ? rx0 + 0.16 : rx1 - 0.16;
+      const curb = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.72, diag), M_CONCRETE);
+      curb.position.set(curbX, (yLow + yHigh) / 2 + 0.34, rz);
+      curb.rotation.x = northUp ? slope : -slope;
+      gGarage.add(curb);
+
+      decks.push({
+        minX: rx0 - 0.2,
+        maxX: rx1 + 0.2,
+        minZ: RAMP_Z_N - 0.4,
+        maxZ: RAMP_Z_S + 0.4,
+        top: yHigh - LIFT,
+        topAt: (_x, z) => {
+          const t = northUp ? clamp01((RAMP_Z_S - z) / RAMP_LEN) : clamp01((z - RAMP_Z_N) / RAMP_LEN);
+          return yLow + t * (yHigh - yLow) - LIFT;
+        },
+      });
+    };
+    // Ramp 1: East bay (x = 14.6 .. 21.6), rises North from P1 -> P2
+    buildRamp(14.6, 21.6, yP1, yP2, true);
+    // Ramp 2: West bay (x = -5.6 .. 1.4), rises South from P2 -> P3
+    buildRamp(-5.6, 1.4, yP2, yP3, false);
+
+    // Structural Concrete Support Columns + Yellow/Black Corner Bumpers
+    const colXs = [x0 + 0.4, 1.6, 14.4, x1 - 0.4];
+    const colZs = [z0 + 0.6, RAMP_Z_N, -847, RAMP_Z_S, z1 - 0.6];
+    for (const cx of colXs) {
+      for (const cz of colZs) {
+        // Skip interior columns that would pinch the P1 South entry/exit lanes
+        if (cz === z1 - 0.6 && (cx === 1.6 || cx === 14.4)) continue;
+        addBox(gGarage, 0.68, FLOOR_H * 2, 0.68, cx, yP1, cz, M_CONCRETE);
+        // Yellow/black corner column bumpers on P1 & P2
+        addBox(gGarage, 0.76, 1.15, 0.76, cx, yP1, cz, M_HAZARD);
+        addBox(gGarage, 0.76, 1.15, 0.76, cx, yP2, cz, M_HAZARD);
+        // Slim column collider (clear of ramps & driving lanes)
+        if (cx === x0 + 0.4 || cx === x1 - 0.4) {
+          addCollider(cx - 0.42, cx + 0.42, cz - 0.42, cz + 0.42, 'pg-col', yP1, FLOOR_H * 2);
+        }
+      }
+    }
+
+    // Perimeter Concrete Safety Parapet Walls + Brushed Steel Guardrails (every level)
+    const addParapet = (minX: number, maxX: number, minZ: number, maxZ: number, baseY: number, id: string) => {
+      const w = maxX - minX;
+      const d = maxZ - minZ;
+      const cx = (minX + maxX) / 2;
+      const cz = (minZ + maxZ) / 2;
+      addBox(gGarage, w, 1.05, d, cx, baseY, cz, M_CONCRETE);
+      addBox(gGarage, w + 0.06, 0.14, d + 0.06, cx, baseY + 1.05, cz, M_NAVY);
+      addBox(gGarage, w, 0.08, d, cx, baseY + 1.38, cz, M_STEEL);
+      colliders.push({ kind: 'box', minX, maxX, minZ, maxZ, id, minY: baseY - 0.2, maxY: baseY + 1.6 });
+    };
+    const levelYs = [yP1, yP2, yP3];
+    levelYs.forEach((ly, idx) => {
+      // North, West, East perimeter parapets on all 3 levels
+      addParapet(x0, x1, z0, z0 + 0.45, ly, 'pg-n-' + idx);
+      addParapet(x0, x0 + 0.45, z0, z1, ly, 'pg-w-' + idx);
+      addParapet(x1 - 0.45, x1, z0, z1, ly, 'pg-e-' + idx);
+      // South perimeter parapet on P2 & P3 only (P1 South is the open drive-in entrance/exit!)
+      if (idx > 0) {
+        addParapet(x0, x1, z1 - 0.45, z1, ly, 'pg-s-' + idx);
+      }
+    });
+    // Safety railings along P2 & P3 inner ramp shaft edges so players don't drop into ramp wells
+    addParapet(14.1, 14.45, RAMP_Z_N, RAMP_Z_S, yP2, 'pg-shaft-p2');
+    addParapet(1.55, 1.9, RAMP_Z_N, RAMP_Z_S, yP3, 'pg-shaft-p3');
+
+    // Marked White Parking Stalls + Painted Directional Arrows + Overhead LED Light Strips
+    const addArrow = (ax: number, ay: number, az: number, dirZ: number) => {
+      addBox(gGarage, 0.24, 0.02, 2.2, ax, ay, az, M_STRIPE);
+      const tip = new THREE.Mesh(new THREE.ConeGeometry(0.48, 0.9, 3), M_STRIPE);
+      tip.position.set(ax, ay + 0.02, az + dirZ * 1.3);
+      tip.rotation.x = dirZ > 0 ? Math.PI / 2 : -Math.PI / 2;
+      gGarage.add(tip);
+    };
+    levelYs.forEach((ly, idx) => {
+      // Center parking stalls (8 stalls per level in center bay x = 4.2 .. 11.8, z = -856 .. -836)
+      for (let s = 0; s <= 4; s++) {
+        const sz = -856 + s * 5.0;
+        addBox(gGarage, 7.6, 0.02, 0.14, px, ly + 0.015, sz, M_STRIPE);
+      }
+      addBox(gGarage, 0.14, 0.02, 20.0, px, ly + 0.015, -846, M_STRIPE);
+
+      // Painted directional arrows in driving aisles
+      addArrow(18.0, ly + 0.015, -828, -1); // East lane -> North up Ramp 1
+      addArrow(8.0, ly + 0.015, -865, -1);  // North turnaround
+      addArrow(-2.0, ly + 0.015, -828, 1);  // West lane -> South
+
+      // Overhead LED light strips under P2 and P3 ceilings
+      if (idx < 2) {
+        const ceilY = ly + FLOOR_H - SLAB_T - 0.08;
+        for (const lz of [-864, -852, -840, -828]) {
+          addBox(gGarage, 6.4, 0.08, 0.28, px, ceilY, lz, M_LED_COOL);
+        }
+      }
+    });
+
+    // Rooftop P3 LED Light Poles
+    for (const lx of [x0 + 0.6, x1 - 0.6]) {
+      for (const lz of [-866, -846, -826]) {
+        addBox(gGarage, 0.18, 4.6, 0.18, lx, yP3 + 1.0, lz, M_STEEL);
+        addBox(gGarage, 0.7, 0.14, 0.35, lx + (lx < px ? 0.3 : -0.3), yP3 + 5.6, lz, M_LED_COOL);
+      }
+    }
+
+    // Glass Stairwell & Elevator Core (North-West exterior corner, clear of West ramp)
+    {
+      const ex = x0 + 2.2;
+      const ez = z0 + 2.8;
+      const ew = 4.2;
+      const ed = 4.8;
+      const eh = FLOOR_H * 3 + 0.8;
+      addBox(gGarage, ew, eh, ed, ex, yP1, ez, M_GLASS);
+      addBox(gGarage, 2.0, eh - 0.4, 2.0, ex, yP1 + 0.2, ez, M_CONCRETE);
+      addBox(gGarage, 1.4, eh - 1.0, 0.15, ex, yP1 + 0.5, ez + 1.05, M_WARM_GLOW);
+      addBox(gGarage, ew + 0.5, 0.45, ed + 0.5, ex, yP1 + eh, ez, M_NAVY);
+      addCollider(ex - ew / 2, ex + ew / 2, ez - ed / 2, ez + ed / 2, 'pg-elevator', yP1, eh);
+    }
+
+    // Illuminated "AIRPORT PARKING · P1–P3" Entrance Fascia Sign + Clearance Bar + Ticket Booths
+    {
+      addBox(gGarage, GW + 0.6, 1.55, 0.65, px, yP2 - 0.35, z1 + 0.15, M_NAVY);
+      const pgSignMat = new THREE.MeshStandardMaterial({
+        map: makeSignTex('🅿 AIRPORT PARKING · P1–P3', 'TERMINAL ACCESS · DRIVABLE RAMPS · ROOFTOP DECK', '#1d4ed8'),
+        emissive: 0xffffff,
+        emissiveIntensity: 0.55,
+        roughness: 0.35,
+      });
+      pgSignMat.emissiveMap = pgSignMat.map;
+      signs.push(pgSignMat);
+      const pgBoard = new THREE.Mesh(
+        new THREE.BoxGeometry(14.5, 1.35, 0.22),
+        [M_DARK, M_DARK, M_DARK, M_DARK, pgSignMat, pgSignMat],
+      );
+      pgBoard.position.set(px, yP2 + 0.42, z1 + 0.52);
+      gGarage.add(pgBoard);
+
+      // Height Clearance Bar (3.2m) hanging across portal
+      addBox(gGarage, 18.0, 0.24, 0.24, px, yP1 + 3.25, z1 + 0.4, M_HAZARD);
+      addBox(gGarage, 0.08, 0.55, 0.08, px - 7.5, yP1 + 3.45, z1 + 0.4, M_STEEL);
+      addBox(gGarage, 0.08, 0.55, 0.08, px + 7.5, yP1 + 3.45, z1 + 0.4, M_STEEL);
+
+      // Center Entry/Exit Ticket Booth Island (leaves wide 8m+ IN & OUT lanes on both sides!)
+      const bx = px;
+      const bz = z1 + 2.2;
+      addBox(gGarage, 2.2, 0.22, 4.6, bx, yP1, bz, M_CONCRETE);
+      addBox(gGarage, 1.6, 2.35, 2.6, bx, yP1 + 0.22, bz, M_GLASS);
+      addBox(gGarage, 1.9, 0.26, 3.0, bx, yP1 + 2.57, bz, M_NAVY);
+      addBox(gGarage, 1.5, 0.14, 0.2, bx, yP1 + 2.42, bz + 1.48, M_GRN_GLOW);
+      // Ticket dispensers + raised entry/exit barrier arms
+      for (const sx of [-1.05, 1.05]) {
+        addBox(gGarage, 0.36, 1.15, 0.42, bx + sx, yP1 + 0.22, bz + 1.55, M_NAVY);
+        addBox(gGarage, 0.14, 0.22, 0.06, bx + sx, yP1 + 0.95, bz + 1.78, M_CYAN_GLOW);
+        const arm = new THREE.Mesh(new THREE.BoxGeometry(0.1, 3.2, 0.1), M_RED);
+        arm.position.set(bx + sx * 1.1, yP1 + 2.6, bz + 1.55);
+        arm.rotation.z = sx > 0 ? -0.12 : 0.12; // raised open
+        gGarage.add(arm);
+      }
+      addCollider(bx - 1.15, bx + 1.15, bz - 2.3, bz + 2.3, 'pg-booth', yP1, 3.0);
+    }
+
+    // Varied Parked Cars neatly inside center stalls on P1, P2, and P3 (never blocking ramps/lanes)
+    const carPalette = [0xe2e8f0, 0x1e3a8a, 0xb91c1c, 0x1f2937, 0x0f766e, 0xd97706, 0x64748b, 0xf8fafc];
+    const addParkedPropCar = (cx: number, cy: number, cz: number, rotY: number, colorHex: number) => {
+      const car = new THREE.Group();
+      car.position.set(cx, cy, cz);
+      car.rotation.y = rotY;
+      const bodyM = std(colorHex, 0.22, { metalness: 0.65 });
+      addBox(car, 1.82, 0.68, 4.15, 0, 0.32, 0, bodyM);
+      addBox(car, 1.54, 0.56, 2.05, 0, 0.96, -0.15, M_GLASS);
+      addBox(car, 1.48, 0.08, 1.65, 0, 1.5, -0.15, bodyM);
+      // 4 wheels
+      const wGeo = new THREE.CylinderGeometry(0.32, 0.32, 0.24, 12);
+      wGeo.rotateZ(Math.PI / 2);
+      for (const [wx, wz] of [[-0.88, 1.25], [0.88, 1.25], [-0.88, -1.25], [0.88, -1.25]]) {
+        const w = new THREE.Mesh(wGeo, M_DARK);
+        w.position.set(wx, 0.32, wz);
+        car.add(w);
+      }
+      gGarage.add(car);
+    };
+    const parkedSpecs: [number, number, number, number, number][] = [
+      // P1 center stalls
+      [px - 1.85, yP1, -853.5, Math.PI / 2, 0],
+      [px + 1.85, yP1, -848.5, -Math.PI / 2, 1],
+      [px - 1.85, yP1, -838.5, Math.PI / 2, 2],
+      // P2 center stalls
+      [px + 1.85, yP2, -853.5, -Math.PI / 2, 3],
+      [px - 1.85, yP2, -843.5, Math.PI / 2, 4],
+      [px + 1.85, yP2, -838.5, -Math.PI / 2, 5],
+      // P3 Rooftop center stalls
+      [px - 1.85, yP3, -853.5, Math.PI / 2, 6],
+      [px + 1.85, yP3, -848.5, -Math.PI / 2, 7],
+      [px - 1.85, yP3, -843.5, Math.PI / 2, 1],
+    ];
+    for (const [cx, cy, cz, ry, ci] of parkedSpecs) {
+      addParkedPropCar(cx, cy, cz, ry, carPalette[ci % carPalette.length]);
+    }
   }
   // Jet-A1 Fuel Depot (3 large cylindrical tanks)
   for (let i = 0; i < 3; i++) {
