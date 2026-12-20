@@ -112,9 +112,8 @@ export const SUMMIT_Y = () => terrainY(SUMMIT.x, SUMMIT.z);
 
 // ---------------------------------------------------------------- airport (two runways on the north plateau) buildings
 export const AIRPORT_PLACES: Place[] = [
-  { model: 'control-tower', x: -14, z: APRON.z + 40, rotY: -Math.PI / 2, scale: 1 },
-  { model: 'aircraft-hangar', x: -12, z: APRON.z - 95, rotY: -Math.PI / 2, scale: 1 }, { model: 'aircraft-hangar', x: -12, z: APRON.z + 120, rotY: -Math.PI / 2, scale: 1 },
-  ...[-120, -85, 85, 120].map((dz) => ({ model: 'business-jet', x: APRON.x - 30, z: APRON.z + dz, rotY: 0, scale: 1 })),
+  // International Airport enterable terminal, ATC tower, animated hangars, cargo & parked fleet are built in airport.ts
+  ...[-135, 135].map((dz) => ({ model: 'business-jet', x: APRON.x - 34, z: APRON.z + dz, rotY: Math.PI / 2, scale: 1 })),
 ].map((p) => ({ ...p, y: terrainY(p.x, p.z) }));
 for (const p of AIRPORT_PLACES) LANDMARKS.push(p);
 export const PARK = (() => { const a = AREAS.find((q) => q.id === 'meadow-park')!; let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (const p of a.poly) { x0 = Math.min(x0, p.x); x1 = Math.max(x1, p.x); z0 = Math.min(z0, p.z); z1 = Math.max(z1, p.z); } return { x0, x1, z0, z1, name: a.name }; })();

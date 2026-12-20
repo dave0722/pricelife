@@ -45,6 +45,14 @@ function displaceCoast(poly: P[], seed: number, amp: number): P[] {
 }
 export const MAINLAND: P[] = displaceCoast(chaikin(MAINLAND_CTRL.map(([x, z]) => ({ x, z })), 2, true), 11, 80);
 export const ISLAND: P[] = displaceCoast(chaikin(ISLAND_R.map((m, i) => { const a = (i / ISLAND_R.length) * Math.PI * 2; return { x: ISLAND_C.x + Math.cos(a) * ISLAND_RX * m, z: ISLAND_C.z + Math.sin(a) * ISLAND_RZ * m }; }), 2, true), 23, 48);
+/** Fort Price Military Base peninsula/island (north-northeast of PriceLife International Airport, separated by Military Channel) */
+export const MILITARY_BASE = { x0: 155, x1: 725, z0: -1405, z1: -1975, level: 9.5 };
+export const MILITARY_AIRSPACE = { x0: 105, x1: 775, z0: -1355, z1: -2025, warnPad: 135 };
+export const MILITARY_RUNWAY = { x: 610, z0: -1440, z1: -1940, w: 36, name: '09M/27M' };
+export const MILITARY_LAND: P[] = chaikin([
+  { x: 140, z: -1390 }, { x: 740, z: -1390 }, { x: 755, z: -1690 },
+  { x: 740, z: -1990 }, { x: 440, z: -2010 }, { x: 140, z: -1990 }, { x: 125, z: -1690 },
+], 2, true);
 
 // ---------------------------------------------------------------- coast signed distance raster (+ inland, - offshore)
 export const SDF = { x0: WORLD_EXTENT.minX - 700, z0: WORLD_EXTENT.minZ - 700, cell: 8, nx: 0, nz: 0 };
@@ -70,7 +78,7 @@ function rasterInside(polys: P[][], nx: number, nz: number): Uint8Array {
   return m;
 }
 function sdfGrid(): Float32Array {
-  if (_sdf) return _sdf; const { nx, nz, cell } = SDF; const inside = rasterInside([MAINLAND, ISLAND], nx, nz); const outside = new Uint8Array(nx * nz); for (let i = 0; i < nx * nz; i++) outside[i] = inside[i] ? 0 : 1;
+  if (_sdf) return _sdf; const { nx, nz, cell } = SDF; const inside = rasterInside([MAINLAND, ISLAND, MILITARY_LAND], nx, nz); const outside = new Uint8Array(nx * nz); for (let i = 0; i < nx * nz; i++) outside[i] = inside[i] ? 0 : 1;
   const dOut = edt(outside, nx, nz), dIn = edt(inside, nx, nz); const s = new Float32Array(nx * nz);
   for (let i = 0; i < nx * nz; i++) s[i] = inside[i] ? (dOut[i] - 0.5) * cell : -(dIn[i] - 0.5) * cell;
   return (_sdf = s);
@@ -149,6 +157,8 @@ function relief(x: number, z: number): number {
   return y;
 }
 export const inAirportRect = (x: number, z: number, pad = 0) => x > AIRPORT.x0 - pad && x < AIRPORT.x1 + pad && z < AIRPORT.z0 + pad && z > AIRPORT.z1 - pad;
+export const inMilitaryBase = (x: number, z: number, pad = 0) => x > MILITARY_BASE.x0 - pad && x < MILITARY_BASE.x1 + pad && z < MILITARY_BASE.z0 + pad && z > MILITARY_BASE.z1 - pad;
+export const inMilitaryAirspace = (x: number, z: number, pad = 0) => x > MILITARY_AIRSPACE.x0 - pad && x < MILITARY_AIRSPACE.x1 + pad && z < MILITARY_AIRSPACE.z0 + pad && z > MILITARY_AIRSPACE.z1 - pad;
 AIRPORT.level = Math.round(relief((AIRPORT.x0 + AIRPORT.x1) / 2, (AIRPORT.z0 + AIRPORT.z1) / 2) * 10) / 10;
 /** natural ground height */
 export function natY(x: number, z: number): number {
@@ -158,6 +168,8 @@ export function natY(x: number, z: number): number {
   else { y = -1.9 + 3.9 * sm(0, 40, s) + Math.max(0, relief(x, z) - 1.5) * sm(14, 230, s) + mountainRelief(x, z); }
   // airport plateau (graded level) and the downtown flats
   { const dx = Math.max(AIRPORT.x0 - x, 0, x - AIRPORT.x1), dz = Math.max(AIRPORT.z1 - z, 0, z - AIRPORT.z0); const w = 1 - sm(0, 140, Math.hypot(dx, dz)); if (w > 0 && s > 0) y = y * (1 - w) + AIRPORT.level * w; }
+  // Fort Price Military Base plateau (graded level)
+  { const dx = Math.max(MILITARY_BASE.x0 - x, 0, x - MILITARY_BASE.x1), dz = Math.max(MILITARY_BASE.z1 - z, 0, z - MILITARY_BASE.z0); const w = 1 - sm(0, 75, Math.hypot(dx, dz)); if (w > 0 && s > 0) y = y * (1 - w) + MILITARY_BASE.level * w; }
   // river ravine (water surface is the sea level everywhere)
   if (s > -20) { const k = riverK(x, z); if (k > 0) y = Math.min(y, y * (1 - k) + (WATER_Y - 3.2) * k); }
   return y;

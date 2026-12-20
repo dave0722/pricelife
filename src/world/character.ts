@@ -121,7 +121,12 @@ export function createCharacter(a: RigAssets, outfit: Outfit = PLAYER_OUTFIT): W
   const setT = (o: Partial<Record<string, number>>) => { for (const k in target) target[k] = 0; Object.assign(target, o); };
   // t927u: the Quaternius rig faces +Z, the World's heading 0 faces -Z, so the model sits in a holder turned 180 degrees:
   // callers set holder yaw = heading and the character faces where it walks (on foot, entering/exiting, seated)
-  const holder = new THREE.Group(); holder.name = 'character'; root.rotation.y = Math.PI; holder.add(root);
+  const holder = new THREE.Group(); holder.name = 'character'; root.rotation.y = Math.PI;
+  // t1185u: ground-contact audit — lift root if mesh sole minY < 0 so shoes always sit flush on groundAt (zero tarmac sinking)
+  root.updateMatrixWorld(true);
+  const cbb = new THREE.Box3().setFromObject(root);
+  if (Number.isFinite(cbb.min.y) && cbb.min.y < -0.005) root.position.y -= cbb.min.y;
+  holder.add(root);
   return {
     root: holder,
     setPose(p) { pose = p; },

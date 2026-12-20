@@ -131,10 +131,13 @@ export function stepCar(s: CarState, v: WorldVehicle, inp: DriveInput, dt = STEP
 
   const top = v.top * mul * topMul;
   const acc0 = v.accel * (inp.boosting ? 1.25 : 1) * accelMul;
-  // Smooth speed-sensitive steering (t1161u: calmer steer response for long buses/vans)
+  // Smooth speed-sensitive steering (t1161u / t1188u: deadzone + non-linear curve + planted high-speed attenuation)
+  const rawSt = Math.abs(st) <= 0.06 ? 0 : Math.sign(st) * Math.pow((Math.abs(st) - 0.06) / 0.94, 1.65);
   const wbScale = Math.max(1, v.wheelbase / 3.0);
-  const lock = (v.steer / (1 + Math.abs(s.speed) / (26 * wbScale)));
-  s.steer += (st * lock - s.steer) * (1 - Math.exp(-cdt * 9.5));
+  const spdAbs = Math.abs(s.speed);
+  const fastAtten = v.top > 32 && spdAbs > 12 ? 1 - 0.62 * clamp((spdAbs - 12) / Math.max(18, v.top - 12), 0, 1) : 1;
+  const lock = (v.steer / (1 + spdAbs / (26 * wbScale))) * fastAtten;
+  s.steer += (rawSt * lock - s.steer) * (1 - Math.exp(-cdt * 7.5));
 
   const v0 = s.speed; let a = 0;
   const braking = inp.brake || (thr < 0 && s.speed > 0.5) || (thr > 0 && s.speed < -0.5);

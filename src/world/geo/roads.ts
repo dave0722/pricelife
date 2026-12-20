@@ -63,6 +63,8 @@ const xway = add([[-1080, 960], [-760, 760], [-480, 620], [-200, 590], [120, 520
 add([[-640, -160], [-860, -240], [-1060, -300], [-1250, -330], [-1400, -330]], 'Ridge Tunnel Road', 'avenue', { tunnelOK: true });
 add([[-760, -965], [-760, -1005], [-760, -1200], [-760, -1395], [-760, -1440]], 'Crown Bridge', 'highway', { raw: true, minDeck: CROWN_BRIDGE.deck });
 add([[100, -700], [60, -760], [AIRPORT.x1 + 2, -760]], 'Airport Road', 'street');
+// Fort Price Military Base fortified causeway (connects Coast Highway directly to Military Main Gate)
+add([[240, -1068], [240, -1140], [240, -1280], [240, -1405]], 'Fort Price Causeway', 'highway', { raw: true, minDeck: 9.5 });
 // Small scenic river bridges across Meadow River (connect both banks without long detours)
 add([[-405, 835], [-290, 835], [-175, 835]], 'Meadow Arch Bridge', 'lane', { smallBridge: 'stone-arch', raw: true });
 add([[-375, 545], [-275, 545], [-175, 545]], 'Willow Timber Bridge', 'lane', { smallBridge: 'timber', raw: true });
@@ -272,7 +274,65 @@ function buildGraph() {
     if (r.loop && stops.length >= 2) link(stops[stops.length - 1], stops[0], r.length - stops[stops.length - 1].s + stops[0].s); }
 }
 }
-indexSegments(); buildJunctions(); buildGraph();
+// t1183u: Prevent cul-de-sac discs from overlapping nearby arterials (e.g. Heights Parkway)
+// and trim awkward short dead-end stubs jutting out onto grass past junctions.
+{
+  for (const r of ROADS) {
+    if (r.loop || r.minDeck || r.smallBridge || r.name === 'Airport Road' || r.name === 'Fort Price Causeway') continue;
+    if (r.bulb && r.pts.length >= 2) {
+      const e = r.pts[r.pts.length - 1];
+      const bulbR = Math.max(9, r.w * 1.25);
+      const near = closestRoad(e.x, e.z, bulbR + 14, new Set([r.id]));
+      if (near) {
+        // Connect cleanly as a T-junction onto the nearby road instead of dropping a black disc across it
+        r.bulb = false;
+        trimToward(r, true, near.x, near.z);
+        cumOf(r);
+        profile(r);
+      }
+    }
+  }
+}
+indexSegments(); buildJunctions();
+{
+  let trimmedAny = false;
+  for (const r of ROADS) {
+    if (r.loop || r.kind === 'highway' || r.minDeck || r.smallBridge || r.name === 'Airport Road' || r.name === 'Fort Price Causeway') continue;
+    const js = JUNCTIONS.flatMap((J) => J.roads.filter((m) => m.road === r.id).map((m) => m.s)).sort((a, b) => a - b);
+    if (!js.length) continue;
+    // Trim short awkward dead-end stub BEFORE first junction (< 58m)
+    const firstS = js[0];
+    if (firstS > 3 && firstS < 58) {
+      const keepIdx = r.cum.findIndex((c) => c >= firstS - 0.5);
+      if (keepIdx > 0 && r.pts.length - keepIdx >= 5) {
+        r.pts = r.pts.slice(keepIdx);
+        cumOf(r); profile(r); trimmedAny = true;
+      }
+    }
+    // Recompute junctions along remaining length for end stub
+    const js2 = JUNCTIONS.flatMap((J) => J.roads.filter((m) => m.road === r.id).map((m) => m.s)).sort((a, b) => a - b);
+    const lastS = js2[js2.length - 1] ?? 0;
+    const tailLen = r.length - lastS;
+    if (!r.bulb && tailLen > 3 && tailLen < 58) {
+      let cutIdx = r.cum.findIndex((c) => c >= lastS + 0.5);
+      if (cutIdx < 0) cutIdx = r.pts.length - 1;
+      if (cutIdx >= 5 && cutIdx < r.pts.length - 1) {
+        r.pts = r.pts.slice(0, cutIdx + 1);
+        cumOf(r); profile(r); trimmedAny = true;
+      }
+    } else if (!r.bulb && tailLen >= 58 && (r.kind === 'street' || r.kind === 'lane')) {
+      const e = r.pts[r.pts.length - 1];
+      const bulbR = Math.max(9, r.w * 1.25);
+      if (!closestRoad(e.x, e.z, bulbR + 14, new Set([r.id]))) {
+        r.bulb = true;
+      }
+    }
+  }
+  if (trimmedAny) {
+    JUNCTIONS.length = 0; SEG.clear(); indexSegments(); buildJunctions();
+  }
+}
+buildGraph();
 // drop roads that ended up cut off from the network (every road must connect)
 { const comp = new Int32Array(NODES.length).fill(-1); let c = 0, best = 0, bestN = 0; for (let i = 0; i < NODES.length; i++) { if (comp[i] >= 0) continue; let n = 0; const st = [i]; comp[i] = c; while (st.length) { const u = st.pop()!; n++; for (const e of NODES[u].adj) if (comp[e.to] < 0) { comp[e.to] = c; st.push(e.to); } } if (n > bestN) { bestN = n; best = c; } c++; }
   const keep = new Set<number>(); for (const e of EDGES) if (comp[e.a] === best) keep.add(e.road);

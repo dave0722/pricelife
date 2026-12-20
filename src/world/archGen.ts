@@ -171,7 +171,7 @@ export function createProcLib(opts: { lite?: boolean } = {}) { const LITE = !!op
   };
 
   // ================= LUXURY HILLS =================
-  const gate = (b: B, lw: number, ld: number, dx: number, wallM: THREE.Material, capM: THREE.Material) => { const z = ld / 2 - 0.4; const gw = 5.6; // stone/stucco front wall, pillars with lamps, iron gate leaves swung wide open inward so cars drive straight out
+  const gate = (b: B, lw: number, ld: number, dx: number, wallM: THREE.Material, capM: THREE.Material) => { const z = ld / 2 - 0.4; const gw = 6.4; // stone/stucco front wall, pillars with lamps, iron gate leaves swung wide open inward so cars drive straight out
     for (const [a, c] of [[-lw / 2, dx - gw / 2], [dx + gw / 2, lw / 2]]) if (c - a > 0.3) b.box(c - a, 1.3, 0.45, (a + c) / 2, 0, z, wallM, 1.2, true);
     for (const sx of [-1, 1]) {
       const px = dx + sx * (gw / 2 + 0.4);

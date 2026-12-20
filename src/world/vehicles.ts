@@ -130,7 +130,30 @@ export const BOAT_VEHICLES: WorldVehicle[] = [
   { ...N('police-boat', 'Marine Patrol Police Boat', 0, { top: 34, accel: 13, brake: 9, steer: 0.56, grip: 0.88, mass: 3200, wheelbase: 5.5, emergency: 'police' }, 'High-speed harbor pursuit cruiser with flashing red/blue lightbar and siren.'), water: true, file: 'proc:police-boat' },
   { ...N('luxury-yacht', 'Billionaire Superyacht', 9, { top: 22, accel: 5.5, brake: 5, steer: 0.36, grip: 0.92, mass: 18000, wheelbase: 10.5 }, 'Tri-deck teak superyacht. Heavy momentum, wide graceful turning radius.'), water: true, file: 'proc:luxury-yacht' },
 ];
-export const WORLD_VEHICLE_BY_ID = Object.fromEntries([...WORLD_VEHICLES, ...BOAT_VEHICLES, ...BORROW_ONLY].map((v) => [v.id, v])) as Record<string, WorldVehicle>;
+/** t1180u: International Airport & Military Base flyable aircraft fleet (procedural HD PBR) */
+export const AIRPORT_AIRCRAFT: WorldVehicle[] = [
+  { ...N('passenger-airliner', 'Passenger Airliner', 7, { top: 82, accel: 11, brake: 10, steer: 0.34, grip: 0.9, mass: 68000, wheelbase: 9.5, fly: true }, 'Widebody commercial twin-jet. Smooth long-haul climb and steady cruise.'), file: 'proc:passenger-airliner' },
+  { ...N('cargo-aircraft', 'Cargo Aircraft', 6, { top: 68, accel: 10, brake: 11, steer: 0.38, grip: 0.9, mass: 52000, wheelbase: 8.5, fly: true, spin: [{ name: 'prop_0', axis: 'z', rate: 34 }, { name: 'prop_1', axis: 'z', rate: 34 }, { name: 'prop_2', axis: 'z', rate: 34 }, { name: 'prop_3', axis: 'z', rate: 34 }] }, 'Quad-turboprop heavy freighter with rear cargo ramp.'), file: 'proc:cargo-aircraft' },
+  { ...N('private-jet', 'Private Jet', 8, { top: 92, accel: 15, brake: 13, steer: 0.44, grip: 0.92, mass: 14000, wheelbase: 6.2, fly: true }, 'Sleek long-range business jet with crisp roll and rapid climb.'), file: 'proc:private-jet' },
+  { ...N('military-transport', 'Military Transport Aircraft', 7, { top: 72, accel: 11.5, brake: 12, steer: 0.4, grip: 0.9, mass: 56000, wheelbase: 8.5, fly: true, spin: [{ name: 'prop_0', axis: 'z', rate: 36 }, { name: 'prop_1', axis: 'z', rate: 36 }, { name: 'prop_2', axis: 'z', rate: 36 }, { name: 'prop_3', axis: 'z', rate: 36 }] }, 'Tactical 4-prop heavy airlifter built for Fort Price operations.'), file: 'proc:military-transport' },
+  { ...N('fighter-jet', 'Fighter Jet', 9, { top: 118, accel: 26, brake: 18, steer: 0.54, grip: 0.95, mass: 16500, wheelbase: 5.4, fly: true }, 'Supersonic twin-tail fighter with glowing afterburners and razor-sharp agility.'), file: 'proc:fighter-jet' },
+  { ...N('ch47-chinook', 'CH-47 Chinook', 7, { top: 62, accel: 12, brake: 12, steer: 0.5, grip: 0.92, mass: 22000, wheelbase: 6.0, fly: true, hover: true, spin: [{ name: 'rotor_fore', axis: 'y', rate: 24 }, { name: 'rotor_aft', axis: 'y', rate: -24 }] }, 'Heavy-lift tandem-rotor military transport helicopter.'), file: 'proc:ch47-chinook' },
+  { ...N('ah64-apache', 'AH-64 Apache', 8, { top: 74, accel: 16, brake: 15, steer: 0.62, grip: 0.95, mass: 8200, wheelbase: 4.2, fly: true, hover: true, spin: [{ name: 'rotor_main', axis: 'y', rate: 28 }, { name: 'rotor_tail', axis: 'x', rate: 42 }] }, 'Agile tandem-cockpit attack helicopter with high-speed responsiveness.'), file: 'proc:ah64-apache' },
+  { ...N('uh60-blackhawk', 'UH-60 Black Hawk', 7, { top: 68, accel: 14, brake: 14, steer: 0.56, grip: 0.94, mass: 9900, wheelbase: 4.8, fly: true, hover: true, spin: [{ name: 'rotor_main', axis: 'y', rate: 26 }, { name: 'rotor_tail', axis: 'x', rate: 40 }] }, 'Tactical utility helicopter engineered for precision landings.'), file: 'proc:uh60-blackhawk' },
+];
+
+/** t1180u: Fort Price Military Base ground fleet (procedural HD PBR) */
+export const MILITARY_VEHICLES: WorldVehicle[] = [
+  { ...N('humvee', 'Humvee', 3, { top: 38, accel: 8.5, brake: 11, steer: 0.54, grip: 0.92, mass: 3400, wheelbase: 3.1 }, 'Rugged tactical 4x4 with high clearance and off-road torque.'), file: 'proc:humvee' },
+  { ...N('military-truck', 'Military Transport Truck', 4, { top: 32, accel: 6.2, brake: 9.5, steer: 0.44, grip: 0.88, mass: 9800, wheelbase: 4.6 }, 'Heavy 6x6 canvas troop and supply carrier.'), file: 'proc:military-truck' },
+  { ...N('military-apc', 'Armored Personnel Carrier', 6, { top: 36, accel: 7.4, brake: 10.5, steer: 0.46, grip: 0.92, mass: 16500, wheelbase: 4.4 }, 'Sloped-armor 8x8 tactical carrier with roof turret.'), file: 'proc:military-apc' },
+  { ...N('battle-tank', 'Main Battle Tank', 8, { top: 26, accel: 5.8, brake: 12, steer: 0.5, grip: 0.96, mass: 58000, wheelbase: 4.8 }, 'Tracked heavy armor with 120mm cannon and rotating turret.'), file: 'proc:battle-tank' },
+  { ...N('military-utility', 'Military Utility Vehicle', 2, { top: 42, accel: 10.5, brake: 12, steer: 0.62, grip: 0.9, mass: 1450, wheelbase: 2.6 }, 'Lightweight open-rollcage recon buggy.'), file: 'proc:military-utility' },
+  { ...N('fuel-truck', 'Military Fuel Truck', 3, { top: 28, accel: 5.2, brake: 8.5, steer: 0.42, grip: 0.86, mass: 12400, wheelbase: 4.8 }, 'Pressurized Jet-A1 aviation fuel tanker for airport and base aprons.'), file: 'proc:fuel-truck' },
+  { ...N('military-bus', 'Military Bus', 3, { top: 30, accel: 5.6, brake: 9, steer: 0.42, grip: 0.88, mass: 11200, wheelbase: 5.8 }, 'Long-wheelbase personnel shuttle for Fort Price.'), file: 'proc:military-bus' },
+];
+
+export const WORLD_VEHICLE_BY_ID = Object.fromEntries([...WORLD_VEHICLES, ...BOAT_VEHICLES, ...AIRPORT_AIRCRAFT, ...MILITARY_VEHICLES, ...BORROW_ONLY].map((v) => [v.id, v])) as Record<string, WorldVehicle>;
 export const DEFAULT_WORLD_VEHICLE = 'kei-van';
 /** the final tier -> vehicles table (existing wealth levels, existing rides + the 2 added per level) */
 export function tierTable(): { tier: number; name: string; threshold: number; existing: string[]; added: string[] }[] {

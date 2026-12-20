@@ -26,7 +26,7 @@ export { ROADS, JUNCTIONS, NODES, EDGES, GATES, DECK_NONE, DECK_BRIDGE, DECK_ELE
 export { SPAWN, LANDMARKS, DEALERS, STATIONS, STATION_APRON, stationLevel, MARINA, MARINA_SLIPS, SUMMIT, SUMMIT_Y, PARK, FOOT, BRIDGE_POI, TUNNEL_POI, RUNWAY_POI, GARAGE, buildLots, rng, sm, clamp };
 export type { Place, Dealer, Station, Lot, Deck };
 export { KIND, roadPoint, nearestOn, type Road, type Junction } from './geo/roads';
-export { DISTRICT_POLY, DISTRICT_LABEL, BORDERS, MAINLAND, ISLAND, RIVER_PTS, RIVER, riverK, riverNear, coastDist, inAirportRect } from './geo/region';
+export { DISTRICT_POLY, DISTRICT_LABEL, BORDERS, MAINLAND, ISLAND, MILITARY_LAND, MILITARY_BASE, MILITARY_AIRSPACE, MILITARY_RUNWAY, RIVER_PTS, RIVER, riverK, riverNear, coastDist, inAirportRect, inMilitaryBase, inMilitaryAirspace } from './geo/region';
 export { wallSegments, PAD_LIST, roadClear } from './geo/world';
 
 /** geography version: bump when world coordinates change meaning (saved poses from an older geography are reset to the garage) */
@@ -41,7 +41,9 @@ export { streetNameAt };
 
 // ---------------------------------------------------------------- private airport ($20B gate on the east fence, on Airport Road)
 export const AIRPORT_GATE_ON = process.env.EXPO_PUBLIC_NO_AIRPORT !== '1';
-export const AIRPORT_GATE = { x: AIRPORT.x1, z: -760, half: 7, required: 20_000_000_000 };
+export const AIRPORT_GATE = { x: AIRPORT.x1, z: -760, half: 9, required: 0 };
+export const MILITARY_GATE = { x: 240, z: -1405, half: 9 };
+export const MILITARY_CARD_SPOT = { x: 86, z: -1028 };
 export const RUNWAY = { ...RUNWAYS[0] };
 export const inAirport = (x: number, z: number, pad = 0) => x > AIRPORT.x0 - pad && x < AIRPORT.x1 + pad && z < AIRPORT.z0 + pad && z > AIRPORT.z1 - pad;
 export const onRunway = (x: number, z: number, pad = 0) => RUNWAYS.some((r) => Math.abs(x - r.x) < r.w / 2 + pad && z < r.z0 + pad && z > r.z1 - pad);

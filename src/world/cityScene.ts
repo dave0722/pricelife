@@ -612,7 +612,7 @@ export function buildCity(env: CityEnv, openIds: ReadonlySet<string>): City {
     draw(open[id]); signTex[id] = { c, t: texS, draw };
     const signM = track(new THREE.MeshStandardMaterial({ map: texS, emissiveMap: texS, emissive: '#ffffff', emissiveIntensity: 0.9, roughness: 0.5, side: THREE.DoubleSide }));
     const archGroups: THREE.Group[] = [];
-    const allDG = GATES.filter((q) => q.district === id); const primaryDG = allDG.length ? [allDG.reduce((best, cur) => (cur.half > best.half ? cur : best), allDG[0])] : [];
+    const allDG = GATES.filter((q) => q.district === id); const primaryDG: typeof allDG = []; /* t1183u: zero district welcome arches or district signs */
     for (const g of primaryDG) { const grp = new THREE.Group(); /* t1159u: ONLY 1 clean district-name welcome gate per district */ archGroups.push(grp); grp.position.set(g.x, g.y + 0.07, g.z); grp.rotation.y = g.heading; gateGroup.add(grp); const half = g.half;
       for (const sx of [-1, 1]) { const px = sx * (half + 1.2);
         const pil = new THREE.Mesh(new THREE.BoxGeometry(1.6, 7.5, 1.6).translate(px, 3.75, 0), stoneM); pil.castShadow = pil.receiveShadow = true; grp.add(pil); track(pil.geometry);

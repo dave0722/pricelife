@@ -8,7 +8,7 @@
  * into the map (no pills), lock checkpoints on the gate roads, clustered POIs and collision-free labels.
  * The static layer is rendered once into an offscreen canvas (mobile-friendly); each frame only blits it + overlays.
  */
-import { ROADS, GATES, AREAS, RIVER_PTS, RIVER, BORDERS, DISTRICT_POLY, DISTRICT_LABEL as GEO_LABEL, CROWN_BRIDGE, RUNWAYS, DECK_BRIDGE, DECK_ELEVATED, DECK_TUNNEL, APRON, AIRPORT, AIRPORT_GATE, AIRPORT_GATE_ON, WORLD_EXTENT, terrainY, WATER_Y, DISTRICT_ORDER,
+import { ROADS, GATES, AREAS, RIVER_PTS, RIVER, BORDERS, DISTRICT_POLY, DISTRICT_LABEL as GEO_LABEL, CROWN_BRIDGE, RUNWAYS, DECK_BRIDGE, DECK_ELEVATED, DECK_TUNNEL, APRON, AIRPORT, AIRPORT_GATE, AIRPORT_GATE_ON, MILITARY_BASE, MILITARY_AIRSPACE, MILITARY_RUNWAY, WORLD_EXTENT, terrainY, WATER_Y, DISTRICT_ORDER,
   LANDMARKS, FOOT, MARINA_SLIPS, SUMMIT, buildLots, districtOf, areaAt, type Road } from './layout';
 import { DISTRICTS, gateInfo, type DistrictId } from './districts';
 import { MOUNTAIN_ROAD, MOUNTAIN_TRAILS, MOUNTAIN_LAKE, MOUNTAIN_SUMMIT } from './mountainData';
@@ -79,6 +79,17 @@ function baseLayer(): HTMLCanvasElement {
   g.fillStyle = '#4b505b'; g.fillRect(APRON.x - APRON.w / 2, APRON.z - APRON.d / 2, APRON.w, APRON.d);
   const taxZ = [APRON.z - APRON.d / 2 + 30, APRON.z, APRON.z + APRON.d / 2 - 30];
   for (const z of taxZ) { g.lineCap = 'butt'; g.strokeStyle = '#5d636f'; g.lineWidth = 11; g.beginPath(); g.moveTo(RUNWAYS[0].x, z); g.lineTo(APRON.x - APRON.w / 2 + 2, z); g.stroke(); g.strokeStyle = '#e2b23c'; g.lineWidth = 1; g.stroke(); g.lineCap = 'round'; }
+  // Fort Price Military Base runway, tarmac & restricted airspace boundary
+  g.fillStyle = '#262d36';
+  g.fillRect(MILITARY_BASE.x0, MILITARY_BASE.z1, MILITARY_BASE.x1 - MILITARY_BASE.x0, MILITARY_BASE.z0 - MILITARY_BASE.z1);
+  g.fillStyle = '#475569';
+  g.fillRect(MILITARY_RUNWAY.x - MILITARY_RUNWAY.w / 2, MILITARY_RUNWAY.z1, MILITARY_RUNWAY.w, MILITARY_RUNWAY.z0 - MILITARY_RUNWAY.z1);
+  g.save();
+  g.strokeStyle = 'rgba(239,68,68,0.85)';
+  g.lineWidth = 4;
+  g.setLineDash([14, 8]);
+  g.strokeRect(MILITARY_AIRSPACE.x0, MILITARY_AIRSPACE.z1, MILITARY_AIRSPACE.x1 - MILITARY_AIRSPACE.x0, MILITARY_AIRSPACE.z0 - MILITARY_AIRSPACE.z1);
+  g.restore();
   for (const rw of RUNWAYS) { g.fillStyle = '#2b2e35'; g.fillRect(rw.x - rw.w / 2, rw.z1, rw.w, rw.z0 - rw.z1);
     g.strokeStyle = '#e8e8e8'; g.lineWidth = 1.2; g.setLineDash([10, 8]); g.beginPath(); g.moveTo(rw.x, rw.z0 - 12); g.lineTo(rw.x, rw.z1 + 12); g.stroke(); g.setLineDash([]);
     g.fillStyle = '#e8e8e8'; for (const zz of [rw.z0 - 6, rw.z1 + 2]) for (let k = -3; k <= 3; k++) if (k) g.fillRect(rw.x + k * (rw.w / 8) - 1, zz, 2, 4); }

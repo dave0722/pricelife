@@ -22,7 +22,7 @@ import { brakeStep, newBrakeState } from './brakeLogic';
 import { stepFlight } from './flight';
 import { loadRig, createCharacter, bakeSeated, bakeWalk, type RigAssets, type Outfit, type WorldCharacter, type CharState } from './character';
 import { WORLD_VEHICLE_BY_ID, DEFAULT_WORLD_VEHICLE, type WorldVehicle } from './vehicles';
-import { inAirport, AIRPORT_GATE_ON, landmarkPieces, ROADS, JUNCTIONS, DECK_NONE, roadPoint, WALK, CURB, SPAWN, buildLots, staticColliders, LANDMARKS, rng, onRoad, surfaceY, terrainY, districtAt, nearestGate, DEALERS, PARK, MARINA, MARINA_SLIPS, SUMMIT, WATER_Y, isWater, GATE_PANEL_R, inTunnel, onDeck, AREAS, areaAt, GEO_VERSION, WORLD_EXTENT, type Place } from './layout';
+import { inAirport, inMilitaryBase, AIRPORT_GATE_ON, MILITARY_GATE, MILITARY_CARD_SPOT, landmarkPieces, ROADS, JUNCTIONS, DECK_NONE, roadPoint, WALK, CURB, SPAWN, buildLots, staticColliders, LANDMARKS, rng, onRoad, surfaceY, terrainY, districtAt, nearestGate, DEALERS, PARK, MARINA, MARINA_SLIPS, SUMMIT, WATER_Y, isWater, GATE_PANEL_R, inTunnel, onDeck, AREAS, areaAt, GEO_VERSION, WORLD_EXTENT, type Place } from './layout';
 import { obbContains } from './geo/math';
 import { JGEO, inJunctionFan } from './geo/junctionGeo';
 import { createCockpitRig } from './cockpit';
@@ -54,7 +54,10 @@ import { buildFittedWindows, fitWindows, buildSkyNight, buildLightPools, CULL_U,
 import { classify, register as regHit, zoneOf, applyImpact, equivalentSpeed, effects as dmgEffects, fresh as freshDamage, loadDamage, saveDamage, repairKinds, SEV_ORDER, type DamageState, type Severity, type Tracker, type RepairKind, type Effects } from './damage';
 import { createDamageVisual, type DamageVisual } from './deform';
 import { createCrashFx } from './fx';
-import { buildAirport } from './airport';
+import { buildAirport, type ProcVehicleSpawn } from './airport';
+import { buildMilitaryBase } from './militaryBase';
+import { createProcFleetMesh, isProcFleetId } from './militaryVehicles';
+import { loadMilitaryCard, saveMilitaryCard, checkMilitaryAirspace, isInsideMilitaryGround, MILITARY_COMMAND_SPOT, MILITARY_EJECT_SPOT, type AirspaceZone } from './militaryAccess';
 import { buildFountain } from './fountain';
 import { fountainColliders, fountainDecks } from './fountainSpec';
 import { contact, groundAt, setSoftContacts } from './physics';
@@ -130,6 +133,10 @@ export interface WorldHud {
   oxygen?: number;
   waterDepth?: number;
   inBoat?: boolean;
+  /** t1180u: Fort Price Military Access Card & all-altitude 3D restricted airspace HUD */
+  hasMilitaryCard?: boolean;
+  airspace?: { zone: AirspaceZone; stage: 0 | 1 | 2 | 3; countdown: number; title: string; detail: string } | null;
+  nearMilitaryCommand?: boolean;
 }
 export interface Racer { group: THREE.Group; hw: number; hl: number; setPose(x: number, y: number, z: number, heading: number, steer: number, speed: number, pitch?: number, roll?: number): void; dispose(): void }
 export type InteractKind = 'car' | 'garage' | 'dealer' | 'repair' | 'hunt' | 'board' | 'pickup' | 'drop' | 'race' | 'kiosk';
@@ -223,6 +230,9 @@ export interface WorldScene {
   setDamageMode(m: 'cosmetic' | 'performance'): void;
   /** t946u: open / close the private airport's security gate */
   setAirportOpen(open: boolean, animate: boolean): void;
+  hasMilitaryCard(): boolean;
+  setMilitaryCard(owned: boolean): void;
+  collectMilitaryCard(): void;
   /** preview QA only */
   qaDraw(): Record<string, number | string>;
   /** QA: what the screen centre ray hits (name chain, material, instanced slug) */
@@ -362,11 +372,20 @@ export async function createWorldScene(o: WorldSceneOpts): Promise<WorldScene> {
   const lots = buildLots(); const colliders: Collider[] = staticColliders(lots); colliders.push(...fountainColliders()); /* t1042u Meridian Fountain */ mark('lots');
   const stationSet = buildStations(); scene.add(stationSet.group); colliders.push(...stationSet.colliders); for (const m of stationSet.signs) emissives.push({ m, base: m.emissiveIntensity });
   // t946u: airport security perimeter ($20B gate) + parked aircraft on the apron
-  const airport = buildAirport(); if (AIRPORT_GATE_ON) { scene.add(airport.group); colliders.push(...airport.colliders, airport.gate); for (const m of airport.signs) emissives.push({ m, base: m.emissiveIntensity }); } let airportOpen = !AIRPORT_GATE_ON; airport.setOpen(false, false);
+  const airport = buildAirport(); scene.add(airport.group); colliders.push(...airport.colliders); for (const m of airport.signs) emissives.push({ m, base: m.emissiveIntensity }); let airportOpen = true; airport.setOpen(true, false);
+  // t1180u: Fort Price Military Base + hidden Military Access Card site + AI Interceptor Jet
+  const militaryBase = buildMilitaryBase(); scene.add(militaryBase.group); colliders.push(...militaryBase.colliders); for (const m of militaryBase.signs) emissives.push({ m, base: m.emissiveIntensity });
+  let hasMilitaryCard = loadMilitaryCard();
+  militaryBase.setAuthorized(hasMilitaryCard);
+  militaryBase.setCardCollected(hasMilitaryCard);
+  let milAirspaceHud: WorldHud['airspace'] = null;
+  let milIntrusionSec = 0;
+  let milWarnMsgT = 0;
+  let milClearToastShown = false;
   const places = new Map<string, Place[]>();
   // t963: trees / benches never stand on a road, a curve, or anywhere on a river-bridge deck (incl. its pavements)
   const VEG = new Set(['plane-tree', 'olive-tree', 'scots-pine', 'park-bench']);
-  const vegBlocked = (x: number, z: number) => onRoad(x, z, 0.4) || isWater(x, z) || onDeck(x, z, 6) || inTunnel(x, z);
+  const vegBlocked = (x: number, z: number) => onRoad(x, z, 0.4) || isWater(x, z) || onDeck(x, z, 6) || inTunnel(x, z) || inAirport(x, z, 8) || inMilitaryBase(x, z, 12);
   const put = (p: Place) => { if (VEG.has(p.model) && vegBlocked(p.x, p.z)) return; if (p.y === undefined) p.y = surfaceY(p.x, p.z); const a = places.get(p.model) ?? []; a.push(p); places.set(p.model, a); };
   const city = buildCity({ scene, statics, base, put, disposables, loadModel: model, quality: () => q, colliders, lite: false }, openIds); city.setTerrainDetail(0);
   const mountain = buildMountainScene(scene); for (const mc of mountain.colliders) colliders.push(mc); disposables.push(mountain); mark('city');
@@ -381,7 +400,7 @@ export async function createWorldScene(o: WorldSceneOpts): Promise<WorldScene> {
     staticMerge = { before, after }; mark('staticMerge'); }
   // t976u: ground = terrain / roads, raised by walkable decks (lot plazas, podiums, flat roofs) when you are at or above them
   // (step-up 0.6 m), so feet stay on the plaza, aircraft can land on a roof and you walk it, and you fall off its edge with gravity
-  const DECK_CELL = 32; const deckGrid = new Map<string, Deck[]>(); /* t1041u: roofs of every building: lots, landmarks (shops, hangars, tower, ...) and the stations (hospital, fire, police) */ const allDecks: Deck[] = [...lots.flatMap((l) => l.decks ?? []), ...landmarkPieces().decks, ...stationSet.decks, ...fountainDecks()]; (globalThis as any).__allDecks = allDecks; for (const d of allDecks) for (let gx = Math.floor(d.minX / DECK_CELL); gx <= Math.floor(d.maxX / DECK_CELL); gx++) for (let gz = Math.floor(d.minZ / DECK_CELL); gz <= Math.floor(d.maxZ / DECK_CELL); gz++) { const k = gx + ':' + gz; const a = deckGrid.get(k); if (a) a.push(d); else deckGrid.set(k, [d]); }
+  const DECK_CELL = 32; const deckGrid = new Map<string, Deck[]>(); /* t1041u: roofs of every building: lots, landmarks (shops, hangars, tower, ...) and the stations (hospital, fire, police) */ const allDecks: Deck[] = [...lots.flatMap((l) => l.decks ?? []), ...landmarkPieces().decks, ...stationSet.decks, ...fountainDecks(), ...airport.decks, ...militaryBase.decks]; (globalThis as any).__allDecks = allDecks; for (const d of allDecks) for (let gx = Math.floor(d.minX / DECK_CELL); gx <= Math.floor(d.maxX / DECK_CELL); gx++) for (let gz = Math.floor(d.minZ / DECK_CELL); gz <= Math.floor(d.maxZ / DECK_CELL); gz++) { const k = gx + ':' + gz; const a = deckGrid.get(k); if (a) a.push(d); else deckGrid.set(k, [d]); }
   const deckAt = (x: number, z: number, y: number | undefined, base: number) => { const a = deckGrid.get(Math.floor(x / DECK_CELL) + ':' + Math.floor(z / DECK_CELL)); if (!a) return base; let best = base;
     for (const d of a) if (x >= d.minX && x <= d.maxX && z >= d.minZ && z <= d.maxZ && (!d.obb || obbContains(d.obb, x, z)) && d.top > best && (y === undefined ? d.top - base < 1.0 : y >= d.top - 0.75)) best = d.top; return best; };
   setGround((x, z, y) => {
@@ -421,12 +440,19 @@ export async function createWorldScene(o: WorldSceneOpts): Promise<WorldScene> {
       if (r() < 0.45 * DENS && !onRoad(hx, hz, 2.6)) put({ model: 'clipped-hedge-straight', x: hx, z: hz, rotY: h.rotY, scale: 1 }); }
     const isProc = h.model.startsWith('proc-'); const loc = (lx: number, lz: number) => ({ x: h.x + lx * Math.cos(h.rotY) * h.scale + lz * fx * h.scale, z: h.z - lx * Math.sin(h.rotY) * h.scale + lz * fz * h.scale });
     // t973u lot life: old cars + dumpsters in Starter, supercars in the Luxury Hills drives
-    if (isProc && h.model.startsWith('proc-st-')) { if (d && r() < 0.12 * DENS) { put({ model: 'wrecked-sedan', x: d.x, z: d.z, rotY: h.rotY + (r() - 0.5) * 0.3, scale: 0.92, y: terrainY(d.x, d.z) + 0.06 }); colliders.push({ kind: 'circle', x: d.x, z: d.z, r: 1.4, id: 'car' }); } /* WORLD POLISH: fewer junked cars (lived-in, not abandoned) */
+    if (isProc && h.model.startsWith('proc-st-')) { if (d && r() < 0.12 * DENS) { const wsP: Place = { model: 'wrecked-sedan', x: d.x, z: d.z, rotY: h.rotY + (r() - 0.5) * 0.3, scale: 0.92, y: terrainY(d.x, d.z) + 0.06 }; const wsC: Collider = { kind: 'circle', x: d.x, z: d.z, r: 1.4, id: 'car' }; (wsP as any).col = wsC; put(wsP); colliders.push(wsC); } /* WORLD POLISH: fewer junked cars (lived-in, not abandoned) */
       if ((h.model === 'proc-st-walkup' && r() < 0.4 + 0.6 * DENS) || r() < 0.08 * DENS) { const p = loc(5.5 + r(), 6.2); if (!onRoad(p.x, p.z, 1.5)) { put({ model: 'dumpster', x: p.x, z: p.z, rotY: h.rotY, scale: 1, y: terrainY(p.x, p.z) }); colliders.push({ kind: 'circle', x: p.x, z: p.z, r: 0.8, id: 'bin' }); } } }
     if (isProc && (h.model.startsWith('proc-lx-') || h.model.startsWith('proc-is-')) && PROC[h.model]?.park && r() < 0.65) { const [px0, pz0, yaw] = PROC[h.model].park!; const p0 = loc(px0, pz0);
       // Park squarely on the estate's paved travertine driveway (never nudged onto lawn)
       const py = Math.max(h.y ?? terrainY(p0.x, p0.z), groundAt(p0.x, p0.z, (h.y ?? 0) + 0.5)) + 0.06;
-      put({ model: 'supercar', x: p0.x, z: p0.z, rotY: h.rotY + Math.PI + yaw, scale: 1, y: py }); colliders.push({ kind: 'circle', x: p0.x, z: p0.z, r: 1.3, id: 'car' }); }
+      // t1186u: Diversify Billionaire Island & Luxury Hills driveways across rare exotic models + authentic Ferrari/Lambo/Bugatti/McLaren finishes
+      const EXOTIC_MODELS = ['supercar', 'electric-gt', 'sports-coupe', 'classic-coupe', 'muscle-car', 'rally-car', 'luxury-suv', 'luxury-sedan'] as const;
+      const EXOTIC_TINTS = [0xdc1428, 0xf5c400, 0xff6a1a, 0x1b6ef3, 0x0f8a5f, 0x222730, 0xf4f6fa, 0xd9b86c, 0x7b3fe4] as const;
+      const exModel = EXOTIC_MODELS[Math.floor(r() * EXOTIC_MODELS.length)];
+      const exTint = EXOTIC_TINTS[Math.floor(r() * EXOTIC_TINTS.length)];
+      const exPlace: Place = { model: exModel, x: p0.x, z: p0.z, rotY: h.rotY + Math.PI + yaw, scale: 1, y: py };
+      (exPlace as any).tint = exTint;
+      const exCol: Collider = { kind: 'circle', x: p0.x, z: p0.z, r: 1.3, id: 'car' }; (exPlace as any).col = exCol; put(exPlace); colliders.push(exCol); }
     if (!isProc && r() < 0.7 * DENS) { const tx = h.x + fx * (6 + 2) - sx * (5 + r() * 3) * (r() < 0.5 ? 1 : -1), tz = h.z + fz * 8 - sz * (5 + r() * 3);
       if (!onRoad(tx, tz, 4) && !isWater(tx, tz) && !lots.some((o2) => Math.abs(o2.house.x - tx) < 5 && Math.abs(o2.house.z - tz) < 5)) { if (l.district === 'hills' || l.district === 'elite') put({ model: 'scots-pine', x: tx, z: tz, rotY: r() * 6.28, scale: 0.5 + r() * 0.2 }); else if (r() < 0.6) put({ model: 'plane-tree', x: tx, z: tz, rotY: r() * 6.28, scale: 0.42 + r() * 0.12 }); else put({ model: 'olive-tree', x: tx, z: tz, rotY: r() * 6.28, scale: 0.9 + r() * 0.3 }); colliders.push({ kind: 'circle', x: tx, z: tz, r: 0.6, id: 'tree' }); } }
   }
@@ -643,7 +669,12 @@ export async function createWorldScene(o: WorldSceneOpts): Promise<WorldScene> {
     const bigCaster = /proc-|house|cottage|lodge|tower|block|diner|garage|shed|building|church|hangar|tank/.test(slug); const tall = /proc-dt-|proc-el-|proc-is-resort|tower|block|skyscraper|lighthouse|hangar|ferry|building|billboard|church|water-tower|jet|ship/.test(slug);
     for (const cp of cl.values()) for (const part of parts) {
       const im = new THREE.InstancedMesh(part.mesh.geometry, part.mesh.material as THREE.Material, cp.length);
-      cp.forEach((p, i) => { if ((p as any).inst) (p as any).inst.push([im, i]); TMP_M.compose(TMP_P.set(p.x, p.y ?? 0, p.z), TMP_Q.setFromAxisAngle(UP, p.rotY), TMP_S.setScalar(p.scale)); TMP_M2.multiplyMatrices(TMP_M, part.local); im.setMatrixAt(i, TMP_M2); });
+      const partMat = part.mesh.material as THREE.MeshStandardMaterial;
+      const matName = (partMat?.name || '').toLowerCase();
+      const canTint = isVehModel && !partMat?.transparent && !/tire|tyre|rubber|wheel|glass|window|lamp|light|chrome|interior|seat|dash/i.test(matName) && cp.some((p) => (p as any).tint !== undefined);
+      const tintCol = new THREE.Color();
+      cp.forEach((p, i) => { if ((p as any).inst) (p as any).inst.push([im, i]); TMP_M.compose(TMP_P.set(p.x, p.y ?? 0, p.z), TMP_Q.setFromAxisAngle(UP, p.rotY), TMP_S.setScalar(p.scale)); TMP_M2.multiplyMatrices(TMP_M, part.local); im.setMatrixAt(i, TMP_M2); if (canTint) { tintCol.setHex((p as any).tint ?? 0xffffff); im.setColorAt(i, tintCol); } });
+      if (canTint && im.instanceColor) im.instanceColor.needsUpdate = true;
       im.computeBoundingSphere(); const caster = bigCaster || slug === 'street-lamp'; im.castShadow = caster; im.receiveShadow = true; statics.add(im); cells.push({ slug, mesh: im, tall, small, caster, heavy, lowMul: /tree|pine|hedge/.test(slug) ? 0.6 : /sedan|dumpster|van|taxi|truck|minivan|hatchback|estate-car|police-car|supercar/.test(slug) ? 0.6 : 1 });
     }
     const mul = tall ? 2.2 : small ? 0.45 : heavy ? 0.65 : 1; cullMulBySlug.set(slug, mul); if (slug === 'street-lamp') { pools.setCullMul(mul); const ga = ((city as any).lampGlow as THREE.Points | undefined)?.geometry.getAttribute('aCullMul') as THREE.BufferAttribute | undefined; if (ga) { (ga.array as Float32Array).fill(mul); ga.needsUpdate = true; } } // t969u: lights cull with their host
@@ -838,7 +869,8 @@ export async function createWorldScene(o: WorldSceneOpts): Promise<WorldScene> {
     let inner: THREE.Object3D;
     activeBoatRig = null;
     if (isBoatId(v.id)) { activeBoatRig = createBoatMesh(v.id); inner = activeBoatRig.root; }
-    else if (v.file === 'proc:chinook') inner = buildChinook(); else { try { inner = (await (v.source === 'rr' ? loadAt(`${roadBase}models/${v.file}`, `rr:${v.file}`, 0) : model(v.id, 0))).clone(true); } catch (e) { console.warn('world vehicle', v.id, e); failedModels.push(v.id); say('Car model could not load: using a placeholder'); inner = placeholderCar(); } }
+    else if (v.file === 'proc:chinook') inner = buildChinook();
+    else if (isProcFleetId(v.id)) inner = createProcFleetMesh(v.id); else { try { inner = (await (v.source === 'rr' ? loadAt(`${roadBase}models/${v.file}`, `rr:${v.file}`, 0) : model(v.id, 0))).clone(true); } catch (e) { console.warn('world vehicle', v.id, e); failedModels.push(v.id); say('Car model could not load: using a placeholder'); inner = placeholderCar(); } }
     if (tok !== vehToken) return;
     const holder = new THREE.Group(); const b = inner;
     if (v.stretch) { b.traverse((n: any) => { if (n.isMesh && !/wheel|caliper|brake|tire|rim/i.test(n.name) && !/wheel_/i.test(n.parent?.name || '')) { n.scale.z *= v.stretch!; n.position.z *= v.stretch!; } }); ['wheel_FL', 'wheel_FR', 'wheel_RL', 'wheel_RR'].forEach((nm) => { const x = b.getObjectByName(nm); if (x) x.position.z *= v.stretch!; }); }
@@ -967,7 +999,7 @@ export async function createWorldScene(o: WorldSceneOpts): Promise<WorldScene> {
   async function takeCar(target: { kind: 'parked'; p: Place } | { kind: 'ghost'; g: Ghost } | { kind: 'traffic'; t: { i: number; x: number; z: number; y: number; heading: number; model: string } }) {
     if (mode !== 'foot' || tr) return; const id = target.kind === 'parked' ? (parkedVehicleId(target.p.model) ?? target.p.model) : target.kind === 'traffic' ? (parkedVehicleId(target.t.model) ?? target.t.model) : target.g.id; if (!WORLD_VEHICLE_BY_ID[id]) return;
     leaveCurrentAsGhost();
-    if (target.kind === 'parked') { const p = target.p; (p as any).taken = true; for (const [im, i] of (p as any).inst as [THREE.InstancedMesh, number][]) { im.setMatrixAt(i, ZERO_M); im.instanceMatrix.needsUpdate = true; } const c = (p as any).col; if (c) { c.minY = 1e9; c.maxY = -1e9; }
+    if (target.kind === 'parked') { const p = target.p; (p as any).taken = true; for (const [im, i] of (p as any).inst as [THREE.InstancedMesh, number][]) { im.setMatrixAt(i, ZERO_M); im.instanceMatrix.needsUpdate = true; } const c = (p as any).col; if (c) { c.minY = 1e9; c.maxY = -1e9; if (c.kind === 'circle') c.r = 0; }
       parked.x = p.x; parked.z = p.z; parked.y = p.y ?? surfaceY(p.x, p.z) + LIFT; parked.heading = (p.rotY ?? 0) - Math.PI; drivingOwn = false; }
     else if (target.kind === 'traffic') { const t = target.t; const tk = traffic?.take(t.i);
       // t956u: the driver hops out on his side, walks round the back to the kerb and carries on as a pedestrian
@@ -1046,6 +1078,49 @@ export async function createWorldScene(o: WorldSceneOpts): Promise<WorldScene> {
     mode = 'drive'; swimState.swimming = false; swimState.underwater = false; swimState.posture = 'dry';
     glance = 0; input.climb = 0; input.dive = false; input.surface = false;
     say(`Boarded ${BOAT_SPECS[mb.slip.boatType].name}`);
+  }
+  // t1180u: Parked procedural Airport Aircraft & Military Base Vehicles (enterable on foot)
+  interface ParkedProcVeh { spawn: ProcVehicleSpawn; mesh: THREE.Group; taken: boolean; }
+  const parkedProcFleet: ParkedProcVeh[] = [];
+  for (const sp of [...airport.procVehicles, ...militaryBase.procVehicles]) {
+    const holder = new THREE.Group();
+    const inner = createProcFleetMesh(sp.id);
+    holder.add(inner);
+    holder.rotation.y = Math.PI;
+    holder.updateMatrixWorld(true);
+    const bb = new THREE.Box3().setFromObject(inner);
+    if (Number.isFinite(bb.min.y)) inner.position.y -= bb.min.y - 0.02;
+    const wrap = new THREE.Group();
+    wrap.add(holder);
+    wrap.position.set(sp.x, groundAt(sp.x, sp.z), sp.z);
+    wrap.rotation.y = sp.rotY;
+    scene.add(wrap);
+    parkedProcFleet.push({ spawn: sp, mesh: wrap, taken: false });
+  }
+  const nearProcFleet = (x: number, z: number): ParkedProcVeh | null => {
+    let best: ParkedProcVeh | null = null, bd = 10.5;
+    for (const pv of parkedProcFleet) {
+      if (pv.taken) continue;
+      if (pv.spawn.militaryOnly && !hasMilitaryCard) continue;
+      const d = Math.hypot(x - pv.spawn.x, z - pv.spawn.z);
+      if (d < bd) { bd = d; best = pv; }
+    }
+    return best;
+  };
+  async function boardProcFleet(pv: ParkedProcVeh) {
+    if (mode !== 'foot' || tr) return;
+    const vDef = WORLD_VEHICLE_BY_ID[pv.spawn.id];
+    if (!vDef) return;
+    leaveCurrentAsGhost();
+    pv.taken = true;
+    pv.mesh.visible = false;
+    parked.x = pv.spawn.x; parked.z = pv.spawn.z; parked.y = groundAt(pv.spawn.x, pv.spawn.z); parked.heading = pv.spawn.rotY;
+    drivingOwn = false;
+    await setVehicle(pv.spawn.id);
+    copyCar(cur, parked); copyCar(prev, cur);
+    mode = 'drive'; swimState.swimming = false; swimState.underwater = false; swimState.posture = 'dry';
+    glance = 0; input.climb = 0; input.throttle = 0; input.steer = 0;
+    say(`Entered ${vDef.name}`);
   }
   const effV = { ...WORLD_VEHICLE_BY_ID['kei-van'] } as WorldVehicle;
   function effVeh(): WorldVehicle { Object.assign(effV, veh); effV.accel = veh.accel * eff.accel; effV.top = veh.top * eff.top; effV.grip = Math.min(1, veh.grip * eff.grip); effV.steer = veh.steer * eff.steer; return effV; }
@@ -1168,8 +1243,81 @@ export async function createWorldScene(o: WorldSceneOpts): Promise<WorldScene> {
           cur.vLat = 0; cur.speed *= 0.25; hit = hit ?? 'water';
         }
       }
-      // t946u: a locked airport is closed from the air too (no flying in over the fence)
-      if (!airportOpen && inAirport(cur.x, cur.z, 3) && !inAirport(px0, pz0, 3)) { cur.x = px0; cur.z = pz0; cur.speed *= -0.2; hit = hit ?? 'water'; if (now - airportMsgT > 3000) { airportMsgT = now; say('Private airport: $20B net worth required'); } }
+      // t1180u: Civilian PriceLife International Airport airspace is ALWAYS unrestricted.
+      // Hidden Military Access Card collection at Abandoned Coastal Radar Bunker
+      if (!hasMilitaryCard && Math.hypot(cur.x - MILITARY_CARD_SPOT.x, cur.z - MILITARY_CARD_SPOT.z) < 4.5) {
+        hasMilitaryCard = true;
+        saveMilitaryCard(true);
+        militaryBase.setAuthorized(true);
+        militaryBase.setCardCollected(true);
+        say('MILITARY ACCESS CARD ACQUIRED — FORT PRICE GROUND & AIRSPACE UNLOCKED!');
+        audio.impact(1, false);
+      }
+      // Fort Price Ground Security (WITHOUT Military Access Card)
+      if (!hasMilitaryCard && !(mode === 'drive' && flies(veh))) {
+        if (Math.hypot(cur.x - MILITARY_GATE.x, cur.z - MILITARY_GATE.z) < 16 && now - milWarnMsgT > 2600) {
+          milWarnMsgT = now;
+          say('ACCESS DENIED — Military Access Card required at Fort Price');
+        }
+        if (isInsideMilitaryGround(cur.x, cur.z, -2)) {
+          cur.x = MILITARY_EJECT_SPOT.x; cur.z = MILITARY_EJECT_SPOT.z;
+          cur.y = Math.max(9.5, surfaceY(cur.x, cur.z, 12)) + LIFT; cur.heading = MILITARY_EJECT_SPOT.heading;
+          cur.speed = 0; cur.vy = 0; cur.vLat = 0; copyCar(prev, cur);
+          if (now - milWarnMsgT > 1500) { milWarnMsgT = now; say('SECURITY BREACH — Escorted outside Fort Price checkpoint'); }
+        }
+      }
+      // Fort Price ALL-ALTITUDE 3D Restricted Airspace (y = -100 to +Infinity, EVERY flyable aircraft)
+      if (mode === 'drive' && flies(veh)) {
+        const ac = checkMilitaryAirspace(cur.x, cur.z, hasMilitaryCard);
+        if (ac.zone === 'clear') {
+          milAirspaceHud = null;
+          milIntrusionSec = Math.max(0, milIntrusionSec - STEP * 2);
+          milClearToastShown = false;
+          militaryBase.interceptor.visible = false;
+        } else if (ac.zone === 'authorized') {
+          milIntrusionSec = 0;
+          militaryBase.interceptor.visible = false;
+          milAirspaceHud = { zone: 'authorized', stage: 0, countdown: 0, title: 'MILITARY AIRSPACE CLEARED', detail: 'FORT PRICE CLEARANCE ACTIVE · AUTHORIZED TO LAND' };
+          if (!milClearToastShown) { milClearToastShown = true; say('Fort Price ATC: Clearance verified — authorized to land.'); }
+        } else if (ac.zone === 'warning') {
+          milIntrusionSec = Math.max(0, milIntrusionSec - STEP * 0.4);
+          militaryBase.interceptor.visible = false;
+          milAirspaceHud = { zone: 'warning', stage: 1, countdown: 0, title: 'RESTRICTED MILITARY AIRSPACE', detail: 'FORT PRICE NO-FLY ZONE — TURN BACK IMMEDIATELY' };
+          if (now - milWarnMsgT > 2800) { milWarnMsgT = now; say('FORT PRICE ATC: Restricted Military Airspace — Turn back!'); }
+        } else {
+          // Stage 2 -> Stage 3: Interceptor escort + forced diversion regardless of altitude!
+          milIntrusionSec += STEP;
+          const rem = Math.max(0, Math.ceil(2.2 - milIntrusionSec));
+          const stage: 2 | 3 = milIntrusionSec >= 2.2 ? 3 : 2;
+          milAirspaceHud = {
+            zone: 'restricted',
+            stage,
+            countdown: rem,
+            title: stage === 3 ? 'INTERCEPTOR FORCED DIVERSION' : 'MILITARY INTERCEPTOR ENGAGED',
+            detail: stage === 3 ? 'DIVERTING AIRCRAFT OUT OF RESTRICTED AIRSPACE' : `VIOLATION DETECTED AT ALL ALTITUDES · DIVERTING IN ${rem}s`,
+          };
+          // Position 3D AI Military Interceptor Jet flying right off player's wingtip!
+          militaryBase.interceptor.visible = true;
+          const ix = cur.x + Math.cos(cur.heading) * 16 - Math.sin(cur.heading) * 10;
+          const iz = cur.z - Math.sin(cur.heading) * 16 - Math.cos(cur.heading) * 10;
+          militaryBase.interceptor.position.set(ix, cur.y + 3.2, iz);
+          militaryBase.interceptor.rotation.set(cur.pitch ?? 0, cur.heading + Math.PI, (cur.roll ?? 0) * 0.7);
+          if (now - milWarnMsgT > 2200) { milWarnMsgT = now; say('INTERCEPTOR: Unauthorized aircraft — diverting out of Fort Price!'); }
+          if (stage === 3) {
+            // Smooth forced turnback/diversion vector safely outside restricted airspace
+            const pushDist = 42 * STEP;
+            cur.x += ac.outX * pushDist;
+            cur.z += ac.outZ * pushDist;
+            cur.heading = Math.atan2(-ac.outX, -ac.outZ);
+            cur.speed = Math.max(24, Math.min(cur.speed, 44));
+            cur.vLat = 0;
+          }
+        }
+      } else {
+        if (milAirspaceHud) milAirspaceHud = null;
+        milIntrusionSec = 0;
+        militaryBase.interceptor.visible = false;
+      }
       if (hit && now - lastBump > 400 && Math.abs(prev.speed) > (mode === 'foot' ? 1.5 : 4)) { lastBump = now; o.onBump?.(); }
       if (mode === 'drive' && !footOnly && !raceSafe) { const vEq = hit && hit !== 'water' ? equivalentSpeed(contact.impact, veh.mass ?? 1400, massOf(contact.id)) : 0; const sev = vEq > 0 ? classify(vEq) : 'none'; if (regHit(hitT, now, !!hit && hit !== 'water', sev)) onHit(sev, vEq); }
       acc -= STEP;
@@ -1379,7 +1527,8 @@ export async function createWorldScene(o: WorldSceneOpts): Promise<WorldScene> {
     if (post) post.bloom.strength = 0.10 + 0.14 * nightK; tickLampLights(dt);
     if (!sun.castShadow && q.shadow > 0) setShadow();
     if (traffic && !qaFrozen) traffic.update(dt, t, { x: draw.x, z: draw.z, speed: driving ? draw.speed : draw.speed * 0.5, heading: draw.heading, foot: !driving });
-    tickLightBar(now); tickBrakeLights(dt, driving); airport.tick(dt);
+    tickLightBar(now); tickBrakeLights(dt, driving); airport.tick(dt, draw.x, draw.z); militaryBase.tick(dt, draw.x, draw.z, hasMilitaryCard);
+    if (car && veh.id === 'battle-tank') { const tur = car.getObjectByName('tank_turret'); if (tur) tur.rotation.y += (cur.steer * 0.75 - tur.rotation.y) * Math.min(1, dt * 4); }
     if (car && carRoot.visible && eff.smoke > 0) fx.smoke(carX - Math.sin(carH) * carLen * 0.36, carY + carH0 * 0.85, carZ - Math.cos(carH) * carLen * 0.36, eff.smoke, dt); fx.tick(dt, carY); if (siren === 1 && !driving) { siren = 2; audio.siren(null); }
     // distance culling of instanced cells (a few per frame)
     CULL_U.uCullCam.value.copy(camera.position); CULL_U.uCullBase.value = q.cull;
@@ -1394,7 +1543,7 @@ export async function createWorldScene(o: WorldSceneOpts): Promise<WorldScene> {
       const nearCar = mode === 'foot' && !tr && hasParked && nearOwn(draw.x, draw.z);
       if (msg && now - msgT > 2500) msg = null;
       o.onHud({ vehicle: veh.id, condition: Math.round(dmgOf().condition), dead: !veh.fly && eff.dead && dmgMode === 'performance', interact: interactTarget(), charState: runner ? runner.state() : 'IDLE', msg, clock: clockLabel(hour), hour, phase: phaseOf(hour), weather: weather.state.id, speedKmh: Math.round((fly ? Math.hypot(draw.speed, draw.vLat) : Math.abs(draw.speed)) * 3.6), x: draw.x, z: draw.z, heading: draw.heading, mode, nearCar, flying: driving && fly, alt: Math.max(0, Math.round(draw.y - (groundAt(draw.x, draw.z, draw.y) - LIFT))), boostLeft, coolLeft,
-        gate: g ? { district: g.district, dist: g.dist } : null, district: districtAt(draw.z, draw.x), dealer: dl ? { id: dl.id, name: dl.name, district: dl.district, tiers: dl.tiers } : null, car: ((): WorldHud['car'] => { const g = ghosts.find((q) => q.own); if (g) return { x: g.x, z: g.z, heading: g.heading }; return mode === 'foot' && hasParked ? { x: parked.x, z: parked.z, heading: parked.heading } : null; })(), borrowed: !drivingOwn, tod, police: driving && !!veh.emergency, siren, emergency: veh.emergency, elevM: Math.max(0, Math.round(draw.y)), surface: surfaceTypeAt(draw.x, draw.z, draw.y, onGroundRoad(draw.x, draw.z, 1.5)), waterPosture: mode === 'foot' ? swimState.posture : 'dry', swimming: mode === 'foot' && swimState.swimming, underwater: mode === 'foot' && swimState.underwater, canDive: mode === 'foot' && swimState.canDive, canClimbOut: mode === 'foot' && swimState.canClimbOut, oxygen: swimState.oxygen, waterDepth: Math.round(swimState.depth * 100) / 100, inBoat: driving && isBoatId(veh.id) }); }
+        gate: g ? { district: g.district, dist: g.dist } : null, district: districtAt(draw.z, draw.x), dealer: dl ? { id: dl.id, name: dl.name, district: dl.district, tiers: dl.tiers } : null, car: ((): WorldHud['car'] => { const g = ghosts.find((q) => q.own); if (g) return { x: g.x, z: g.z, heading: g.heading }; return mode === 'foot' && hasParked ? { x: parked.x, z: parked.z, heading: parked.heading } : null; })(), borrowed: !drivingOwn, tod, police: driving && !!veh.emergency, siren, emergency: veh.emergency, elevM: Math.max(0, Math.round(draw.y)), surface: surfaceTypeAt(draw.x, draw.z, draw.y, onGroundRoad(draw.x, draw.z, 1.5)), waterPosture: mode === 'foot' ? swimState.posture : 'dry', swimming: mode === 'foot' && swimState.swimming, underwater: mode === 'foot' && swimState.underwater, canDive: mode === 'foot' && swimState.canDive, canClimbOut: mode === 'foot' && swimState.canClimbOut, oxygen: swimState.oxygen, waterDepth: Math.round(swimState.depth * 100) / 100, inBoat: driving && isBoatId(veh.id), hasMilitaryCard, airspace: milAirspaceHud, nearMilitaryCommand: hasMilitaryCard && Math.hypot(draw.x - MILITARY_COMMAND_SPOT.x, draw.z - MILITARY_COMMAND_SPOT.z) < 24 }); }
   }
 
   // ---- load everything (real progress), then start the loop
@@ -1489,6 +1638,7 @@ export async function createWorldScene(o: WorldSceneOpts): Promise<WorldScene> {
     if (hasParked && nearOwn(cur.x, cur.z) && !parkedAir) { startEnter(); return true; }
     const g = nearGhost(cur.x, cur.z); if (g) { void takeCar({ kind: 'ghost', g }); return true; }
     const mb = nearMooredBoat(cur.x, cur.z); if (mb) { void boardMooredBoat(mb); return true; }
+    const pf = nearProcFleet(cur.x, cur.z); if (pf) { void boardProcFleet(pf); return true; }
     const p = nearParked(cur.x, cur.z); if (p && parkedVehicleId(p.model)) { void takeCar({ kind: 'parked', p }); return true; }
     const tc = traffic?.nearStopped(cur.x, cur.z, ENTER_BODY); if (tc && parkedVehicleId(tc.model)) { void takeCar({ kind: 'traffic', t: tc }); return true; }
     return false;
@@ -1500,6 +1650,7 @@ export async function createWorldScene(o: WorldSceneOpts): Promise<WorldScene> {
     if (mode === 'foot' && hasParked && nearOwn(cur.x, cur.z)) return { kind: 'car', label: 'ENTER' };
     if (mode === 'foot') { const g = nearGhost(cur.x, cur.z); if (g) return { kind: 'car', label: g.own ? 'ENTER' : 'ENTER', id: `ghost:${ghosts.indexOf(g)}` };
       const mb = nearMooredBoat(cur.x, cur.z); if (mb) return { kind: 'car', label: `ENTER ${BOAT_SPECS[mb.slip.boatType].name.toUpperCase()}`, id: `boat:${mb.slip.id}` };
+      const pf = nearProcFleet(cur.x, cur.z); if (pf) return { kind: 'car', label: `ENTER ${(WORLD_VEHICLE_BY_ID[pf.spawn.id]?.name ?? pf.spawn.id).toUpperCase()}`, id: `proc:${parkedProcFleet.indexOf(pf)}` };
       const p = nearParked(cur.x, cur.z); if (p && parkedVehicleId(p.model)) return { kind: 'car', label: 'ENTER', id: `parked:${parkedCars.indexOf(p)}` };
       const tc = traffic?.nearStopped(cur.x, cur.z, ENTER_BODY); if (tc && parkedVehicleId(tc.model)) return { kind: 'car', label: 'ENTER', id: `traffic:${tc.i}` }; }
     if (mode === 'foot' || Math.abs(cur.speed) < 4) { let best: WorldPoi | null = null, bd = 1e9; for (const p of pois) { const d = Math.hypot(cur.x - p.x, cur.z - p.z); const r = (p.r ?? 4) + (mode === 'drive' ? carR + 2 : 0); if (d < r && d < bd) { bd = d; best = p; } }
@@ -1603,7 +1754,7 @@ export async function createWorldScene(o: WorldSceneOpts): Promise<WorldScene> {
     qaPeds() { return traffic?.listPeds() ?? []; },
     qaFreeze(on: boolean) { if (IS_PREVIEW) qaFrozen = on; },
     qaDrivers(on: boolean) { traffic?.showDrivers(on); },
-    qaParkedSupercars() { return parkedCars.filter((p) => p.model === 'supercar' && !(p as any).taken).map((p) => ({ x: p.x, z: p.z, y: p.y ?? 0, model: p.model })); },
+    qaParkedSupercars() { return parkedCars.filter((p) => ['supercar', 'electric-gt', 'sports-coupe', 'classic-coupe', 'muscle-car', 'rally-car', 'luxury-suv', 'luxury-sedan'].includes(p.model) && !(p as any).taken).map((p) => ({ x: p.x, z: p.z, y: p.y ?? 0, model: p.model })); },
     qaSeatAudit() {
       if (!car) return { id: veh.id, foot: !!veh.foot, scfg: null, carBounds: null, riderPos: null };
       carRoot.updateMatrixWorld(true);
@@ -1641,7 +1792,7 @@ export async function createWorldScene(o: WorldSceneOpts): Promise<WorldScene> {
     },
     freeCam(pos, look) { free = pos ? { pos: new THREE.Vector3(...pos), look: new THREE.Vector3(...(look ?? [pos[0], pos[1], pos[2] - 10])) } : null; },
     exitVehicle, enterVehicle,
-    interact() { const it = interactTarget(); if (!it) return; if (it.kind === 'car') { if (it.id?.startsWith('parked:')) void takeCar({ kind: 'parked', p: parkedCars[Number(it.id.slice(7))] }); else if (it.id?.startsWith('ghost:')) void takeCar({ kind: 'ghost', g: ghosts[Number(it.id.slice(6))] }); else if (it.id?.startsWith('traffic:')) { const t = traffic?.nearStopped(cur.x, cur.z, ENTER_BODY + 0.8); if (t) void takeCar({ kind: 'traffic', t }); } else startEnter(); } else o.onInteract?.(it.kind, it.id); },
+    interact() { const it = interactTarget(); if (!it) return; if (it.kind === 'car') { if (it.id?.startsWith('proc:')) void boardProcFleet(parkedProcFleet[Number(it.id.slice(5))]); else if (it.id?.startsWith('boat:')) { const mb = nearMooredBoat(cur.x, cur.z); if (mb) void boardMooredBoat(mb); } else if (it.id?.startsWith('parked:')) void takeCar({ kind: 'parked', p: parkedCars[Number(it.id.slice(7))] }); else if (it.id?.startsWith('ghost:')) void takeCar({ kind: 'ghost', g: ghosts[Number(it.id.slice(6))] }); else if (it.id?.startsWith('traffic:')) { const t = traffic?.nearStopped(cur.x, cur.z, ENTER_BODY + 0.8); if (t) void takeCar({ kind: 'traffic', t }); } else startEnter(); } else o.onInteract?.(it.kind, it.id); },
     setPois(p) { basePois = p; pois = [...basePois, ...extraPois]; buildPois(); },
     setExtraPois(p) { extraPois = p; pois = [...basePois, ...extraPois]; buildPois(); },
     addTicker(fn) { tickers.push(fn); return () => { const i = tickers.indexOf(fn); if (i >= 0) tickers.splice(i, 1); }; },
@@ -1676,7 +1827,23 @@ export async function createWorldScene(o: WorldSceneOpts): Promise<WorldScene> {
     qaDamage() { return IS_PREVIEW ? { key: dmgKey(), state: dmgOf(), eff, vis: dmgVis?.stats(), dbg: dmgVis?.debug(), last: lastHit, fx: fx.active() } : null; },
     setDamageMode(m) { dmgMode = m; placeDecals(); },
     setRaceSafe(on) { raceSafe = !!on; setSoftContacts(raceSafe); },
-    setAirportOpen(open, animate) { if (!AIRPORT_GATE_ON) return; airportOpen = open; airport.setOpen(open, animate); if (open && animate) say('Airport security: cleared. Welcome aboard.'); },
+    setAirportOpen(_open, _animate) { airportOpen = true; airport.setOpen(true, false); },
+    hasMilitaryCard() { return hasMilitaryCard; },
+    setMilitaryCard(owned: boolean) {
+      hasMilitaryCard = owned;
+      saveMilitaryCard(owned);
+      militaryBase.setAuthorized(owned);
+      militaryBase.setCardCollected(owned);
+      if (!owned) { milAirspaceHud = null; milIntrusionSec = 0; militaryBase.interceptor.visible = false; }
+    },
+    collectMilitaryCard() {
+      if (hasMilitaryCard) return;
+      hasMilitaryCard = true;
+      saveMilitaryCard(true);
+      militaryBase.setAuthorized(true);
+      militaryBase.setCardCollected(true);
+      say('MILITARY ACCESS CARD ACQUIRED — FORT PRICE UNLOCKED!');
+    },
     qaFountain(visible) { if (visible !== undefined) fountain.group.visible = visible; return fountain.stats(); },
     qaNight(o?: { dy?: number; k?: number; pl?: number; depth?: boolean }) { const m = pools.mesh; if (o) { (globalThis as any).__poolK = o.k; (globalThis as any).__plK = o.pl; if (o.dy) { const e = new THREE.Matrix4(); for (let i = 0; i < m.count; i++) { m.getMatrixAt(i, e); e.elements[13] += o.dy; m.setMatrixAt(i, e); } m.instanceMatrix.needsUpdate = true; } if ((o as any).solid) { const mm = m.material as THREE.MeshBasicMaterial; mm.map = null; mm.blending = THREE.NormalBlending; mm.transparent = false; mm.side = THREE.DoubleSide; (globalThis as any).__poolK = 3; mm.needsUpdate = true; } if ((o as any).side) { (m.material as THREE.Material).side = THREE.DoubleSide; (m.material as THREE.Material).needsUpdate = true; } if (o.depth !== undefined) { (m.material as THREE.Material).depthTest = o.depth; (m.material as THREE.Material).needsUpdate = true; } } const e = new THREE.Matrix4(); m.getMatrixAt(0, e); const p0 = new THREE.Vector3().setFromMatrixPosition(e); return { vis: m.visible, count: m.count, col: (m.material as THREE.MeshBasicMaterial).color.getHexString(), p0: [p0.x, p0.y, p0.z], inScene: !!m.parent, nightK, pl: lampPL.map((l) => [Math.round(l.position.x), Math.round(l.position.z), +l.intensity.toFixed(1)]) }; },
     qaSurface(at?: { x: number; z: number }) { const CELL = 0.5; const meshes: THREE.Mesh[] = []; scene.traverse((o: any) => { if (o.isMesh && (o.name === 'roads' || o.name === 'road-tile' || o.name === 'pavement')) meshes.push(o); });

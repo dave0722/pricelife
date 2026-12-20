@@ -27,7 +27,8 @@ import { Minimap, SmallBtn, RoundBtn, CashPopView, HuntSheet, JobBoard, WalletSh
 import { useWorldActivities } from './worldActivities';
 import { useWorldRace } from './worldRace';
 import { useWorldRunner } from '../runner/useWorldRunner';
-import { STATIONS, AIRPORT_GATE, inAirport, curveNameAt } from '../world/layout';
+import { STATIONS, AIRPORT_GATE, MILITARY_GATE, MILITARY_CARD_SPOT, inAirport, curveNameAt } from '../world/layout';
+import { MILITARY_MISSIONS, MILITARY_COMMAND_SPOT, type MilitaryMission } from '../world/militaryAccess';
 import { FOUNTAIN } from '../world/fountainSpec';
 import { DEALERS, SPAWN, SUMMIT, BRIDGE_POI, TUNNEL_POI, PARK, RUNWAY_POI, MARINA, districtAt } from '../world/layout';
 import { route as roadRoute } from '../world/route';
@@ -141,6 +142,8 @@ export function WorldScreen() {
   const [mtnColl, setMtnColl] = useState<Set<string>>(() => loadMountainSet('coll'));
   const [mtnBonus, setMtnBonus] = useState<number>(0);
   const [mtnAct, setMtnAct] = useState<{ act: MountainActivity; idx: number; left: number } | null>(null);
+  const [milOpsOpen, setMilOpsOpen] = useState(false);
+  const [milMission, setMilMission] = useState<{ m: MilitaryMission; idx: number } | null>(null);
   const [nearMtnAct, setNearMtnAct] = useState<MountainActivity | null>(null);
   const [server, setServer] = useState<'live' | 'off' | 'error'>('off');
   const prefs = useMemo(() => localPrefs(), []);
@@ -189,7 +192,12 @@ export function WorldScreen() {
     for (const st of STATIONS) o.push({ x: st.x, z: st.z, glyph: st.kind === 'fire' ? '🚒' : st.kind === 'police' ? '🚓' : '🏥', color: st.kind === 'police' ? '#3a66ff' : '#ff3344', label: st.name, kind: 'station' });
     o.push({ x: SUMMIT.x, z: SUMMIT.z, glyph: '🗼', color: '#22A6FF', label: tx('Observation tower'), kind: 'sight' }, { x: BRIDGE_POI.x, z: BRIDGE_POI.z, glyph: '🌉', color: '#FF6B4A', label: tx('Crown Bridge'), kind: 'sight' },
       { x: TUNNEL_POI.x, z: TUNNEL_POI.z, glyph: '🚇', color: '#666C80', label: tx('Ridge tunnel'), kind: 'sight' }, { x: (PARK.x0 + PARK.x1) / 2, z: (PARK.z0 + PARK.z1) / 2, glyph: '🌳', color: '#3FAF5F', label: PARK.name, kind: 'sight' },
-      { x: RUNWAY_POI.x, z: RUNWAY_POI.z, glyph: '✈️', color: '#8890a8', label: tx('Airport'), kind: 'sight' }, { x: FOUNTAIN.x, z: FOUNTAIN.z, glyph: '⛲', color: '#4FC3F7', label: tx('Meridian Fountain'), kind: 'sight' }, { x: MARINA.x, z: MARINA.z, glyph: '⚓', color: '#3a7bd5', label: tx('Marina'), kind: 'sight' });
+      { x: -22, z: -760, glyph: '🛫', color: '#38BDF8', label: tx('International Airport Terminal'), kind: 'sight', pill: true },
+      { x: -22, z: -665, glyph: '📡', color: '#60A5FA', label: tx('ATC Control Tower'), kind: 'sight' },
+      { x: RUNWAY_POI.x, z: RUNWAY_POI.z, glyph: '✈️', color: '#8890a8', label: tx('Runways 18L / 18R'), kind: 'sight' },
+      { x: MILITARY_GATE.x, z: MILITARY_GATE.z, glyph: '🎖️', color: '#EF4444', label: tx('Fort Price Military Base'), kind: 'sight', pill: true },
+      { x: MILITARY_COMMAND_SPOT.x, z: MILITARY_COMMAND_SPOT.z, glyph: '🏛️', color: '#F59E0B', label: tx('Fort Price Command Center'), kind: 'sight' },
+      { x: MILITARY_CARD_SPOT.x, z: MILITARY_CARD_SPOT.z, glyph: '🔑', color: '#FFD23F', label: tx('Abandoned Radar Bunker'), kind: 'sight' }, { x: FOUNTAIN.x, z: FOUNTAIN.z, glyph: '⛲', color: '#4FC3F7', label: tx('Meridian Fountain'), kind: 'sight' }, { x: MARINA.x, z: MARINA.z, glyph: '⚓', color: '#3a7bd5', label: tx('Marina'), kind: 'sight' });
     for (const h of HUNTS) { const open = DISTRICT_BY_ID[h.district].ord === 0 || unlocked.has(h.district); if (!open) continue; const got = !!act.ledger.claimed[`price_hunt:${h.id}`];
       o.push({ x: h.spot.x, z: h.spot.z, glyph: got ? '✓' : '🔍', color: RARITY[h.rarity].color, kind: 'hunt', dim: got }); }
     for (const d of DISTRICTS) if (d.ord === 0 || unlocked.has(d.id)) { const b = BOARD_SPOT(d.id); o.push({ x: b.x, z: b.z, glyph: '📋', color: '#C9A100', label: tx('Delivery jobs'), kind: 'board', pill: true }); }
@@ -384,6 +392,38 @@ export function WorldScreen() {
   const btnExit = frame.tablet ? 60 : 52;
   const ik = hud?.interact?.kind;
 
+
+  useEffect(() => {
+    if (!milMission || !hud || !scene) return;
+    const wpCur = milMission.m.waypoints[milMission.idx];
+    if (!wpCur) return;
+    const d = Math.hypot(hud.x - wpCur.x, hud.z - wpCur.z);
+    if (d < (milMission.m.airborne ? 36 : 18)) {
+      const next = milMission.idx + 1;
+      if (next >= milMission.m.waypoints.length) {
+        const reward = milMission.m.reward;
+        const title = milMission.m.title;
+        setMilMission(null);
+        scene.setExtraPois([]);
+        actions.roadCreditCoins(reward, 0, true);
+        toast(`🎖️ ${title} COMPLETE! +${money(reward)}`);
+      } else {
+        const nwp = milMission.m.waypoints[next];
+        setMilMission({ m: milMission.m, idx: next });
+        scene.setExtraPois([{ id: 'mil-wp', kind: 'drop', x: nwp.x, z: nwp.z, color: '#F59E0B', label: nwp.label, r: 16, beam: 48 }]);
+        toast(`Checkpoint ${next}/${milMission.m.waypoints.length}: ${nwp.label}`);
+      }
+    }
+  }, [hud?.x, hud?.z, milMission, scene]);
+
+  const startMilitaryMission = (m: MilitaryMission) => {
+    if (!scene) return;
+    setMilOpsOpen(false);
+    setMilMission({ m, idx: 0 });
+    const first = m.waypoints[0];
+    scene.setExtraPois([{ id: 'mil-wp', kind: 'drop', x: first.x, z: first.z, color: '#F59E0B', label: first.label, r: 16, beam: 48 }]);
+    toast(`🎖️ Mission Started: ${m.title}`);
+  };
   return (
     <View testID="screen-world" style={{ flex: 1, backgroundColor: '#0b0618' }}>
       {failed || fatal ? <Sky /> : host}
@@ -441,6 +481,88 @@ export function WorldScreen() {
             {IS_PREVIEW ? <Text style={{ fontFamily: F.body, fontSize: 9.5, color: '#9f94c8', marginTop: 6, textAlign: 'center' }}>{tx('Preview build: unlocks here are not saved to your account.')}</Text> : null}
           </Glass>
         </View>) : null}
+
+      {/* t1180u: All-Altitude 3D Restricted Military Airspace / Authorized Clearance Banner */}
+      {hud?.airspace ? (
+        <View
+          pointerEvents="none"
+          testID="world-airspace-banner"
+          style={{
+            position: 'absolute',
+            top: top + 54,
+            left: 16,
+            right: 16,
+            alignItems: 'center',
+            zIndex: 35,
+          }}
+        >
+          <View
+            style={{
+              maxWidth: 360,
+              paddingHorizontal: 14,
+              paddingVertical: 8,
+              borderRadius: 12,
+              backgroundColor: hud.airspace.zone === 'authorized' ? 'rgba(10, 48, 28, 0.9)' : 'rgba(92, 10, 18, 0.92)',
+              borderWidth: 2,
+              borderColor: hud.airspace.zone === 'authorized' ? '#4CD07D' : '#FF3B5C',
+              alignItems: 'center',
+            }}
+          >
+            <Text style={{ fontFamily: F.black, fontSize: 12.5, color: hud.airspace.zone === 'authorized' ? '#86EFAC' : '#FFD23F', letterSpacing: 0.7, textAlign: 'center' }}>
+              {hud.airspace.zone === 'authorized' ? '✓ ' : '⚠ '}
+              {hud.airspace.title}
+            </Text>
+            <Text style={{ fontFamily: F.body, fontSize: 10.5, color: '#ffffff', marginTop: 2, textAlign: 'center' }}>
+              {hud.airspace.detail}
+            </Text>
+          </View>
+        </View>
+      ) : null}
+
+      {/* t1180u: Active Military Mission tracker or Command Center OPS button */}
+      {milMission ? (
+        <View pointerEvents="box-none" style={{ position: 'absolute', top: top + (hud?.airspace ? 116 : 58), alignSelf: 'center', zIndex: 30, flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 12, paddingVertical: 6, borderRadius: 12, backgroundColor: 'rgba(18, 22, 34, 0.9)', borderWidth: 1.5, borderColor: '#F59E0B' }}>
+          <Text style={{ fontFamily: F.black, fontSize: 11, color: '#FFD23F' }}>
+            🎖️ {milMission.m.title} · {milMission.idx + 1}/{milMission.m.waypoints.length} ({milMission.m.waypoints[milMission.idx]?.label})
+          </Text>
+          <Pressable onPress={() => { setMilMission(null); scene?.setExtraPois([]); }} style={{ paddingHorizontal: 6, paddingVertical: 2, borderRadius: 6, backgroundColor: 'rgba(255,59,92,0.28)' }}>
+            <Text style={{ fontFamily: F.black, fontSize: 10, color: '#FF99AA' }}>✕</Text>
+          </Pressable>
+        </View>
+      ) : hud?.nearMilitaryCommand ? (
+        <View pointerEvents="box-none" style={{ position: 'absolute', top: top + 58, alignSelf: 'center', zIndex: 30 }}>
+          <Pressable testID="world-military-ops-btn" onPress={() => setMilOpsOpen(true)} style={{ paddingHorizontal: 14, paddingVertical: 7, borderRadius: 12, backgroundColor: 'rgba(20, 32, 22, 0.92)', borderWidth: 1.5, borderColor: '#4CD07D' }}>
+            <Text style={{ fontFamily: F.black, fontSize: 11.5, color: '#86EFAC' }}>🎖️ FORT PRICE OPERATIONS TERMINAL</Text>
+          </Pressable>
+        </View>
+      ) : null}
+
+      {milOpsOpen ? (
+        <View style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(6,10,18,0.78)', paddingTop: top + 44, paddingHorizontal: 14, paddingBottom: ins.bottom + 14, zIndex: 45 }]}>
+          <Glass testID="world-military-ops-sheet" color={GOLD} style={{ flex: 1, padding: 14 }}>
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
+              <Text style={{ fontFamily: F.black, fontSize: 17, color: '#FFD23F', letterSpacing: 0.8 }}>🎖️ FORT PRICE MILITARY OPS</Text>
+              <Pressable onPress={() => setMilOpsOpen(false)} style={{ paddingHorizontal: 10, paddingVertical: 4, borderRadius: 8, backgroundColor: 'rgba(255,255,255,0.12)' }}>
+                <Text style={{ fontFamily: F.black, fontSize: 12, color: '#fff' }}>CLOSE</Text>
+              </Pressable>
+            </View>
+            <ScrollView contentContainerStyle={{ gap: 10 }}>
+              {MILITARY_MISSIONS.map((m) => (
+                <View key={m.id} style={{ padding: 12, borderRadius: 12, backgroundColor: 'rgba(15, 23, 38, 0.88)', borderWidth: 1, borderColor: 'rgba(255,210,63,0.35)' }}>
+                  <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <Text style={{ fontFamily: F.black, fontSize: 14, color: '#fff' }}>{m.title}</Text>
+                    <Text style={{ fontFamily: F.black, fontSize: 13, color: '#4CD07D' }}>+{money(m.reward)}</Text>
+                  </View>
+                  <Text style={{ fontFamily: F.body, fontSize: 11.5, color: '#cbd5e1', marginTop: 4 }}>{m.subtitle}</Text>
+                  <View style={{ marginTop: 8 }}>
+                    <Btn small testID={`mil-start-${m.id}`} title="START MISSION" color={GOLD} onPress={() => startMilitaryMission(m)} />
+                  </View>
+                </View>
+              ))}
+            </ScrollView>
+          </Glass>
+        </View>
+      ) : null}
 
       {/* Phase B: Underwater teal caustic vignette + O2 breath indicator */}
       {hud?.underwater ? (

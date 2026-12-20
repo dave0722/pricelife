@@ -17,7 +17,7 @@ export const HELI_TUNE: FlightTune = { climb: 21, descend: 15, vAcc: 18, yaw: 1.
 export const PLANE_TUNE: FlightTune = { climb: 36, descend: 30, vAcc: 24, yaw: 0.75 };
 export const MAX_VY = 42;
 
-export function isVtol(v: WorldVehicle): boolean { return !!v.hover || /heli|dropship|chinook/i.test(`${v.id} ${v.file}`); }
+export function isVtol(v: WorldVehicle): boolean { return !!v.hover || /heli|dropship|chinook|apache|blackhawk/i.test(`${v.id} ${v.file}`); }
 const cl = (v: number, a: number, b: number) => (v < a ? a : v > b ? b : v);
 const ease = (k: number, dt: number) => 1 - Math.exp(-dt * k);
 const toward = (v: number, t: number, r: number) => (v < t ? Math.min(t, v + r) : Math.max(t, v - r));
