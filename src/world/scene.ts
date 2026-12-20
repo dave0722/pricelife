@@ -155,6 +155,7 @@ export interface WorldScene {
   setWeather(id: WeatherId, instant?: boolean): void;
   cycleWeather(): WeatherId;
   applyCustom(c: VehicleCustom): void;
+  qaCustom?(): { id: string; paintedCount: number; sampleHex: string | null } | null;
   stats(): WorldStats;
   pose(): { x: number; z: number; y: number; heading: number; speed: number; mode: 'drive' | 'foot' };
   advance(sec: number): void;
@@ -378,40 +379,81 @@ export async function createWorldScene(o: WorldSceneOpts): Promise<WorldScene> {
     return null; };
   (globalThis as any).__validSpot = validSpot; (globalThis as any).__worldVehicleIds = () => Object.values(WORLD_VEHICLE_BY_ID).filter((v) => !v.fly && !v.rider).map((v) => v.id);
   const r = rng(2026);
-  const driveways: { x: number; y: number; z: number; rotY: number; w: number; d: number; inLot: number }[] = [];
+  const driveways: { x: number; y: number; z: number; rotY: number; w: number; d: number; inLot: number; walk: number; roadY: number; lotY: number; estate: boolean; podium: boolean }[] = [];
   const stoneM = new THREE.MeshStandardMaterial({ color: '#9c9388', roughness: 0.9 }); disposables.push(stoneM);
   const foundG: THREE.BufferGeometry[] = [];
   for (const l of lots) {
     put(l.house);
     if (l.found) { const f = l.found; const g = new THREE.BoxGeometry(f.w + 0.8, f.y1 - f.y0, f.d + 0.8); g.rotateY(f.rotY); g.translate(f.x, (f.y0 + f.y1) / 2, f.z); foundG.push(g); }
     const d = l.driveway; const h = l.house; const fx = Math.sin(h.rotY), fz = Math.cos(h.rotY); const sx = fz, sz = -fx;
-    if (d) { const sp = PROC[h.model]; const inLot = sp && sp.body ? Math.max(0, Math.min(6, (sp.lot[1] / 2 - (sp.body[2] + sp.body[1] / 2) - 2.4) * h.scale)) : 0; driveways.push({ ...d, y: terrainY(d.x, d.z) + 0.06, inLot });
+    if (d) { const sp = PROC[h.model]; const inLot = sp && sp.body ? Math.max(1.2, Math.min(7, (sp.lot[1] / 2 - (sp.body[2] + sp.body[1] / 2) - 2.0) * h.scale)) : 1.0;
+      const estate = d.district === 'island' || d.district === 'hills';
+      driveways.push({ ...d, y: terrainY(d.x, d.z) + 0.06, inLot, estate, podium: !!l.found || estate });
       const curbX = d.x + fx * (d.d / 2 - 0.6), curbZ = d.z + fz * (d.d / 2 - 0.6);
-      if (r() < 0.7 * DENS) put({ model: 'mailbox', x: curbX + sx * 2.3, z: curbZ + sz * 2.3, rotY: h.rotY, scale: 1 });
-      if (r() < 0.45 * DENS && !onRoad(curbX - fx * 1.2, curbZ - fz * 1.2, 2.6)) put({ model: 'clipped-hedge-straight', x: curbX - fx * 1.2, z: curbZ - fz * 1.2, rotY: h.rotY, scale: 1 }); }
+      if (r() < 0.7 * DENS) put({ model: 'mailbox', x: curbX + sx * (d.w / 2 + 0.95), z: curbZ + sz * (d.w / 2 + 0.95), rotY: h.rotY, scale: 1 });
+      const hx = curbX - sx * (d.w / 2 + 1.45) - fx * 1.2, hz = curbZ - sz * (d.w / 2 + 1.45) - fz * 1.2;
+      if (r() < 0.45 * DENS && !onRoad(hx, hz, 2.6)) put({ model: 'clipped-hedge-straight', x: hx, z: hz, rotY: h.rotY, scale: 1 }); }
     const isProc = h.model.startsWith('proc-'); const loc = (lx: number, lz: number) => ({ x: h.x + lx * Math.cos(h.rotY) * h.scale + lz * fx * h.scale, z: h.z - lx * Math.sin(h.rotY) * h.scale + lz * fz * h.scale });
     // t973u lot life: old cars + dumpsters in Starter, supercars in the Luxury Hills drives
     if (isProc && h.model.startsWith('proc-st-')) { if (d && r() < 0.12 * DENS) { put({ model: 'wrecked-sedan', x: d.x, z: d.z, rotY: h.rotY + (r() - 0.5) * 0.3, scale: 0.92, y: terrainY(d.x, d.z) + 0.06 }); colliders.push({ kind: 'circle', x: d.x, z: d.z, r: 1.4, id: 'car' }); } /* WORLD POLISH: fewer junked cars (lived-in, not abandoned) */
       if ((h.model === 'proc-st-walkup' && r() < 0.4 + 0.6 * DENS) || r() < 0.08 * DENS) { const p = loc(5.5 + r(), 6.2); if (!onRoad(p.x, p.z, 1.5)) { put({ model: 'dumpster', x: p.x, z: p.z, rotY: h.rotY, scale: 1, y: terrainY(p.x, p.z) }); colliders.push({ kind: 'circle', x: p.x, z: p.z, r: 0.8, id: 'bin' }); } } }
-    if (isProc && h.model.startsWith('proc-lx-') && PROC[h.model].park && r() < 0.6) { const [px0, pz0, yaw] = PROC[h.model].park!; const p0 = loc(px0, pz0); const p = validSpot(p0.x, p0.z, h.rotY + Math.PI + yaw, 1.15, 2.3, h.y);
-      if (p) { put({ model: 'supercar', x: p.x, z: p.z, rotY: h.rotY + Math.PI + yaw, scale: 1, y: groundAt(p.x, p.z, (h.y ?? 0) + 0.5) + 0.015 }); colliders.push({ kind: 'circle', x: p.x, z: p.z, r: 1.3, id: 'car' }); } }
+    if (isProc && (h.model.startsWith('proc-lx-') || h.model.startsWith('proc-is-')) && PROC[h.model]?.park && r() < 0.65) { const [px0, pz0, yaw] = PROC[h.model].park!; const p0 = loc(px0, pz0);
+      // Park squarely on the estate's paved travertine driveway (never nudged onto lawn)
+      const py = Math.max(h.y ?? terrainY(p0.x, p0.z), groundAt(p0.x, p0.z, (h.y ?? 0) + 0.5)) + 0.06;
+      put({ model: 'supercar', x: p0.x, z: p0.z, rotY: h.rotY + Math.PI + yaw, scale: 1, y: py }); colliders.push({ kind: 'circle', x: p0.x, z: p0.z, r: 1.3, id: 'car' }); }
     if (!isProc && r() < 0.7 * DENS) { const tx = h.x + fx * (6 + 2) - sx * (5 + r() * 3) * (r() < 0.5 ? 1 : -1), tz = h.z + fz * 8 - sz * (5 + r() * 3);
       if (!onRoad(tx, tz, 4) && !isWater(tx, tz) && !lots.some((o2) => Math.abs(o2.house.x - tx) < 5 && Math.abs(o2.house.z - tz) < 5)) { if (l.district === 'hills' || l.district === 'elite') put({ model: 'scots-pine', x: tx, z: tz, rotY: r() * 6.28, scale: 0.5 + r() * 0.2 }); else if (r() < 0.6) put({ model: 'plane-tree', x: tx, z: tz, rotY: r() * 6.28, scale: 0.42 + r() * 0.12 }); else put({ model: 'olive-tree', x: tx, z: tz, rotY: r() * 6.28, scale: 0.9 + r() * 0.3 }); colliders.push({ kind: 'circle', x: tx, z: tz, r: 0.6, id: 'tree' }); } }
   }
   if (foundG.length) { const merged = new THREE.BufferGeometry(); const parts = foundG; let nv = 0, ni = 0; for (const g of parts) { nv += g.attributes.position.count; ni += g.index!.count; }
     const pos = new Float32Array(nv * 3), nor = new Float32Array(nv * 3), idx = new Uint32Array(ni); let vo = 0, io = 0; for (const g of parts) { pos.set(g.attributes.position.array as Float32Array, vo * 3); nor.set(g.attributes.normal.array as Float32Array, vo * 3); for (let i = 0; i < g.index!.count; i++) idx[io + i] = g.index!.array[i] + vo; vo += g.attributes.position.count; io += g.index!.count; g.dispose(); }
     merged.setAttribute('position', new THREE.BufferAttribute(pos, 3)); merged.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); merged.setIndex(new THREE.BufferAttribute(idx, 1)); const m = new THREE.Mesh(merged, stoneM); m.castShadow = m.receiveShadow = true; statics.add(m); disposables.push(merged); }
-  // WORLD POLISH: driveways are draped concrete (follow the graded ground, 6 cm proud, world-scaled slab texture) running from the
-  // pavement to the house front instead of flat white planes floating over / sinking into the lawn; one merged draw
-  if (driveways.length) { const pos: number[] = [], uv: number[] = [], idx: number[] = []; const NA = 1, ND = 4;
-    for (const d of driveways) { const fx = Math.sin(d.rotY), fz = Math.cos(d.rotY), sx = fz, sz = -fx; // f = lot local +z (toward the road), s = lot local +x
-      const z0 = -d.d / 2 - d.inLot, z1 = d.d / 2 - 0.05; const base = pos.length / 3;
-      for (let b = 0; b <= ND; b++) for (let a = 0; a <= NA; a++) { const lx = (a / NA - 0.5) * d.w, lz = z0 + ((z1 - z0) * b) / ND; const x = d.x + sx * lx + fx * lz, z = d.z + sz * lx + fz * lz;
-        pos.push(x, terrainY(x, z) + 0.06, z); uv.push(x / 3, z / 3); }
-      for (let b = 0; b < ND; b++) for (let a = 0; a < NA; a++) { const i0 = base + b * (NA + 1) + a; idx.push(i0, i0 + NA + 1, i0 + 1, i0 + 1, i0 + NA + 1, i0 + NA + 2); } }
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals();
-    const dwM = new THREE.MeshStandardMaterial({ color: '#d2cdc6', roughness: 0.9, map: city.walkMaps.map, normalMap: city.walkMaps.normalMap, normalScale: new THREE.Vector2(0.5, 0.5), polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });
-    disposables.push(g, dwM); const me = new THREE.Mesh(g, dwM); me.receiveShadow = true; me.name = 'driveways'; statics.add(me); }
+  // Realistic paved driveways with flared curb-cut aprons connecting lot courtyards across the sidewalk into the road carriageway (2 batched draws: brushed concrete + estate travertine pavers)
+  if (driveways.length) {
+    const buildDriveBatch = (list: typeof driveways, color: string, name: string, uvDiv: number) => {
+      if (!list.length) return;
+      const pos: number[] = [], uv: number[] = [], idx: number[] = []; const NA = 2, ND = 6;
+      for (const d of list) {
+        const fx = Math.sin(d.rotY), fz = Math.cos(d.rotY), sx = fz, sz = -fx;
+        const z0 = -d.d / 2 - d.inLot;
+        const zCurbOut = d.d / 2;
+        const z1 = zCurbOut + d.walk + 0.45; // extends across sidewalk & curb lip cleanly into the road asphalt
+        const base = pos.length / 3;
+        const yRoad = d.roadY + LIFT + 0.025;
+        const yLot = d.lotY + 0.065;
+        for (let b = 0; b <= ND; b++) {
+          const tb = b / ND;
+          const lz = z0 + (z1 - z0) * tb;
+          // Flared curb-cut apron widens smoothly as it approaches the road kerb
+          const flareT = lz > zCurbOut - 0.8 ? Math.min(1, (lz - (zCurbOut - 0.8)) / (z1 - (zCurbOut - 0.8))) : 0;
+          const wNow = d.w + flareT * flareT * (d.estate ? 2.4 : 1.7);
+          // Smooth vertical ramp between road carriageway and lot/podium height
+          const rampT = Math.max(0, Math.min(1, (lz - (-d.d / 2)) / Math.max(1, z1 - (-d.d / 2))));
+          const smoothRamp = rampT * rampT * (3 - 2 * rampT);
+          for (let a = 0; a <= NA; a++) {
+            const lx = (a / NA - 0.5) * wNow;
+            const x = d.x + sx * lx + fx * lz, z = d.z + sz * lx + fz * lz;
+            const ty = terrainY(x, z) + 0.055;
+            const yBlend = yLot * (1 - smoothRamp) + yRoad * smoothRamp;
+            const y = lz >= zCurbOut ? Math.max(yRoad, yBlend) : (d.podium ? Math.max(ty, yBlend) : Math.max(ty, yBlend - 0.08));
+            pos.push(x, y, z); uv.push(x / uvDiv, z / uvDiv);
+          }
+        }
+        for (let b = 0; b < ND; b++) for (let a = 0; a < NA; a++) {
+          const i0 = base + b * (NA + 1) + a;
+          idx.push(i0, i0 + NA + 1, i0 + 1, i0 + 1, i0 + NA + 1, i0 + NA + 2);
+        }
+      }
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+      g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+      g.setIndex(idx); g.computeVertexNormals();
+      const dwM = new THREE.MeshStandardMaterial({ color, roughness: 0.86, map: city.walkMaps.map, normalMap: city.walkMaps.normalMap, normalScale: new THREE.Vector2(0.55, 0.55), polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 });
+      disposables.push(g, dwM);
+      const me = new THREE.Mesh(g, dwM); me.receiveShadow = true; me.name = name; statics.add(me);
+    };
+    buildDriveBatch(driveways.filter((d) => !d.estate), '#d4cfc7', 'driveways', 3.0);
+    buildDriveBatch(driveways.filter((d) => d.estate), '#e2d8c5', 'driveways-estate', 2.4);
+  }
   mark('lotProps'); for (const L of LANDMARKS) put(L);
   const dispPlaces: Place[] = [];
   // dealership display vehicles (both ground & flying) on the apron — all enterable/driveable (borrowed, never owned)
@@ -787,10 +829,8 @@ export async function createWorldScene(o: WorldSceneOpts): Promise<WorldScene> {
     if (car) await renderer.compileAsync(holder, camera, scene).catch(() => undefined);
     if (tok !== vehToken) return;
     if (car) carRoot.remove(car); veh = v; car = holder; carRoot.add(holder);
-    if (!v.fly) {
-      try { applyVehicleCustomization(holder, loadVehicleCustom(v.id)); } catch {}
-      if (!v.fly && !v.foot && !v.rider) { try { holder.userData._lightRig = attachVehicleLightRig(holder, 1); } catch {} }
-    } carRoot.visible = true; blob.visible = true; footOnly = false; hasParked = true;
+    try { applyVehicleCustomization(holder, loadVehicleCustom(v.id)); } catch {}
+    if (!v.fly && !v.foot && !v.rider) { try { holder.userData._lightRig = attachVehicleLightRig(holder, 1); } catch {} } carRoot.visible = true; blob.visible = true; footOnly = false; hasParked = true;
     { holder.updateMatrixWorld(true); const bb = new THREE.Box3().setFromObject(holder); const tmp = new THREE.Vector3(); bb.getSize(tmp); carH0 = Math.max(0.6, tmp.y); }
     wheels = []; thrusters = []; spins = [];
     // t944u: each wheel turns on a PIVOT at its own centre (no orbiting / detaching when the node's origin is off-centre) whose axes are the CAR's:
@@ -1330,7 +1370,8 @@ export async function createWorldScene(o: WorldSceneOpts): Promise<WorldScene> {
     setHour(h) { applyHour(((h % 24) + 24) % 24); saveClock(hour); },
     setTimeScale(k) { timeScale = k; },
     setCamera(m) { camMode = m; }, cycleCamera: cycleCam, setWeather(id, instant) { weather.setWeather(id, instant); }, cycleWeather() { return weather.cycleWeather(); },
-    applyCustom(c: VehicleCustom) { if (car && !veh.fly) applyVehicleCustomization(car, c); },
+    applyCustom(c: VehicleCustom) { if (car) applyVehicleCustomization(car, c); },
+    qaCustom() { return car ? { id: veh.id, paintedCount: Number(car.userData._customPaintedCount ?? 0), sampleHex: (car.userData._customSampleHex ?? null) as string | null } : null; },
     stats() { const a = Array.from(ft.subarray(0, fn)).sort((x, y) => x - y); const avg = a.reduce((s, v) => s + v, 0) / Math.max(1, a.length); const ts = traffic?.stats() ?? { cars: 0, peds: 0, stopped: 0 };
       return { build: { ...TB, places: places.size, instances: [...places.values()].reduce((n, a) => n + a.length, 0), cells: cells.length }, terrain: city.terrainStats(), drivers: traffic?.driverStats(), fps: avg ? 1000 / avg : 0, frameMsAvg: avg, p95: a[Math.floor(0.95 * (a.length - 1))] ?? 0, calls: lastCalls, tris: lastTris, loadMs, firstFrameMs, playableMs, nearMs, net: fetcher.stats(), failedAssets: [...failedModels, ...fetcher.stats().failed], geometries: renderer.info.memory.geometries, textures: renderer.info.memory.textures, heapMB: (performance as any).memory ? Math.round((performance as any).memory.usedJSHeapSize / 1048576) : null, dpr, quality: qName, cars: ts.cars, peds: ts.peds, stopped: ts.stopped }; },
     advance(sec) { for (let i = 0; i < Math.round(sec / STEP); i++) { if (mode === 'foot') stepFoot(cur, input, STEP); else { stepCar(cur, veh, input, STEP); if (flies(veh)) holdAirSlide(cur, STEP); } const fa = mode === 'drive' && flies(veh) ? cur.y - surfaceY(cur.x, cur.z, cur.y) : 0; const air = fa > 10; if (fa > AIR_PROP_CLEAR) collideAir(cur, carR, query(cur.x, cur.z, 8), surfaceY(cur.x, cur.z, cur.y), input, STEP); else collide(cur, mode === 'foot' ? 0.4 : carR, query(cur.x, cur.z, 8), air); } copyCar(prev, cur); acc = 0; },

@@ -16,7 +16,7 @@ import { BOARD_SPOT, ADDRESS_SPOTS, type Spot } from './spots';
 import { DISTRICT_ORDER } from './layout';
 import frozen from './geo/frozenContracts.json';
 import routes from './geo/deliveryRoutes.json';
-import { ROUTES_VERSION } from './deliveryRules';
+import { ROUTES_VERSION, ROUTE_RULES } from './deliveryRules';
 import { ITEMS_V3 } from '../game/itemsV3';
 import exotic from '../game/itemsExotic.json';
 import type { WorldVehicle } from './vehicles';
@@ -39,7 +39,7 @@ export function classOf(v: WorldVehicle): VClass[] {
   const c: VClass[] = []; if (CARGO_V.has(v.id)) c.push('cargo'); if (SPORT.has(v.id)) c.push('sports'); if (LUX.has(v.id)) c.push('luxury'); if (!c.length || !c.includes('cargo')) c.push('compact'); return c;
 }
 
-export interface Contract { id: string; district: DistrictId; type: JobType; title: string; cargo: string; cargoValue: number; cargoBasis: string; large: boolean;
+export interface Contract { id: string; district: DistrictId; destDistrict?: DistrictId; crossDistrict?: boolean; difficultyLabel?: 'HARD' | 'EXPERT'; type: JobType; title: string; cargo: string; cargoValue: number; cargoBasis: string; large: boolean;
   pickup: Spot; stops: Spot[]; distance: number; points: number; stopPoints: number[]; timeLimit: number | null; minSeconds: number; difficulty: 1 | 2 | 3 | 4 | 5 }
 const ITEMS = new Map<string, { name: string; price: number; basis: string }>([...ITEMS_V3.map((i) => [i.name, i] as const), ...(exotic as any).items.map((r: any[]) => [r[1], { name: r[1], price: r[3], basis: r[5] }] as const)]);
 const C = (name: string) => { const i = ITEMS.get(name); if (!i) throw new Error(`cargo missing from the PriceLife DB: ${name}`); return i; };
@@ -51,6 +51,33 @@ export const CONTRACT_DEFS: Record<DistrictId, Def[]> = {
   hills: [['premium', 'Gallery client', 'Hermès Basketball', false, 1], ['fragile', 'Collector\u2019s guitar', 'Acoustic Guitar', false, 1], ['valuable', 'Ring for a proposal', 'Diamond Ring (1 ct)', false, 1]],
   island: [['premium', 'Yacht party supplies', 'Record Wine Bottle', false, 1], ['valuable', 'Gold to the vault', 'Gold Bar (1 kg)', false, 1], ['urgent', 'Watch for the auction', 'Platinum Rolex Daytona', false, 1]],
   elite: [['premium', 'Museum loan', 'Shakespeare First Folio', false, 1], ['multi', 'Private hangar run', 'Gold Coin (1 oz)', false, 3], ['valuable', 'Moon dust transfer', 'Apollo 11 Moon Dust Bag', false, 1]],
+};
+export type CrossDef = [dest: DistrictId, type: JobType, title: string, cargo: string, large: boolean, badge: 'HARD' | 'EXPERT'];
+export const CROSS_CONTRACT_DEFS: Record<DistrictId, CrossDef[]> = {
+  starter: [
+    ['downtown', 'urgent', 'Cross-town tech express', 'Laptop', false, 'HARD'],
+    ['hills', 'fragile', 'Hillside estate TV delivery', '65-inch TV', true, 'EXPERT'],
+  ],
+  suburban: [
+    ['downtown', 'valuable', 'Downtown boutique courier', 'Luxury Watch', false, 'HARD'],
+    ['island', 'fragile', 'Island villa appliance run', 'Refrigerator', true, 'EXPERT'],
+  ],
+  downtown: [
+    ['island', 'valuable', 'Island vault bullion run', 'Gold Bar (1 kg)', false, 'EXPERT'],
+    ['elite', 'urgent', 'Meridian executive rush', 'Gaming PC', false, 'HARD'],
+  ],
+  hills: [
+    ['elite', 'premium', 'Elite airport VIP parcel', 'Diamond Ring (1 ct)', false, 'EXPERT'],
+    ['starter', 'fragile', 'Valley charity auction drop', 'Acoustic Guitar', false, 'HARD'],
+  ],
+  island: [
+    ['downtown', 'urgent', 'Cross-bridge auction timepiece', 'Platinum Rolex Daytona', false, 'EXPERT'],
+    ['elite', 'premium', 'Private jet charter cargo', 'Record Wine Bottle', false, 'EXPERT'],
+  ],
+  elite: [
+    ['island', 'valuable', 'Diplomatic island handover', 'Apollo 11 Moon Dust Bag', false, 'EXPERT'],
+    ['suburban', 'standard', 'Cross-region collector run', 'Shakespeare First Folio', false, 'HARD'],
+  ],
 };
 const dist2 = (a: { x: number; z: number }, b: { x: number; z: number }) => Math.hypot(a.x - b.x, a.z - b.z) * 1.25; // street detour
 /**
@@ -79,6 +106,29 @@ function build(): Contract[] {
       out.push({ id, district: d, type, title, cargo: c.name, cargoValue: c.price, cargoBasis: c.basis, large, pickup, stops, distance: Math.round(distance), points: fz.points, stopPoints: fz.stopPoints,
         timeLimit: fz.timeLimit, minSeconds: fz.minSeconds,
         difficulty: Math.min(5, 1 + (type === 'standard' ? 0 : 1) + (type === 'urgent' || type === 'fragile' ? 1 : 0) + Math.floor(ord / 2)) as Contract['difficulty'] });
+    });
+    // Cross-district contracts (t1176u): route between origin district and destination district for added difficulty & bonus payouts
+    CROSS_CONTRACT_DEFS[d].forEach(([dest, type, title, cargo, large, badge], k) => {
+      const destSpots = ADDRESS_SPOTS(dest);
+      if (!addr.length || !destSpots.length) return;
+      const id = `job-x-${d}-${dest}-${k}`;
+      const pickup = addr[(k * 3 + 1) % addr.length];
+      const drop = destSpots[(k * 5 + 2) % destSpots.length];
+      const distance = Math.round(dist2(board, pickup) + dist2(pickup, drop));
+      const c = C(cargo);
+      const destOrd = DISTRICT_BY_ID[dest].ord;
+      const tierMult = 1 + (ord + destOrd) * 0.12;
+      const typeMult = JOB_TYPE[type].mult;
+      const rawPts = Math.round((distance / 18) * typeMult * tierMult * 1.35);
+      const points = Math.max(90, Math.min(ROUTE_RULES.maxPoints, rawPts));
+      const timeLimit = type === 'urgent' || badge === 'EXPERT' ? Math.max(55, Math.round(distance / 13 + 35)) : null;
+      const minSeconds = Math.max(ROUTE_RULES.minSecondsFloor, Math.floor(distance / ROUTE_RULES.maxMps));
+      out.push({
+        id, district: d, destDistrict: dest, crossDistrict: true, difficultyLabel: badge,
+        type, title, cargo: c.name, cargoValue: c.price, cargoBasis: c.basis, large,
+        pickup, stops: [drop], distance, points, stopPoints: [points],
+        timeLimit, minSeconds, difficulty: badge === 'EXPERT' ? 5 : 4,
+      });
     }); }
   return out;
 }

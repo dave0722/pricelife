@@ -36,9 +36,9 @@ export const PROC: Record<string, ProcSpec> = {
   'proc-dt-condo': { lot: [26, 22, 56], body: [26, 22, 0], roof: 55.4, roofRect: [0, 0, 23.6, 19.6] },
   'proc-dt-hotel': { lot: [36, 20, 62], body: [36, 20, 0], roof: 59, roofRect: [0, 0, 33.6, 15.6] },
   // ---- Billionaire Island: enormous waterfront compounds and resorts
-  'proc-is-compound': { lot: [56, 48, 12], body: [40, 14, -12], drive: 20, roof: 8.75, roofRect: [-4, -12.5, 25.6, 14.6], solids: [{ b: [-2, 6, 26.4, 7.4], h: 1.0 }] },
+  'proc-is-compound': { lot: [56, 48, 12], body: [40, 14, -12], drive: 20, roof: 8.75, roofRect: [-4, -12.5, 25.6, 14.6], solids: [{ b: [-2, 6, 26.4, 7.4], h: 1.0 }], park: [20, 11, 0] },
   'proc-is-resort': { lot: [50, 40, 22], body: [48, 18, -9], roof: 20.75, roofRect: [0, -13, 37, 11], /* t1041u: flat resort roof (mesh top-down scan) */ solids: [{ b: [-2, 12, 26.4, 7.4], h: 0.9 }, { c: [13, 12, 3.1], h: 0.9 }] },
-  'proc-is-cubic': { lot: [44, 40, 13], body: [30, 16, -8], drive: -15, solids: [{ b: [-4, 8, 16.4, 4.9], h: 0.7 }] },
+  'proc-is-cubic': { lot: [44, 40, 13], body: [30, 16, -8], drive: -15, solids: [{ b: [-4, 8, 16.4, 4.9], h: 0.7 }], park: [-15, 11, 0] },
   // ---- Elite International: monumental futuristic landmark towers, HQs, plazas
   'proc-el-twist': { lot: [36, 36, 150], body: [26, 26, 0] },
   'proc-el-spire': { lot: [36, 36, 182], body: [30, 30, 0] },

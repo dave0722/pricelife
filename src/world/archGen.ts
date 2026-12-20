@@ -170,11 +170,22 @@ export function createProcLib(opts: { lite?: boolean } = {}) { const LITE = !!op
   };
 
   // ================= LUXURY HILLS =================
-  const gate = (b: B, lw: number, ld: number, dx: number, wallM: THREE.Material, capM: THREE.Material) => { const z = ld / 2 - 0.4; const gw = 4.6; // stone/stucco front wall, pillars with lamps, iron gate across the drive
+  const gate = (b: B, lw: number, ld: number, dx: number, wallM: THREE.Material, capM: THREE.Material) => { const z = ld / 2 - 0.4; const gw = 5.6; // stone/stucco front wall, pillars with lamps, iron gate leaves swung wide open inward so cars drive straight out
     for (const [a, c] of [[-lw / 2, dx - gw / 2], [dx + gw / 2, lw / 2]]) if (c - a > 0.3) b.box(c - a, 1.3, 0.45, (a + c) / 2, 0, z, wallM, 1.2, true);
-    for (const sx of [-1, 1]) { b.box(0.8, 2.4, 0.8, dx + sx * (gw / 2 + 0.4), 0, z, wallM, 1.2, true); b.box(0.95, 0.18, 0.95, dx + sx * (gw / 2 + 0.4), 2.4, z, capM, 1, true); b.box(0.3, 0.4, 0.3, dx + sx * (gw / 2 + 0.4), 2.58, z, M.gold(), 1, true); }
-    for (let i = 0; i < 12; i++) b.box(0.05, 1.9, 0.05, dx - gw / 2 + 0.2 + i * (gw - 0.4) / 11, 0.1, z, M.alu(), 1, true); b.box(gw, 0.07, 0.07, dx, 1.95, z, M.alu(), 1, true); b.box(gw, 0.07, 0.07, dx, 0.35, z, M.alu(), 1, true); };
-  const drive = (b: B, dx: number, z0: number, z1: number, w = 4) => b.box(w, 0.05, z1 - z0, dx, 0.02, (z0 + z1) / 2, M.travertine(), 1.6, true);
+    for (const sx of [-1, 1]) {
+      const px = dx + sx * (gw / 2 + 0.4);
+      b.box(0.8, 2.4, 0.8, px, 0, z, wallM, 1.2, true); b.box(0.95, 0.18, 0.95, px, 2.4, z, capM, 1, true); b.box(0.3, 0.4, 0.3, px, 2.58, z, M.gold(), 1, true);
+      // Open iron gate leaf tucked inward along the driveway edge (leaves full 5.6m clear driving opening)
+      const leafLen = 2.3; const gx = dx + sx * (gw / 2 - 0.12); const gz = z - leafLen / 2 - 0.15;
+      for (let i = 0; i < 6; i++) b.box(0.05, 1.85, 0.05, gx, 0.1, z - 0.25 - i * (leafLen - 0.2) / 5, M.alu(), 1, true);
+      b.box(0.07, 0.07, leafLen, gx, 1.9, gz, M.alu(), 1, true); b.box(0.07, 0.07, leafLen, gx, 0.35, gz, M.alu(), 1, true);
+    } };
+  const drive = (b: B, dx: number, z0: number, z1: number, w = 5.4) => {
+    const ww = Math.max(w, 5.2);
+    b.box(ww, 0.07, z1 - z0 + 0.4, dx, 0.025, (z0 + z1) / 2, M.travertine(), 1.6, true);
+    // Subtle stone curbing along both edges of the estate driveway
+    for (const sx of [-1, 1]) b.box(0.22, 0.1, z1 - z0, dx + sx * (ww / 2 + 0.11), 0.025, (z0 + z1) / 2, M.stoneWall(), 1.5, true);
+  };
   const pool = (b: B, x: number, z: number, w: number, d: number, deck = 2) => { b.box(w + deck * 2, 0.12, d + deck * 2, x, 0, z, M.travertine(), 1.6, true); b.box(w, 0.04, d, x, 0.11, z, M.pool(), 1, true); for (let i = 0; i < 3; i++) { b.box(0.7, 0.35, 1.9, x - w / 2 + 1.2 + i * 1.3, 0.12, z + d / 2 + deck - 1.1, M.render(), 1, true); } b.cyl(0.04, 0.04, 2.2, x + w / 2 + 1, 0.12, z + d / 2 + 0.8, M.alu()); const pg = new THREE.ConeGeometry(1.3, 0.5, 10); pg.translate(x + w / 2 + 1, 2.4, z + d / 2 + 0.8); b.add(pg, M.render(), true); };
   const luxLot = (b: B, lw: number, ld: number) => b.box(lw, 0.05, ld, 0, 0, 0, M.lawnLux(), 3, true);
   const buildLux = (slug: string): THREE.Group => {

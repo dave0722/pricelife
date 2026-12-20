@@ -92,6 +92,7 @@ export function buildCity(env: CityEnv, openIds: ReadonlySet<string>): City {
   const walkM = track(new THREE.MeshStandardMaterial({ map: (() => { const t = texL.load(assetUrl('/textures/pbr/sidewalk_albedo.png')); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; track(t); return t; })(), normalMap: (() => { const t = texL.load(assetUrl('/textures/pbr/sidewalk_normal.png')); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; track(t); return t; })(), normalScale: new THREE.Vector2(0.5, 0.5), roughness: 0.9, color: '#ece8e2', polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
   /** kerb faces, pavement skirts, driveways' edges: same concrete, no depth offset (vertical faces) */
   const curbM = track(new THREE.MeshStandardMaterial({ map: walkM.map, normalMap: walkM.normalMap, color: '#dcd8d2', roughness: 0.85 }));
+  const vergeM = track(new THREE.MeshStandardMaterial({ map: grassM.map, normalMap: grassM.normalMap, normalScale: new THREE.Vector2(0.55, 0.55), vertexColors: true, roughness: 0.96, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }));
   const pbrTex = (p: string, srgb: boolean) => { const t = texL.load(assetUrl('/textures/pbr/' + p)); t.wrapS = t.wrapT = THREE.RepeatWrapping; if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; track(t); return t; };
   const wetRoughTex = pbrTex('asphalt_roughness.png', false);
   const dryRoughTex = wetRoughTex;
@@ -166,8 +167,8 @@ export function buildCity(env: CityEnv, openIds: ReadonlySet<string>): City {
 
   // ================================================================= roads (WORLD POLISH): asphalt ribbons, painted markings, kerbed
   // pavements with outer skirts, and real junctions (geo/junctionGeo.ts: road ends + curb returns + corner pavements), per 1024 m tile
-  const TILE = 1024; interface Tile { road: GB; walk: GB; curb: GB; mark: GB; under: GB; rail: GB }
-  const tiles = new Map<string, Tile>(); const tileOf = (x: number, z: number): Tile => { const k = `${Math.floor(x / TILE)}:${Math.floor(z / TILE)}`; let t = tiles.get(k); if (!t) { t = { road: new GB(), walk: new GB(), curb: new GB(), mark: new GB(), under: new GB(), rail: new GB() }; tiles.set(k, t); } return t; };
+  const TILE = 1024; interface Tile { road: GB; walk: GB; curb: GB; mark: GB; under: GB; rail: GB; verge: GB }
+  const tiles = new Map<string, Tile>(); const tileOf = (x: number, z: number): Tile => { const k = `${Math.floor(x / TILE)}:${Math.floor(z / TILE)}`; let t = tiles.get(k); if (!t) { t = { road: new GB(), walk: new GB(), curb: new GB(), mark: new GB(), under: new GB(), rail: new GB(), verge: new GB() }; tiles.set(k, t); } return t; };
   const LIFT = 0.07, MARK = 0.018, SKIRT = 0.45;
   // asphalt tone per vertex: broad wear drift + resurfacing patches + a per-road tone (older starter streets a little paler)
   const hsh = (i: number, j: number) => { let h = (i * 374761393 + j * 668265263) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
@@ -219,10 +220,25 @@ export function buildCity(env: CityEnv, openIds: ReadonlySet<string>): City {
     const emitRun = (ra: number, rb: number) => {
       if (rb - ra < 2.2) return;
       const b0 = sd * (half + 0.12);
+      const g0 = sd * Math.max(0.5, half - 0.36);
       strip(WK, r, ra, rb, b0, a1, LIFT + CURB, walkUV);
       strip(CB, r, ra, rb, a0, b0, LIFT + CURB - 0.012, walkUV);
+      strip(CB, r, ra, rb, g0, a0, LIFT + 0.008, walkUV);
       wall(CB, r, ra, rb, a0, LIFT - 0.02, LIFT + CURB - 0.012, -sd);
       skirt(r, ra, rb, a1, sd);
+      if (!env.lite) {
+        const ss = samples(r, ra, rb);
+        const vIn: [number, number, number] = [0.64, 0.61, 0.54], vOut: [number, number, number] = [0.46, 0.56, 0.34];
+        for (let k = 0; k < ss.length - 1; k++) {
+          const fa = frameAt(r, ss[k]), fb = frameAt(r, ss[k + 1]);
+          if (fa.deck !== DECK_NONE || fb.deck !== DECK_NONE) continue;
+          const p0 = ptAt(fa, a1, LIFT + CURB - 0.015), p3 = ptAt(fb, a1, LIFT + CURB - 0.015);
+          const q1 = ptAt(fa, a1 + sd * 0.95, 0), q2 = ptAt(fb, a1 + sd * 0.95, 0);
+          const p1: V3 = [q1[0], Math.min(p0[1] - 0.04, terrainY(q1[0], q1[2]) + 0.015), q1[2]];
+          const p2: V3 = [q2[0], Math.min(p3[1] - 0.04, terrainY(q2[0], q2[2]) + 0.015), q2[2]];
+          VG((fa.x + fb.x) / 2, (fa.z + fb.z) / 2).quad(p0, p1, p2, p3, UP, [[ss[k] / 3, 0], [ss[k] / 3, 0.35], [ss[k + 1] / 3, 0.35], [ss[k + 1] / 3, 0]], (q) => Math.hypot(q[0] - p0[0], q[2] - p0[2]) < 0.2 || Math.hypot(q[0] - p3[0], q[2] - p3[2]) < 0.2 ? vIn : vOut);
+        }
+      }
     };
     for (let k = 0; k < nSteps; k++) {
       const sa = s0 + ((s1 - s0) * k) / nSteps, sb = s0 + ((s1 - s0) * (k + 1)) / nSteps;
@@ -242,7 +258,7 @@ export function buildCity(env: CityEnv, openIds: ReadonlySet<string>): City {
   const skirt = (r: Road, s0: number, s1: number, lat: number, sd: number) => { if (s1 - s0 < 0.02) return; const ss = samples(r, s0, s1); let k0 = -1;
     const need = (s: number) => { const f = frameAt(r, s); if (f.deck !== DECK_NONE) return true; if (env.lite) return false; const q = ptAt(f, lat + sd * 0.3, 0); return terrainY(q[0], q[2]) < f.y + LIFT + CURB - 0.1; };
     const nd = ss.map(need); for (let k = 0; k <= ss.length - 1; k++) { const on = k < ss.length - 1 && (nd[k] || nd[k + 1]); if (on && k0 < 0) k0 = k; if (!on && k0 >= 0) { wall(CB, r, ss[k0], ss[k], lat, LIFT - SKIRT, LIFT + CURB, sd); k0 = -1; } } };
-  const RD = (x: number, z: number) => tileOf(x, z).road, WK = (x: number, z: number) => tileOf(x, z).walk, CB = (x: number, z: number) => tileOf(x, z).curb, MK = (x: number, z: number) => tileOf(x, z).mark;
+  const RD = (x: number, z: number) => tileOf(x, z).road, WK = (x: number, z: number) => tileOf(x, z).walk, CB = (x: number, z: number) => tileOf(x, z).curb, MK = (x: number, z: number) => tileOf(x, z).mark, VG = (x: number, z: number) => tileOf(x, z).verge;
   const roadUV = (s: number, lat: number): [number, number] => [lat / 6, s / 6], walkUV = (s: number, lat: number): [number, number] => [s / 3, lat / 3];
   /** the parts of [0, L] not covered by `cuts` (loop roads: cuts may wrap) */
   const keep = (r: Road, cuts: [number, number][]) => { const L = r.length; const cs: [number, number][] = [];
@@ -259,14 +275,25 @@ export function buildCity(env: CityEnv, openIds: ReadonlySet<string>): City {
     const mcuts: [number, number][] = []; for (const e of openEnds) mcuts.push(e ? [r.length - 1.4, r.length + 1] : [-1, 1.4]); for (const g of JGEO) for (const a of g.app) { if (a.road !== r.id) continue; const ext = g.ok ? (sigJ.has(g.j.id) ? 4.9 : g.prim.length >= 3 ? 1.5 : 0.3) : 0.5; const c = (g.ok ? a.cut : 0) + ext; mcuts.push(a.dir > 0 ? [a.s, a.s + c] : [a.s - c, a.s]); }
     if (r.bulb) mcuts.push([r.length - bulbR - 1, r.length + 1]);
     for (const [s0, s1] of keep(r, cuts)) {
-      if (half >= 4.2) {
-        strip(RD, r, s0, s1, -half, -half * 0.5, LIFT, roadUV, tone);
-        strip(RD, r, s0, s1, -half * 0.5, half * 0.5, LIFT, roadUV, tone);
-        strip(RD, r, s0, s1, half * 0.5, half, LIFT, roadUV, tone);
-      } else {
-        strip(RD, r, s0, s1, -half, half, LIFT, roadUV, tone);
-      }
+      strip(RD, r, s0, s1, -half, -half * 0.5, LIFT, roadUV, tone);
+      strip(RD, r, s0, s1, -half * 0.5, half * 0.5, LIFT, roadUV, tone);
+      strip(RD, r, s0, s1, half * 0.5, half, LIFT, roadUV, tone);
       if (r.walk > 0) for (const sd of [-1, 1]) safeWalk(r, s0, s1, half, sd);
+      else if (!env.lite && r.kind !== 'drive') {
+        for (const sd of [-1, 1]) {
+          const ss = samples(r, s0, s1);
+          const vIn: [number, number, number] = [0.58, 0.55, 0.49], vOut: [number, number, number] = [0.46, 0.55, 0.34];
+          for (let k = 0; k < ss.length - 1; k++) {
+            const fa = frameAt(r, ss[k]), fb = frameAt(r, ss[k + 1]);
+            if (fa.deck !== DECK_NONE || fb.deck !== DECK_NONE) continue;
+            const p0 = ptAt(fa, sd * half, LIFT - 0.005), p3 = ptAt(fb, sd * half, LIFT - 0.005);
+            const q1 = ptAt(fa, sd * (half + 1.1), 0), q2 = ptAt(fb, sd * (half + 1.1), 0);
+            const p1: V3 = [q1[0], Math.min(p0[1] - 0.03, terrainY(q1[0], q1[2]) + 0.015), q1[2]];
+            const p2: V3 = [q2[0], Math.min(p3[1] - 0.03, terrainY(q2[0], q2[2]) + 0.015), q2[2]];
+            VG((fa.x + fb.x) / 2, (fa.z + fb.z) / 2).quad(p0, p1, p2, p3, UP, [[ss[k] / 3, 0], [ss[k] / 3, 0.38], [ss[k + 1] / 3, 0.38], [ss[k + 1] / 3, 0]], (q) => Math.hypot(q[0] - p0[0], q[2] - p0[2]) < 0.25 || Math.hypot(q[0] - p3[0], q[2] - p3[2]) < 0.25 ? vIn : vOut);
+          }
+        }
+      }
     }
     for (const e of openEnds) { const sE = e ? r.length : 0, f = frameAt(r, sE), sg = e ? 1 : -1, ux = f.nz * sg, uz = -f.nx * sg, W = half + r.walk, DEP = 1.8, top = LIFT + CURB, bot = env.lite ? LIFT - 0.1 : LIFT - SKIRT;
       if (!walkPtClear(r.id, f.x + ux * 0.9, f.z + uz * 0.9)) continue;
@@ -285,7 +312,14 @@ export function buildCity(env: CityEnv, openIds: ReadonlySet<string>): City {
     // cul-de-sac / estate court turning circle: asphalt disc (world UVs), kerb + pavement ring that leaves the road's mouth open
     if (r.bulb) { const n = r.pts.length; const e = r.pts[n - 1]; const y = r.ys[n - 1]; const t = tileOf(e.x, e.z); const K = 36; const back = Math.atan2(r.pts[n - 2].z - e.z, r.pts[n - 2].x - e.x); const mouth = Math.asin(Math.min(0.99, (half + 0.2) / bulbR));
       const P = (a: number, rr: number, dy: number): V3 => [e.x + Math.cos(a) * rr, y + dy, e.z + Math.sin(a) * rr]; const wuv = (q: V3): [number, number] => [q[0] / 6, q[2] / 6];
+      const estatePaver = r.district === 'island' || r.district === 'hills';
       for (let k = 0; k < K; k++) { const a0 = (k / K) * Math.PI * 2, a1 = ((k + 1) / K) * Math.PI * 2; const c: V3 = [e.x, y + LIFT, e.z], p0 = P(a0, bulbR, LIFT), p1 = P(a1, bulbR, LIFT); t.road.quad(c, p0, p1, c, UP, [wuv(c), wuv(p0), wuv(p1), wuv(c)], tone);
+        if (estatePaver) {
+          const rMed = 2.6; const m0 = P(a0, rMed, LIFT + 0.012), m1 = P(a1, rMed, LIFT + 0.012);
+          t.walk.quad([e.x, y + LIFT + 0.012, e.z], m0, m1, [e.x, y + LIFT + 0.012, e.z], UP, [wuv(c), wuv(m0), wuv(m1), wuv(c)]);
+          const rIn = bulbR - 1.5;
+          t.walk.quad(P(a0, rIn, LIFT + 0.01), P(a0, bulbR, LIFT + 0.01), P(a1, bulbR, LIFT + 0.01), P(a1, rIn, LIFT + 0.01), UP, [wuv(P(a0, rIn, 0)), wuv(p0), wuv(p1), wuv(P(a1, rIn, 0))]);
+        }
         const am = (a0 + a1) / 2; if (Math.abs(Math.atan2(Math.sin(am - back), Math.cos(am - back))) < mouth || r.walk <= 0) continue; const R1 = bulbR + r.walk;
         t.walk.quad(P(a0, bulbR, LIFT + CURB), P(a0, R1, LIFT + CURB), P(a1, R1, LIFT + CURB), P(a1, bulbR, LIFT + CURB), UP, [wuv(P(a0, bulbR, 0)).map((v) => v * 2) as [number, number], wuv(P(a0, R1, 0)).map((v) => v * 2) as [number, number], wuv(P(a1, R1, 0)).map((v) => v * 2) as [number, number], wuv(P(a1, bulbR, 0)).map((v) => v * 2) as [number, number]]);
         t.curb.quad(P(a0, bulbR, LIFT - 0.02), P(a0, bulbR, LIFT + CURB), P(a1, bulbR, LIFT + CURB), P(a1, bulbR, LIFT - 0.02), [-Math.cos(am), 0, -Math.sin(am)], [[0, 0], [0, 0.05], [1, 0.05], [1, 0]]);
@@ -360,7 +394,7 @@ export function buildCity(env: CityEnv, openIds: ReadonlySet<string>): City {
   }
   const roadMeshes: THREE.Mesh[] = [];
   for (const t of tiles.values()) { const mk = (g: GB, m: THREE.Material, name?: string) => { if (g.empty) return; const me = addMesh(g.build(), m); me.userData.keep = true; if (name) me.name = name; roadMeshes.push(me); return me; };
-    mk(t.road, streetM, roadMeshes.some((m) => m.name === 'roads') ? 'road-tile' : 'roads'); mk(t.mark, markM, 'road-marks'); mk(t.walk, walkM, 'pavement'); mk(t.curb, curbM, 'kerb'); mk(t.under, concreteM, 'deck-under'); mk(t.rail, concreteM, 'deck-rail'); }
+    mk(t.road, streetM, roadMeshes.some((m) => m.name === 'roads') ? 'road-tile' : 'roads'); mk(t.mark, markM, 'road-marks'); mk(t.walk, walkM, 'pavement'); mk(t.curb, curbM, 'kerb'); mk(t.under, concreteM, 'deck-under'); mk(t.rail, concreteM, 'deck-rail'); mk(t.verge, vergeM, 'verges'); }
   // bridges / elevated decks: underside, side fascias and parapets (unchanged)
   for (const r of ROADS) { if (!r.deck.some((d) => d === DECK_BRIDGE || d === DECK_ELEVATED)) continue; const P = r.pts, n = P.length; const half = r.w / 2;
     for (let i = 0; i < n - 1; i++) { const deck = Math.max(r.deck[i], r.deck[i + 1]); if (deck !== DECK_BRIDGE && deck !== DECK_ELEVATED) continue; const fa = frameAt(r, r.cum[i]), fb = frameAt(r, r.cum[i + 1]); const t = tileOf((fa.x + fb.x) / 2, (fa.z + fb.z) / 2);

@@ -34,11 +34,11 @@ import { route as roadRoute } from '../world/route';
 import { fmtDist, type MapState, type Poi } from '../world/mapDraw';
 import { HUNTS, RARITY } from '../world/hunts';
 import { BOARD_SPOT } from '../world/spots';
-import { repairCost, componentLevels, componentCost, componentMinutes, groupCost, REPAIR_GROUPS, type RepairKind } from '../world/damage';
+import { repairCost, wealthRepairCost, componentLevels, componentCost, componentMinutes, groupCost, REPAIR_GROUPS, type RepairKind } from '../world/damage';
 import { WORLD_VEHICLES } from '../world/vehicles';
 import { loadWorld, claimDistrict, claimPlace, localPrefs, saveLocalPrefs, WORLD_SERVER_READY } from '../world/server';
 import { normalizeWorldQuality, type WorldScene, type WorldHud, type WorldQuality, type TimeOfDay, type CamMode } from '../world/scene';
-import { PAINT_SWATCHES, RIM_SWATCHES, UNDERGLOW_SWATCHES, loadVehicleCustom, saveVehicleCustom, type VehicleCustom } from '../world/customization';
+import { PAINT_SWATCHES, FINISH_SWATCHES, RIM_SWATCHES, UNDERGLOW_SWATCHES, loadVehicleCustom, saveVehicleCustom, type VehicleCustom } from '../world/customization';
 import { roadConfigFor } from '../road/quality';
 import { detectProfile } from '../world/netProfile';
 import { t as tx } from '../i18n';
@@ -327,9 +327,35 @@ export function WorldScreen() {
   const tgtDist = hud ? (wp ? Math.hypot(hud.x - wp.x, hud.z - wp.z) : race.target ? Math.hypot(hud.x - race.target.x, hud.z - race.target.z) : act.target ? Math.hypot(hud.x - act.target.x, hud.z - act.target.z) : null) : null;
   const timeLeft = act.job && act.contract?.timeLimit ? Math.max(0, Math.ceil(act.contract.timeLimit - (Date.now() - act.job.startedAt) / 1000)) : null;
   const objective = race.objective ?? act.jobMsg ?? act.objective ?? (wp ? tx('Follow your route') : tx('Find a Price Hunt beam or a Delivery board'));
-  const vNow = WORLD_VEHICLE_BY_ID[hud?.vehicle ?? vehicle] ?? WORLD_VEHICLE_BY_ID[vehicle];
+  const activeVehId = hud?.vehicle ?? vehicle;
+  const vNow = WORLD_VEHICLE_BY_ID[activeVehId] ?? WORLD_VEHICLE_BY_ID[vehicle];
+  useEffect(() => { setVehCustom(loadVehicleCustom(activeVehId)); }, [activeVehId]);
+  const applyAndSaveCustom = (next: VehicleCustom) => {
+    setVehCustom(next);
+    saveVehicleCustom(activeVehId, next);
+    scene?.applyCustom(next);
+  };
   const dmg = scene && sheet === 'garage' ? scene.damage() : null;
   const repairPrice = dmg ? repairCost(dmg, vNow?.tier ?? 0) : 0;
+  const quickRepairCost = hud && (hud.dead || hud.condition < 100) ? wealthRepairCost(hud.condition, Math.max(nw.netWorth, wallet.netWorth), !!hud.dead) : 0;
+  const doQuickRepair = async () => {
+    if (!vNow || !quickRepairCost) return;
+    if (wallet.cash < quickRepairCost) {
+      haptic('tap');
+      toast(tx('Need {amount} to repair', { amount: money(quickRepairCost) }));
+      return;
+    }
+    const ok = await act.spend(quickRepairCost, `${vNow.id}:quick:${Date.now()}`, tx('Repair: {v}', { v: vNow.name }));
+    if (ok) {
+      scene?.repair();
+      sfx('coin');
+      haptic('success');
+      toast(tx('Repaired to 100%!'));
+      setRepTick((n) => n + 1);
+    } else {
+      toast(tx('Not enough cash'));
+    }
+  };
   useEffect(() => { if (act.serverVehicles.length) setOwnedExtras((o) => new Set([...o, ...act.serverVehicles])); }, [act.serverVehicles]);
   const doRepair = async (kinds: RepairKind[] | null, cost: number, what: string) => { if (!vNow) return; if (await act.spend(cost, `${vNow.id}:${kinds ? kinds.join('+') : 'full'}:${Date.now()}`, tx('Repair: {v}', { v: `${vNow.name} (${what})` }))) { scene?.repair(kinds ?? undefined); sfx('coin'); toast(tx('Repaired!')); setRepTick((n) => n + 1); if (!kinds) { setSheet('none'); setAtShop(false); } } };
   const ownedVehicles = WORLD_VEHICLES.filter((v) => vehicleUnlocked(v, nw.netWorth, ownedExtras));
@@ -438,12 +464,13 @@ export function WorldScreen() {
           {drive ? <View style={{ position: 'absolute', right: 4, bottom: frame.tablet ? 102 : 92 }}><RoundBtn testID="world-exit" glyph="🚪" label={tx('EXIT')} size={btnExit} onPress={() => scene?.exitVehicle()} /></View> : null}
           {drive && hud?.police ? <View style={{ position: 'absolute', right: 4, bottom: frame.tablet ? 172 : 158 }}><RoundBtn testID="world-siren" glyph={hud.siren === 1 ? '🚨' : hud.siren === 2 ? '🔇' : hud.emergency === 'fire' ? '🚒' : hud.emergency === 'ambulance' ? '🚑' : '🚓'} label={hud.siren === 1 ? tx('ON') : hud.siren === 2 ? tx('MUTED') : tx('SIREN')} size={52} glow={hud.siren ? '#ff3344' : undefined} onPress={() => scene?.toggleSiren()} /></View> : null}
       </View>
+      {drive && quickRepairCost > 0 ? <View pointerEvents="box-none" style={{ position: 'absolute', left: 16, right: 16, bottom: ins.bottom + (hud?.dead ? 268 : hud?.interact ? 206 : 168), alignItems: 'center' }}><Btn small testID="world-quick-repair" title={`🔧 REPAIR · ${money(quickRepairCost)}`} color={wallet.cash >= quickRepairCost ? GREEN : GOLD} onPress={() => { void doQuickRepair(); }} /></View> : null}
       {drive && hud?.dead ? <View pointerEvents="box-none" style={{ position: 'absolute', left: 16, right: 16, bottom: ins.bottom + 216, alignItems: 'center' }}><Btn testID="world-tow" title={tx('ENGINE WRECKED · TOW TO GARAGE')} color={MAG} onPress={() => { scene?.tow(); haptic('tap'); }} /></View> : null}
 
       {sheet === 'garage' ? (
         <View style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(6,3,18,0.72)', paddingTop: top + 40, paddingHorizontal: 12, paddingBottom: ins.bottom + 12, zIndex: 40 }]}>
           <Glass testID="world-garage-sheet" color={CYAN} style={{ flex: 1, padding: 12 }}>
-            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}><View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}><Text style={{ fontFamily: F.black, fontSize: 18, color: '#fff' }}>{tx('World Garage')}</Text><Pressable testID="world-customize-toggle" onPress={() => { setVehCustom(loadVehicleCustom(vehicle)); setCustomOpen((v) => !v); }} style={{ paddingHorizontal: 9, paddingVertical: 4, borderRadius: 10, backgroundColor: customOpen ? 'rgba(34,230,255,0.28)' : 'rgba(255,255,255,0.1)', borderWidth: 1, borderColor: HC.cyan }}><Text style={{ fontFamily: F.hud, fontSize: 10.5, color: '#fff' }}>🎨 {customOpen ? tx('Vehicles') : tx('Customize 3D')}</Text></Pressable></View><View style={{ flexDirection: 'row', gap: 8 }}>{IS_PREVIEW && !previewUnlocked ? <Btn small testID="world-garage-unlockall" title={tx('🔓 Unlock All')} color={GOLD} onPress={unlockAllPreview} /> : null}<Btn small title={tx('Close')} color={PURPLE} onPress={() => { setSheet('none'); setAtShop(false); }} /></View></View>
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}><View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}><Text style={{ fontFamily: F.black, fontSize: 18, color: '#fff' }}>{tx('World Garage')}</Text><Pressable testID="world-customize-toggle" onPress={() => { setVehCustom(loadVehicleCustom(activeVehId)); setCustomOpen((v) => !v); }} style={{ paddingHorizontal: 9, paddingVertical: 4, borderRadius: 10, backgroundColor: customOpen ? 'rgba(34,230,255,0.28)' : 'rgba(255,255,255,0.1)', borderWidth: 1, borderColor: HC.cyan }}><Text style={{ fontFamily: F.hud, fontSize: 10.5, color: '#fff' }}>🎨 {customOpen ? tx('Vehicles') : tx('Customize 3D')}</Text></Pressable></View><View style={{ flexDirection: 'row', gap: 8 }}>{IS_PREVIEW && !previewUnlocked ? <Btn small testID="world-garage-unlockall" title={tx('🔓 Unlock All')} color={GOLD} onPress={unlockAllPreview} /> : null}<Btn small title={tx('Close')} color={PURPLE} onPress={() => { setSheet('none'); setAtShop(false); }} /></View></View>
             {dmg && vNow && drive ? <View testID="world-condition" style={{ marginTop: 8, padding: 10, borderRadius: 12, backgroundColor: 'rgba(255,255,255,0.05)' }}>
               <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><Text style={{ fontFamily: F.black, fontSize: 13, color: '#fff' }}>{vNow.name} · {tx('Condition')}</Text><Text testID="world-condition-value" style={{ fontFamily: F.black, fontSize: 14, color: dmg.condition > 60 ? GREEN : dmg.condition > 30 ? GOLD : MAG }}>{Math.round(dmg.condition)}%</Text></View>
               <View style={{ height: 8, borderRadius: 4, backgroundColor: 'rgba(255,255,255,0.12)', marginTop: 6, overflow: 'hidden' }}><View style={{ width: `${dmg.condition}%`, height: '100%', backgroundColor: dmg.condition > 60 ? GREEN : dmg.condition > 30 ? GOLD : MAG }} /></View>
@@ -459,29 +486,37 @@ export function WorldScreen() {
             </View> : null}
             {customOpen ? (
               <ScrollView style={{ marginTop: 10 }}>
-                <Text style={{ fontFamily: F.hud, fontSize: 11, color: '#9EE8FF', marginBottom: 6 }}>PAINT COLOR</Text>
+                <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
+                  <Text style={{ fontFamily: F.hud, fontSize: 11, color: '#9EE8FF' }}>PAINT COLOR · {vNow?.name ?? activeVehId}</Text>
+                  <Text style={{ fontFamily: F.hud, fontSize: 10, color: GREEN }}>✓ Auto-saved</Text>
+                </View>
                 <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 12 }}>
                   {PAINT_SWATCHES.map((sw) => {
                     const on = vehCustom.paint === sw.hex;
                     return (
-                      <Pressable key={sw.id} testID={'cust-paint-' + sw.id} onPress={() => {
-                        const next = { ...vehCustom, paint: sw.hex };
-                        setVehCustom(next); saveVehicleCustom(vehicle, next); scene?.applyCustom(next);
-                      }} style={{ paddingHorizontal: 10, paddingVertical: 6, borderRadius: 10, borderWidth: 1.5, borderColor: on ? HC.cyan : 'rgba(255,255,255,0.16)', backgroundColor: sw.hex ?? 'rgba(255,255,255,0.12)' }}>
+                      <Pressable key={sw.id} testID={'cust-paint-' + sw.id} onPress={() => applyAndSaveCustom({ ...vehCustom, paint: sw.hex })} style={{ paddingHorizontal: 10, paddingVertical: 6, borderRadius: 10, borderWidth: 1.5, borderColor: on ? HC.cyan : 'rgba(255,255,255,0.16)', backgroundColor: sw.hex ?? 'rgba(255,255,255,0.12)' }}>
                         <Text style={{ fontFamily: F.hud, fontSize: 10, color: sw.id === 'pearl' || sw.id === 'solar' ? '#111' : '#fff' }}>{sw.label}</Text>
                       </Pressable>
                     );
                   })}
                 </View>
-                <Text style={{ fontFamily: F.hud, fontSize: 11, color: '#9EE8FF', marginBottom: 6 }}>RIM COLOR</Text>
+                <Text style={{ fontFamily: F.hud, fontSize: 11, color: '#9EE8FF', marginBottom: 6 }}>FINISH</Text>
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 12 }}>
+                  {FINISH_SWATCHES.map((sw) => {
+                    const on = Math.abs(vehCustom.metallic - sw.metallic) < 0.08;
+                    return (
+                      <Pressable key={sw.id} testID={'cust-finish-' + sw.id} onPress={() => applyAndSaveCustom({ ...vehCustom, metallic: sw.metallic })} style={{ paddingHorizontal: 10, paddingVertical: 6, borderRadius: 10, borderWidth: 1.5, borderColor: on ? HC.cyan : 'rgba(255,255,255,0.16)', backgroundColor: on ? 'rgba(34,230,255,0.18)' : 'rgba(255,255,255,0.08)' }}>
+                        <Text style={{ fontFamily: F.hud, fontSize: 10, color: '#fff' }}>{sw.label}</Text>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+                <Text style={{ fontFamily: F.hud, fontSize: 11, color: '#9EE8FF', marginBottom: 6 }}>RIM / ACCENT COLOR</Text>
                 <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 12 }}>
                   {RIM_SWATCHES.map((sw) => {
                     const on = vehCustom.rimColor === sw.hex;
                     return (
-                      <Pressable key={sw.id} onPress={() => {
-                        const next = { ...vehCustom, rimColor: sw.hex };
-                        setVehCustom(next); saveVehicleCustom(vehicle, next); scene?.applyCustom(next);
-                      }} style={{ paddingHorizontal: 10, paddingVertical: 6, borderRadius: 10, borderWidth: 1.5, borderColor: on ? HC.cyan : 'rgba(255,255,255,0.16)', backgroundColor: 'rgba(255,255,255,0.08)' }}>
+                      <Pressable key={sw.id} testID={'cust-rim-' + sw.id} onPress={() => applyAndSaveCustom({ ...vehCustom, rimColor: sw.hex })} style={{ paddingHorizontal: 10, paddingVertical: 6, borderRadius: 10, borderWidth: 1.5, borderColor: on ? HC.cyan : 'rgba(255,255,255,0.16)', backgroundColor: 'rgba(255,255,255,0.08)' }}>
                         <Text style={{ fontFamily: F.hud, fontSize: 10, color: '#fff' }}>{sw.label}</Text>
                       </Pressable>
                     );
@@ -492,24 +527,15 @@ export function WorldScreen() {
                   {UNDERGLOW_SWATCHES.map((sw) => {
                     const on = vehCustom.underglow === sw.hex;
                     return (
-                      <Pressable key={sw.id} onPress={() => {
-                        const next = { ...vehCustom, underglow: sw.hex };
-                        setVehCustom(next); saveVehicleCustom(vehicle, next); scene?.applyCustom(next);
-                      }} style={{ paddingHorizontal: 10, paddingVertical: 6, borderRadius: 10, borderWidth: 1.5, borderColor: on ? HC.gold : 'rgba(255,255,255,0.16)', backgroundColor: 'rgba(255,255,255,0.08)' }}>
+                      <Pressable key={sw.id} testID={'cust-glow-' + sw.id} onPress={() => applyAndSaveCustom({ ...vehCustom, underglow: sw.hex })} style={{ paddingHorizontal: 10, paddingVertical: 6, borderRadius: 10, borderWidth: 1.5, borderColor: on ? HC.gold : 'rgba(255,255,255,0.16)', backgroundColor: 'rgba(255,255,255,0.08)' }}>
                         <Text style={{ fontFamily: F.hud, fontSize: 10, color: sw.hex ?? '#fff' }}>{sw.label}</Text>
                       </Pressable>
                     );
                   })}
-                  <Pressable onPress={() => {
-                    const next = { ...vehCustom, spoiler: !vehCustom.spoiler };
-                    setVehCustom(next); saveVehicleCustom(vehicle, next); scene?.applyCustom(next);
-                  }} style={{ paddingHorizontal: 10, paddingVertical: 6, borderRadius: 10, borderWidth: 1.5, borderColor: vehCustom.spoiler ? HC.cyan : 'rgba(255,255,255,0.16)', backgroundColor: 'rgba(255,255,255,0.08)' }}>
+                  <Pressable testID="cust-spoiler" onPress={() => applyAndSaveCustom({ ...vehCustom, spoiler: !vehCustom.spoiler })} style={{ paddingHorizontal: 10, paddingVertical: 6, borderRadius: 10, borderWidth: 1.5, borderColor: vehCustom.spoiler ? HC.cyan : 'rgba(255,255,255,0.16)', backgroundColor: 'rgba(255,255,255,0.08)' }}>
                     <Text style={{ fontFamily: F.hud, fontSize: 10, color: '#fff' }}>GT Spoiler: {vehCustom.spoiler ? 'ON' : 'OFF'}</Text>
                   </Pressable>
-                  <Pressable onPress={() => {
-                    const next = { ...vehCustom, windowTint: vehCustom.windowTint > 0.75 ? 0.42 : 0.88 };
-                    setVehCustom(next); saveVehicleCustom(vehicle, next); scene?.applyCustom(next);
-                  }} style={{ paddingHorizontal: 10, paddingVertical: 6, borderRadius: 10, borderWidth: 1.5, borderColor: vehCustom.windowTint > 0.75 ? HC.cyan : 'rgba(255,255,255,0.16)', backgroundColor: 'rgba(255,255,255,0.08)' }}>
+                  <Pressable testID="cust-tint" onPress={() => applyAndSaveCustom({ ...vehCustom, windowTint: vehCustom.windowTint > 0.75 ? 0.42 : 0.88 })} style={{ paddingHorizontal: 10, paddingVertical: 6, borderRadius: 10, borderWidth: 1.5, borderColor: vehCustom.windowTint > 0.75 ? HC.cyan : 'rgba(255,255,255,0.16)', backgroundColor: 'rgba(255,255,255,0.08)' }}>
                     <Text style={{ fontFamily: F.hud, fontSize: 10, color: '#fff' }}>Tint: {vehCustom.windowTint > 0.75 ? 'Limo' : 'Light'}</Text>
                   </Pressable>
                 </View>

@@ -13,7 +13,7 @@ import { glbRoofPieces, lotObb, deckOf, obbCol, type Deck } from './roofs';
 import { DIMS } from '../footprints';
 
 export type { Deck };
-export interface Lot { grade?: LotGrade; decks?: Deck[]; solids?: Collider[]; area?: Collider; house: Place; found?: { x: number; z: number; w: number; d: number; rotY: number; y0: number; y1: number }; driveway?: { x: number; z: number; w: number; d: number; rotY: number }; collider: Collider; district: DistrictId; obb: OBB2 }
+export interface Lot { grade?: LotGrade; decks?: Deck[]; solids?: Collider[]; area?: Collider; house: Place; found?: { x: number; z: number; w: number; d: number; rotY: number; y0: number; y1: number }; driveway?: { x: number; z: number; w: number; d: number; rotY: number; walk: number; roadY: number; lotY: number; district: DistrictId }; collider: Collider; district: DistrictId; obb: OBB2 }
 interface Style { pool: [string, number][]; sc: [number, number]; gap: [number, number]; skip: number; drive: boolean; maxSlope: number; setback?: number; onPodium?: boolean }
 const STYLE: Record<DistrictId, Style> = {
   starter: { pool: [['proc-st-shotgun', 3], ['proc-st-bungalow', 3], ['proc-st-duplex', 2], ['proc-st-brickrow', 2], ['proc-st-walkup', 1.2], ['proc-st-boarded', 1.4], ['village-shop', 0.7], ['general-store', 0.6], ['abandoned-warehouse', 0.35]], sc: [0.95, 1.06], gap: [1.2, 4.5], skip: 0.08, drive: true, maxSlope: 2.2, setback: 3 },
@@ -69,7 +69,7 @@ export function buildLots(): Lot[] {
       const lx = Math.cos(o.h), lz = -Math.sin(o.h); // the lot's local +x in world
       const dLen = ps ? extra + 0.5 : 6.5; const off = ps ? (ps.drive ?? 0) * sc : (w / 2 - 2) * (r() < 0.5 ? -1 : 1);
       const hasDrive = st.drive && (!ps || ps.drive !== undefined);
-      const drive = hasDrive ? { x: f.kx + f.nx * (dLen / 2) + lx * off, z: f.kz + f.nz * (dLen / 2) + lz * off, w: ps && st.onPodium ? 4.2 : 3.2, d: dLen, rotY: o.h } : undefined;
+      const drive = hasDrive ? { x: f.kx + f.nx * (dLen / 2) + lx * off, z: f.kz + f.nz * (dLen / 2) + lz * off, w: ps && st.onPodium ? 5.2 : 3.6, d: dLen, rotY: o.h, walk: road.walk, roadY: pc.y, lotY: yy, district: dz } : undefined;
       let col: Collider = obbCol(o, `house:${pick}`); const decks: Deck[] = []; const solids: Collider[] = [];
       if (!ps) { const gp = glbRoofPieces(pick, hp, o, `house:${pick}`, DIMS[pick]?.[2] ?? 10); col = gp.cols[0]; decks.push(...gp.decks); solids.push(...gp.cols.slice(1)); } /* t1041u: GLB buildings register their true flat roofs */
       if (ps) { const [bw, bd, bz] = ps.body; const bo = lotObb(hp, 0, bz, bw, bd); col = obbCol(bo, `house:${pick}`, { maxY: ps.roof !== undefined ? yy + ps.roof * sc - 0.05 : yy + ps.lot[2] * sc, air: true }); /* t1041u: the wall stands up to the roof (or the whole mesh when sloped) and also blocks aircraft below that */

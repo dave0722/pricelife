@@ -138,10 +138,23 @@ export function JobBoard({ district, vehicle, owned, ledger, active, onAccept, o
         <Pressable testID="world-board-close" onPress={onClose} hitSlop={10}><Text style={{ color: '#fff', fontSize: 20 }}>✕</Text></Pressable></View>
       <ScrollView style={{ marginTop: 8 }}>{contractsAt(district).map((c) => { const jt = JOB_TYPE[c.type]; const done = isClaimed(ledger, 'delivery', `${c.id}:${day}`); const s = suitability(c, vehicle); const names = suitableNames(c, owned);
         return <View key={c.id} testID={`world-job-${c.id}`} style={{ borderRadius: 14, borderWidth: 1, borderColor: hexA(jt.color, 0.7), backgroundColor: hexA(jt.color, 0.08), padding: 10, marginBottom: 10, opacity: done ? 0.55 : 1 }}>
-          <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><Text style={{ fontFamily: F.black, fontSize: 15, color: '#fff', flex: 1 }}>{jt.icon} {c.title}</Text><Text style={{ fontFamily: F.black, fontSize: 12, color: jt.color }}>{tx(jt.label).toUpperCase()}</Text></View>
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 6 }}><Text style={{ fontFamily: F.black, fontSize: 15, color: '#fff', flex: 1 }}>{jt.icon} {c.title}</Text><Text style={{ fontFamily: F.black, fontSize: 11, color: jt.color }}>{tx(jt.label).toUpperCase()}</Text></View>
+          {c.crossDistrict && c.destDistrict ? (
+            <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 6, marginTop: 4 }}>
+              <View style={{ paddingHorizontal: 7, paddingVertical: 2, borderRadius: 8, backgroundColor: 'rgba(34,230,255,0.18)', borderWidth: 1, borderColor: HC.cyan, maxWidth: '100%' }}>
+                <Text style={{ fontFamily: F.hud, fontSize: 9.5, color: HC.cyan, flexShrink: 1 }}>🌐 {DISTRICT_BY_ID[c.district].name} → {DISTRICT_BY_ID[c.destDistrict].name}</Text>
+              </View>
+              <View style={{ paddingHorizontal: 6, paddingVertical: 2, borderRadius: 8, backgroundColor: 'rgba(176,123,255,0.2)', borderWidth: 1, borderColor: '#B07BFF' }}>
+                <Text style={{ fontFamily: F.hud, fontSize: 9.5, color: '#E6DCFF' }}>CROSS-DISTRICT</Text>
+              </View>
+              <View style={{ paddingHorizontal: 7, paddingVertical: 2, borderRadius: 8, backgroundColor: c.difficultyLabel === 'EXPERT' ? 'rgba(255,59,122,0.24)' : 'rgba(255,210,63,0.22)', borderWidth: 1, borderColor: c.difficultyLabel === 'EXPERT' ? HC.red : HC.gold }}>
+                <Text style={{ fontFamily: F.black, fontSize: 10, color: c.difficultyLabel === 'EXPERT' ? HC.red : HC.gold }}>{c.difficultyLabel ?? 'HARD'}</Text>
+              </View>
+            </View>
+          ) : null}
           <Text style={{ fontFamily: F.body, fontSize: 12, color: '#E6DCFF', marginTop: 3 }}>{tx('Cargo')}: {c.cargo} · {tx('value')} {priceFmt(c.cargoValue)} <Text style={{ color: '#9f94c8' }}>({tx('approx.')})</Text>{c.large ? ` · ${tx('large')}` : ''}</Text>
           <Text style={{ fontFamily: F.body, fontSize: 12, color: '#E6DCFF' }}>{tx('Pickup')}: {c.pickup.street} → {c.stops.length > 1 ? tx('{n} stops', { n: c.stops.length }) : c.stops[0].street} · {fmtDist(c.distance)}</Text>
-          <Text style={{ fontFamily: F.body, fontSize: 12, color: '#E6DCFF' }}>{tx('Difficulty')}: {'★'.repeat(c.difficulty)}{'☆'.repeat(5 - c.difficulty)}{c.timeLimit ? ` · ⏱ ${c.timeLimit}s` : ''} · {tx('Pays about')} {c.points} {tx('pts')}</Text>
+          <Text style={{ fontFamily: F.body, fontSize: 12, color: '#E6DCFF' }}>{tx('Difficulty')}: {'★'.repeat(c.difficulty)}{'☆'.repeat(5 - c.difficulty)}{c.timeLimit ? ` · ⏱ ${c.timeLimit}s` : ''} · {tx('Pays about')} {c.points} {tx('pts')}{c.crossDistrict ? ' (Cross-District Bonus)' : ''}</Text>
           <Text style={{ fontFamily: F.body, fontSize: 11, color: '#CFC4F2', marginTop: 2 }}>{tx(jt.how)}</Text>
           <Text style={{ fontFamily: F.body, fontSize: 11, color: s.ok ? HC.green : HC.red, marginTop: 2 }}>{s.ok ? `✓ ${tx('Your {v} works', { v: vehicle.name })}${s.bonus ? ` (+${Math.round(s.bonus * 100)}%)` : ''}` : `✗ ${tx(s.reason ?? '')}`}{!s.ok && names.length ? ` ${tx('You own')}: ${names.slice(0, 3).join(', ')}` : ''}</Text>
           <View style={{ marginTop: 8 }}>{done ? <Text style={{ fontFamily: F.black, color: HC.green, textAlign: 'center' }}>✓ {tx('Delivered today')}</Text>

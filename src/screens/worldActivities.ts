@@ -186,6 +186,7 @@ export function useWorldActivities(scene: WorldScene | null, fortune: number, un
   }, [fortune]);
   const contract = job ? CONTRACT_BY_ID[job.id] : null;
   const target = job && contract ? (job.stage === 'pickup' ? contract.pickup : contract.stops[job.stop]) : null;
-  const objective = job && contract ? `${JOB_TYPE[contract.type].icon} ${job.stage === 'pickup' ? `Pick up ${contract.cargo} on ${contract.pickup.street}` : `Deliver ${contract.cargo}${contract.stops.length > 1 ? ` (stop ${job.stop + 1}/${contract.stops.length})` : ''}`}` : null;
+  const xTag = contract?.crossDistrict && contract.destDistrict ? ` [${DISTRICT_BY_ID[contract.district].name} → ${DISTRICT_BY_ID[contract.destDistrict].name} · ${contract.difficultyLabel ?? 'HARD'}]` : '';
+  const objective = job && contract ? `${JOB_TYPE[contract.type].icon} ${job.stage === 'pickup' ? `Pick up ${contract.cargo} on ${contract.pickup.street}` : `Deliver ${contract.cargo}${contract.stops.length > 1 ? ` (stop ${job.stop + 1}/${contract.stops.length})` : ''}`}${xTag}` : null;
   return { ledger, wallet, job, contract, target, objective, jobMsg, setJobMsg, hunt, setHunt, reveal, setReveal, board, setBoard, pop, guess, accept, cancel, impact, onInteract, spend, buyVehicle, bookRace, serverVehicles, contracts: CONTRACTS };
 }

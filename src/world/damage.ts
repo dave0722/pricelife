@@ -154,6 +154,24 @@ export function componentMinutes(s: DamageState, kind: RepairKind): number { con
 export function groupCost(s: DamageState, g: keyof typeof REPAIR_GROUPS, tier: number): number { const sum = REPAIR_GROUPS[g].reduce((a, k) => a + componentCost(s, k, tier), 0); return g === 'full' ? Math.round(sum * 0.9) : sum; }
 /** legacy: full repair price */
 export function repairCost(s: DamageState, tier: number): number { return groupCost(s, 'full', tier); }
+
+/**
+ * Dynamic wealth-scaled instant repair cost (t1176u).
+ * Scales smoothly with player net worth AND missing health % (floor $25),
+ * so starter players pay a few dozen dollars while billionaires/trillionaires pay proportional sums.
+ */
+export function wealthRepairCost(conditionPct: number, netWorth: number, isWrecked = false): number {
+  const missing = isWrecked ? 1 : Math.max(0, Math.min(1, (100 - conditionPct) / 100));
+  if (missing <= 0.001) return 0;
+  const nw = Math.max(0, Number.isFinite(netWorth) ? netWorth : 0);
+  const fullBase = Math.max(50, Math.pow(Math.max(1000, nw), 0.78) * 0.25);
+  const raw = fullBase * missing * (isWrecked ? 1.25 : 1);
+  if (raw <= 25) return 25;
+  if (raw < 1000) return Math.max(25, Math.round(raw / 5) * 5);
+  if (raw < 100_000) return Math.round(raw / 50) * 50;
+  if (raw < 10_000_000) return Math.round(raw / 1000) * 1000;
+  return Math.round(raw / 100_000) * 100_000;
+}
 /** repair some components back to factory */
 export function repairKinds(s0: DamageState, kinds: RepairKind[]): DamageState {
   const s: DamageState = JSON.parse(JSON.stringify(s0)); const f = fresh();
