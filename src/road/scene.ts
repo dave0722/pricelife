@@ -660,7 +660,7 @@ export async function createRoadScene(o: RoadSceneOpts) {
   let coinPunch = 0; let lastDist = 0;
   // LOW-ALTITUDE FLIGHT (David, Nov 28 7:08 PM): aircraft hold a height above the ground under them (flyAgl, eased by the
   // shared altitude hold in coins.ts), follow the terrain / fly over the neon gantries, and climb / skim with the controls
-  let runAirCamY: number | null = null; const RUN_AIR_LAT = 0.25; const RUN_AIR_FOLLOW = 0.2, RUN_AIR_REF = 9; /* t1100u */
+  let runAirCamY: number | null = null; const RUN_AIR_LAT = 0.95; const RUN_AIR_FOLLOW = 0.94, RUN_AIR_REF = 9; /* t1171u: camera stays cleanly with flying vehicles */
   let aglSm = -1, climbC = 0, flyAgl: number = AIR_AGL.def, flyV = 0, floorSm = 0, aglNow: number = AIR_AGL.def, flyY: number = AIR_AGL.def, camAlt = -1, flyBase: number = AIR_AGL.def, gantryW = 30;
   const lowAir = () => !!def.air && view !== 'garage' && worldOn && !groundWorld;
   /** the floor (m) an aircraft holding `h` m AGL must clear at road-space (x, z): the terrain, or a gantry's beam unless it fits under */
@@ -1420,18 +1420,14 @@ if (uHasLogo > 0.5 && natural > 0.5 && goldBody < 0.5 && jk > 0.5 && vBind.z < -
       if (m === 'rocket') { f.position.set(0, dim.h * 0.5, -dim.len * 0.5 - 1.5); f.scale.set(1.15, 1.35, 1); group.add(f); } else if (m === 'spaceplane') { f.position.set(p[0], p[1], p[2] - 1.2); f.scale.set(2, 3, 1); b.add(f); } else b.add(f);
       flames.push(f);
     }
-    if ((isCar || m === 'sportbike' || m === 'moped') && def.tail?.length) { // t1146u: crisp glowing LED taillight/brake strips
+    if ((m === 'sportbike' || m === 'moped') && def.tail?.length) { // t1171u: bikes keep compact tail lamp; cars use flush-inset housing LEDs in enhanceRunVehicleDetail (zero fender protrusion)
       const tailBarMat = new THREE.MeshBasicMaterial({ color: 0xff1c32, toneMapped: false }); ownedMats.add(tailBarMat);
       for (const p of def.tail) {
-        const bar = new THREE.Mesh(new THREE.BoxGeometry(isCar ? 0.42 : 0.18, isCar ? 0.07 : 0.06, 0.05), tailBarMat);
-        bar.position.set(p[0], p[1], p[2] - 0.02); b.add(bar);
+        const bar = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.055, 0.04), tailBarMat);
+        bar.position.set(p[0], p[1], p[2] + 0.02); b.add(bar);
       }
     }
-    if (def.air) { // t1146u: crisp aircraft wingtip/fuselage nav lights (red port, green starboard, white tail strobe) + jet afterburner cones
-      const halfX = Math.max(0.9, (def.w * (def.scale ?? 1)) * 0.46), midY = dim.h * 0.45;
-      const portS = new THREE.Sprite(additive(new THREE.Color(2.8, 0.18, 0.18), glowTex, 0.92)); portS.position.set(-halfX, midY, 0); portS.scale.set(0.65, 0.65, 1); group.add(portS); glows.push(portS);
-      const stbdS = new THREE.Sprite(additive(new THREE.Color(0.18, 2.8, 0.45), glowTex, 0.92)); stbdS.position.set(halfX, midY, 0); stbdS.scale.set(0.65, 0.65, 1); group.add(stbdS); glows.push(stbdS);
-      const tailS = new THREE.Sprite(additive(new THREE.Color(2.4, 2.5, 2.8), glowTex, 0.85)); tailS.position.set(0, dim.h * 0.65, -dim.len * 0.48); tailS.scale.set(0.55, 0.55, 1); group.add(tailS); glows.push(tailS);
+    if (def.air) { // t1171u: removed floating red/green wingtip sprites; keep clean jet afterburner cones on jets/rockets only
       if (m === 'jet' || m === 'fighter' || m === 'spaceplane' || m === 'rocket') {
         const abMat = new THREE.MeshBasicMaterial({ color: 0x38b6ff, transparent: true, opacity: 0.72, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }); ownedMats.add(abMat);
         const coneG = new THREE.ConeGeometry(m === 'rocket' ? 0.55 : 0.32, m === 'rocket' ? 2.4 : 1.5, 12, 1, true); coneG.rotateX(-Math.PI / 2);
@@ -1578,8 +1574,9 @@ if (uHasLogo > 0.5 && natural > 0.5 && goldBody < 0.5 && jk > 0.5 && vBind.z < -
         }
       }
       for (const sx of [-1, 1]) {
-        const led = new THREE.Mesh(new THREE.BoxGeometry(sz.x * 0.24, 0.085, 0.05), tailLedM);
-        led.position.set(sx * sz.x * 0.31, bb.min.y + sz.y * 0.56, rearZ + 0.01);
+        // t1171u: inset flush inside rear body width so taillights NEVER protrude past curved fenders
+        const led = new THREE.Mesh(new THREE.BoxGeometry(sz.x * 0.16, 0.075, 0.04), tailLedM);
+        led.position.set(sx * sz.x * 0.25, bb.min.y + sz.y * 0.54, rearZ - 0.03);
         rearG.add(led);
       }
       const plate = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.14, 0.025), plateM);
@@ -2179,7 +2176,7 @@ if (uHasLogo > 0.5 && natural > 0.5 && goldBody < 0.5 && jk > 0.5 && vBind.z < -
     // change reads as the ride moving across the frame and the camera catching up; it banks a touch with the sideways
     // speed and the lag is tighter the faster you go. The ride never leaves its spot by more than ~40% of its width.
     if (!dbg) {
-      { const tx = runOn ? coinSteerX * (def.air ? RUN_CAM.follow * RUN_AIR_LAT : RUN_CAM.follow) : coinPhase ? coinSteerX : 0; /* t1100u: the flying vehicle moves across the screen, the camera follows gently */ if (!(dt > 0) || view === 'menu' || view === 'garage') { camSx = tx; camSxV = 0; }
+      { const tx = runOn ? coinSteerX * (def.air ? RUN_AIR_LAT : RUN_CAM.follow) : coinPhase ? coinSteerX : 0; /* t1171u: camera stays cleanly centered on flying vehicles as you steer */ if (!(dt > 0) || view === 'menu' || view === 'garage') { camSx = tx; camSxV = 0; }
         else { const wv = 5.5 + Math.min(4, (dt > 0 ? lastDist / dt : 0) / 25); // rad/s: snappier at speed
           let left = Math.min(dt, 0.1); while (left > 1e-6) { const d = Math.min(left, 1 / 120); left -= d; camSxV += (wv * wv * (tx - camSx) - 2 * wv * camSxV) * d; camSx += camSxV * d; }
           const lim = Math.max(0.25, dim.w * 0.4); if (camSx < tx - lim) camSx = tx - lim; else if (camSx > tx + lim) camSx = tx + lim; }
@@ -2192,9 +2189,9 @@ if (uHasLogo > 0.5 && natural > 0.5 && goldBody < 0.5 && jk > 0.5 && vBind.z < -
         camera.rotation.y = yaw; camera.rotation.z = -look * 0.35;
         // low flight: the chase camera follows the climb / descent smoothly (a touch behind, so a climb reads as one)
         if (camAlt < 0 || dt <= 0) camAlt = alt; else camAlt += (alt - camAlt) * (1 - Math.exp(-dt * 4.5));
-        if (runOn) { /* t1100u: the camera height is mostly fixed; it follows the heli's altitude only a little (20 %), heavily damped, and pitches slightly toward it, so climbing / diving moves the heli on screen */
-          const tgt = (runY - RUN_AIR_REF) * RUN_AIR_FOLLOW; if (runAirCamY === null || dt <= 0) { if (runAirCamY === null) runAirCamY = tgt; } else runAirCamY += (tgt - runAirCamY) * (1 - Math.exp(-dt * 1.1));
-          camera.position.y += runAirCamY; const rel = runY - RUN_AIR_REF - runAirCamY; camera.rotation.x += Math.max(-0.1, Math.min(0.1, rel * 0.006));
+        if (runOn) { /* t1171u: camera tracks flying vehicle altitude smoothly so aircraft stays framed as you climb/descend */
+          const tgt = (runY - RUN_AIR_REF) * RUN_AIR_FOLLOW; if (runAirCamY === null || dt <= 0) { if (runAirCamY === null) runAirCamY = tgt; } else runAirCamY += (tgt - runAirCamY) * (1 - Math.exp(-dt * 5.2));
+          camera.position.y += runAirCamY; const rel = runY - RUN_AIR_REF - runAirCamY; camera.rotation.x += Math.max(-0.12, Math.min(0.12, rel * 0.015));
         } else { camera.position.y += camAlt - flyBase; camera.rotation.x += Math.max(-0.08, Math.min(0.08, (camAlt - alt) * 0.02)); }
         camera.position.x += camSx + Math.tan(yaw) * D; camera.rotation.z -= camBank; // the line of sight passes through the ride (spring-followed)
 
@@ -2373,7 +2370,19 @@ if (uHasLogo > 0.5 && natural > 0.5 && goldBody < 0.5 && jk > 0.5 && vBind.z < -
         await warmUpSliced(scene, [scene.fog ?? fog]); void lit; /* the run keeps its fog: one variant, not two */ /* kept in: the run starts right after (on(true) sets their intensity) */ onProg(total, total, 'Ready');
       },
       /** after the run starts: Downtown's models stream in (hidden until a Downtown zone is entered with them ready), then shaders for them */
-      backgroundLoad() { deferBg = false; (world as any).loadLate?.(); for (const n of platesLater.splice(0)) void loadPlate(n); const p = downtown?.preload(); return p ? p.then(() => { (globalThis as any).__rrDtLoadedAt = Math.round(performance.now()); return warmUp(downtown!.group, true); }).catch(() => {}) : Promise.resolve(); },
+      backgroundLoad() {
+        deferBg = false; (world as any).loadLate?.(); for (const n of platesLater.splice(0)) void loadPlate(n);
+        // t1171u: asynchronously pre-warm Road to Riches ride GLBs right after start so mid-run swaps have zero parse/compile stutter
+        const preRides: RideId[] = ['skate', 'bike', 'moped', 'muscle', 'suv', 'sports', 'heli', 'propplane', 'jet', 'fighter'];
+        void (async () => {
+          for (const rid of preRides) {
+            if (disposed) break;
+            try { await Promise.all(rideModelFiles(rid).filter((f) => /\.(gltf|glb)$/.test(f)).map((f) => loadModel(f))); } catch {}
+            await new Promise((r) => setTimeout(r, 80));
+          }
+        })();
+        const p = downtown?.preload(); return p ? p.then(() => { (globalThis as any).__rrDtLoadedAt = Math.round(performance.now()); return warmUp(downtown!.group, true); }).catch(() => {}) : Promise.resolve();
+      },
       /** files of a ride (GLB + textures) fetched + parsed now, so a ride pickup mid-run doesn't stall */
       preloadRide(id: RideId) { return Promise.all(rideModelFiles(id).filter((f) => /\.(gltf|glb)$/.test(f)).map((f) => loadModel(f))); },
       on(v: boolean, tick: ((dt: number) => void) | null = null) { if ((globalThis as any).__runLog) (globalThis as any).__runLog.push({ e: 'on', v, at: Math.round(performance.now()) }); runOn = v; runTick = v ? tick : null; runFrozen = false; runManual = false;

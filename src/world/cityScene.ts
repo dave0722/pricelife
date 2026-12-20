@@ -12,7 +12,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import {
   ROADS, JUNCTIONS, GATES, DECK_NONE, DECK_BRIDGE, DECK_ELEVATED, DECK_TUNNEL, WALK, CURB, WATER_Y, CROWN_BRIDGE, RUNWAYS, APRON, AREAS, SUMMIT, SUMMIT_Y, DEALERS,
-  terrainY, onGroundRoad, roadPoint, gateColliders, wallColliders, wallSegments, expresswayPillars, rng, type Place, type Road,
+  terrainY, onGroundRoad, onOtherGroundRoad, roadPoint, gateColliders, wallColliders, wallSegments, expresswayPillars, rng, type Place, type Road,
 } from './layout';
 import { DISTRICT_BY_ID, type DistrictId } from './districts';
 import { JGEO, ROAD_CUTS, inJunctionFan } from './geo/junctionGeo';
@@ -172,7 +172,16 @@ export function buildCity(env: CityEnv, openIds: ReadonlySet<string>): City {
   // asphalt tone per vertex: broad wear drift + resurfacing patches + a per-road tone (older starter streets a little paler)
   const hsh = (i: number, j: number) => { let h = (i * 374761393 + j * 668265263) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
   const vn = (x: number, z: number) => { const i = Math.floor(x), j = Math.floor(z), fx = x - i, fz = z - j; const u = fx * fx * (3 - 2 * fx), v = fz * fz * (3 - 2 * fz); return (hsh(i, j) * (1 - u) + hsh(i + 1, j) * u) * (1 - v) + (hsh(i, j + 1) * (1 - u) + hsh(i + 1, j + 1) * u) * v; };
-  const roadTone = (base: number) => (q: V3): [number, number, number] => { const k = base * (0.9 + 0.2 * vn(q[0] * 0.013, q[2] * 0.013)) * (0.95 + 0.1 * sm(0.55, 0.75, vn(q[0] * 0.07 + 9.1, q[2] * 0.07 - 3.3))); return [k, k, k * 1.01]; };
+  const roadTone = (base: number, halfW = 0) => (q: V3, lat = 0): [number, number, number] => {
+    let k = base * (0.91 + 0.18 * vn(q[0] * 0.013, q[2] * 0.013)) * (0.95 + 0.09 * sm(0.55, 0.75, vn(q[0] * 0.07 + 9.1, q[2] * 0.07 - 3.3)));
+    if (halfW > 3) {
+      const a = Math.abs(lat) / halfW;
+      const wear = Math.exp(-Math.pow((a - 0.44) / 0.16, 2));
+      const gutter = sm(0.84, 1.0, a);
+      k *= (1 - 0.065 * wear) * (1 - 0.12 * gutter);
+    }
+    return [k, k, k * 1.01];
+  };
   const WHITE: [number, number, number] = [0.86, 0.86, 0.83], YELLOW: [number, number, number] = [0.85, 0.6, 0.08];
   const toneOf = (r: Road) => (r.district === 'starter' ? 1.04 : r.district === 'downtown' ? 0.94 : 1) * (0.96 + 0.08 * hsh(r.id, 7));
   /** ribbon frame of a road at arc length s (interpolated averaged normals, so cut ends match the neighbouring quads) */
@@ -193,9 +202,39 @@ export function buildCity(env: CityEnv, openIds: ReadonlySet<string>): City {
     ess.set(r, e); return e; };
   const samples = (r: Road, a: number, b: number) => { const o = [a]; for (const c of essOf(r)) if (c > a + 0.05 && c < b - 0.05) o.push(c); o.push(b); return o; };
   /** a strip between two lateral offsets over [s0, s1] (marking or surface) */
-  const strip = (g: (x: number, z: number) => GB, r: Road, s0: number, s1: number, l0: number, l1: number, dy: number, uv: (s: number, lat: number) => [number, number], col?: [number, number, number] | ((q: V3) => [number, number, number])) => {
+  const strip = (g: (x: number, z: number) => GB, r: Road, s0: number, s1: number, l0: number, l1: number, dy: number, uv: (s: number, lat: number) => [number, number], col?: [number, number, number] | ((q: V3, lat?: number) => [number, number, number])) => {
     if (s1 - s0 < 0.02) return; const ss = samples(r, s0, s1);
-    for (let k = 0; k < ss.length - 1; k++) { const fa = frameAt(r, ss[k]), fb = frameAt(r, ss[k + 1]); g((fa.x + fb.x) / 2, (fa.z + fb.z) / 2).quad(ptAt(fa, l0, dy), ptAt(fa, l1, dy), ptAt(fb, l1, dy), ptAt(fb, l0, dy), UP, [uv(ss[k], l0), uv(ss[k], l1), uv(ss[k + 1], l1), uv(ss[k + 1], l0)], col); } };
+    const lMid = (l0 + l1) * 0.5;
+    const cFn = typeof col === 'function' ? (q: V3) => col(q, lMid) : col;
+    for (let k = 0; k < ss.length - 1; k++) { const fa = frameAt(r, ss[k]), fb = frameAt(r, ss[k + 1]); g((fa.x + fb.x) / 2, (fa.z + fb.z) / 2).quad(ptAt(fa, l0, dy), ptAt(fa, l1, dy), ptAt(fb, l1, dy), ptAt(fb, l0, dy), UP, [uv(ss[k], l0), uv(ss[k], l1), uv(ss[k + 1], l1), uv(ss[k + 1], l0)], cFn); } };
+  /** check that a sidewalk/curb point does not intrude into another road's asphalt or any junction fan */
+  const walkPtClear = (rId: number, x: number, z: number) => !onOtherGroundRoad(x, z, rId, 0.35) && !inJunctionFan(x, z);
+  /** emit sidewalk + beveled curb + skirt only over sub-spans clear of other roads and junctions */
+  const safeWalk = (r: Road, s0: number, s1: number, half: number, sd: number) => {
+    if (s1 - s0 < 3.2) return;
+    const a0 = sd * half, a1 = sd * (half + r.walk), aMid = sd * (half + r.walk * 0.55);
+    const step = 2.5;
+    const nSteps = Math.max(1, Math.ceil((s1 - s0) / step));
+    let runStart = -1;
+    const emitRun = (ra: number, rb: number) => {
+      if (rb - ra < 2.2) return;
+      const b0 = sd * (half + 0.12);
+      strip(WK, r, ra, rb, b0, a1, LIFT + CURB, walkUV);
+      strip(CB, r, ra, rb, a0, b0, LIFT + CURB - 0.012, walkUV);
+      wall(CB, r, ra, rb, a0, LIFT - 0.02, LIFT + CURB - 0.012, -sd);
+      skirt(r, ra, rb, a1, sd);
+    };
+    for (let k = 0; k < nSteps; k++) {
+      const sa = s0 + ((s1 - s0) * k) / nSteps, sb = s0 + ((s1 - s0) * (k + 1)) / nSteps;
+      const fm = frameAt(r, (sa + sb) * 0.5);
+      if (fm.deck !== DECK_NONE) { if (runStart < 0) runStart = sa; continue; }
+      const pIn = ptAt(fm, a0, 0), pMid = ptAt(fm, aMid, 0), pOut = ptAt(fm, a1, 0);
+      const ok = walkPtClear(r.id, pIn[0], pIn[2]) && walkPtClear(r.id, pMid[0], pMid[2]) && walkPtClear(r.id, pOut[0], pOut[2]);
+      if (ok) { if (runStart < 0) runStart = sa; }
+      else if (runStart >= 0) { emitRun(runStart, sa); runStart = -1; }
+    }
+    if (runStart >= 0) emitRun(runStart, s1);
+  };
   /** vertical face along a lateral offset (kerb face / pavement skirt) */
   const wall = (g: (x: number, z: number) => GB, r: Road, s0: number, s1: number, lat: number, y0: number, y1: number, outSign: number) => { if (s1 - s0 < 0.02) return; const ss = samples(r, s0, s1);
     for (let k = 0; k < ss.length - 1; k++) { const fa = frameAt(r, ss[k]), fb = frameAt(r, ss[k + 1]); g((fa.x + fb.x) / 2, (fa.z + fb.z) / 2).quad(ptAt(fa, lat, y0), ptAt(fa, lat, y1), ptAt(fb, lat, y1), ptAt(fb, lat, y0), [fa.nx * outSign, 0, fa.nz * outSign], [[ss[k] / 3, y0 / 3], [ss[k] / 3, y1 / 3], [ss[k + 1] / 3, y1 / 3], [ss[k + 1] / 3, y0 / 3]]); } };
@@ -211,7 +250,7 @@ export function buildCity(env: CityEnv, openIds: ReadonlySet<string>): City {
     cs.sort((p, q) => p[0] - q[0]); const out: [number, number][] = []; let x = 0; for (const [a, b] of cs) { if (a > x + 0.01) out.push([x, a]); x = Math.max(x, b); } if (x < L - 0.01) out.push([x, L]); return out; };
   const sigJ = new Set(JGEO.filter((g) => g.ok && g.j.signal).map((g) => g.j.id));
   for (const r of ROADS) {
-    const half = r.w / 2; const tone = roadTone(toneOf(r)); const cuts = [...(ROAD_CUTS.get(r.id) ?? [])];
+    const half = r.w / 2; const tone = roadTone(toneOf(r), half); const cuts = [...(ROAD_CUTS.get(r.id) ?? [])];
     const bulbR = r.bulb ? Math.max(9, r.w * 1.25) : 0; if (r.bulb) cuts.push([r.length - Math.sqrt(Math.max(0, bulbR * bulbR - half * half)) + 0.05, r.length + 1]);
     // markings stop short of junction surfaces (+ room for the crosswalk / stop bar)
     /* WORLD POLISH: roads that simply stop (no junction, cul-de-sac, gate or deck within reach) get a kerbed end cap instead of asphalt running off into the lawn */
@@ -220,10 +259,17 @@ export function buildCity(env: CityEnv, openIds: ReadonlySet<string>): City {
     const mcuts: [number, number][] = []; for (const e of openEnds) mcuts.push(e ? [r.length - 1.4, r.length + 1] : [-1, 1.4]); for (const g of JGEO) for (const a of g.app) { if (a.road !== r.id) continue; const ext = g.ok ? (sigJ.has(g.j.id) ? 4.9 : g.prim.length >= 3 ? 1.5 : 0.3) : 0.5; const c = (g.ok ? a.cut : 0) + ext; mcuts.push(a.dir > 0 ? [a.s, a.s + c] : [a.s - c, a.s]); }
     if (r.bulb) mcuts.push([r.length - bulbR - 1, r.length + 1]);
     for (const [s0, s1] of keep(r, cuts)) {
-      strip(RD, r, s0, s1, -half, half, LIFT, roadUV, tone);
-      if (r.walk > 0) for (const sd of [-1, 1]) { const a0 = sd * half, a1 = sd * (half + r.walk);
-        strip(WK, r, s0, s1, a0, a1, LIFT + CURB, walkUV); wall(CB, r, s0, s1, a0, LIFT - 0.02, LIFT + CURB, -sd); skirt(r, s0, s1, a1, sd); } }
+      if (half >= 4.2) {
+        strip(RD, r, s0, s1, -half, -half * 0.5, LIFT, roadUV, tone);
+        strip(RD, r, s0, s1, -half * 0.5, half * 0.5, LIFT, roadUV, tone);
+        strip(RD, r, s0, s1, half * 0.5, half, LIFT, roadUV, tone);
+      } else {
+        strip(RD, r, s0, s1, -half, half, LIFT, roadUV, tone);
+      }
+      if (r.walk > 0) for (const sd of [-1, 1]) safeWalk(r, s0, s1, half, sd);
+    }
     for (const e of openEnds) { const sE = e ? r.length : 0, f = frameAt(r, sE), sg = e ? 1 : -1, ux = f.nz * sg, uz = -f.nx * sg, W = half + r.walk, DEP = 1.8, top = LIFT + CURB, bot = env.lite ? LIFT - 0.1 : LIFT - SKIRT;
+      if (!walkPtClear(r.id, f.x + ux * 0.9, f.z + uz * 0.9)) continue;
       const q = (lat: number, dep: number, dy: number): V3 => [f.x + f.nx * lat + ux * dep, f.y + dy, f.z + f.nz * lat + uz * dep];
       WK(f.x, f.z).quad(q(-W, 0, top), q(W, 0, top), q(W, DEP, top), q(-W, DEP, top), UP, [[-W / 3, 0], [W / 3, 0], [W / 3, DEP / 3], [-W / 3, DEP / 3]]);
       CB(f.x, f.z).quad(q(-half, 0, LIFT - 0.02), q(half, 0, LIFT - 0.02), q(half, 0, top), q(-half, 0, top), [-ux, 0, -uz], [[0, 0], [2 * half / 3, 0], [2 * half / 3, 0.2], [0, 0.2]]); // kerb face toward the asphalt
@@ -276,9 +322,11 @@ export function buildCity(env: CityEnv, openIds: ReadonlySet<string>): City {
       const T = (p0: V3, p1: V3, p2: V3) => { t.road.soft = true; t.road.quad(p0, p1, p2, p0, UP, [wuv(p0), wuv(p1), wuv(p2), wuv(p0)], tone); t.road.soft = false; };
       for (let i = 0; i < N; i++) for (let j = 0; i + j < N; j++) { const u0 = i / N, v0 = j / N, e = 1 / N; T(P(u0, v0), P(u0 + e, v0), P(u0, v0 + e)); if (i + j < N - 1) T(P(u0 + e, v0), P(u0 + e, v0 + e), P(u0, v0 + e)); } }
     // corner pavements: between consecutive kerb points that both carry a pavement (fillet arcs point AWAY from the centre: outward = towards C)
-    for (let k = 0; k < ring.length; k++) { const A = ring[k], B = ring[(k + 1) % ring.length]; if (A.w <= 0 || B.w <= 0) continue; if (inJunctionFan((A.p[0] + B.p[0]) / 2, (A.p[2] + B.p[2]) / 2, g) || inJunctionFan(A.p[0] + A.ox * 0.5 * A.w, A.p[2] + A.oz * 0.5 * A.w, g)) continue;
+    for (let k = 0; k < ring.length; k++) { const A = ring[k], B = ring[(k + 1) % ring.length]; if (A.w <= 0 || B.w <= 0) continue;
       const out = (q: BP): V3 => { const l = Math.hypot(q.ox, q.oz) || 1; return [(q.ox / l) * q.w, 0, (q.oz / l) * q.w]; };
       const oa = out(A), ob = out(B); const a0: V3 = [A.p[0], A.p[1] + CURB, A.p[2]], b0: V3 = [B.p[0], B.p[1] + CURB, B.p[2]]; const a1: V3 = [A.p[0] + oa[0], A.p[1] + CURB, A.p[2] + oa[2]], b1: V3 = [B.p[0] + ob[0], B.p[1] + CURB, B.p[2] + ob[2]];
+      const mx = (a0[0] + b0[0] + a1[0] + b1[0]) * 0.25, mz = (a0[2] + b0[2] + a1[2] + b1[2]) * 0.25;
+      if (inJunctionFan((a0[0] + b0[0]) * 0.5, (a0[2] + b0[2]) * 0.5, g) || inJunctionFan(mx, mz, g) || inJunctionFan(a1[0], a1[2], g) || inJunctionFan(b1[0], b1[2], g) || onGroundRoad(mx, mz, 0.12) || onGroundRoad(a1[0], a1[2], 0.08) || onGroundRoad(b1[0], b1[2], 0.08)) continue;
       const u3 = (q: V3): [number, number] => [q[0] / 3, q[2] / 3]; t.walk.quad(a0, a1, b1, b0, UP, [u3(a0), u3(a1), u3(b1), u3(b0)]);
       const dx = b0[0] - a0[0], dz = b0[2] - a0[2]; const L = Math.hypot(dx, dz) || 1; const inN: V3 = [-(oa[0] + ob[0]), 0, -(oa[2] + ob[2])];
       t.curb.quad([A.p[0], A.p[1] - 0.02, A.p[2]], a0, b0, [B.p[0], B.p[1] - 0.02, B.p[2]], inN, [[0, 0], [0, 0.05], [L / 3, 0.05], [L / 3, 0]]);
@@ -323,6 +371,112 @@ export function buildCity(env: CityEnv, openIds: ReadonlySet<string>): City {
         t.rail.quad(at(fa, w, LIFT + 1.05), at(fa, w2, LIFT + 1.05), at(fb, w2, LIFT + 1.05), at(fb, w, LIFT + 1.05), UP, [[0, 0], [1, 0], [1, 1], [0, 1]]);
         t.rail.quad(at(fa, w2, LIFT - T), at(fa, w2, LIFT + 1.05), at(fb, w2, LIFT + 1.05), at(fb, w2, LIFT - T), [fa.nx * sd, 0, fa.nz * sd], [[0, 0], [0, 1], [1, 1], [1, 0]]); } } }
   for (const t of tiles.values()) { for (const [g, m] of [[t.under, concreteM], [t.rail, concreteM]] as const) { if (g.empty) continue; const me = addMesh(g.build(), m); me.userData.keep = true; roadMeshes.push(me); g.p = []; g.n = []; g.u = []; g.i = []; } }
+
+  // ---- Small scenic river bridges (stone-arch, timber, steel-truss): architectural piers/arches/trusses/lanterns + side-rail colliders
+  {
+    const timberM = track(new THREE.MeshStandardMaterial({ color: '#6b4b32', roughness: 0.88, metalness: 0.04 }));
+    const trussM = track(new THREE.MeshStandardMaterial({ color: '#334652', roughness: 0.45, metalness: 0.65 }));
+    const lanternGlowM = track(new THREE.MeshBasicMaterial({ color: new THREE.Color(2.0, 1.55, 0.85), toneMapped: false }));
+    const stoneParts: THREE.BufferGeometry[] = [];
+    const timberParts: THREE.BufferGeometry[] = [];
+    const trussParts: THREE.BufferGeometry[] = [];
+    const glowParts: THREE.BufferGeometry[] = [];
+    const addBox = (list: THREE.BufferGeometry[], w: number, h: number, d: number, x: number, y: number, z: number, ry = 0, rx = 0, rz = 0) => {
+      const g = new THREE.BoxGeometry(w, h, d);
+      if (rx || ry || rz) { const e = new THREE.Euler(rx, ry, rz, 'YXZ'); g.applyMatrix4(new THREE.Matrix4().makeRotationFromEuler(e)); }
+      g.translate(x, y, z); list.push(g);
+    };
+    for (const r of ROADS) {
+      if (!r.smallBridge) continue;
+      const style = r.smallBridge;
+      const n = r.pts.length;
+      const half = r.w / 2;
+      const W = half + r.walk + 0.4;
+      let i0 = -1, i1 = -1;
+      for (let i = 0; i < n; i++) if (r.deck[i] === DECK_BRIDGE) { if (i0 < 0) i0 = i; i1 = i; }
+      if (i0 < 0 || i1 <= i0) continue;
+      const sStart = r.cum[Math.max(0, i0 - 1)], sEnd = r.cum[Math.min(n - 1, i1 + 1)];
+      const spanLen = Math.max(10, sEnd - sStart);
+      const segN = Math.max(2, Math.ceil(spanLen / 10));
+      for (let k = 0; k < segN; k++) {
+        const sa = sStart + (spanLen * k) / segN, sb = sStart + (spanLen * (k + 1)) / segN;
+        const fm = frameAt(r, (sa + sb) * 0.5);
+        const hSeg = Math.atan2(fm.nz, -fm.nx);
+        for (const sd of [-1, 1]) {
+          const rx = fm.x + fm.nx * sd * (W + 0.35), rz = fm.z + fm.nz * sd * (W + 0.35);
+          colliders.push({ kind: 'obb', x: rx, z: rz, hx: 0.45, hz: (sb - sa) * 0.52, h: hSeg, id: 'bridge-rail-' + r.id, layer: 'ground', maxY: fm.y + 1.5 });
+        }
+      }
+      for (const sAb of [sStart + 0.5, sEnd - 0.5]) {
+        const f = frameAt(r, sAb);
+        const yaw = Math.atan2(f.nx, f.nz);
+        const list = style === 'timber' ? timberParts : stoneParts;
+        addBox(list, W * 2 + 1.6, 5.4, 3.2, f.x, f.y - 2.6, f.z, yaw);
+        for (const sd of [-1, 1]) {
+          const px = f.x + f.nx * sd * (W + 0.25), pz = f.z + f.nz * sd * (W + 0.25);
+          addBox(list, 0.72, 2.35, 0.72, px, f.y + 1.15, pz, yaw);
+          addBox(glowParts, 0.42, 0.45, 0.42, px, f.y + 2.48, pz, yaw);
+        }
+      }
+      const bays = Math.max(4, Math.round(spanLen / 5.5));
+      for (let b = 0; b <= bays; b++) {
+        const t = b / bays;
+        const f = frameAt(r, sStart + spanLen * t);
+        const yaw = Math.atan2(f.nx, f.nz);
+        if (style === 'stone-arch') {
+          const archDrop = Math.sin(t * Math.PI) * 2.1;
+          for (const sd of [-1, 1]) {
+            const px = f.x + f.nx * sd * (W + 0.2), pz = f.z + f.nz * sd * (W + 0.2);
+            addBox(stoneParts, 0.52, 1.35, 0.52, px, f.y + 0.65, pz, yaw);
+            if (b > 0 && b < bays) {
+              const ribH = Math.max(0.8, 3.2 - archDrop);
+              addBox(stoneParts, 0.9, ribH, 1.1, px, f.y - 0.8 - ribH * 0.5, pz, yaw);
+            }
+          }
+          if (b === Math.floor(bays / 2) && bays >= 4) {
+            addBox(stoneParts, W * 2 + 0.6, 5.2, 1.5, f.x, f.y - 3.3, f.z, yaw);
+          }
+        } else if (style === 'timber') {
+          if (b > 0 && b < bays && b % 2 === 0) {
+            for (const lat of [-W * 0.72, 0, W * 0.72]) {
+              addBox(timberParts, 0.42, 6.2, 0.42, f.x + f.nx * lat, f.y - 3.4, f.z + f.nz * lat, yaw);
+            }
+            addBox(timberParts, W * 2 + 0.4, 0.45, 0.48, f.x, f.y - 0.95, f.z, yaw);
+          }
+          for (const sd of [-1, 1]) {
+            const px = f.x + f.nx * sd * (W + 0.18), pz = f.z + f.nz * sd * (W + 0.18);
+            addBox(timberParts, 0.24, 1.38, 0.24, px, f.y + 0.68, pz, yaw);
+          }
+        } else {
+          for (const sd of [-1, 1]) {
+            const px = f.x + f.nx * sd * (W + 0.22), pz = f.z + f.nz * sd * (W + 0.22);
+            addBox(trussParts, 0.26, 3.2, 0.26, px, f.y + 1.55, pz, yaw);
+          }
+          if (b < bays) {
+            const fNext = frameAt(r, sStart + spanLen * ((b + 1) / bays));
+            const mx = (f.x + fNext.x) * 0.5, my = (f.y + fNext.y) * 0.5, mz = (f.z + fNext.z) * 0.5;
+            const segL = Math.hypot(fNext.x - f.x, fNext.z - f.z);
+            for (const sd of [-1, 1]) {
+              const rx = mx + f.nx * sd * (W + 0.22), rz = mz + f.nz * sd * (W + 0.22);
+              addBox(trussParts, 0.28, 0.26, segL + 0.15, rx, my + 3.1, rz, yaw);
+              addBox(trussParts, 0.18, 0.2, Math.hypot(segL, 2.8), rx, my + 1.65, rz, yaw, (b % 2 === 0 ? 1 : -1) * Math.atan2(2.8, segL));
+            }
+          }
+        }
+      }
+    }
+    const emitMerged = (parts: THREE.BufferGeometry[], mat: THREE.Material, cast: boolean, name: string) => {
+      if (!parts.length) return;
+      const merged = mergeGeometries(parts, false);
+      parts.forEach((g) => g.dispose());
+      if (!merged) return;
+      const m = addMesh(merged, mat); m.castShadow = cast; m.receiveShadow = true; m.name = name; m.userData.keep = true;
+    };
+    emitMerged(stoneParts, stoneM, true, 'small-bridges-stone');
+    emitMerged(timberParts, timberM, true, 'small-bridges-timber');
+    emitMerged(trussParts, trussM, true, 'small-bridges-truss');
+    emitMerged(glowParts, lanternGlowM, false, 'small-bridges-lanterns');
+  }
 
   // ---- pillars under the expressway + viaducts
   { const pil = expresswayPillars(); const cg = new THREE.CylinderGeometry(1.0, 1.15, 1, 10); const bg = new THREE.BoxGeometry(12, 1.1, 2.4); track(cg); track(bg);

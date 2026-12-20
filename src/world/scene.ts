@@ -58,7 +58,12 @@ import { IS_PREVIEW, UNLOCK_ALL } from '../config/preview';
 import { canvasDpr } from '../ui/iosWeb';
 import { isLamborfeetiesFpv, applyFeetFpvLookDrag, dampFeetFpvLook, filterFeetFpvStick, FPV_FEET_TURN_MUL, FPV_FEET_CAM_SMOOTH } from './fpvFeet';
 
-export type WorldQuality = 'low' | 'medium' | 'high' | 'ultra';
+export type WorldQuality = 'optimized-high' | 'high' | 'ultra';
+export function normalizeWorldQuality(raw?: string | null): WorldQuality {
+  if (raw === 'ultra' || raw === 'high' || raw === 'optimized-high') return raw;
+  return 'optimized-high';
+}
+const fountainQ = (q: WorldQuality): 'high' | 'ultra' => (q === 'ultra' ? 'ultra' : 'high');
 export type TimeOfDay = 'day' | 'sunset' | 'night';
 export type CamMode = 'regular' | 'far' | 'first';
 export const CAM_ORDER: CamMode[] = ['regular', 'far', 'first'];
@@ -78,11 +83,11 @@ export function mergeSafe(geos: THREE.BufferGeometry[]): THREE.BufferGeometry | 
   let m: THREE.BufferGeometry | null = null; try { m = mergeGeometries(norm, false); } catch { m = null; }
   norm.forEach((g) => g.dispose()); ready.forEach((g, i) => { if (g !== geos[i]) g.dispose(); }); if (m && !m.attributes.normal) m.computeVertexNormals(); return m;
 }
-const QUAL: Record<WorldQuality, { dpr: number; shadow: number; post: boolean; fps: number; far: number; cull: number; cars: number; peds: number }> = {
-  low: { dpr: 1, shadow: 0, post: false, fps: 30, far: 1500, cull: 260, cars: 6, peds: 8 },
-  medium: { dpr: 1.1, shadow: 1024, post: true, fps: 60, far: 2300, cull: 450, cars: 14, peds: 22 },
-  high: { dpr: 2, shadow: 2048, post: true, fps: 60, far: 2900, cull: 700, cars: 24, peds: 38 },
-  ultra: { dpr: 2.5, shadow: 4096, post: true, fps: 60, far: 3500, cull: 1300, cars: 38, peds: 60 },
+const QUAL: Record<WorldQuality, { dpr: number; shadow: number; shadowExtent: number; shadowSkip: number; post: boolean; fps: number; far: number; cull: number; cars: number; peds: number }> = {
+  // Adaptive HD profiles: EVERY tier preserves full PBR, textures, reflections, lighting, shadows & visual identity.
+  'optimized-high': { dpr: 1.5, shadow: 1024, shadowExtent: 48, shadowSkip: 2, post: true, fps: 30, far: 2600, cull: 580, cars: 16, peds: 24 },
+  high:             { dpr: 2.0, shadow: 2048, shadowExtent: 68, shadowSkip: 1, post: true, fps: 60, far: 3100, cull: 820, cars: 24, peds: 38 },
+  ultra:            { dpr: 2.5, shadow: 4096, shadowExtent: 85, shadowSkip: 1, post: true, fps: 60, far: 3800, cull: 1400, cars: 38, peds: 60 },
 };
 const TOD: Record<TimeOfDay, { elev: number; az: number; sun: string; sunI: number; hemiSky: string; hemiGround: string; hemiI: number; fog: string; env: number; exp: number; turb: number; ray: number; glow: number }> = {
   day: { elev: 46, az: -115, sun: '#fff1d6', sunI: 3.4, hemiSky: '#bcd4ff', hemiGround: '#6b5a3c', hemiI: 0.8, fog: '#cfe0ee', env: 0.85, exp: 0.9, turb: 3, ray: 1.2, glow: 0 },
@@ -217,6 +222,8 @@ export interface WorldScene {
   qaParked(): { x: number; z: number; model: string }[];
   qaFreeze(on: boolean): void;
   qaDrivers(on: boolean): void;
+  qaParkedSupercars?(): { x: number; z: number; y: number; model: string }[];
+  qaSeatAudit?(): Record<string, any>;
   qaExit(): { phase: string; x: number; z: number; y: number } | null;
   qaPeds(): { x: number; z: number; kind: number; ex: boolean }[];
   qaTraffic(): { i: number; x: number; z: number; y: number; heading: number; speed: number; model: string }[];
@@ -238,7 +245,7 @@ export async function createWorldScene(o: WorldSceneOpts): Promise<WorldScene> {
   const base = o.base ?? '/world/', roadBase = o.roadBase ?? '/road/';
   const t0 = performance.now(); let loadMs: number | null = null, firstFrameMs: number | null = null, playableMs: number | null = null, nearMs: number | null = null;
   const fetcher: Fetcher = createFetcher(o.net ?? detectProfile()); const failedModels: string[] = []; let stage: 'boot' | 'playable' | 'ready' = 'boot'; let noPost = false;
-  let q = QUAL[o.quality]; let qName: WorldQuality = o.quality;
+  let qName: WorldQuality = normalizeWorldQuality(o.quality); let q = QUAL[qName];
   const renderer = new THREE.WebGLRenderer({ canvas: o.canvas, antialias: !q.post, powerPreference: 'high-performance', alpha: false });
   o.canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); if (!disposed) o.onFatal?.('The phone paused the 3D graphics (WebGL context lost, usually low memory).'); });
   renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 0.95; renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -249,7 +256,7 @@ export async function createWorldScene(o: WorldSceneOpts): Promise<WorldScene> {
   scene.add(camera);
   const cockpit = createCockpitRig();
   camera.add(cockpit.group);
-  const weather = createWeatherSystem(qName === 'low');
+  const weather = createWeatherSystem(false);
   scene.add(weather.group);
   scene.fog = new THREE.Fog(new THREE.Color('#d9b7b8'), 160, Math.max(3600, q.far * 1.8));
 
@@ -275,8 +282,18 @@ export async function createWorldScene(o: WorldSceneOpts): Promise<WorldScene> {
     (scene.fog as THREE.Fog).color.setRGB(L.fog[0], L.fog[1], L.fog[2]); (scene.fog as THREE.Fog).near = L.fogNear; sky.visible = L.night < 0.52; if (L.night >= 0.52) scene.background = nightBg; else scene.background = null; scene.environmentIntensity = L.env; renderer.toneMappingExposure = L.exposure; skyBloom = L.bloom * 0.65; };
   const lightDir = new THREE.Vector3(); let skyBloom = 0.3;
   const applyTod = (t: TimeOfDay) => applyHour(TOD_HOUR[t]);
-  const setShadow = () => { sun.castShadow = q.shadow > 0; renderer.shadowMap.enabled = q.shadow > 0;
-    if (q.shadow > 0) { const s = sun.shadow; s.mapSize.set(q.shadow, q.shadow); s.camera.left = -80; s.camera.right = 80; s.camera.top = 80; s.camera.bottom = -80; s.camera.near = 1; s.camera.far = 500; s.bias = -0.0004; s.normalBias = 0.04; s.map?.dispose(); (s as any).map = null; s.camera.updateProjectionMatrix(); } };
+  const setShadow = () => {
+    sun.castShadow = q.shadow > 0; renderer.shadowMap.enabled = q.shadow > 0;
+    renderer.shadowMap.autoUpdate = q.shadowSkip <= 1;
+    if (q.shadow > 0) {
+      const s = sun.shadow, ex = q.shadowExtent;
+      s.mapSize.set(q.shadow, q.shadow);
+      s.camera.left = -ex; s.camera.right = ex; s.camera.top = ex; s.camera.bottom = -ex;
+      s.camera.near = 1; s.camera.far = 420; s.bias = -0.00035; s.normalBias = 0.035;
+      s.map?.dispose(); (s as any).map = null; s.camera.updateProjectionMatrix();
+      renderer.shadowMap.needsUpdate = true;
+    }
+  };
   applyHour(hour); setShadow();
   const pmrem = new THREE.PMREMGenerator(renderer); let envRT: THREE.WebGLRenderTarget | null = null;
   const loadEnv = () => fetcher.get(assetUrl(`${base}sky-dusk.hdr`), 30).then((buf) => { const u = URL.createObjectURL(new Blob([buf])); return new HDRLoader().loadAsync(u).finally(() => URL.revokeObjectURL(u)); }).then((t) => { t.mapping = THREE.EquirectangularReflectionMapping; envRT = pmrem.fromEquirectangular(t); t.dispose(); scene.environment = envRT.texture; }).catch((e) => console.warn('world env', e)).then(() => tick('Lighting the skyline'));
@@ -311,7 +328,7 @@ export async function createWorldScene(o: WorldSceneOpts): Promise<WorldScene> {
       return root; }); cache.set(key, p); }
     return p;
   }
-  const procLib = createProcLib({ lite: qName === 'low' }); // t973u: per-district procedural architecture, instanced like any model
+  const procLib = createProcLib({ lite: false }); // Full HD procedural architecture on every profile
   const model = (slug: string, prio = 5) => slug.startsWith('proc-') ? (cache.get(slug) ?? (cache.set(slug, Promise.resolve(procLib.build(slug))), cache.get(slug)!)) : loadAt(`${base}models/${slug}.glb`, slug, prio);
   const statics = new THREE.Group(); scene.add(statics); let staticMerge = { before: 0, after: 0 };
   const nightSky = buildSkyNight(); scene.add(nightSky.group); let windows: ReturnType<typeof buildFittedWindows> | null = null; const winTpl = new Map<string, WindowTpl[]>(); let dmgLamp = false;
@@ -321,7 +338,7 @@ export async function createWorldScene(o: WorldSceneOpts): Promise<WorldScene> {
   const openIds = new Set(o.unlocked); const isLocked = (id: DistrictId) => id !== 'starter' && !city.isOpen(id);
   const TB: Record<string, number> = {}; let tb0 = performance.now(); const mark = (k: string) => { const t = performance.now(); TB[k] = Math.round(t - tb0); tb0 = t; }; (globalThis as any).__worldBuildMs = TB;
   /** WORLD REBUILD: street furniture / vegetation density by quality (decor only; gameplay props and colliders follow what is placed) */
-  const DENS = qName === 'low' ? 0.45 : qName === 'medium' ? 0.7 : 1;
+  const DENS = qName === 'optimized-high' ? 0.85 : 1;
   const lots = buildLots(); const colliders: Collider[] = staticColliders(lots); colliders.push(...fountainColliders()); /* t1042u Meridian Fountain */ mark('lots');
   const stationSet = buildStations(); scene.add(stationSet.group); colliders.push(...stationSet.colliders); for (const m of stationSet.signs) emissives.push({ m, base: m.emissiveIntensity });
   // t946u: airport security perimeter ($20B gate) + parked aircraft on the apron
@@ -330,8 +347,8 @@ export async function createWorldScene(o: WorldSceneOpts): Promise<WorldScene> {
   // t963: trees / benches never stand on a road, a curve, or anywhere on a river-bridge deck (incl. its pavements)
   const VEG = new Set(['plane-tree', 'olive-tree', 'scots-pine', 'park-bench']);
   const vegBlocked = (x: number, z: number) => onRoad(x, z, 0.4) || isWater(x, z) || onDeck(x, z, 6) || inTunnel(x, z);
-  const put = (p: Place) => { if (VEG.has(p.model) && vegBlocked(p.x, p.z)) return; if (qName === 'low' && p.model === 'plane-tree') { p.model = 'olive-tree'; p.scale = Math.min(1.3, p.scale * 3.4); } /* low: 1,062-tri olive instead of the 4,736-tri plane tree */ if (p.y === undefined) p.y = surfaceY(p.x, p.z); const a = places.get(p.model) ?? []; a.push(p); places.set(p.model, a); };
-  const city = buildCity({ scene, statics, base, put, disposables, loadModel: model, quality: () => q, colliders, lite: qName === 'low' }, openIds); city.setTerrainDetail(qName === 'low' ? 1 : 0);
+  const put = (p: Place) => { if (VEG.has(p.model) && vegBlocked(p.x, p.z)) return; if (p.y === undefined) p.y = surfaceY(p.x, p.z); const a = places.get(p.model) ?? []; a.push(p); places.set(p.model, a); };
+  const city = buildCity({ scene, statics, base, put, disposables, loadModel: model, quality: () => q, colliders, lite: false }, openIds); city.setTerrainDetail(0);
   const mountain = buildMountainScene(scene); for (const mc of mountain.colliders) colliders.push(mc); disposables.push(mountain); mark('city');
   // draw-call cut: every static city mesh (road spans, curbs, walks, bridge parts, ...) that shares a material + shadow flags becomes ONE mesh
   { statics.updateMatrixWorld(true); const groups = new Map<string, { mat: THREE.Material; cast: boolean; recv: boolean; items: THREE.Mesh[] }>();
@@ -386,7 +403,7 @@ export async function createWorldScene(o: WorldSceneOpts): Promise<WorldScene> {
     merged.setAttribute('position', new THREE.BufferAttribute(pos, 3)); merged.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); merged.setIndex(new THREE.BufferAttribute(idx, 1)); const m = new THREE.Mesh(merged, stoneM); m.castShadow = m.receiveShadow = true; statics.add(m); disposables.push(merged); }
   // WORLD POLISH: driveways are draped concrete (follow the graded ground, 6 cm proud, world-scaled slab texture) running from the
   // pavement to the house front instead of flat white planes floating over / sinking into the lawn; one merged draw
-  if (driveways.length) { const pos: number[] = [], uv: number[] = [], idx: number[] = []; const NA = 1, ND = qName === 'low' ? 3 : 4;
+  if (driveways.length) { const pos: number[] = [], uv: number[] = [], idx: number[] = []; const NA = 1, ND = 4;
     for (const d of driveways) { const fx = Math.sin(d.rotY), fz = Math.cos(d.rotY), sx = fz, sz = -fx; // f = lot local +z (toward the road), s = lot local +x
       const z0 = -d.d / 2 - d.inLot, z1 = d.d / 2 - 0.05; const base = pos.length / 3;
       for (let b = 0; b <= ND; b++) for (let a = 0; a <= NA; a++) { const lx = (a / NA - 0.5) * d.w, lz = z0 + ((z1 - z0) * b) / ND; const x = d.x + sx * lx + fx * lz, z = d.z + sz * lx + fz * lz;
@@ -397,9 +414,9 @@ export async function createWorldScene(o: WorldSceneOpts): Promise<WorldScene> {
     disposables.push(g, dwM); const me = new THREE.Mesh(g, dwM); me.receiveShadow = true; me.name = 'driveways'; statics.add(me); }
   mark('lotProps'); for (const L of LANDMARKS) put(L);
   const dispPlaces: Place[] = [];
-  // dealership display cars (the world's added vehicles of that dealer's levels), parked on the apron
+  // dealership display vehicles (both ground & flying) on the apron — all enterable/driveable (borrowed, never owned)
   for (const dl of DEALERS) { const pad = city.dealerDisplay.find((p) => p.id === dl.id)!; const cars = NEW_VEHICLES.filter((v) => dl.tiers.includes(v.tier)).slice(0, 2); const lx = Math.cos(dl.rotY), lz = -Math.sin(dl.rotY);
-    cars.forEach((v, i) => { const s = i === 0 ? -1 : 1; const sc = v.fly ? 0.38 : 1; (v.fly ? put : dispPlaces.push.bind(dispPlaces))({ model: v.id, x: pad.x + lx * s * 8.4, z: pad.z + lz * s * 8.4, rotY: dl.rotY + (s > 0 ? 0.5 : -0.5) + Math.PI, scale: sc, y: pad.y + 0.12 }); }); }
+    cars.forEach((v, i) => { const s = i === 0 ? -1 : 1; const sc = v.fly ? 0.38 : 1; dispPlaces.push({ model: v.id, x: pad.x + lx * s * 8.4, z: pad.z + lz * s * 8.4, rotY: dl.rotY + (s > 0 ? 0.5 : -0.5) + Math.PI, scale: sc, y: pad.y + 0.12 }); }); }
   // street furniture: lamps (also night glow), trees, benches, hydrants, parked cars, signals
   /* WORLD POLISH: pool sits above the new road (+0.07) and pavement (+0.22) tops, which hid it */ const lampPts: number[] = []; const poolPts: number[] = []; const lampHead = (x: number, y: number, z: number, rotY: number) => { const hx = x + Math.sin(rotY) * 1.81, hz = z + Math.cos(rotY) * 1.81; lampPts.push(hx, y + 7.91, hz); poolPts.push(hx + Math.sin(rotY) * 0.5, surfaceY(hx + Math.sin(rotY) * 0.5, hz + Math.cos(rotY) * 0.5) + 0.26, hz + Math.cos(rotY) * 0.5); }; /* t969u: glow at the lamp HOUSING (model 'light' node 0,7.91,+1.81 local), pool under it */ const parkedCars: Place[] = []; parkedCars.push(...dispPlaces, ...stationSet.vehicles, ...(AIRPORT_GATE_ON ? airport.vehicles : [])); // + the emergency fleet on the station aprons (t949u) // dealership display cars are enterable too
   const PARK_POOL = ['hatchback', 'kei-van', 'estate-car', 'yellow-taxi', 'pickup-truck', 'family-minivan', 'police-car'];
@@ -564,9 +581,35 @@ export async function createWorldScene(o: WorldSceneOpts): Promise<WorldScene> {
     const mul = tall ? 2.2 : small ? 0.45 : heavy ? 0.65 : 1; cullMulBySlug.set(slug, mul); if (slug === 'street-lamp') { pools.setCullMul(mul); const ga = ((city as any).lampGlow as THREE.Points | undefined)?.geometry.getAttribute('aCullMul') as THREE.BufferAttribute | undefined; if (ga) { (ga.array as Float32Array).fill(mul); ga.needsUpdate = true; } } // t969u: lights cull with their host
   };
   /** stage 3 + 4: props closest to the spawn first (the fetcher is a priority queue: prio = 2 + distance/100 m, far ones 10+), a failed model is skipped, never fatal */
-  const neonCity = buildNeonCity(places, DENS, qName === 'low'); scene.add(neonCity.group);
+  const neonCity = buildNeonCity(places, DENS, false); scene.add(neonCity.group);
   const streetDetail = buildStreetDetail(places, DENS, nearJunction); scene.add(streetDetail.group);
   disposables.push(neonCity, streetDetail, weather, cockpit);
+  // t1173u: Map any static/parked/display/driveway/airport/traffic model slug to a driveable WorldVehicle ID
+  const STATIC_VEH_ALIAS: Record<string, string> = {
+    supercar: 'sports', 'business-jet': 'jet', 'light-aircraft': 'propplane', 'stealth-fighter': 'fighter',
+    'muscle-car': 'muscle', 'electric-gt': 'egt', 'offroad-4x4': 'gwagon', 'family-sedan': 'estate-car',
+    'wrecked-sedan': 'hatchback', 'compact-hatchback': 'hatchback', 'luxury-sedan': 'classic-coupe',
+    'sports-coupe': 'classic-coupe', 'modern-suv': 'suv', 'luxury-suv': 'gwagon', 'police-sedan': 'police-car',
+    'police-suv': 'police-car', 'box-truck': 'delivery-van', 'emergency-vehicle': 'ambulance',
+  };
+  const parkedVehicleId = (slug: string): string | null => {
+    if (WORLD_VEHICLE_BY_ID[slug] && !WORLD_VEHICLE_BY_ID[slug].foot) return slug;
+    const mapped = STATIC_VEH_ALIAS[slug];
+    return mapped && WORLD_VEHICLE_BY_ID[mapped] ? mapped : null;
+  };
+  // Register EVERY static vehicle placed anywhere in places (Billionaire Island / Luxury Hills driveway supercars, airport jets, Starter sedans, etc.) as enterable!
+  {
+    const seenParked = new Set<Place>(parkedCars);
+    for (const [slug, arr] of places.entries()) {
+      if (!parkedVehicleId(slug)) continue;
+      for (const p of arr) {
+        if (seenParked.has(p)) continue;
+        seenParked.add(p);
+        if (!(p as any).inst) (p as any).inst = [];
+        parkedCars.push(p);
+      }
+    }
+  }
   const instanceAll = () => { const ent = [...places.entries()].map(([slug, ps]) => ({ slug, ps, d: distOf(ps) })).sort((a, b) => a.d - b.d); const nearR = fetcher.profile().nearRadius;
     const run = (e: { slug: string; ps: Place[]; d: number }) => instanceOne(e.slug, e.ps, e.d <= nearR ? 2 + Math.floor(e.d / 100) : 10 + Math.min(15, Math.floor(e.d / 200))).catch((err) => { console.warn('world model skipped', e.slug, err); failedModels.push(e.slug); }).then(() => tick());
     goalN = doneN + ent.filter((e) => e.d <= nearR).length + 3; const near = Promise.all(ent.filter((e) => e.d <= nearR).map(run)).then(() => { nearMs = performance.now() - t0; });
@@ -847,17 +890,17 @@ export async function createWorldScene(o: WorldSceneOpts): Promise<WorldScene> {
   /** distance from a point to a car's rectangle (heading = drive heading): the ENTER radius counts from the BODY, not its centre, so walking up to a door / bumper always triggers it */
   const bodyDist = (x: number, z: number, cx: number, cz: number, h: number, hl: number, hw: number) => { const dx = x - cx, dz = z - cz; const lf = dx * -Math.sin(h) + dz * -Math.cos(h), ls = dx * -Math.cos(h) + dz * Math.sin(h); return Math.hypot(Math.max(0, Math.abs(lf) - hl), Math.max(0, Math.abs(ls) - hw)); };
   /** t980u: you enter only standing right at a car: within ~1.5 m of its body (door side), up to 2 m for big vehicles (bus, truck, aircraft) */
-  const enterReach = (hl: number) => Math.min(4.8, Math.max(3.2, 3.0 + (hl - 2.3) * 0.35)); const ENTER_BODY = 4.2;
-  const nearParked = (x: number, z: number) => { let best: Place | null = null, bd = ENTER_BODY; for (const p of parkedCars) { if ((p as any).taken) continue; if (Math.abs(p.x - x) > 9 || Math.abs(p.z - z) > 9) continue; const hl = 2.3 * Math.max(0.5, p.scale); const d = bodyDist(x, z, p.x, p.z, p.rotY - Math.PI, hl, 1.0); if (d < enterReach(hl) && d < bd) { bd = d; best = p; } } return best; };
+  const enterReach = (hl: number) => Math.min(6.0, Math.max(3.8, 3.8 + (hl - 2.3) * 0.4)); const ENTER_BODY = 5.5;
+  const nearParked = (x: number, z: number) => { let best: Place | null = null, bd = ENTER_BODY; for (const p of parkedCars) { if ((p as any).taken) continue; if (!parkedVehicleId(p.model)) continue; if (Math.abs(p.x - x) > 14 || Math.abs(p.z - z) > 14) continue; const hl = (p.model === 'business-jet' || p.model === 'city-bus' ? 5.5 : 2.3) * Math.max(0.5, p.scale ?? 1); const d = bodyDist(x, z, p.x, p.z, (p.rotY ?? 0) - Math.PI, hl, 1.2); if (d < enterReach(hl) && d < bd) { bd = d; best = p; } } return best; };
   const nearGhost = (x: number, z: number) => { let best: Ghost | null = null, bd = ENTER_BODY; for (const g of ghosts) { const hl = g.col.hz, hw = g.col.hx; const d = bodyDist(x, z, g.x, g.z, g.heading, hl, hw); if (d < enterReach(hl) && d < bd) { bd = d; best = g; } } return best; };
   function leaveCurrentAsGhost() { if (!car || footOnly || !hasParked) return; const obj = new THREE.Group(); obj.add(car.clone(true)); obj.position.set(parked.x, parked.y, parked.z); obj.rotation.y = parked.heading; scene.add(obj);
     const col = { kind: 'obb' as const, x: parked.x, z: parked.z, hx: carHalfW * 0.9 + 0.05, hz: carLen / 2 + 0.05, h: parked.heading, id: 'ghost', minY: parked.y - 2, maxY: parked.y + 2.5 }; ghosts.push({ id: veh.id, own: drivingOwn, x: parked.x, z: parked.z, y: parked.y, heading: parked.heading, obj, col }); }
   function dropGhost(g: Ghost) { scene.remove(g.obj); const i = ghosts.indexOf(g); if (i >= 0) ghosts.splice(i, 1); }
   async function takeCar(target: { kind: 'parked'; p: Place } | { kind: 'ghost'; g: Ghost } | { kind: 'traffic'; t: { i: number; x: number; z: number; y: number; heading: number; model: string } }) {
-    if (mode !== 'foot' || tr) return; const id = target.kind === 'parked' ? target.p.model : target.kind === 'traffic' ? target.t.model : target.g.id; if (!WORLD_VEHICLE_BY_ID[id]) return;
+    if (mode !== 'foot' || tr) return; const id = target.kind === 'parked' ? (parkedVehicleId(target.p.model) ?? target.p.model) : target.kind === 'traffic' ? (parkedVehicleId(target.t.model) ?? target.t.model) : target.g.id; if (!WORLD_VEHICLE_BY_ID[id]) return;
     leaveCurrentAsGhost();
     if (target.kind === 'parked') { const p = target.p; (p as any).taken = true; for (const [im, i] of (p as any).inst as [THREE.InstancedMesh, number][]) { im.setMatrixAt(i, ZERO_M); im.instanceMatrix.needsUpdate = true; } const c = (p as any).col; if (c) { c.minY = 1e9; c.maxY = -1e9; }
-      parked.x = p.x; parked.z = p.z; parked.y = p.y ?? surfaceY(p.x, p.z) + LIFT; parked.heading = p.rotY - Math.PI; drivingOwn = false; }
+      parked.x = p.x; parked.z = p.z; parked.y = p.y ?? surfaceY(p.x, p.z) + LIFT; parked.heading = (p.rotY ?? 0) - Math.PI; drivingOwn = false; }
     else if (target.kind === 'traffic') { const t = target.t; const tk = traffic?.take(t.i);
       // t956u: the driver hops out on his side, walks round the back to the kerb and carries on as a pedestrian
       if (tk && traffic) { const tr = traffic; const seat = tr.seatOf(tk.model); exitActor?.finish(); exitActor = null;
@@ -914,7 +957,7 @@ export async function createWorldScene(o: WorldSceneOpts): Promise<WorldScene> {
   const gripVeh = () => { const g = Math.min(1, veh.grip * rGrip); if (!gripV || gripV.id !== veh.id || gripV.grip !== g) gripV = { ...veh, grip: g, steer: veh.steer * 1.12 }; return gripV; };
   const tickers: ((dt: number) => void)[] = []; const overlayGroup = new THREE.Group(); overlayGroup.name = 'overlay'; scene.add(overlayGroup);
   // t1042u: Meridian Fountain (landmark in the centre of Meridian Plaza, Elite International): ~4 draw calls, shader-animated, lighter on low
-  const fountain = buildFountain({ quality: qName, lights: q.post }); scene.add(fountain.group); const fountainT0 = performance.now();
+  const fountain = buildFountain({ quality: fountainQ(qName), lights: q.post }); scene.add(fountain.group); const fountainT0 = performance.now();
   let basePois: WorldPoi[] = [], extraPois: WorldPoi[] = []; let pois: WorldPoi[] = []; const beamGeo = new THREE.CylinderGeometry(0.55, 0.9, 1, 14, 1, true); beamGeo.translate(0, 0.5, 0);
   const beamMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.42, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false, fog: false });
   const ringGeo = new THREE.RingGeometry(1.1, 1.5, 28); ringGeo.rotateX(-Math.PI / 2); const ringMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.85, depthWrite: false, toneMapped: false, side: THREE.DoubleSide });
@@ -966,7 +1009,7 @@ export async function createWorldScene(o: WorldSceneOpts): Promise<WorldScene> {
     const dt = lastT ? (clampedDt * 0.65 + (ft[(fi + RING - 1) % RING] ? Math.min(0.05, ft[(fi + RING - 1) % RING] / 1000) : clampedDt) * 0.35) : 1 / 60;
     lastT = now; lastDraw = now; frameNo++;
     ft[fi] = dt * 1000; fi = (fi + 1) % RING; fn = Math.min(RING, fn + 1);
-    const dprFloor = qName === 'low' ? 1.0 : qName === 'medium' ? 1.15 : 1.25;
+    const dprFloor = qName === 'optimized-high' ? 1.15 : 1.35;
     if (rawDt > 0.036) slowT += rawDt; else slowT = Math.max(0, slowT - rawDt * 0.5);
     if (slowT > 2.5 && dpr > dprFloor + 0.01) { dpr = Math.max(dprFloor, dpr - 0.2); slowT = 0; resize(); }
     if (boostMode !== mode) { boostLeft = 0; coolLeft = 0; boostHeld = false; boostMode = mode; } // t1057u: foot meter is not a vehicle burst
@@ -1041,15 +1084,15 @@ export async function createWorldScene(o: WorldSceneOpts): Promise<WorldScene> {
         // t1154u: Parent visible seated driver directly under carRoot so it inherits 100% of vehicle transforms with zero drift
         if (runner.root.parent !== carRoot) carRoot.add(runner.root);
         const scfg = resolveSeatConfig(veh.id, car, !!veh.fly);
-        if (veh.rider !== 'stand' && scfg.hideDriver) {
+        if (scfg.hideDriver) {
           runner.root.visible = false;
         } else {
           runner.root.visible = true;
-          runner.setPose(veh.rider === 'stand' ? 'stand' : 'sit');
+          runner.setPose(scfg.pose);
           runner.root.scale.set(1, 1, 1);
           runner.root.position.set(scfg.x, scfg.y, scfg.z);
           runner.root.rotation.order = 'YXZ';
-          runner.root.rotation.set(scfg.recline, 0, 0);
+          runner.root.rotation.set(scfg.recline, scfg.yaw, 0);
           runner.drive({ speed: 0, grounded: true, vy: 0, sprint: false });
         }
       } else {
@@ -1063,7 +1106,7 @@ export async function createWorldScene(o: WorldSceneOpts): Promise<WorldScene> {
         else { runner.root.visible = false; }
       }
       if (!(driving && car && !veh.fly) && runner.root.scale.x !== 1) { runner.root.scale.setScalar(1); runner.root.rotation.order = 'XYZ'; runner.root.rotation.x = 0; }
-      runner.update(dt); if (driving && car && !veh.fly && camMode !== 'first' && runner.root.visible && !(globalThis as any).__noSeatFit) { try { fitDriver(); } catch (e) { if ((seatCache as any)?.s) (seatCache as any).s.done = true; if (!(globalThis as any).__seatWarned) { (globalThis as any).__seatWarned = true; console.warn('driver fit', e); } } }
+      runner.update(dt);
       if (exitActor && !qaFrozen && !exitActor.tick(dt)) exitActor = null;
     }
     bodyRoll += ((-cur.yawRate * cur.speed * 0.006) - bodyRoll) * (1 - Math.exp(-dt * 6)); bodyPitch += ((cur.accel * 0.004) - bodyPitch) * (1 - Math.exp(-dt * 6));
@@ -1124,7 +1167,7 @@ export async function createWorldScene(o: WorldSceneOpts): Promise<WorldScene> {
       const fovT = baseFov + (driving ? Math.min(7, Math.abs(draw.speed) * 0.12) : 0); if (Math.abs(camera.fov - fovT) > 0.05) { camera.fov += (fovT - camera.fov) * (1 - Math.exp(-dt * 4)); camera.updateProjectionMatrix(); }
     }
     // shadow follows the car
-    if (q.shadow > 0 && sun.castShadow) { const sn = 160 / q.shadow; const sx = Math.round(draw.x / sn) * sn, sz = Math.round(draw.z / sn) * sn; sun.target.position.set(sx, draw.y, sz); sun.position.set(sx + lightDir.x * 200, draw.y + lightDir.y * 200, sz + lightDir.z * 200); sun.target.updateMatrixWorld(); }
+    if (q.shadow > 0 && sun.castShadow) { const sn = (q.shadowExtent * 2) / q.shadow; const sx = Math.round(draw.x / sn) * sn, sz = Math.round(draw.z / sn) * sn; sun.target.position.set(sx, draw.y, sz); sun.position.set(sx + lightDir.x * 180, draw.y + lightDir.y * 180, sz + lightDir.z * 180); sun.target.updateMatrixWorld(); if (q.shadowSkip > 1 && frameNo % q.shadowSkip === 0) renderer.shadowMap.needsUpdate = true; }
     city.update(dt, t, camera.position); mountain.update(dt, t, nightK); setLamps(t);
     const wSt = weather.update(dt, camera.position, nightK);
     (city as any).setNight?.(nightK, wSt.wetK);
@@ -1142,7 +1185,7 @@ export async function createWorldScene(o: WorldSceneOpts): Promise<WorldScene> {
     // world clock: continuous day / night, lights fade with it
     if (now - lastSave > 3000 && !paused) { lastSave = now; savePose(); }
     hour = advanceHour(hour, dt * timeScale, dayMin); if (frameNo % 3 === 0) applyHour(hour); if (frameNo % 300 === 0) saveClock(hour);
-    city.tickWater(now / 1000); fountain.update((now - fountainT0) / 1000, nightK, sunDir, camera, renderer.domElement.height);
+    if (qName !== 'optimized-high' || frameNo % 2 === 0) city.tickWater(now / 1000); fountain.update((now - fountainT0) / 1000, nightK, sunDir, camera, renderer.domElement.height);
     windows?.setNight(nightK); nightSky.update(nightK, sunDir, camera.position); traffic?.setNight(nightK);
     neonCity.setNight(nightK); neonCity.update(dt, camera.position, nightK);
     cockpit.update({ visible: driving && !fly && camMode === 'first', steer: draw.speed >= 0 ? cur.steer : -cur.steer, speedMps: draw.speed, nightK, rainK: wSt.rainK, dt, boost: input.boosting });
@@ -1155,7 +1198,7 @@ export async function createWorldScene(o: WorldSceneOpts): Promise<WorldScene> {
     if (car && carRoot.visible && eff.smoke > 0) fx.smoke(carX - Math.sin(carH) * carLen * 0.36, carY + carH0 * 0.85, carZ - Math.cos(carH) * carLen * 0.36, eff.smoke, dt); fx.tick(dt, carY); if (siren === 1 && !driving) { siren = 2; audio.siren(null); }
     // distance culling of instanced cells (a few per frame)
     CULL_U.uCullCam.value.copy(camera.position); CULL_U.uCullBase.value = q.cull;
-    if (frameNo % 6 === 0) { const cx = camera.position.x, cz = camera.position.z; for (const c of cells) { const bs = c.mesh.boundingSphere; if (!bs) continue; const d = Math.hypot(bs.center.x - cx, bs.center.z - cz) - bs.radius; c.mesh.visible = d < q.cull * (qName === 'low' ? c.lowMul ?? 1 : 1) * (c.tall ? (qName === 'low' ? 1.7 : 2.2) : c.small ? 0.45 : c.heavy ? 0.65 : 1); if (c.caster) c.mesh.castShadow = d < shadowR(); } }
+    if (frameNo % 6 === 0) { const cx = camera.position.x, cz = camera.position.z; for (const c of cells) { const bs = c.mesh.boundingSphere; if (!bs) continue; const d = Math.hypot(bs.center.x - cx, bs.center.z - cz) - bs.radius; c.mesh.visible = d < q.cull * (c.tall ? 2.4 : c.small ? 0.42 : c.heavy ? 0.68 : 1); if (c.caster) c.mesh.castShadow = d < shadowR(); } }
     audio.update({ speed: draw.speed, top: veh.top, mode, fly, boosting: input.boosting, city: Math.min(1, (traffic?.stats().cars ?? 0) / 20) });
     renderer.info.reset(); if (post) post.render(); else renderer.render(scene, camera); lastCalls = renderer.info.render.calls; lastTris = renderer.info.render.triangles;
     if (firstFrameMs === null) { firstFrameMs = performance.now() - t0; (globalThis as any).__worldFirstFrame = true; }
@@ -1179,7 +1222,7 @@ export async function createWorldScene(o: WorldSceneOpts): Promise<WorldScene> {
     // t955u: every traffic car gets a seated driver (two baked outfits, instanced; hidden past the quality's LOD radius)
     driverRig = null; let driversOn = false;
     const attachDrivers = () => { if (driversOn || !driverRig || !traffic || disposed || (globalThis as any).__worldNoDrivers) return; driversOn = true;
-      try { const rig = driverRig; drvBaked = DRIVER_OUTFITS.map((o) => bakeSeated(rig, o)); traffic.setDrivers(drvBaked, qName === 'low' ? 40 : qName === 'medium' ? 60 : qName === 'high' ? 80 : 110);
+      try { const rig = driverRig; drvBaked = DRIVER_OUTFITS.map((o) => bakeSeated(rig, o)); traffic.setDrivers(drvBaked, qName === 'optimized-high' ? 75 : qName === 'high' ? 95 : 120);
         traffic.setDriverWalkers(DRIVER_OUTFITS.map((o) => bakeWalk(rig, o, 4))); } catch (e) { console.warn('world drivers', e); } };
     const loadDriver = (attempt = 0): Promise<void> => loadRig({ loadAsync: (u: string) => fetchGltf(u, 1) } as any, `${roadBase}models/runner/`, `${base}models/runner-anims.glb`).then((rig) => { if (disposed) return; const rn = createCharacter(rig); runner = rn; driverRig = rig; attachDrivers(); rn.root.visible = false; scene.add(rn.root); tick('Dressing the driver'); }).catch((e) => { console.warn('world character', e); if (attempt < 1 && !disposed) { fetcher.resetFailed(); return sleep(8000).then(() => loadDriver(1)); } failedModels.push('__driver'); tick(); });
     let readyNear: () => void = () => {}; const ready = new Promise<void>((r) => { readyNear = () => { stage = stage === 'ready' ? 'ready' : 'playable'; (globalThis as any).__worldNearReady = true; r(); }; });
@@ -1197,7 +1240,7 @@ export async function createWorldScene(o: WorldSceneOpts): Promise<WorldScene> {
       await sleep(fetcher.profile().trafficStartDelayMs); if (disposed) return;
       createTraffic({ loadModel: (sl: string) => model(sl, 20), parent: scene, isLocked, tick: () => tick('Filling the streets'), cars: q.cars, peds: q.peds }).then((t) => { if (disposed) { t.dispose(); return; } traffic = t; attachDrivers(); }).catch((e) => console.warn('world traffic', e));
       await Promise.all([inst.far, driver]); if (disposed) return; TB.farModels = Math.round(performance.now() - t0); const tw0 = performance.now();
-      windows = buildFittedWindows(places, winTpl, cullMulBySlug, qName === 'low' ? 0.4 : qName === 'medium' ? 0.75 : 1); TB.windows = Math.round(performance.now() - tw0); scene.add(windows.mesh); // t969u: windows ON the real facades, culled with their building
+      windows = buildFittedWindows(places, winTpl, cullMulBySlug, qName === 'optimized-high' ? 0.85 : 1); TB.windows = Math.round(performance.now() - tw0); scene.add(windows.mesh); // t969u: windows ON the real facades, culled with their building
       label = 'Ready'; stage = 'ready'; refreshIndex(); loadMs = performance.now() - t0; (globalThis as any).__worldLoaded = true; o.onLoad?.(1, 'Ready', 'ready');
       renderer.compileAsync(scene, camera).catch(() => undefined);
     })().catch((e) => console.warn('world background load', e));
@@ -1231,8 +1274,8 @@ export async function createWorldScene(o: WorldSceneOpts): Promise<WorldScene> {
     if (mode !== 'foot' || tr) return false;
     if (hasParked && nearOwn(cur.x, cur.z) && !parkedAir) { startEnter(); return true; }
     const g = nearGhost(cur.x, cur.z); if (g) { void takeCar({ kind: 'ghost', g }); return true; }
-    const p = nearParked(cur.x, cur.z); if (p && WORLD_VEHICLE_BY_ID[p.model]) { void takeCar({ kind: 'parked', p }); return true; }
-    const tc = traffic?.nearStopped(cur.x, cur.z, ENTER_BODY); if (tc && WORLD_VEHICLE_BY_ID[tc.model]) { void takeCar({ kind: 'traffic', t: tc }); return true; }
+    const p = nearParked(cur.x, cur.z); if (p && parkedVehicleId(p.model)) { void takeCar({ kind: 'parked', p }); return true; }
+    const tc = traffic?.nearStopped(cur.x, cur.z, ENTER_BODY); if (tc && parkedVehicleId(tc.model)) { void takeCar({ kind: 'traffic', t: tc }); return true; }
     return false;
   }
   const interactTarget = (): WorldHud['interact'] => {
@@ -1241,8 +1284,8 @@ export async function createWorldScene(o: WorldSceneOpts): Promise<WorldScene> {
     if (mode === 'drive' && flies(veh) && cur.y - surfaceY(cur.x, cur.z, cur.y) > AIR_PROP_CLEAR) return null;
     if (mode === 'foot' && hasParked && nearOwn(cur.x, cur.z)) return { kind: 'car', label: 'ENTER' };
     if (mode === 'foot') { const g = nearGhost(cur.x, cur.z); if (g) return { kind: 'car', label: g.own ? 'ENTER' : 'ENTER', id: `ghost:${ghosts.indexOf(g)}` };
-      const p = nearParked(cur.x, cur.z); if (p && WORLD_VEHICLE_BY_ID[p.model]) return { kind: 'car', label: 'ENTER', id: `parked:${parkedCars.indexOf(p)}` };
-      const tc = traffic?.nearStopped(cur.x, cur.z, ENTER_BODY); if (tc && WORLD_VEHICLE_BY_ID[tc.model]) return { kind: 'car', label: 'ENTER', id: `traffic:${tc.i}` }; }
+      const p = nearParked(cur.x, cur.z); if (p && parkedVehicleId(p.model)) return { kind: 'car', label: 'ENTER', id: `parked:${parkedCars.indexOf(p)}` };
+      const tc = traffic?.nearStopped(cur.x, cur.z, ENTER_BODY); if (tc && parkedVehicleId(tc.model)) return { kind: 'car', label: 'ENTER', id: `traffic:${tc.i}` }; }
     if (mode === 'foot' || Math.abs(cur.speed) < 4) { let best: WorldPoi | null = null, bd = 1e9; for (const p of pois) { const d = Math.hypot(cur.x - p.x, cur.z - p.z); const r = (p.r ?? 4) + (mode === 'drive' ? carR + 2 : 0); if (d < r && d < bd) { bd = d; best = p; } }
       if (best) return { kind: best.kind, label: best.label, id: best.id }; }
     const dl = pad(cur.x, cur.z); if (dl && (mode === 'foot' || Math.abs(cur.speed) < 4)) return { kind: 'dealer', label: 'DEALERSHIP', id: dl.id };
@@ -1277,7 +1320,7 @@ export async function createWorldScene(o: WorldSceneOpts): Promise<WorldScene> {
       if (wasFoot && hasParked && !footOnly) { const h = cur.heading; const fx = -Math.sin(h), fz = -Math.cos(h), rx = Math.cos(h), rz = -Math.sin(h); let spot: [number, number] | null = null;
         for (const [a, b] of [[5, 0], [4.2, 3], [4.2, -3], [0, 5.5], [0, -5.5], [-5, 0], [7, 0]] as const) { const x = cur.x + fx * a + rx * b, z = cur.z + fz * a + rz * b; if (freeSpot(x, z, cur.y)) { spot = [x, z]; break; } }
         const [px, pz] = spot ?? [cur.x + fx * 6, cur.z + fz * 6]; parked.x = px; parked.z = pz; parked.y = surfaceY(px, pz, cur.y) + LIFT; parked.heading = h + Math.PI / 2; parked.speed = 0; copyCar(prev, cur); say('Your ' + (WORLD_VEHICLE_BY_ID[id]?.name ?? 'car') + ' is ready: tap ENTER'); } },
-    setQuality(nq) { if (qName === nq) return; qName = nq; fountain.setQuality(nq); city.setTerrainDetail(nq === 'low' ? 1 : 0); q = QUAL[nq]; dpr = canvasDpr(q.dpr); setShadow(); camera.far = q.far * 2; (scene.fog as THREE.Fog).far = q.far; makePost(); resize(); traffic?.setLevel(q.cars, q.peds);
+    setQuality(nq) { const norm = normalizeWorldQuality(nq); if (qName === norm) return; qName = norm; fountain.setQuality(fountainQ(norm)); city.setTerrainDetail(0); q = QUAL[norm]; dpr = canvasDpr(q.dpr); setShadow(); camera.far = q.far * 2; (scene.fog as THREE.Fog).far = q.far; makePost(); resize(); traffic?.setLevel(q.cars, q.peds);
       scene.traverse((m: any) => { if (m.material?.needsUpdate !== undefined && m.isMesh) { const ms = Array.isArray(m.material) ? m.material : [m.material]; ms.forEach((x: any) => (x.needsUpdate = true)); } }); },
     setDistrictOpen(id, open, animate) { city.setDistrictOpen(id, open, animate); refreshIndex(); if (open && animate) city.celebrate(id); },
     setMountainCheckpoint(cp) { mountain.setActiveCheckpoint(cp); },
@@ -1295,6 +1338,32 @@ export async function createWorldScene(o: WorldSceneOpts): Promise<WorldScene> {
     qaPeds() { return traffic?.listPeds() ?? []; },
     qaFreeze(on: boolean) { if (IS_PREVIEW) qaFrozen = on; },
     qaDrivers(on: boolean) { traffic?.showDrivers(on); },
+    qaParkedSupercars() { return parkedCars.filter((p) => p.model === 'supercar' && !(p as any).taken).map((p) => ({ x: p.x, z: p.z, y: p.y ?? 0, model: p.model })); },
+    qaSeatAudit() {
+      if (!car) return { id: veh.id, foot: !!veh.foot, scfg: null, carBounds: null, riderPos: null };
+      carRoot.updateMatrixWorld(true);
+      const scfg = resolveSeatConfig(veh.id, car, !!veh.fly);
+      const inv = new THREE.Matrix4().copy(carRoot.matrixWorld).invert();
+      const rel = new THREE.Matrix4(), bb = new THREE.Box3(), tb = new THREE.Box3();
+      car.traverse((o: any) => {
+        if (!o.isMesh || !o.geometry) return;
+        for (let q2: any = o; q2 && q2 !== car; q2 = q2.parent) if (q2.userData?.attachedFixture) return;
+        if (!o.geometry.boundingBox) o.geometry.computeBoundingBox();
+        if (!o.geometry.boundingBox) return;
+        rel.multiplyMatrices(inv, o.matrixWorld);
+        tb.copy(o.geometry.boundingBox).applyMatrix4(rel);
+        bb.union(tb);
+      });
+      const rPos = runner ? { x: +runner.root.position.x.toFixed(3), y: +runner.root.position.y.toFixed(3), z: +runner.root.position.z.toFixed(3), yaw: +runner.root.rotation.y.toFixed(3), visible: runner.root.visible } : null;
+      return {
+        id: veh.id,
+        cls: scfg.vehicleClass,
+        hideDriver: scfg.hideDriver,
+        pose: scfg.pose,
+        carBounds: { min: bb.min.toArray().map((n) => +n.toFixed(3)), max: bb.max.toArray().map((n) => +n.toFixed(3)) },
+        riderPos: rPos,
+      };
+    },
     qaExit() { return exitActor ? { phase: exitActor.phase(), ...exitActor.pos() } : null; },
     pose() { return { x: cur.x, z: cur.z, y: cur.y, heading: cur.heading, speed: cur.speed, mode }; },
     teleport(x, z, heading) { cur.x = prev.x = x; cur.z = prev.z = z; cur.heading = prev.heading = heading; cur.speed = prev.speed = 0; cur.y = prev.y = surfaceY(x, z) + LIFT; const fx = -Math.sin(heading), fz = -Math.cos(heading); camPos.set(x - fx * 9, cur.y + 3.8, z - fz * 9); camLook.set(x + fx * 6, cur.y + 1.3, z + fz * 6); },

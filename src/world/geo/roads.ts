@@ -23,6 +23,8 @@ export interface Road {
   pts: P[]; cum: number[]; ys: number[]; deck: number[]; length: number;
   /** dead end with a turning circle (cul-de-sac / estate court) at the last point */
   bulb?: boolean; loop?: boolean; tunnelOK?: boolean; elevate?: [number, number]; minDeck?: number;
+  /** charming small river crossing style */
+  smallBridge?: 'stone-arch' | 'timber' | 'steel-truss';
 }
 export const ROADS: Road[] = [];
 const add = (ctrl: P[] | [number, number][], name: string, kind: RoadKind, o: Partial<Road> & { step?: number; raw?: boolean } = {}): Road | null => {
@@ -61,6 +63,13 @@ const xway = add([[-1080, 960], [-760, 760], [-480, 620], [-200, 590], [120, 520
 add([[-640, -160], [-860, -240], [-1060, -300], [-1250, -330], [-1400, -330]], 'Ridge Tunnel Road', 'avenue', { tunnelOK: true });
 add([[-760, -965], [-760, -1005], [-760, -1200], [-760, -1395], [-760, -1440]], 'Crown Bridge', 'highway', { raw: true, minDeck: CROWN_BRIDGE.deck });
 add([[100, -700], [60, -760], [AIRPORT.x1 + 2, -760]], 'Airport Road', 'street');
+// Small scenic river bridges across Meadow River (connect both banks without long detours)
+add([[-405, 835], [-290, 835], [-175, 835]], 'Meadow Arch Bridge', 'lane', { smallBridge: 'stone-arch', raw: true });
+add([[-375, 545], [-275, 545], [-175, 545]], 'Willow Timber Bridge', 'lane', { smallBridge: 'timber', raw: true });
+add([[-405, 365], [-295, 365], [-185, 365]], 'Millstone Crossing', 'lane', { smallBridge: 'stone-arch', raw: true });
+add([[-565, 195], [-465, 130], [-365, 65]], 'Canal Truss Bridge', 'lane', { smallBridge: 'steel-truss', raw: true });
+add([[-770, 15], [-680, -60], [-590, -135]], 'Creekside Timber Bridge', 'lane', { smallBridge: 'timber', raw: true });
+add([[-1010, -235], [-915, -315], [-820, -395]], 'Springbrook Stone Bridge', 'lane', { smallBridge: 'stone-arch', raw: true });
 
 // ================================================================ 2. Downtown: rotated avenue grid (grids are fine downtown)
 { const th = 0.21, c = Math.cos(th), s = Math.sin(th), O = { x: -80, z: -60 }; const SA = 124, SB = 96; let ai = 0;
@@ -223,7 +232,7 @@ for (const r of ROADS) cumOf(r);
 for (const r of ROADS) { if (r.loop) continue; for (const atEnd of [false, true]) { if (atEnd && r.bulb) continue; const p = atEnd ? r.pts[r.pts.length - 1] : r.pts[0]; const q = closestRoad(p.x, p.z, 26, new Set([r.id])); if (q && q.d > 0.5) trimToward(r, atEnd, q.x, q.z); } cumOf(r); }
 for (const r of ROADS) profile(r);
 // a local road never bridges more than 70 m of water (river crossings are ~30-45 m): split it there instead
-for (let k = 0; k < ROADS.length; k++) { const r = ROADS[k]; if (r.kind === 'highway' || r.loop || r.minDeck) continue; let i = 0;
+for (let k = 0; k < ROADS.length; k++) { const r = ROADS[k]; if (r.kind === 'highway' || r.loop || r.minDeck || r.smallBridge) continue; let i = 0;
   while (i < r.pts.length) { if (r.deck[i] !== DECK_BRIDGE) { i++; continue; } let j = i; while (j < r.pts.length && r.deck[j] === DECK_BRIDGE) j++;
     if ((j - i) * 5 > 70) { const tail = r.pts.slice(j + 2); r.pts = r.pts.slice(0, Math.max(0, i - 2)); if (tail.length > 8) { const nr: Road = { ...r, id: ROADS.length, pts: tail, bulb: r.bulb }; r.bulb = true; ROADS.push(nr); cumOf(nr); profile(nr); } cumOf(r); if (r.pts.length > 4) profile(r); break; }
     i = j; } }

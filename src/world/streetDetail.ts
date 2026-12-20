@@ -9,7 +9,7 @@
 import * as THREE from 'three';
 import { DIMS } from './footprints';
 const LIFT = 0.07;
-import { ROADS, DECK_NONE, CURB, roadPoint, surfaceY, onRoad, isWater, rng, type Place } from './layout';
+import { ROADS, DECK_NONE, CURB, roadPoint, surfaceY, onRoad, onOtherGroundRoad, isWater, rng, type Place } from './layout';
 
 const BLDG_RE = /proc-|house|cottage|lodge|tower|block|diner|garage|building|shop|store/;
 const COMMERCIAL_RE = /proc-dt-|proc-el-|proc-st-|proc-sb-|corner-shop|mixed-tenant|roadside-diner|general-store|village-shop|apartment|office/;
@@ -50,6 +50,8 @@ export function buildStreetDetail(
   const frondMats: THREE.Matrix4[] = [];
   const bollardMats: THREE.Matrix4[] = [];
   const binMats: THREE.Matrix4[] = [];
+  const grateMats: THREE.Matrix4[] = [];
+  const planterMats: THREE.Matrix4[] = [];
   const awningMats: THREE.Matrix4[] = [];
   const awningCols: THREE.Color[] = [];
   const hvacMats: THREE.Matrix4[] = [];
@@ -72,7 +74,12 @@ export function buildStreetDetail(
         if (rd.walk > 0 && r() < 0.55 * density) {
           const cx = p.x + nx * sd * (rd.w / 2 + 0.42);
           const cz = p.z + nz * sd * (rd.w / 2 + 0.42);
-          if (!nearJunction(cx, cz, 5) && !isWater(cx, cz)) {
+          if (!nearJunction(cx, cz, 5) && !onOtherGroundRoad(cx, cz, rd.id, 0.5) && !isWater(cx, cz)) {
+            if (r() < 0.35) {
+              const gx = p.x + nx * sd * (rd.w / 2 - 0.38), gz = p.z + nz * sd * (rd.w / 2 - 0.38);
+              M.compose(P.set(gx, surfaceY(gx, gz) + LIFT + 0.015, gz), Q.setFromAxisAngle(UP, yaw), S.set(1, 1, 1));
+              grateMats.push(M.clone());
+            }
             const cy = surfaceY(cx, cz) + LIFT + CURB;
             if (r() < 0.65) {
               M.compose(P.set(cx, cy + 0.42, cz), Q.setFromAxisAngle(UP, yaw), S.set(1, 1, 1));
@@ -115,6 +122,8 @@ export function buildStreetDetail(
             Q.setFromEuler(E.set(lean, rot, (r() - 0.5) * 0.10));
             M.compose(P.set(px, py + h * 0.5, pz), Q, S.set(1, h, 1));
             trunkMats.push(M.clone());
+            M.compose(P.set(px, py + 0.14, pz), Q.setFromAxisAngle(UP, rot), S.set(1, 1, 1));
+            planterMats.push(M.clone());
 
             const topX = px + Math.sin(lean) * h * 0.3;
             const topY = py + h - 0.15;
@@ -206,6 +215,10 @@ export function buildStreetDetail(
     im.computeBoundingSphere();
     group.add(im);
   };
+
+  // 0. Curb storm-drain grates & street tree planters (2 instanced draw calls total)
+  makeIM(new THREE.BoxGeometry(0.46, 0.025, 0.88), new THREE.MeshStandardMaterial({ color: '#2b3038', roughness: 0.72, metalness: 0.65 }), grateMats, undefined, false);
+  makeIM(new THREE.CylinderGeometry(0.68, 0.76, 0.28, 8), new THREE.MeshStandardMaterial({ color: '#9c968d', roughness: 0.9, metalness: 0.04 }), planterMats, undefined, true);
 
   // 1. Lush organic bushes / hedges
   makeIM(

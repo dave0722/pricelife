@@ -62,7 +62,7 @@ interface Store { game: G.SaveState; ui: UiState }
 
 let store: Store = {
   game: G.newSave(Date.now()),
-  ui: { ready: false, screen: 'title', history: [], legalDoc: 'privacy', toast: null, runtimeQualityLow: false, lastClaim: 0, challenge: null, challengeError: null, afterUpgrade: null, welcomeBack: null, restoreOpen: false },
+  ui: { ready: false, screen: 'map', history: [], legalDoc: 'privacy', toast: null, runtimeQualityLow: false, lastClaim: 0, challenge: null, challengeError: null, afterUpgrade: null, welcomeBack: null, restoreOpen: false },
 };
 const listeners = new Set<() => void>();
 let saveTimer: any = null;
@@ -171,7 +171,7 @@ export async function boot() {
   const raw = await loadRaw();
   store = { ...store, game: parkActiveRun(G.hydrate(raw, now()), now()) };
   // challenge links (web): read once, then strip the query so a reload doesn't re-trigger it
-  let screen: Screen = 'title';
+  let screen: Screen = 'map';
   let openLadder = false;
   let rideLanding = false;
   // t1076u preview QA only: ?runner=1 opens the World and starts the Road to Riches runner (IS_PREVIEW is false in the prod build)
@@ -204,17 +204,8 @@ export async function boot() {
     }
     try { history.replaceState(null, '', keptWebSearch()); } catch {}
   }
-  // Brand-new device, plain pricelife.app URL (no query, no challenge path): skip Title and start Road to Riches
-  // at its first price question (default starter ride). Returning players and any link with parameters still open on the Title.
-  if (!rideLanding && !openLadder && screen === 'title' && !store.ui.challengePending && Platform.OS === 'web' && typeof location !== 'undefined') {
-    const instant = shouldInstantStartRoad({
-      hasSave: !!raw,
-      hasIdentity: await hasDeviceIdentity(),
-      search: location.search,
-      pathname: location.pathname,
-    });
-    if (instant) rideLanding = true;
-  }
+  // t1172u: opening the link lands directly on the Home page ('map') — no Title / Play Now gate.
+  void shouldInstantStartRoad; void hasDeviceIdentity;
   // ad landing (David, Nov 26 8:35 AM): skip Title + Home and drop straight into the first Price Ride round; Back goes Home
   if (runnerQa) { (globalThis as any).__rrRunnerStart = true; setUi({ ready: true, screen: 'road', history: ['map'] }); } // t1076u: the runner is Road to Riches' own mode
   else if (rideLanding) setUi({ ready: true, screen: 'road', history: ['map'], roadAutoStart: true });

@@ -14,12 +14,12 @@ export interface SkyZone {
 }
 /** per zone: colours (sRGB hex), sun elevation / azimuth (rad, 0 = straight ahead), and how much of each layer */
 export const SKY_ZONES: Record<string, SkyZone> = {
-  backroads: { zenith: 0x020306, mid: 0x04060c, haze: 0x06080f, sun: 0x4a5578, sunEl: -0.04, sunAz: 0.25, clouds: 0.28, mountains: 0.06, mtnCol: 0x05070e, islands: 0, city: 1.0, stars: 0.78 },
-  'road-town': { zenith: 0x0d0a2c, mid: 0x3d1d60, haze: 0x9a4a78, sun: 0xff9a6a, sunEl: 0.03, sunAz: -0.4, clouds: 0.55, mountains: 0.8, mtnCol: 0x1c1336, islands: 0, city: 0.35, stars: 0.0 },
-  suburbs: { zenith: 0x0d0b30, mid: 0x452066, haze: 0xa25078, sun: 0xffa86e, sunEl: 0.04, sunAz: 0.5, clouds: 0.55, mountains: 0.7, mtnCol: 0x1d1438, islands: 0, city: 0.45, stars: 0.0 },
-  coast: { zenith: 0x10123a, mid: 0x55307a, haze: 0xd07a7a, sun: 0xffb46a, sunEl: 0.05, sunAz: 0.55, clouds: 0.6, mountains: 0.55, mtnCol: 0x251a40, islands: 0.6, city: 0.5, stars: 0.0 },
-  uptown: { zenith: 0x0c0a2a, mid: 0x3a1c5e, haze: 0x8a4a86, sun: 0xff8a7a, sunEl: 0.02, sunAz: -0.5, clouds: 0.45, mountains: 0.4, mtnCol: 0x1a1236, islands: 0, city: 0.85, stars: 0.0 },
-  'road-city': { zenith: 0x020306, mid: 0x04060c, haze: 0x06080f, sun: 0x5c4a82, sunEl: -0.04, sunAz: 0.3, clouds: 0.24, mountains: 0.06, mtnCol: 0x05070e, islands: 0, city: 1.0, stars: 0.75 },
+  backroads: { zenith: 0x040710, mid: 0x0a1224, haze: 0x142038, sun: 0x58729e, sunEl: -0.04, sunAz: 0.25, clouds: 0.14, mountains: 0.18, mtnCol: 0x09101f, islands: 0, city: 1.0, stars: 0.88 },
+  'road-town': { zenith: 0x081028, mid: 0x1d2b54, haze: 0x564d78, sun: 0xffa06e, sunEl: 0.03, sunAz: -0.4, clouds: 0.30, mountains: 0.75, mtnCol: 0x121933, islands: 0, city: 0.55, stars: 0.32 },
+  suburbs: { zenith: 0x09122c, mid: 0x22305c, haze: 0x68567e, sun: 0xffa86e, sunEl: 0.04, sunAz: 0.5, clouds: 0.32, mountains: 0.65, mtnCol: 0x141b36, islands: 0, city: 0.55, stars: 0.22 },
+  coast: { zenith: 0x0c1838, mid: 0x2a3b6e, haze: 0x9e6a7c, sun: 0xffb46a, sunEl: 0.05, sunAz: 0.55, clouds: 0.38, mountains: 0.55, mtnCol: 0x1a203e, islands: 0.6, city: 0.55, stars: 0.15 },
+  uptown: { zenith: 0x060b1c, mid: 0x142042, haze: 0x303b66, sun: 0x90a8d8, sunEl: 0.02, sunAz: -0.5, clouds: 0.18, mountains: 0.35, mtnCol: 0x0d152c, islands: 0, city: 0.95, stars: 0.65 },
+  'road-city': { zenith: 0x040710, mid: 0x0a1226, haze: 0x16223c, sun: 0x6078a8, sunEl: -0.04, sunAz: 0.3, clouds: 0.14, mountains: 0.16, mtnCol: 0x091020, islands: 0, city: 1.0, stars: 0.90 },
   checkpoint: { zenith: 0x0a0824, mid: 0x341a58, haze: 0x8a4a80, sun: 0xffb05a, sunEl: 0.01, sunAz: -0.3, clouds: 0.35, mountains: 0.3, mtnCol: 0x1a1234, islands: 0, city: 0.9, stars: 0.0 },
   'mansion-menu': { zenith: 0x0c0d30, mid: 0x3a2266, haze: 0xb0688a, sun: 0xffbe72, sunEl: 0.05, sunAz: 0.45, clouds: 0.6, mountains: 1, mtnCol: 0x1d1840, islands: 0, city: 0.2, stars: 0.0 },
   island: { zenith: 0x0e1240, mid: 0x5a3480, haze: 0xe8907a, sun: 0xffc070, sunEl: 0.06, sunAz: 0.25, clouds: 0.7, mountains: 0.25, mtnCol: 0x2a1c44, islands: 1, city: 0.25, stars: 0.0 },
@@ -57,7 +57,7 @@ void main(){
     float lit = pow(sd, 3.0);
     vec3 cdark = mix(zenith, mid, 0.55) * 0.8; vec3 clit = mix(mid, sunCol, 0.75) * 1.15;
     vec3 ccol = mix(cdark, clit, clamp(lit * 1.4 + (c1 - 0.6) * 0.8, 0.0, 1.0));
-    col = mix(col, ccol, m1 * fade * 0.85); col = mix(col, ccol * 1.1 + sunCol * 0.1 * lit, m2 * fade * 0.6);
+    col = mix(col, ccol, m1 * fade * 0.42); col = mix(col, ccol * 1.08 + sunCol * 0.08 * lit, m2 * fade * 0.28);
   }
   // distant mountain ranges (far one hazier), islands as low separated humps on the sea
   float far = ridge(az, 3.0, 11.0) * 0.07 * mountains + 0.004;
@@ -82,6 +82,9 @@ void main(){
   // haze over the horizon line, and below it the fog colour
   col = mix(col, haze, (1.0 - smoothstep(-0.01, 0.025, el)) * 0.85);
   if (el < -0.01) col = haze;
+  // smooth triangular screen-space dithering eliminates 8-bit dark sky color banding
+  float dither = (h21(gl_FragCoord.xy) + h21(gl_FragCoord.xy + 17.3) - 1.0) * (1.25 / 255.0);
+  col = max(vec3(0.0), col + dither);
   gl_FragColor = vec4(col, 1.0);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>

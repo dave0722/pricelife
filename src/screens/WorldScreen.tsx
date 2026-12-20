@@ -37,7 +37,7 @@ import { BOARD_SPOT } from '../world/spots';
 import { repairCost, componentLevels, componentCost, componentMinutes, groupCost, REPAIR_GROUPS, type RepairKind } from '../world/damage';
 import { WORLD_VEHICLES } from '../world/vehicles';
 import { loadWorld, claimDistrict, claimPlace, localPrefs, saveLocalPrefs, WORLD_SERVER_READY } from '../world/server';
-import type { WorldScene, WorldHud, WorldQuality, TimeOfDay, CamMode } from '../world/scene';
+import { normalizeWorldQuality, type WorldScene, type WorldHud, type WorldQuality, type TimeOfDay, type CamMode } from '../world/scene';
 import { PAINT_SWATCHES, RIM_SWATCHES, UNDERGLOW_SWATCHES, loadVehicleCustom, saveVehicleCustom, type VehicleCustom } from '../world/customization';
 import { roadConfigFor } from '../road/quality';
 import { detectProfile } from '../world/netProfile';
@@ -148,7 +148,14 @@ export function WorldScreen() {
   // t974u: a ✦ extra you have not bought is never your car: fall back to the free starter ride (kick scooter / on foot)
   const [vehicle, setVehicle] = useState<string>(() => { const id = prefs.vehicle && WORLD_VEHICLE_BY_ID[prefs.vehicle] ? prefs.vehicle : DEFAULT_WORLD_VEHICLE; const v = WORLD_VEHICLE_BY_ID[id];
     return isExtra(v) && !ownedExtras.has(id) ? (ALL_WV.find((w) => w.source === 'rr' && !w.foot && w.threshold <= 0)?.id ?? ALL_WV.find((w) => w.foot)?.id ?? id) : id; });
-  const [q, setQ] = useState<WorldQuality>(() => { const auto = ((): WorldQuality => { const t = roadConfigFor(quality).tier; const cap = detectProfile().maxQuality; const ord = ['low', 'medium', 'high', 'ultra']; return (ord.indexOf(t) > ord.indexOf(cap) ? cap : t) as WorldQuality; })(); return (prefs.qualityManual && prefs.quality ? prefs.quality : auto) as WorldQuality; });
+  const [q, setQ] = useState<WorldQuality>(() => {
+    if (prefs.qualityManual && prefs.quality) return normalizeWorldQuality(prefs.quality);
+    const nav = typeof navigator !== 'undefined' ? (navigator as any) : null;
+    const mem: number | undefined = nav?.deviceMemory;
+    const isCoarse = typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches;
+    if (isCoarse || (mem != null && mem <= 6) || detectProfile().maxQuality !== 'ultra') return 'optimized-high';
+    return 'high';
+  });
   const [sheet, setSheet] = useState<'none' | 'garage' | 'map' | 'wallet' | 'menu' | 'pause'>('none');
   const [atShop, setAtShop] = useState(false); const [, setRepTick] = useState(0); const [dealerOpen, setDealerOpen] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -206,7 +213,7 @@ export function WorldScreen() {
       .catch((e) => { console.warn('world', e); if (alive) { setFailed(true); setFatal(String((e && e.message) || e).slice(0, 160)); } });
     return () => { alive = false; made?.dispose(); delete (globalThis as any).__worldStats; delete (globalThis as any).__worldScene; };
   }, [attempt]);
-  const retry3d = (lower: boolean) => { if (lower) { setQ('low'); saveLocalPrefs({ quality: 'low' }); } setFatal(null); setFailed(false); setScene(null); setLoad(0); setLoadLabel(''); (globalThis as any).__worldLoaded = false; (globalThis as any).__worldPlayable = false; setAttempt((a) => a + 1); };
+  const retry3d = (lower: boolean) => { if (lower) { setQ('optimized-high'); saveLocalPrefs({ quality: 'optimized-high' }); } setFatal(null); setFailed(false); setScene(null); setLoad(0); setLoadLabel(''); (globalThis as any).__worldLoaded = false; (globalThis as any).__worldPlayable = false; setAttempt((a) => a + 1); };
   useEffect(() => { if (IS_PREVIEW) { (globalThis as any).__worldAct = actRef; (globalThis as any).__worldData = { hunts: HUNTS, contracts: act.contracts, board: BOARD_SPOT }; } }, []);
   useEffect(() => { if (scene) for (const d of DISTRICTS) scene.setDistrictOpen(d.id, d.ord === 0 || unlocked.has(d.id), false); }, [scene, unlocked]);
   // t946u: the airport gate opens for good once net worth reaches $20B (server-validated in production once the pending migration is applied)
@@ -409,16 +416,14 @@ export function WorldScreen() {
           </Glass>
         </View>) : null}
 
-      {/* bottom-left joystick (+ climb pads when flying); bottom-right Use / Run / JUMP (Brake when driving) */}
-      <View pointerEvents="box-none" style={{ position: 'absolute', left: 12, right: 12, bottom: ins.bottom + 16, flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between' }}>
-        <View style={{ alignItems: 'center', gap: 8 }}>
-          {hud?.flying ? <View testID="world-flight-mode" style={{ paddingHorizontal: 8, paddingVertical: 2, borderRadius: 8, backgroundColor: 'rgba(10,14,30,0.6)', borderWidth: 1, borderColor: hexA('#7CF0FF', 0.5) }}><Text style={{ fontFamily: F.black, fontSize: 10, color: '#7CF0FF', letterSpacing: 0.6 }}>{tx('FLIGHT')} · {hud.alt ?? 0} m</Text></View> : null}
-          {(hud && inMountainRegion(hud.x, hud.z)) ? <View style={{ paddingHorizontal: 10, paddingVertical: 3, borderRadius: 10, backgroundColor: 'rgba(10,18,28,0.78)', marginBottom: 4, borderWidth: 1, borderColor: 'rgba(94,230,152,0.45)' }}><Text testID="world-elev" style={{ fontFamily: F.black, fontSize: 12, color: '#7CF0A6' }}>🏔 {hud.elevM ?? 0}m · {(hud.surface ?? 'asphalt').toUpperCase()} · {mountainZoneName(hud.elevM ?? 0)}</Text></View> : null}
-          {mtnAct ? <View style={{ paddingHorizontal: 10, paddingVertical: 4, borderRadius: 10, backgroundColor: 'rgba(16,12,32,0.88)', marginBottom: 4, borderWidth: 1, borderColor: mtnAct.act.color }}><Text style={{ fontFamily: F.black, fontSize: 12, color: '#FFD23F' }}>🏁 {mtnAct.act.name} · CP {mtnAct.idx + 1}/{mtnAct.act.checkpoints.length} · {mtnAct.left}s</Text></View> : nearMtnAct ? <Pressable onPress={() => { setMtnAct({ act: nearMtnAct, idx: 0, left: nearMtnAct.timeLimitSec }); const cp = nearMtnAct.checkpoints[0]; scene?.setMountainCheckpoint?.({ x: cp.x, z: cp.z, r: cp.r, color: nearMtnAct.color }); toast(`Started ${nearMtnAct.name}!`); }} style={{ paddingHorizontal: 12, paddingVertical: 6, borderRadius: 12, backgroundColor: 'rgba(16,28,22,0.92)', marginBottom: 4, borderWidth: 1.5, borderColor: nearMtnAct.color }}><Text style={{ fontFamily: F.black, fontSize: 12, color: '#fff' }}>🏁 START {nearMtnAct.name.toUpperCase()} (+{money(nearMtnAct.reward)})</Text></Pressable> : null}
-          {drive ? <View style={{ paddingHorizontal: 10, paddingVertical: 3, borderRadius: 10, backgroundColor: 'rgba(10,14,30,0.7)' }}><Text testID="world-speed" style={{ fontFamily: F.black, fontSize: 15, color: '#fff' }}>{hud?.speedKmh ?? 0} km/h</Text></View> : null}
-          <Stick getInput={() => scene?.input} size={stickSize} />
-        </View>
-        <View style={{ width: 172, height: 190 }}>
+      {/* bottom-left joystick (+ climb pads when flying); bottom-right Use / Run / JUMP / EXIT / BOOST independently anchored so nothing ever clips on 390px phones */}
+      <View pointerEvents="box-none" style={{ position: 'absolute', left: 12, bottom: ins.bottom + 16, alignItems: 'flex-start', gap: 8, maxWidth: 190 }}>
+        {hud?.flying ? <View testID="world-flight-mode" style={{ paddingHorizontal: 8, paddingVertical: 2, borderRadius: 8, backgroundColor: 'rgba(10,14,30,0.6)', borderWidth: 1, borderColor: hexA('#7CF0FF', 0.5) }}><Text style={{ fontFamily: F.black, fontSize: 10, color: '#7CF0FF', letterSpacing: 0.6 }}>{tx('FLIGHT')} · {hud.alt ?? 0} m</Text></View> : null}
+        {mtnAct ? <View style={{ paddingHorizontal: 10, paddingVertical: 4, borderRadius: 10, backgroundColor: 'rgba(16,12,32,0.88)', marginBottom: 4, borderWidth: 1, borderColor: mtnAct.act.color }}><Text style={{ fontFamily: F.black, fontSize: 11.5, color: '#FFD23F' }}>🏁 {mtnAct.act.name} · CP {mtnAct.idx + 1}/{mtnAct.act.checkpoints.length} · {mtnAct.left}s</Text></View> : nearMtnAct ? <Pressable onPress={() => { setMtnAct({ act: nearMtnAct, idx: 0, left: nearMtnAct.timeLimitSec }); const cp = nearMtnAct.checkpoints[0]; scene?.setMountainCheckpoint?.({ x: cp.x, z: cp.z, r: cp.r, color: nearMtnAct.color }); toast(`Started ${nearMtnAct.name}!`); }} style={{ paddingHorizontal: 10, paddingVertical: 5, borderRadius: 12, backgroundColor: 'rgba(16,28,22,0.92)', marginBottom: 4, borderWidth: 1.5, borderColor: nearMtnAct.color }}><Text style={{ fontFamily: F.black, fontSize: 11, color: '#fff' }}>🏁 START {nearMtnAct.name.toUpperCase()} (+{money(nearMtnAct.reward)})</Text></Pressable> : null}
+        {drive ? <View style={{ paddingHorizontal: 10, paddingVertical: 3, borderRadius: 10, backgroundColor: 'rgba(10,14,30,0.7)', alignSelf: 'center' }}><Text testID="world-speed" style={{ fontFamily: F.black, fontSize: 15, color: '#fff' }}>{hud?.speedKmh ?? 0} km/h</Text></View> : null}
+        <Stick getInput={() => scene?.input} size={stickSize} />
+      </View>
+      <View pointerEvents="box-none" style={{ position: 'absolute', right: 12, bottom: ins.bottom + 16, width: 172, height: 190 }}>
           {/* t967u: right stick (vertical) only while flying: replaces the old up / down buttons; left of BOOST, clear of EXIT */}
           {hud?.flying ? <View style={{ position: 'absolute', right: 88, bottom: 0 }}><Stick kind="lift" size={liftSize} testID="world-lift-stick" getInput={() => scene?.input} /></View> : null}
           {hud?.msg ? <View style={{ position: 'absolute', right: 0, top: -34, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 10, backgroundColor: 'rgba(10,14,30,0.85)' }}><Text testID="world-msg" style={{ fontFamily: F.body, fontSize: 12, color: '#fff' }}>{tx(hud.msg)}</Text></View> : null}
@@ -432,7 +437,6 @@ export function WorldScreen() {
             {drive ? null : <RoundBtn testID="world-jump" glyph="⤒" label={tx('JUMP')} size={btnJump} glow={CYAN} onDown={() => { if (inp) inp.jump = true; }} />}</View>
           {drive ? <View style={{ position: 'absolute', right: 4, bottom: frame.tablet ? 102 : 92 }}><RoundBtn testID="world-exit" glyph="🚪" label={tx('EXIT')} size={btnExit} onPress={() => scene?.exitVehicle()} /></View> : null}
           {drive && hud?.police ? <View style={{ position: 'absolute', right: 4, bottom: frame.tablet ? 172 : 158 }}><RoundBtn testID="world-siren" glyph={hud.siren === 1 ? '🚨' : hud.siren === 2 ? '🔇' : hud.emergency === 'fire' ? '🚒' : hud.emergency === 'ambulance' ? '🚑' : '🚓'} label={hud.siren === 1 ? tx('ON') : hud.siren === 2 ? tx('MUTED') : tx('SIREN')} size={52} glow={hud.siren ? '#ff3344' : undefined} onPress={() => scene?.toggleSiren()} /></View> : null}
-        </View>
       </View>
       {drive && hud?.dead ? <View pointerEvents="box-none" style={{ position: 'absolute', left: 16, right: 16, bottom: ins.bottom + 216, alignItems: 'center' }}><Btn testID="world-tow" title={tx('ENGINE WRECKED · TOW TO GARAGE')} color={MAG} onPress={() => { scene?.tow(); haptic('tap'); }} /></View> : null}
 
@@ -531,7 +535,7 @@ export function WorldScreen() {
         { id: 'wallet', glyph: '💰', label: tx('Wallet & history'), onPress: () => setSheet('wallet') },
         { id: 'camera', glyph: '🎥', label: tx('Camera'), value: cam === 'regular' ? tx('Chase') : cam === 'far' ? tx('Far') : (hud?.mode === 'drive' ? tx('Cockpit') : tx('Close')), onPress: () => { scene?.cycleCamera(); } },
         { id: 'time', glyph: tod === 'day' ? '☀' : tod === 'sunset' ? '🌇' : '🌙', label: tx('Time of day'), value: tx(tod === 'day' ? 'Day' : tod === 'sunset' ? 'Sunset' : 'Night'), onPress: () => { todClicked.current = true; setTod(tod === 'day' ? 'sunset' : tod === 'sunset' ? 'night' : 'day'); } },
-        { id: 'quality', glyph: '⚙', label: tx('Quality'), value: q === 'low' ? tx('Low') : q === 'medium' ? tx('Medium') : q === 'high' ? tx('High') : tx('Ultra'), onPress: () => { setQ(q === 'low' ? 'medium' : q === 'medium' ? 'high' : q === 'high' ? 'ultra' : 'low'); saveLocalPrefs({ qualityManual: true }); } },
+        { id: 'quality', glyph: '⚙', label: tx('Quality'), value: q === 'optimized-high' ? tx('Optimized High') : q === 'high' ? tx('High') : tx('Ultra'), onPress: () => { setQ(q === 'optimized-high' ? 'high' : q === 'high' ? 'ultra' : 'optimized-high'); saveLocalPrefs({ qualityManual: true }); } },
         { id: 'north', glyph: '🧭', label: tx('Minimap'), value: northUp ? tx('North up') : tx('Heading up'), onPress: () => setNorthUp(!northUp) },
         { id: 'damage', glyph: '🔧', label: tx('Damage'), value: dmgMode === 'performance' ? tx('Affects handling') : tx('Cosmetic'), onPress: () => setDmgMode(dmgMode === 'performance' ? 'cosmetic' : 'performance') },
         ...(race.active ? [] : [{ id: 'race', glyph: '🏁', label: tx('Speedway'), onPress: () => { setSheet('none'); race.openKiosk(false); } }]),

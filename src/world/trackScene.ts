@@ -59,7 +59,7 @@ export interface TrackScene {
   kioskPoint: { x: number; z: number };
   dispose(): void;
 }
-const SPEC_COUNT: Record<WorldQuality, number> = { low: 50, medium: 130, high: 240, ultra: 360 };
+const SPEC_COUNT: Record<WorldQuality, number> = { 'optimized-high': 160, high: 240, ultra: 360 };
 
 export function buildTrackScene(scene: WorldScene, quality: WorldQuality): TrackScene {
   const T = track(); const P = T.pts; const n = P.length; const root = new THREE.Group(); root.name = 'speedway'; scene.overlay.add(root);

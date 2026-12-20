@@ -88,6 +88,11 @@ export function onGroundRoad(x: number, z: number, pad = 0): boolean {
   if (x >= 1150) { const mr = mountainRoadNear(x, z, MOUNTAIN_ROAD.width * 0.5 + pad); if (mr) return true; }
   return false;
 }
+/** within pad m of any OTHER ground-level road's carriageway (prevents sidewalks/curbs intruding into crossing streets) */
+export function onOtherGroundRoad(x: number, z: number, excludeRoadId: number, pad = 0): boolean {
+  for (const q of CG.at(x, z)) { const r = q.r, i = q.i; if (r.id === excludeRoadId) continue; if (r.deck[i] !== DECK_NONE && r.deck[i + 1] !== DECK_NONE) continue; const a = r.pts[i], b = r.pts[i + 1]; if (segDist(x, z, a.x, a.z, b.x, b.z).d <= r.w / 2 + pad) return true; }
+  return false;
+}
 /** within `pad` m of a road's carriageway (pad 0 = on the asphalt) */
 export function onRoad(x: number, z: number, pad = 0): boolean {
   for (const q of CG.at(x, z)) { const r = q.r, i = q.i; const a = r.pts[i], b = r.pts[i + 1]; if (segDist(x, z, a.x, a.z, b.x, b.z).d <= r.w / 2 + pad) return true; } return false;
