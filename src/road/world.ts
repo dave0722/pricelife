@@ -456,7 +456,8 @@ void main(){
     float tk = step(0.7, hJ) * mainB * (1.0 - smoothstep(0.9, 1.3, abs(vL.y * vS.y - vS.y * 0.62)));
     float led = tk * step(0.45, fract(u * 0.35 - time * 1.6)) * (0.6 + 0.4 * step(0.5, fract(u * 0.07 + time * 0.2)));
     col = mix(col, col * 0.4, tk * 0.8);
-    nc = mix(nc, vec3(1.0, 0.86, 0.66), 0.55); col += nc * (corner * 0.45 + crown * 0.7 + band * 0.35) * pulse + vec3(1.0, 0.85, 0.55) * led * 0.45; // 3D upgrade: lit trims, not neon
+    // SHUTO PBR neon city overhaul (AYE-139): vibrant cyan/magenta/amber architectural trims & LED bands
+      nc = mix(nc, vec3(0.28, 0.92, 1.0), 0.32); col += nc * (corner * 0.82 + crown * 1.15 + band * 0.62) * pulse + vec3(1.0, 0.72, 0.96) * led * 0.78; // 3D upgrade: lit trims, not neon
   } else if (up > 0.5) {
     float re = min((0.5 - abs(vL.x)) * vS.x, (0.5 - abs(vL.z)) * vS.z);
     col += nc * (1.0 - smoothstep(0.2, 0.7, re)) * 0.4 * mainB * pulse;
@@ -571,7 +572,7 @@ void main(){
   add('lampGlow', [[lampGlowGeo, lampGlowMat]], 10);
   // Procedural illuminated fascia panels give existing storefronts a stronger street-level identity.
   const shopSignGeo = mergeGeometries([new THREE.BoxGeometry(5.2, 0.92, 0.22).translate(0, 4.25, 0).toNonIndexed(), new THREE.BoxGeometry(5.45, 0.09, 0.3).translate(0, 4.78, 0).toNonIndexed(), new THREE.BoxGeometry(0.12, 1.08, 0.28).translate(-2.58, 4.28, 0).toNonIndexed(), new THREE.BoxGeometry(0.12, 1.08, 0.28).translate(2.58, 4.28, 0).toNonIndexed()]);
-  const shopSignMat = bendMat(new THREE.MeshStandardMaterial({ color: 0x273044, roughness: 0.48, metalness: 0.22, emissive: 0x18243c, emissiveIntensity: 0.9 }));
+  const shopSignMat = bendMat(new THREE.MeshStandardMaterial({ color: 0x162038, roughness: 0.32, metalness: 0.35, emissive: 0x22d3ee, emissiveIntensity: 1.55 }));
   add('shopSign', [[shopSignGeo, shopSignMat]], 24);
   add('fronthouse', [[houseGeo, facade(0x3a2a34)]], 8); add('fencelot', [[fenceGeo, woodMat]], 8);
   add('pole', [[poleGeo, woodMat]], 8); add('fence', [[fenceGeo, woodMat]], 16); add('dock', [[dockGeo, woodMat]], 6);

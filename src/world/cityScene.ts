@@ -70,6 +70,7 @@ export interface City {
   terrainStats(): { chunks: number; lod: [number, number, number]; built: number; ms: number };
   /** prefer coarser terrain (phones / Low quality) */
   setTerrainDetail(near: number): void;
+  setRoadWetness(wet: number): void;
 }
 
 const LOD_CELL = [4, 8, 16];
@@ -670,6 +671,17 @@ export function buildCity(env: CityEnv, openIds: ReadonlySet<string>): City {
     tickWater: (t: number) => tickWater(t),
     terrainStats() { const lod: [number, number, number] = [0, 0, 0]; let n = 0; for (const c of chunks) if (c.mesh) { n++; lod[c.lod]++; } return { chunks: n, lod, built: tStats.built, ms: Math.round(tStats.ms) }; },
     setTerrainDetail(near) { nearDetail = Math.max(0, Math.min(2, near)); },
+    setRoadWetness(wet) {
+      const w = Math.max(0, Math.min(1, wet));
+      asphaltM.roughness = 0.82 - w * 0.56;
+      streetM.roughness = 0.78 - w * 0.54;
+      roadM.roughness = 0.86 - w * 0.58;
+      asphaltM.envMapIntensity = 1.0 + w * 0.85;
+      streetM.envMapIntensity = 1.0 + w * 0.85;
+      roadM.envMapIntensity = 1.0 + w * 0.75;
+      asphaltM.roughnessMap = w > 0.35 ? wetRoughTex : dryRoughTex;
+      streetM.roughnessMap = w > 0.35 ? wetRoughTex : dryRoughTex;
+    },
     async attachModels() {
       const gate = await env.loadModel('level-crossing-gate'); const fence = await env.loadModel('roundpole-fence');
       for (const id of [] as DistrictId[]) for (const g of GATES.filter((q) => q.district === id)) { /* t1159u: no blocking boom barriers */ const holder = new THREE.Group(); holder.userData.at = { x: g.x, z: g.z }; holder.visible = false; gateGroup.add(holder); boomHolders.push(holder); for (const sx of [-1, 1]) { const m = gate.clone(true); const cx = Math.cos(g.heading), cz = -Math.sin(g.heading); const off = g.half + 0.2;

@@ -55,7 +55,9 @@ const garageF = claim(findSite({ district: 'starter', near: { x: -860, z: 600 },
 export const SPAWN = { x: garageF.kx - garageF.nx * (garageF.road.w / 2 + garageF.road.walk - garageF.road.w / 4), z: garageF.kz - garageF.nz * (garageF.road.w / 2 + garageF.road.walk - garageF.road.w / 4), heading: Math.atan2(-garageF.tx, -garageF.tz) };
 export const GARAGE = { x: garageF.x, z: garageF.z, rotY: garageF.rotY };
 
-export const LANDMARKS: Place[] = [placeAt('garage', garageF, 1, -5, 0), placeAt('tool-shed', garageF, 1, 7, -4)];
+/** clean paved service apron in front of the multi-bay Auto Mechanic & Customs Shop (t1191u) */
+export const GARAGE_APRON = { x: garageF.x + 7.5 * Math.sin(garageF.rotY), z: garageF.z + 7.5 * Math.cos(garageF.rotY), heading: garageF.rotY };
+export const LANDMARKS: Place[] = [];
 const land = (model: string, scale: number, o: Omit<SiteOpts, 'w' | 'd'>, wMul = 1) => { const [fw, fd] = FOOT[model] ?? [10, 10]; const f = findSite({ ...o, w: fw * scale * wMul + 2, d: fd * scale + 2 }); if (!f) { console.warn('world places: skipped', model); return null; } claim(f); const p = placeAt(model, f, scale); LANDMARKS.push(p); return p; };
 // Starter: the corner shop + diner near the garage; Old Port containers
 land('corner-shop-block', 0.9, { district: 'starter', near: { x: garageF.x + 60, z: garageF.z } }); land('roadside-diner', 0.95, { district: 'starter', near: { x: garageF.x - 70, z: garageF.z + 40 } });

@@ -8,6 +8,7 @@
  */
 import * as THREE from 'three';
 import { DIMS } from './footprints';
+import { GLB_ROOFS } from './geo/roofs';
 const LIFT = 0.07;
 import { ROADS, DECK_NONE, CURB, roadPoint, surfaceY, onRoad, onOtherGroundRoad, isWater, rng, type Place } from './layout';
 
@@ -116,6 +117,7 @@ export function buildStreetDetail(
           const pz = p.z + nz * sd * poff + p.tz * 5;
           if (!nearJunction(px, pz, 5) && !onRoad(px, pz, rd.walk + 0.8) && !isWater(px, pz)) {
             const py = surfaceY(px, pz);
+            if (Math.max(Math.abs(surfaceY(px + 1, pz) - py), Math.abs(surfaceY(px - 1, pz) - py), Math.abs(surfaceY(px, pz + 1) - py), Math.abs(surfaceY(px, pz - 1) - py)) > 0.85) continue;
             const h = 6.2 + r() * 3.4;
             const lean = (r() - 0.5) * 0.14;
             const rot = r() * Math.PI * 2;
@@ -154,16 +156,21 @@ export function buildStreetDetail(
       const y0 = p.y ?? surfaceY(p.x, p.z);
       const cs = Math.cos(p.rotY), sn = Math.sin(p.rotY);
 
-      // Rooftop HVAC units on flat-ish / mid-to-tall buildings
-      if (H >= 6.5 && r() < 0.72 * density) {
-        const count = H > 14 ? 2 : 1;
+      // Rooftop HVAC units ONLY on verified flat-roof GLB buildings (strictly inside deck tier rect at exact roof Y — zero floating boxes)
+      const glbDeck = !slug.startsWith('proc-') ? GLB_ROOFS[slug]?.deck?.tiers?.[0] : undefined;
+      if (glbDeck && glbDeck.y * sc >= 6.0 && glbDeck.rect[2] * sc >= 5.0 && glbDeck.rect[3] * sc >= 5.0 && r() < 0.65 * density) {
+        const [rcx, rcz, rw, rd] = glbDeck.rect;
+        const roofTopY = y0 + glbDeck.y * sc;
+        const count = glbDeck.y * sc > 14 ? 2 : 1;
         for (let hi = 0; hi < count; hi++) {
-          const lx = (r() - 0.5) * W * 0.48;
-          const lz = (r() - 0.5) * D * 0.48;
+          const lx = (rcx + (r() - 0.5) * rw * 0.48) * sc;
+          const lz = (rcz + (r() - 0.5) * rd * 0.48) * sc;
           const wx = p.x + lx * cs + lz * sn;
           const wz = p.z - lx * sn + lz * cs;
-          const sx = 1.2 + r() * 1.4, sy = 0.8 + r() * 0.8, sz = 1.0 + r() * 1.2;
-          M.compose(P.set(wx, y0 + H + sy * 0.45, wz), Q.setFromAxisAngle(UP, p.rotY), S.set(sx, sy, sz));
+          const sx = Math.min(rw * sc * 0.3, 1.2 + r() * 1.2);
+          const sy = 0.75 + r() * 0.65;
+          const sz = Math.min(rd * sc * 0.3, 1.0 + r() * 1.0);
+          M.compose(P.set(wx, roofTopY + sy * 0.48, wz), Q.setFromAxisAngle(UP, p.rotY), S.set(sx, sy, sz));
           hvacMats.push(M.clone());
         }
       }

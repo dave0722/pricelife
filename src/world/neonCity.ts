@@ -8,6 +8,7 @@
  */
 import * as THREE from 'three';
 import { DIMS } from './footprints';
+import { GLB_ROOFS } from './geo/roofs';
 import { rng, surfaceY, onRoad, type Place } from './layout';
 
 const COMMERCIAL = /proc-dt-|proc-el-|proc-is-resort|proc-sb-|proc-st-|mixed-tenant|office-tower|apartment-block|pencil-building|skyscraper|korean-apartment|corner-shop-block|roadside-diner|garage/;
@@ -52,19 +53,23 @@ function makePriceLifeSignTex(): THREE.CanvasTexture {
 
 function makeVerticalSignTex(): THREE.CanvasTexture {
   const c = document.createElement('canvas');
-  c.width = 128; c.height = 256;
+  c.width = 128; c.height = 384;
   const x = c.getContext('2d')!;
-  x.fillStyle = '#0a0d1a';
-  x.fillRect(0, 0, 128, 256);
+  x.fillStyle = '#090c18';
+  x.fillRect(0, 0, 128, 384);
   x.strokeStyle = '#ffffff';
-  x.lineWidth = 8;
-  x.strokeRect(8, 8, 112, 240);
-  // Stylized neon bars & geometric glyphs
+  x.lineWidth = 7;
+  x.shadowColor = '#ffffff';
+  x.shadowBlur = 14;
+  x.strokeRect(8, 8, 112, 368);
+  // SHUTO-style vertical Katakana / commercial neon characters
+  const glyphs = ['高', '速', '東', '京', '24', 'H', 'G', 'T'];
   x.fillStyle = '#ffffff';
-  for (let i = 0; i < 6; i++) {
-    const y = 30 + i * 35;
-    x.fillRect(24, y, i % 2 === 0 ? 80 : 58, 16);
-    if (i % 3 === 0) x.fillRect(88, y, 16, 16);
+  x.textAlign = 'center';
+  x.textBaseline = 'middle';
+  x.font = '900 34px system-ui, sans-serif';
+  for (let i = 0; i < glyphs.length; i++) {
+    x.fillText(glyphs[i], 64, 42 + i * 42);
   }
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
@@ -110,7 +115,7 @@ export function buildNeonCity(places: Map<string, Place[]>, density: number, lit
       const sc = p.scale;
       const W = d[0] * sc, D = d[1] * sc, H = d[2] * sc;
       if (H < 4.5 || W < 4) continue;
-      if (r() > (isTower ? 0.72 : 0.36) * density) continue;
+      if (r() > (isTower ? 0.86 : 0.48) * density) continue;
 
       const y0 = p.y ?? surfaceY(p.x, p.z);
       const cs = Math.cos(p.rotY), sn = Math.sin(p.rotY);
@@ -150,15 +155,19 @@ export function buildNeonCity(places: Map<string, Place[]>, density: number, lit
           continue;
         }
 
-        // Vertical glowing neon blade sign
-        const along = (r() - 0.5) * fw * 0.65;
-        const lx = nx !== 0 ? nx * (hd + 0.22) : along;
-        const lz = nz !== 0 ? nz * (hd + 0.22) : along;
+        // Vertical glowing neon blade sign — strictly clamped to solid lower/podium wall height (zero floating beside setbacks)
+        const tier0Y = GLB_ROOFS[slug]?.deck?.tiers?.[0]?.y;
+        const solidWallH = Math.min(H, tier0Y ? tier0Y * sc : H * 0.72);
+        if (solidWallH < 4.2) continue;
+        const along = (r() - 0.5) * fw * 0.56;
+        const lx = nx !== 0 ? nx * (hd + 0.14) : along;
+        const lz = nz !== 0 ? nz * (hd + 0.14) : along;
         const wx = p.x + lx * cs + lz * sn;
         const wz = p.z - lx * sn + lz * cs;
-        const sh = isTower ? Math.min(H * 0.45, 5.5 + r() * 6.0) : Math.min(H * 0.55, 2.6 + r() * 2.0);
-        const sw = Math.max(0.85, sh * 0.24);
-        const sy = y0 + Math.min(H - sh * 0.5 - 0.4, 3.5 + sh * 0.45 + r() * Math.max(0.5, H - sh - 4.5));
+        const sh = isTower ? Math.min(solidWallH * 0.52, 4.8 + r() * 4.2) : Math.min(solidWallH * 0.55, 2.4 + r() * 1.8);
+        const sw = Math.max(0.85, sh * 0.28);
+        const maxSy = Math.max(3.2 + sh * 0.5, solidWallH - sh * 0.5 - 0.6);
+        const sy = y0 + Math.min(maxSy, 3.4 + sh * 0.48 + r() * Math.max(0.3, Math.min(6.5, maxSy - 3.4 - sh * 0.48)));
         M.compose(P.set(wx, sy, wz), Q.setFromAxisAngle(UP, faceYaw), S.set(sw, sh, 1));
         vertMats.push(M.clone());
         const col = new THREE.Color(NEON_HEX[Math.floor(r() * NEON_HEX.length)]);
@@ -247,7 +256,7 @@ export function buildNeonCity(places: Map<string, Place[]>, density: number, lit
       poolMesh.visible = show && poolMats.length > 0;
       vMat.opacity = Math.min(0.95, k * 1.15);
       plMat.opacity = Math.min(0.98, 0.25 + k * 0.85);
-      poolMat.opacity = Math.min(0.36, k * 0.38);
+      poolMat.opacity = Math.min(0.52, k * 0.54);
       if (plMats.length > 0) plMesh.visible = true; // PriceLife signs stay crisp in daytime too
     },
     update(dt: number, camPos: THREE.Vector3, nightK: number) {

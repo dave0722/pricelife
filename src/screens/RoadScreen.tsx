@@ -38,6 +38,7 @@ import { roadShareText, ROAD_TIER_EMOJI, SITE_URL } from '../game/share';
 import { Slam } from '../ui/neon/motion';
 import { sfx, haptic } from '../ui/feedback';
 import { roadConfigFor } from '../road/quality';
+import { loadGraphicsSettings } from '../world/graphicsSettings';
 import { stopRoadPrefetch } from '../road/preload';
 import {
   ZONES, roadSpot, rarityFor, revealSubtitle, RARITY_INFO, pctOffLabel, RARITY, kmGained, formatDistance, STAT_IDS, STAT_NAMES, MPH_RANGE, MAX_LEVEL, upgradeCost, levelOf,
@@ -76,8 +77,9 @@ function useRoadScene(quality: string, shakeRef: { current: boolean }, ride: Rid
     const qs = typeof location !== 'undefined' ? new URLSearchParams(location.search) : null;
     // graphics tier (road/quality.ts): the Effects quality setting (Auto detects the device; Ultra is opt-in), 30 fps on
     // Low / Medium, a 60 fps cap on High / Ultra; adaptive resolution + the scene's governor still keep it smooth
-    const cfg = roadConfigFor(quality, qs?.get('roadtier')); // ?roadtier= is QA / preview only
-    const cap = Number(qs?.get('roadfps')) || cfg.fps;
+    const gfx = loadGraphicsSettings();
+    const cfg = roadConfigFor(gfx.preset || quality, qs?.get('roadtier')); // ?roadtier= is QA / preview only
+    const cap = Number(qs?.get('roadfps')) || gfx.fpsTarget || cfg.fps;
     const maxDpr = Number(qs?.get('roaddpr')) || cfg.maxDpr;
     try { performance.mark('road:mount'); } catch { /* old browsers */ }
     stopRoadPrefetch(); // the Map's idle prefetch (road/preload.ts) hands over: what is in flight finishes, the scene loads the rest in its own order

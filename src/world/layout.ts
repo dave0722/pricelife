@@ -16,14 +16,14 @@ import {
   ROADS, JUNCTIONS, NODES, EDGES, GATES, DECK_NONE, DECK_BRIDGE, DECK_ELEVATED, DECK_TUNNEL, districtOf, wallColliders as geoWalls, gateColliders as geoGates, nearestGate as geoNearestGate,
   terrainY, surfaceY, natY, isWater, onRoad, onGroundRoad, onOtherGroundRoad, inTunnel, onDeck, streetNameAt, roadNear, AIRPORT, RUNWAYS, APRON, CROWN_BRIDGE, AREAS, WATER_Y, GATE_PANEL_R, areaAt,
 } from './geo/world';
-import { SPAWN, LANDMARKS, DEALERS, STATIONS, STATION_APRON, stationLevel, MARINA, MARINA_SLIPS, SUMMIT, SUMMIT_Y, PARK, FOOT, BRIDGE_POI, TUNNEL_POI, RUNWAY_POI, GARAGE, type Place, type Dealer, type Station } from './geo/places';
+import { SPAWN, LANDMARKS, DEALERS, STATIONS, STATION_APRON, stationLevel, MARINA, MARINA_SLIPS, SUMMIT, SUMMIT_Y, PARK, FOOT, BRIDGE_POI, TUNNEL_POI, RUNWAY_POI, GARAGE, GARAGE_APRON, type Place, type Dealer, type Station } from './geo/places';
 import { buildLots, type Lot, type Deck } from './geo/lots';
 import { glbRoofPieces } from './geo/roofs';
 import { DIMS } from './footprints';
 import { rng, sm, clamp } from './geo/math';
 export { WORLD_EXTENT, WORLD_CEILING, FLY_CLEAR, GATE_Z } from './bounds';
 export { ROADS, JUNCTIONS, NODES, EDGES, GATES, DECK_NONE, DECK_BRIDGE, DECK_ELEVATED, DECK_TUNNEL, terrainY, surfaceY, natY, isWater, onRoad, onGroundRoad, onOtherGroundRoad, inTunnel, onDeck, roadNear, AIRPORT, RUNWAYS, APRON, CROWN_BRIDGE, AREAS, WATER_Y, GATE_PANEL_R, areaAt, districtOf };
-export { SPAWN, LANDMARKS, DEALERS, STATIONS, STATION_APRON, stationLevel, MARINA, MARINA_SLIPS, SUMMIT, SUMMIT_Y, PARK, FOOT, BRIDGE_POI, TUNNEL_POI, RUNWAY_POI, GARAGE, buildLots, rng, sm, clamp };
+export { SPAWN, LANDMARKS, DEALERS, STATIONS, STATION_APRON, stationLevel, MARINA, MARINA_SLIPS, SUMMIT, SUMMIT_Y, PARK, FOOT, BRIDGE_POI, TUNNEL_POI, RUNWAY_POI, GARAGE, GARAGE_APRON, buildLots, rng, sm, clamp };
 export type { Place, Dealer, Station, Lot, Deck };
 export { KIND, roadPoint, nearestOn, type Road, type Junction } from './geo/roads';
 export { DISTRICT_POLY, DISTRICT_LABEL, BORDERS, MAINLAND, ISLAND, MILITARY_LAND, MILITARY_BASE, MILITARY_AIRSPACE, MILITARY_RUNWAY, RIVER_PTS, RIVER, riverK, riverNear, coastDist, inAirportRect, inMilitaryBase, inMilitaryAirspace } from './geo/region';

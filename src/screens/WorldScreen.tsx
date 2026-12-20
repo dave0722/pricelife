@@ -30,7 +30,8 @@ import { useWorldRunner } from '../runner/useWorldRunner';
 import { STATIONS, AIRPORT_GATE, MILITARY_GATE, MILITARY_CARD_SPOT, inAirport, curveNameAt } from '../world/layout';
 import { MILITARY_MISSIONS, MILITARY_COMMAND_SPOT, type MilitaryMission } from '../world/militaryAccess';
 import { FOUNTAIN } from '../world/fountainSpec';
-import { DEALERS, SPAWN, SUMMIT, BRIDGE_POI, TUNNEL_POI, PARK, RUNWAY_POI, MARINA, districtAt } from '../world/layout';
+import { loadGraphicsSettings, saveGraphicsSettings, GFX_PRESETS, presetToWorldQuality, type GraphicsSettings, type GfxPreset, type TextureQuality } from '../world/graphicsSettings';
+import { DEALERS, SPAWN, GARAGE_APRON, SUMMIT, BRIDGE_POI, TUNNEL_POI, PARK, RUNWAY_POI, MARINA, districtAt } from '../world/layout';
 import { route as roadRoute } from '../world/route';
 import { fmtDist, type MapState, type Poi } from '../world/mapDraw';
 import { HUNTS, RARITY } from '../world/hunts';
@@ -159,7 +160,15 @@ export function WorldScreen() {
     if (isCoarse || (mem != null && mem <= 6) || detectProfile().maxQuality !== 'ultra') return 'optimized-high';
     return 'high';
   });
-  const [sheet, setSheet] = useState<'none' | 'garage' | 'map' | 'wallet' | 'menu' | 'pause'>('none');
+  const [sheet, setSheet] = useState<'none' | 'garage' | 'map' | 'wallet' | 'menu' | 'pause' | 'graphics'>('none');
+  const [gfx, setGfx] = useState<GraphicsSettings>(() => loadGraphicsSettings());
+  const updateGfx = (next: GraphicsSettings) => {
+    setGfx(next);
+    saveGraphicsSettings(next);
+    setQ(presetToWorldQuality(next.preset));
+    saveLocalPrefs({ quality: presetToWorldQuality(next.preset), qualityManual: true });
+    scene?.setGraphics(next);
+  };
   const [atShop, setAtShop] = useState(false); const [, setRepTick] = useState(0); const [dealerOpen, setDealerOpen] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [banner, setBanner] = useState<string | null>(null);
@@ -187,7 +196,7 @@ export function WorldScreen() {
   // minimap: painted from the scene's own frame hook (every 3rd frame), from refs - no React state per frame
   const painter = useRef<((st: MapState) => void) | null>(null);
   const mapPois = useMemo<Poi[]>(() => {
-    const o: Poi[] = [{ x: SPAWN.x + 12, z: SPAWN.z, glyph: '🏠', color: '#5BC0EB', label: tx('Garage · Repair'), kind: 'garage', pill: true }];
+    const o: Poi[] = [{ x: GARAGE_APRON.x, z: GARAGE_APRON.z, glyph: '🔧', color: '#22E6FF', label: tx('Auto Mechanic · Garage'), kind: 'garage', pill: true }];
     for (const d of DEALERS) o.push({ x: d.x, z: d.z, glyph: '🏬', color: '#B07BFF', label: d.name, kind: 'dealer' });
     for (const st of STATIONS) o.push({ x: st.x, z: st.z, glyph: st.kind === 'fire' ? '🚒' : st.kind === 'police' ? '🚓' : '🏥', color: st.kind === 'police' ? '#3a66ff' : '#ff3344', label: st.name, kind: 'station' });
     o.push({ x: SUMMIT.x, z: SUMMIT.z, glyph: '🗼', color: '#22A6FF', label: tx('Observation tower'), kind: 'sight' }, { x: BRIDGE_POI.x, z: BRIDGE_POI.z, glyph: '🌉', color: '#FF6B4A', label: tx('Crown Bridge'), kind: 'sight' },
@@ -708,6 +717,109 @@ export function WorldScreen() {
       {act.hunt ? <HuntSheet hunt={act.hunt} reveal={act.reveal} ledger={act.ledger} top={top} onGuess={(g) => act.guess(act.hunt!, g)} onClose={() => { act.setHunt(null); act.setReveal(null); }} /> : null}
       {act.board ? <JobBoard district={act.board} vehicle={vNow} owned={ownedVehicles} ledger={act.ledger} active={act.job?.id ?? null} top={top} onAccept={(c) => { if (act.accept(c)) sfx('tap'); }} onClose={() => act.setBoard(null)} /> : null}
       {sheet === 'wallet' ? <WalletSheet wallet={wallet} ledger={act.ledger} top={top} nwSource={WORLD_MONEY_LIVE ? tx('World earnings count on the leaderboard. Spending lowers your cash, never your lifetime earnings.') : IS_PREVIEW ? tx('Preview: World earnings are kept on this device and never sent to the live leaderboard.') : tx('World earnings are saved on this device.')} onClose={() => setSheet('none')} /> : null}
+      {sheet === 'graphics' ? (
+        <View style={{ position: 'absolute', left: 12, right: 12, top: top + 6, bottom: ins.bottom + 14, zIndex: 40 }}>
+          <Glass testID="world-graphics-sheet" color={CYAN} style={{ flex: 1, padding: 14 }}>
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
+              <Text style={{ fontFamily: F.black, fontSize: 18, color: '#fff' }}>🎨 {tx('Graphics Settings')}</Text>
+              <Btn small testID="world-graphics-close" title={tx('Done')} color={PURPLE} onPress={() => setSheet('none')} />
+            </View>
+            <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ gap: 12, paddingBottom: 12 }}>
+              <View>
+                <Text style={{ fontFamily: F.hud, fontSize: 11, color: '#9BD6F2', marginBottom: 6 }}>{tx('PRESET')}</Text>
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+                  {(['low', 'medium', 'high', 'ultra'] as GfxPreset[]).map((p) => {
+                    const active = gfx.preset === p;
+                    return (
+                      <Pressable
+                        key={p}
+                        testID={`gfx-preset-${p}`}
+                        onPress={() => updateGfx({ ...GFX_PRESETS[p] })}
+                        style={{ paddingHorizontal: 12, paddingVertical: 8, borderRadius: 10, borderWidth: 1.5, borderColor: active ? CYAN : 'rgba(255,255,255,0.2)', backgroundColor: active ? 'rgba(34,230,255,0.25)' : 'rgba(255,255,255,0.06)' }}
+                      >
+                        <Text style={{ fontFamily: F.black, fontSize: 12, color: active ? '#fff' : '#CFC4F2' }}>{p === 'medium' ? 'MEDIUM' : p === 'high' ? 'HIGH' : p === 'ultra' ? 'ULTRA' : 'LOW'}</Text>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+              </View>
+
+              <View style={{ flexDirection: 'row', gap: 12, flexWrap: 'wrap' }}>
+                <View style={{ flex: 1, minWidth: 140 }}>
+                  <Text style={{ fontFamily: F.hud, fontSize: 11, color: '#9BD6F2', marginBottom: 6 }}>{tx('FPS TARGET')}</Text>
+                  <View style={{ flexDirection: 'row', gap: 6 }}>
+                    {([30, 60] as const).map((fps) => {
+                      const active = gfx.fpsTarget === fps;
+                      return (
+                        <Pressable
+                          key={fps}
+                          testID={`gfx-fps-${fps}`}
+                          onPress={() => updateGfx({ ...gfx, fpsTarget: fps })}
+                          style={{ flex: 1, alignItems: 'center', paddingVertical: 8, borderRadius: 10, borderWidth: 1.5, borderColor: active ? GREEN : 'rgba(255,255,255,0.2)', backgroundColor: active ? 'rgba(34,197,94,0.25)' : 'rgba(255,255,255,0.06)' }}
+                        >
+                          <Text style={{ fontFamily: F.black, fontSize: 12, color: '#fff' }}>{fps} FPS</Text>
+                        </Pressable>
+                      );
+                    })}
+                  </View>
+                </View>
+                <View style={{ flex: 1, minWidth: 160 }}>
+                  <Text style={{ fontFamily: F.hud, fontSize: 11, color: '#9BD6F2', marginBottom: 6 }}>{tx('TEXTURE QUALITY')}</Text>
+                  <View style={{ flexDirection: 'row', gap: 6 }}>
+                    {(['low', 'medium', 'high'] as TextureQuality[]).map((tq) => {
+                      const active = gfx.textureQuality === tq;
+                      return (
+                        <Pressable
+                          key={tq}
+                          testID={`gfx-tex-${tq}`}
+                          onPress={() => updateGfx({ ...gfx, textureQuality: tq })}
+                          style={{ flex: 1, alignItems: 'center', paddingVertical: 8, borderRadius: 10, borderWidth: 1.5, borderColor: active ? GOLD : 'rgba(255,255,255,0.2)', backgroundColor: active ? 'rgba(245,158,11,0.25)' : 'rgba(255,255,255,0.06)' }}
+                        >
+                          <Text style={{ fontFamily: F.black, fontSize: 11, color: '#fff' }}>{tq.toUpperCase()}</Text>
+                        </Pressable>
+                      );
+                    })}
+                  </View>
+                </View>
+              </View>
+
+              <View>
+                <Text style={{ fontFamily: F.hud, fontSize: 11, color: '#9BD6F2', marginBottom: 6 }}>{tx('EFFECTS & RENDERING')}</Text>
+                <View style={{ gap: 6 }}>
+                  {([
+                    ['shadows', 'Shadows', 'Real-time soft PCF sun & vehicle shadows'],
+                    ['reflections', 'Reflections', 'PMREM skybox & wet-asphalt clearcoat sheen'],
+                    ['bloom', 'Bloom', 'Selective HDR glow on neon signage & lights'],
+                    ['ambientOcclusion', 'Ambient Occlusion', 'Contact depth shading & ground contrast'],
+                    ['antiAliasing', 'Anti-Aliasing', 'Smooth MSAA edges across vehicles & skyline'],
+                    ['weather', 'Weather', 'Dynamic rain, storm clouds & wet roads'],
+                    ['particles', 'Particles', 'Tire smoke, sparks, exhaust & rain splash'],
+                    ['dynamicLighting', 'Dynamic Lighting', 'Neon storefronts, pools & headlights'],
+                  ] as const).map(([key, label, desc]) => {
+                    const on = gfx[key];
+                    return (
+                      <Pressable
+                        key={key}
+                        testID={`gfx-toggle-${key}`}
+                        onPress={() => updateGfx({ ...gfx, [key]: !on })}
+                        style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 10, paddingVertical: 8, borderRadius: 10, backgroundColor: 'rgba(255,255,255,0.06)', borderWidth: 1, borderColor: on ? 'rgba(34,230,255,0.45)' : 'rgba(255,255,255,0.12)' }}
+                      >
+                        <View style={{ flex: 1, paddingRight: 8 }}>
+                          <Text style={{ fontFamily: F.black, fontSize: 12.5, color: '#fff' }}>{tx(label)}</Text>
+                          <Text style={{ fontFamily: F.body, fontSize: 10.5, color: '#B4AACF' }}>{tx(desc)}</Text>
+                        </View>
+                        <View style={{ paddingHorizontal: 10, paddingVertical: 4, borderRadius: 8, backgroundColor: on ? 'rgba(34,230,255,0.3)' : 'rgba(255,255,255,0.1)' }}>
+                          <Text style={{ fontFamily: F.black, fontSize: 11, color: on ? CYAN : '#9C92C4' }}>{on ? 'ON' : 'OFF'}</Text>
+                        </View>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+              </View>
+            </ScrollView>
+          </Glass>
+        </View>
+      ) : null}
       {sheet === 'menu' ? <Menu top={top - 40} onClose={() => setSheet('none')} items={[
         ...(IS_PREVIEW && !previewUnlocked ? [{ id: 'unlock-all', glyph: '🔓', label: tx('Unlock All (Preview)'), onPress: () => { unlockAllPreview(); setSheet('none'); } }] : []),
         { id: 'garage', glyph: '🚗', label: tx('Garage'), onPress: () => { setAtShop(false); setSheet('garage'); } },
@@ -715,7 +827,7 @@ export function WorldScreen() {
         { id: 'wallet', glyph: '💰', label: tx('Wallet & history'), onPress: () => setSheet('wallet') },
         { id: 'camera', glyph: '🎥', label: tx('Camera'), value: cam === 'regular' ? tx('Chase') : cam === 'far' ? tx('Far') : (hud?.mode === 'drive' ? tx('Cockpit') : tx('Close')), onPress: () => { scene?.cycleCamera(); } },
         { id: 'time', glyph: tod === 'day' ? '☀' : tod === 'sunset' ? '🌇' : '🌙', label: tx('Time of day'), value: tx(tod === 'day' ? 'Day' : tod === 'sunset' ? 'Sunset' : 'Night'), onPress: () => { todClicked.current = true; setTod(tod === 'day' ? 'sunset' : tod === 'sunset' ? 'night' : 'day'); } },
-        { id: 'quality', glyph: '⚙', label: tx('Quality'), value: q === 'optimized-high' ? tx('Optimized High') : q === 'high' ? tx('High') : tx('Ultra'), onPress: () => { setQ(q === 'optimized-high' ? 'high' : q === 'high' ? 'ultra' : 'optimized-high'); saveLocalPrefs({ qualityManual: true }); } },
+        { id: 'graphics', glyph: '🎨', label: tx('Graphics Settings'), value: gfx.preset.toUpperCase() + ' · ' + gfx.fpsTarget + ' FPS', onPress: () => setSheet('graphics') },
         { id: 'north', glyph: '🧭', label: tx('Minimap'), value: northUp ? tx('North up') : tx('Heading up'), onPress: () => setNorthUp(!northUp) },
         { id: 'damage', glyph: '🔧', label: tx('Damage'), value: dmgMode === 'performance' ? tx('Affects handling') : tx('Cosmetic'), onPress: () => setDmgMode(dmgMode === 'performance' ? 'cosmetic' : 'performance') },
         ...(race.active ? [] : [{ id: 'race', glyph: '🏁', label: tx('Speedway'), onPress: () => { setSheet('none'); race.openKiosk(false); } }]),
@@ -732,6 +844,7 @@ export function WorldScreen() {
         { id: 'minigames', glyph: '🎲', label: tx('Mini Games'), sub: tx('Every other mode'), color: HC.cyan, onPress: () => leave(() => go('minigames')) },
         ...(IS_PREVIEW && !previewUnlocked ? [{ id: 'unlock-all', glyph: '🔓', label: tx('Unlock All'), sub: tx('Preview test mode'), color: HC.gold, onPress: () => { unlockAllPreview(); setSheet('none'); } }] : []),
         { id: 'garage', glyph: '🚗', label: tx('Garage'), sub: tx('Your World cars'), color: HC.cyan, onPress: () => { setAtShop(false); setSheet('garage'); } },
+        { id: 'graphics', glyph: '🎨', label: tx('Graphics Settings'), sub: gfx.preset.toUpperCase() + ' · ' + gfx.fpsTarget + ' FPS', color: HC.cyan, onPress: () => setSheet('graphics') },
         { id: 'settings', glyph: '⚙', label: tx('Settings'), color: HC.purple, onPress: () => leave(() => go('settings')) },
       ]} /> : null}
       {sheet === 'map' ? <WorldMap top={top} title={district.name} street={street || tx('Off-road')} cash={money(wallet.cash)} state={() => frameState.current()} onClose={() => setSheet('none')}

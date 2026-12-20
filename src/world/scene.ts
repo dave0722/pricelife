@@ -22,7 +22,7 @@ import { brakeStep, newBrakeState } from './brakeLogic';
 import { stepFlight } from './flight';
 import { loadRig, createCharacter, bakeSeated, bakeWalk, type RigAssets, type Outfit, type WorldCharacter, type CharState } from './character';
 import { WORLD_VEHICLE_BY_ID, DEFAULT_WORLD_VEHICLE, type WorldVehicle } from './vehicles';
-import { inAirport, inMilitaryBase, AIRPORT_GATE_ON, MILITARY_GATE, MILITARY_CARD_SPOT, landmarkPieces, ROADS, JUNCTIONS, DECK_NONE, roadPoint, WALK, CURB, SPAWN, buildLots, staticColliders, LANDMARKS, rng, onRoad, surfaceY, terrainY, districtAt, nearestGate, DEALERS, PARK, MARINA, MARINA_SLIPS, SUMMIT, WATER_Y, isWater, GATE_PANEL_R, inTunnel, onDeck, AREAS, areaAt, GEO_VERSION, WORLD_EXTENT, type Place } from './layout';
+import { inAirport, inMilitaryBase, AIRPORT_GATE_ON, MILITARY_GATE, MILITARY_CARD_SPOT, landmarkPieces, ROADS, JUNCTIONS, DECK_NONE, roadPoint, WALK, CURB, SPAWN, GARAGE_APRON, buildLots, staticColliders, LANDMARKS, rng, onRoad, surfaceY, terrainY, districtAt, nearestGate, DEALERS, PARK, MARINA, MARINA_SLIPS, SUMMIT, WATER_Y, isWater, GATE_PANEL_R, inTunnel, onDeck, AREAS, areaAt, GEO_VERSION, WORLD_EXTENT, type Place } from './layout';
 import { obbContains } from './geo/math';
 import { JGEO, inJunctionFan } from './geo/junctionGeo';
 import { createCockpitRig } from './cockpit';
@@ -42,6 +42,8 @@ import { surfaceTypeAt, type SurfaceType } from './mountainData';
 import { onGroundRoad } from './geo/world';
 import { setSurfaceAt } from './physics';
 import { buildStations } from './stations';
+import { buildMechanicShop } from './mechanicShop';
+import { loadGraphicsSettings, saveGraphicsSettings, presetToWorldQuality, type GraphicsSettings } from './graphicsSettings';
 import { createTraffic, signalAt, CAR_LEN, CAR_W, type Traffic } from './traffic';
 import { createWorldAudio } from './audio';
 import { DISTRICTS, type DistrictId } from './districts';
@@ -163,6 +165,8 @@ export interface WorldScene {
   /** police car: cycle OFF → LIGHTS + SIREN → LIGHTS only → OFF; returns the new state */
   toggleSiren(): number;
   setQuality(q: WorldQuality): void;
+  setGraphics(cfg: GraphicsSettings): void;
+  getGraphics(): GraphicsSettings;
   /** opens (animated) or shuts a district's gates */
   setDistrictOpen(id: DistrictId, open: boolean, animate: boolean): void;
   setMountainCheckpoint?(cp: { x: number; z: number; r: number; color: string } | null): void;
@@ -275,7 +279,8 @@ export async function createWorldScene(o: WorldSceneOpts): Promise<WorldScene> {
   const base = o.base ?? '/world/', roadBase = o.roadBase ?? '/road/';
   const t0 = performance.now(); let loadMs: number | null = null, firstFrameMs: number | null = null, playableMs: number | null = null, nearMs: number | null = null;
   const fetcher: Fetcher = createFetcher(o.net ?? detectProfile()); const failedModels: string[] = []; let stage: 'boot' | 'playable' | 'ready' = 'boot'; let noPost = false;
-  let qName: WorldQuality = normalizeWorldQuality(o.quality); let q = QUAL[qName];
+  let gfx: GraphicsSettings = loadGraphicsSettings();
+  let qName: WorldQuality = normalizeWorldQuality(o.quality || presetToWorldQuality(gfx.preset)); let q = QUAL[qName];
   const renderer = new THREE.WebGLRenderer({ canvas: o.canvas, antialias: !q.post, powerPreference: 'high-performance', alpha: false });
   o.canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); if (!disposed) o.onFatal?.('The phone paused the 3D graphics (WebGL context lost, usually low memory).'); });
   renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 0.95; renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -302,18 +307,72 @@ export async function createWorldScene(o: WorldSceneOpts): Promise<WorldScene> {
   const sun = new THREE.DirectionalLight(0xffc38a, 2.6); scene.add(sun); scene.add(sun.target);
   let tod: TimeOfDay = 'day'; let glowK = 0; let nightK = 0; let hour = readClock(Date.now(), 10); let timeScale = 1; const dayMin = o.dayMinutes ?? DAY_MINUTES_DEFAULT;
   const moonCol = new THREE.Color('#8ea8e6');
-  const nightBg = new THREE.Color('#020306');
+  // SHUTO seamless gradient night/twilight sky dome — matches exact fog horizon color with zero black-to-blue seam
+  const nightDomeMat = new THREE.ShaderMaterial({
+    side: THREE.BackSide,
+    depthWrite: false,
+    fog: false,
+    transparent: true,
+    uniforms: {
+      uHorizon: { value: new THREE.Color('#0c1730') },
+      uMid: { value: new THREE.Color('#07122b') },
+      uZenith: { value: new THREE.Color('#020612') },
+      uOpacity: { value: 0 },
+    },
+    vertexShader: `
+      varying vec3 vDir;
+      void main() {
+        vDir = normalize(position);
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }
+    `,
+    fragmentShader: `
+      varying vec3 vDir;
+      uniform vec3 uHorizon;
+      uniform vec3 uMid;
+      uniform vec3 uZenith;
+      uniform float uOpacity;
+      float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+      void main() {
+        float h = clamp(vDir.y, 0.0, 1.0);
+        vec3 col = mix(uHorizon, uMid, smoothstep(0.0, 0.24, h));
+        col = mix(col, uZenith, smoothstep(0.18, 0.72, h));
+        // Subtle Shuto urban cyan-violet horizon glow
+        float cityGlow = pow(1.0 - smoothstep(0.0, 0.16, h), 2.2) * 0.22;
+        col += vec3(0.10, 0.18, 0.34) * cityGlow;
+        // Crisp stars in upper sky
+        vec2 suv = floor(vDir.xz / max(0.22, vDir.y + 0.12) * 95.0);
+        float st = step(0.9965, hash(suv)) * smoothstep(0.14, 0.42, h);
+        col += vec3(0.85, 0.92, 1.0) * st * 0.85;
+        gl_FragColor = vec4(col, uOpacity);
+      }
+    `,
+  });
+  const nightDome = new THREE.Mesh(new THREE.SphereGeometry(8400, 24, 16), nightDomeMat);
+  nightDome.frustumCulled = false;
+  nightDome.renderOrder = -1;
+  scene.add(nightDome);
   const applyHour = (h: number) => { hour = h; const L = lightingAt(h); nightK = L.night; glowK = L.night; tod = L.night > 0.6 ? 'night' : L.elev < 12 ? 'sunset' : 'day';
     const sunUp = L.elev > -1.5; const el = sunUp ? Math.max(L.elev, 1.5) : 35; const az = sunUp ? L.az : L.az + 180;
     sunDir.setFromSphericalCoords(1, THREE.MathUtils.degToRad(90 - L.elev), THREE.MathUtils.degToRad(L.az)); su.sunPosition.value.copy(sunDir); su.turbidity.value = L.turbidity; su.rayleigh.value = L.rayleigh; su.mieCoefficient.value = L.mie;
     lightDir.setFromSphericalCoords(1, THREE.MathUtils.degToRad(90 - el), THREE.MathUtils.degToRad(az));
     if (sunUp) { sun.color.setRGB(L.sun[0], L.sun[1], L.sun[2]); sun.intensity = L.sunI; } else { sun.color.copy(moonCol); sun.intensity = L.moonI; }
-    hemi.color.setRGB(L.hemiSky[0], L.hemiSky[1], L.hemiSky[2]); hemi.groundColor.setRGB(L.hemiGround[0], L.hemiGround[1], L.hemiGround[2]); hemi.intensity = L.hemiI;
-    (scene.fog as THREE.Fog).color.setRGB(L.fog[0], L.fog[1], L.fog[2]); (scene.fog as THREE.Fog).near = L.fogNear; sky.visible = L.night < 0.52; if (L.night >= 0.52) scene.background = nightBg; else scene.background = null; scene.environmentIntensity = L.env; renderer.toneMappingExposure = L.exposure; skyBloom = L.bloom * 0.65; };
+    const aoMul = gfx.ambientOcclusion ? 1.0 : 0.78;
+    hemi.color.setRGB(L.hemiSky[0], L.hemiSky[1], L.hemiSky[2]); hemi.groundColor.setRGB(L.hemiGround[0] * aoMul, L.hemiGround[1] * aoMul, L.hemiGround[2] * aoMul); hemi.intensity = L.hemiI;
+    const fogCol = (scene.fog as THREE.Fog).color; fogCol.setRGB(L.fog[0], L.fog[1], L.fog[2]); (scene.fog as THREE.Fog).near = L.fogNear;
+    nightDomeMat.uniforms.uHorizon.value.copy(fogCol);
+    const domeOp = THREE.MathUtils.smoothstep(L.night, 0.25, 0.68);
+    nightDomeMat.uniforms.uOpacity.value = domeOp;
+    nightDome.visible = domeOp > 0.01;
+    sky.visible = domeOp < 0.99;
+    scene.background = null;
+    scene.environmentIntensity = gfx.reflections ? L.env : 0.15;
+    renderer.toneMappingExposure = L.exposure; skyBloom = L.bloom * 0.65; };
   const lightDir = new THREE.Vector3(); let skyBloom = 0.3;
   const applyTod = (t: TimeOfDay) => applyHour(TOD_HOUR[t]);
   const setShadow = () => {
-    sun.castShadow = q.shadow > 0; renderer.shadowMap.enabled = q.shadow > 0;
+    const shOn = q.shadow > 0 && gfx.shadows;
+    sun.castShadow = shOn; renderer.shadowMap.enabled = shOn;
     renderer.shadowMap.autoUpdate = q.shadowSkip <= 1;
     if (q.shadow > 0) {
       const s = sun.shadow, ex = q.shadowExtent;
@@ -371,6 +430,7 @@ export async function createWorldScene(o: WorldSceneOpts): Promise<WorldScene> {
   const DENS = qName === 'optimized-high' ? 0.85 : 1;
   const lots = buildLots(); const colliders: Collider[] = staticColliders(lots); colliders.push(...fountainColliders()); /* t1042u Meridian Fountain */ mark('lots');
   const stationSet = buildStations(); scene.add(stationSet.group); colliders.push(...stationSet.colliders); for (const m of stationSet.signs) emissives.push({ m, base: m.emissiveIntensity });
+  const mechanicShop = buildMechanicShop(); scene.add(mechanicShop.group); colliders.push(...mechanicShop.colliders); for (const m of mechanicShop.emissiveMats) emissives.push({ m, base: m.emissiveIntensity });
   // t946u: airport security perimeter ($20B gate) + parked aircraft on the apron
   const airport = buildAirport(); scene.add(airport.group); colliders.push(...airport.colliders); for (const m of airport.signs) emissives.push({ m, base: m.emissiveIntensity }); let airportOpen = true; airport.setOpen(true, false);
   // t1180u: Fort Price Military Base + hidden Military Access Card site + AI Interceptor Jet
@@ -400,7 +460,7 @@ export async function createWorldScene(o: WorldSceneOpts): Promise<WorldScene> {
     staticMerge = { before, after }; mark('staticMerge'); }
   // t976u: ground = terrain / roads, raised by walkable decks (lot plazas, podiums, flat roofs) when you are at or above them
   // (step-up 0.6 m), so feet stay on the plaza, aircraft can land on a roof and you walk it, and you fall off its edge with gravity
-  const DECK_CELL = 32; const deckGrid = new Map<string, Deck[]>(); /* t1041u: roofs of every building: lots, landmarks (shops, hangars, tower, ...) and the stations (hospital, fire, police) */ const allDecks: Deck[] = [...lots.flatMap((l) => l.decks ?? []), ...landmarkPieces().decks, ...stationSet.decks, ...fountainDecks(), ...airport.decks, ...militaryBase.decks]; (globalThis as any).__allDecks = allDecks; for (const d of allDecks) for (let gx = Math.floor(d.minX / DECK_CELL); gx <= Math.floor(d.maxX / DECK_CELL); gx++) for (let gz = Math.floor(d.minZ / DECK_CELL); gz <= Math.floor(d.maxZ / DECK_CELL); gz++) { const k = gx + ':' + gz; const a = deckGrid.get(k); if (a) a.push(d); else deckGrid.set(k, [d]); }
+  const DECK_CELL = 32; const deckGrid = new Map<string, Deck[]>(); /* t1041u: roofs of every building: lots, landmarks (shops, hangars, tower, ...) and the stations (hospital, fire, police) */ const allDecks: Deck[] = [...lots.flatMap((l) => l.decks ?? []), ...landmarkPieces().decks, ...stationSet.decks, ...mechanicShop.decks, ...fountainDecks(), ...airport.decks, ...militaryBase.decks]; (globalThis as any).__allDecks = allDecks; for (const d of allDecks) for (let gx = Math.floor(d.minX / DECK_CELL); gx <= Math.floor(d.maxX / DECK_CELL); gx++) for (let gz = Math.floor(d.minZ / DECK_CELL); gz <= Math.floor(d.maxZ / DECK_CELL); gz++) { const k = gx + ':' + gz; const a = deckGrid.get(k); if (a) a.push(d); else deckGrid.set(k, [d]); }
   const deckAt = (x: number, z: number, y: number | undefined, base: number) => { const a = deckGrid.get(Math.floor(x / DECK_CELL) + ':' + Math.floor(z / DECK_CELL)); if (!a) return base; let best = base;
     for (const d of a) if (x >= d.minX && x <= d.maxX && z >= d.minZ && z <= d.maxZ && (!d.obb || obbContains(d.obb, x, z)) && d.top > best && (y === undefined ? d.top - base < 1.0 : y >= d.top - 0.75)) best = d.top; return best; };
   setGround((x, z, y) => {
@@ -526,9 +586,15 @@ export async function createWorldScene(o: WorldSceneOpts): Promise<WorldScene> {
       const y = p.y + LIFT + (rd.walk > 0 ? CURB : 0); const lr = Math.atan2(-nx * side, -nz * side);
       put({ model: 'street-lamp', x, z, rotY: lr, scale: 1, y }); colliders.push({ kind: 'circle', x, z, r: 0.3, id: 'lamp', minY: y - 3, maxY: y + 3 }); lampHead(x, y, z, lr);
       if (hw || p.deck !== DECK_NONE) continue;
-      if (r() < 0.35 * DENS && rd.walk > 0) put({ model: 'fire-hydrant', x: x + p.tx * 2.8, z: z + p.tz * 2.8, rotY: 0, scale: 1, y });
-      if (r() < 0.30 * DENS && rd.walk > 0 && CITY_D.has(dist)) put({ model: 'park-bench', x: x + nx * side * 1.15 + p.tx * 5.2, z: z + nz * side * 1.15 + p.tz * 5.2, rotY: lr, scale: 1, y });
-      if (r() < 0.10 * DENS && rd.walk > 0 && CITY_D.has(dist) && !nearJunction(x + p.tx * 8, z + p.tz * 8, 8)) put({ model: 'bus-stop', x: x + nx * side * 1.45 + p.tx * 8, z: z + nz * side * 1.45 + p.tz * 8, rotY: lr, scale: 1, y });
+      const flatPropY = (px: number, pz: number, rad: number): number | null => {
+        if (onRoad(px, pz, 0.35) || isWater(px, pz) || nearJunction(px, pz, 3.5)) return null;
+        const cy = surfaceY(px, pz);
+        const maxD = Math.max(Math.abs(surfaceY(px + rad, pz) - cy), Math.abs(surfaceY(px - rad, pz) - cy), Math.abs(surfaceY(px, pz + rad) - cy), Math.abs(surfaceY(px, pz - rad) - cy));
+        return maxD <= 0.42 ? cy : null;
+      };
+      if (r() < 0.35 * DENS && rd.walk > 0) { const hx = x + p.tx * 2.8, hz = z + p.tz * 2.8; const hy = flatPropY(hx, hz, 0.35); if (hy !== null) put({ model: 'fire-hydrant', x: hx, z: hz, rotY: 0, scale: 1, y: hy }); }
+      if (r() < 0.30 * DENS && rd.walk > 0 && CITY_D.has(dist)) { const bx = x + nx * side * 0.65 + p.tx * 4.8, bz = z + nz * side * 0.65 + p.tz * 4.8; const by = flatPropY(bx, bz, 0.9); if (by !== null) put({ model: 'park-bench', x: bx, z: bz, rotY: lr, scale: 1, y: by }); }
+      if (r() < 0.10 * DENS && rd.walk > 0 && CITY_D.has(dist) && !nearJunction(x + p.tx * 8, z + p.tz * 8, 8)) { const sx = x + nx * side * 0.95 + p.tx * 7.2, sz = z + nz * side * 0.95 + p.tz * 7.2; const sy = flatPropY(sx, sz, 1.3); if (sy !== null) put({ model: 'bus-stop', x: sx, z: sz, rotY: lr, scale: 1, y: sy }); }
       if (r() < 0.85 * DENS && CITY_D.has(dist) && rd.walk > 0) { const o2 = -side * (rd.w / 2 + rd.walk + 1.1 + r() * 1.0); const along = 5 + r() * 9; const tx = p.x + nx * o2 + p.tx * along, tz = p.z + nz * o2 + p.tz * along;
         if (!nearJunction(tx, tz, 3) && !onRoad(tx, tz, rd.walk + 0.8) && !(TRACK_PAD && Math.abs(tx - TRACK_PAD.x) < TRACK_PAD.hx + 2 && Math.abs(tz - TRACK_PAD.z) < TRACK_PAD.hz + 2)) { const pl = r() < 0.7; put({ model: pl ? 'plane-tree' : 'olive-tree', x: tx, z: tz, rotY: r() * 6.28, scale: pl ? 0.32 + r() * 0.16 : 0.9 + r() * 0.35 }); colliders.push({ kind: 'circle', x: tx, z: tz, r: 0.5, id: 'tree' }); } } }
     if (CITY_D.has(dist) && (rd.kind === 'street' || rd.kind === 'lane')) for (let t = 40; t < rd.length - 30; t += 58) { if (r() < 1 - 0.45 * Math.sqrt(DENS)) continue; const p = roadPoint(rd, t); if (p.deck !== DECK_NONE) continue; const dir = r() < 0.5 ? 1 : -1; const lat = dir * (rd.w / 2 - 1.15);
@@ -657,8 +723,24 @@ export async function createWorldScene(o: WorldSceneOpts): Promise<WorldScene> {
     return out; };
   const shadowR = () => (q.shadow >= 4096 ? 320 : q.shadow >= 2048 ? 200 : 110);
   const distOf = (ps: Place[]) => { const ox = cur.x, oz = cur.z; /* only called after the player is placed */ return ps.reduce((m, p) => Math.min(m, Math.hypot(p.x - ox, p.z - oz)), 1e9); }; // t982u: near = around where you resume
+  const makeRealisticPine = (): THREE.Group => {
+    const g = new THREE.Group();
+    const barkM = new THREE.MeshStandardMaterial({ color: 0x4b3523, roughness: 0.94, metalness: 0.02 });
+    const leafDark = new THREE.MeshStandardMaterial({ color: 0x1b4226, roughness: 0.86, metalness: 0.02 });
+    const leafMid = new THREE.MeshStandardMaterial({ color: 0x245830, roughness: 0.84, metalness: 0.02 });
+    const leafTop = new THREE.MeshStandardMaterial({ color: 0x2e6b3a, roughness: 0.82, metalness: 0.02 });
+    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.44, 4.4, 7), barkM);
+    trunk.position.y = 2.2; g.add(trunk);
+    // 4 overlapping multi-tiered flared evergreen tiers for natural conifer silhouette
+    const t1 = new THREE.Mesh(new THREE.ConeGeometry(2.65, 3.6, 8), leafDark); t1.position.y = 4.5; g.add(t1);
+    const t2 = new THREE.Mesh(new THREE.ConeGeometry(2.15, 3.3, 8), leafMid); t2.position.y = 6.7; t2.rotation.y = 0.38; g.add(t2);
+    const t3 = new THREE.Mesh(new THREE.ConeGeometry(1.55, 2.9, 8), leafMid); t3.position.y = 8.7; t3.rotation.y = 0.82; g.add(t3);
+    const t4 = new THREE.Mesh(new THREE.ConeGeometry(0.95, 2.4, 7), leafTop); t4.position.y = 10.5; t4.rotation.y = 1.25; g.add(t4);
+    disposables.push(barkM, leafDark, leafMid, leafTop);
+    return g;
+  };
   const instanceOne = async (slug: string, ps: Place[], prio: number) => {
-    const root = await model(slug, prio); root.updateMatrixWorld(true); try { const wt = fitWindows(slug, root); if (wt.length) winTpl.set(slug, wt); } catch (e) { console.warn('world windows fit', slug, e); }
+    const root = slug === 'scots-pine' ? makeRealisticPine() : await model(slug, prio); root.updateMatrixWorld(true); try { const wt = fitWindows(slug, root); if (wt.length) winTpl.set(slug, wt); } catch (e) { console.warn('world windows fit', slug, e); }
     const parts = mergeByMaterial(root);
     const rootBox = new THREE.Box3().setFromObject(root);
     const sizeV = rootBox.getSize(new THREE.Vector3());
@@ -877,8 +959,45 @@ export async function createWorldScene(o: WorldSceneOpts): Promise<WorldScene> {
     if (v.rot) b.rotation.set(v.rot[0], v.rot[1], v.rot[2]); if (v.scale) b.scale.multiplyScalar(v.scale);
     b.traverse((m: any) => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; if (v.fly && /^gear_|gear_/.test(m.name + (m.parent?.name ?? ''))) m.visible = false;
       const mats = Array.isArray(m.material) ? m.material : [m.material];
-      const isWheelOrGlass = /wheel|tire|tyre|rubber|glass|window|lamp|light|interior|seat|dash/i.test((m.name || '') + ' ' + (m.parent?.name || ''));
-      if (!isWheelOrGlass) for (const mt of mats) { if (mt && !mt.transparent && mt.roughness !== undefined && !/tire|rubber|glass|lamp/i.test(mt.name || '')) { mt.roughness = Math.min(mt.roughness, 0.24); mt.metalness = Math.max(mt.metalness ?? 0, 0.52); mt.envMapIntensity = Math.max(mt.envMapIntensity ?? 1, 1.55); } } } });
+      const meshLabel = (m.name || '') + ' ' + (m.parent?.name || '');
+      const isWheel = /wheel|tire|tyre|rubber|interior|seat|dash/i.test(meshLabel);
+      const isGlass = /glass|window|windshield/i.test(meshLabel);
+      if (isGlass) {
+        for (let mi = 0; mi < mats.length; mi++) {
+          const mt = mats[mi];
+          if (mt && mt.isMeshStandardMaterial) {
+            const gm = new THREE.MeshPhysicalMaterial({ color: mt.color?.clone() ?? new THREE.Color(0x0b1524), roughness: 0.04, metalness: 0.12, clearcoat: 1.0, clearcoatRoughness: 0.03, envMapIntensity: 2.1, transparent: true, opacity: Math.min(mt.opacity ?? 0.65, 0.72) });
+            if (Array.isArray(m.material)) m.material[mi] = gm; else m.material = gm;
+          }
+        }
+      } else if (!isWheel) {
+        for (let mi = 0; mi < mats.length; mi++) {
+          const mt = mats[mi];
+          if (mt && !mt.transparent && mt.roughness !== undefined && !/tire|rubber|glass|lamp|light/i.test(mt.name || '')) {
+            if (mt.isMeshStandardMaterial && !mt.isMeshPhysicalMaterial) {
+              const pm = new THREE.MeshPhysicalMaterial({
+                color: mt.color?.clone() ?? new THREE.Color(0xffffff),
+                map: mt.map ?? null,
+                normalMap: mt.normalMap ?? null,
+                roughnessMap: mt.roughnessMap ?? null,
+                metalnessMap: mt.metalnessMap ?? null,
+                roughness: Math.min(mt.roughness, 0.20),
+                metalness: Math.max(mt.metalness ?? 0, 0.58),
+                clearcoat: 1.0,
+                clearcoatRoughness: 0.06,
+                envMapIntensity: Math.max(mt.envMapIntensity ?? 1, 1.75),
+              });
+              pm.name = mt.name;
+              if (Array.isArray(m.material)) m.material[mi] = pm; else m.material = pm;
+            } else {
+              mt.roughness = Math.min(mt.roughness, 0.20);
+              mt.metalness = Math.max(mt.metalness ?? 0, 0.58);
+              mt.envMapIntensity = Math.max(mt.envMapIntensity ?? 1, 1.75);
+              if ('clearcoat' in mt) { mt.clearcoat = 1.0; mt.clearcoatRoughness = 0.06; }
+            }
+          }
+        }
+      } } });
     b.traverse((n: any) => { if (v.fly && /^gear_/.test(n.name)) n.visible = false; });
     holder.add(b); if (!isBoatId(v.id)) holder.rotation.y = Math.PI; // GLB models face +Z; procedural boats already face -Z
     // Grounding fix: shift vehicle model vertically so tire bottoms (min.y) sit cleanly on top of road/ground with zero sinking
@@ -1134,7 +1253,7 @@ export async function createWorldScene(o: WorldSceneOpts): Promise<WorldScene> {
     const lvl = SEV_ORDER.indexOf(sev); shakeAdd = Math.max(shakeAdd, [0, 0.04, 0.1, 0.2, 0.32][lvl]); audio.impact(lvl, out.glassBroke); o.onImpact?.(lvl);
     // effects at the contact point (world): sparks always, glass when a pane / lamp broke, debris when parts came off
     const cx = cur.x - contact.nx * carHalfW, cz = cur.z - contact.nz * carHalfW, cy = cur.y + carH0 * 0.4; const nx = contact.nx, nz = contact.nz;
-    fx.burst('spark', cx, cy, cz, nx, nz, 6 + lvl * 6, 2 + lvl * 1.5); if (out.glassBroke || out.lightsBroke) fx.burst('glass', cx, cy + 0.3, cz, nx, nz, 18 + lvl * 4, 2.2); if (out.partsLost.length || lvl >= 3) fx.burst('debris', cx, cy, cz, nx, nz, 6 + lvl * 3, 2.5);
+    if (gfx.particles) fx.burst('spark', cx, cy, cz, nx, nz, 6 + lvl * 6, 2 + lvl * 1.5); if (out.glassBroke || out.lightsBroke) fx.burst('glass', cx, cy + 0.3, cz, nx, nz, 18 + lvl * 4, 2.2); if (out.partsLost.length || lvl >= 3) fx.burst('debris', cx, cy, cz, nx, nz, 6 + lvl * 3, 2.5);
     /* t972u: no damage pop-up text (flat tire / engine wrecked): the damage shows on the car itself */ }
   // ---- activity points (Price Hunts, job boards, cargo) as light beams: ONE instanced mesh, rebuilt only when the list changes
   let airportMsgT = 0;
@@ -1159,7 +1278,7 @@ export async function createWorldScene(o: WorldSceneOpts): Promise<WorldScene> {
 
   // ---- post
   let post: ReturnType<typeof createPost> | null = null; const drawScene = () => renderer.render(scene, camera);
-  const makePost = () => { post?.dispose(); post = null; if (q.post && !noPost) { try { post = createPost(renderer, drawScene, { msaa: 2, bloomDiv: 4 }); } catch (e) { console.warn('world post disabled', e); noPost = true; post = null; return; } post.bloom.strength = 0.35; post.bloom.threshold = 0.92; post.bloom.radius = 0.5; post.grade.uniforms.exposure.value = 1.0; post.grade.uniforms.vignette.value = 0.12; } };
+  const makePost = () => { post?.dispose(); post = null; if (q.post && gfx.bloom && !noPost) { try { post = createPost(renderer, drawScene, { msaa: gfx.antiAliasing ? (qName === 'ultra' ? 4 : 2) : 0, bloomDiv: qName === 'ultra' ? 2 : 4 }); } catch (e) { console.warn('world post disabled', e); noPost = true; post = null; return; } post.bloom.strength = 0.38; post.bloom.threshold = 0.88; post.bloom.radius = 0.52; post.grade.uniforms.exposure.value = 1.02; post.grade.uniforms.vignette.value = 0.12; } };
   makePost();
   let baseFov = 58; let shake = 0;
   const resize = () => { const w = o.canvas.clientWidth || 1, h = o.canvas.clientHeight || 1; renderer.setPixelRatio(dpr); renderer.setSize(w, h, false); camera.aspect = w / h; baseFov = w / h < 0.75 ? 68 : 58; camera.fov = baseFov; camera.updateProjectionMatrix(); post?.setSize(w, h, dpr); };
@@ -1168,7 +1287,7 @@ export async function createWorldScene(o: WorldSceneOpts): Promise<WorldScene> {
   // ---- traffic + pedestrians + audio
   let traffic: Traffic | null = null; const audio = createWorldAudio(o.soundOn ?? (() => true));
   const RING = 240; const ft = new Float32Array(RING); let fi = 0, fn = 0, lastT = 0, raf = 0, disposed = false, hudT = 0, slowT = 0, lastDraw = 0, frameNo = 0;
-  const minInterval = () => 1000 / q.fps - 2; let lastPast = 0; void lastPast;
+  const minInterval = () => 1000 / Math.min(q.fps, gfx.fpsTarget) - 2; let lastPast = 0; void lastPast;
   const pad = (x: number, z: number) => { let best: (typeof DEALERS)[number] | null = null, bd = 1e9; for (const d of DEALERS) { const p = city.dealerDisplay.find((e) => e.id === d.id)!; const q = Math.abs(Math.sin(d.rotY)) >= 0.5; const ox = Math.max(0, Math.abs(x - p.x) - (q ? 6 : 12)), oz = Math.max(0, Math.abs(z - p.z) - (q ? 12 : 6)); const dd = Math.hypot(ox, oz); if (dd < 1.5 && dd < bd) { bd = dd; best = d; } } return best; }; // t980u: on the display pad (+1.5 m), not a 9 m circle
 
   /** t940u root-cause guard: some phone GPUs accept the HalfFloat+MSAA post targets and then draw NOTHING (no exception, a black canvas behind a working HUD).
@@ -1520,7 +1639,10 @@ export async function createWorldScene(o: WorldSceneOpts): Promise<WorldScene> {
     hour = advanceHour(hour, dt * timeScale, dayMin); if (frameNo % 3 === 0) applyHour(hour); if (frameNo % 300 === 0) saveClock(hour);
     if (qName !== 'optimized-high' || frameNo % 2 === 0) city.tickWater(now / 1000); fountain.update((now - fountainT0) / 1000, nightK, sunDir, camera, renderer.domElement.height);
     windows?.setNight(nightK); nightSky.update(nightK, sunDir, camera.position); traffic?.setNight(nightK);
-    neonCity.setNight(nightK); neonCity.update(dt, camera.position, nightK);
+    neonCity.group.visible = gfx.dynamicLighting; neonCity.setNight(gfx.dynamicLighting ? nightK : 0); neonCity.update(dt, camera.position, nightK);
+    weather.group.visible = gfx.weather;
+    const roadWet = (gfx.weather && (wSt.id === 'rain' || wSt.id === 'storm') ? 0.92 : 0) + (nightK > 0.35 && districtAt(cur.z, cur.x) === 'downtown' ? 0.55 * nightK : 0);
+    city.setRoadWetness(gfx.reflections ? Math.min(1, roadWet) : 0);
     cockpit.update({ visible: driving && !fly && camMode === 'first', steer: draw.speed >= 0 ? cur.steer : -cur.steer, speedMps: draw.speed, nightK, rainK: wSt.rainK, dt, boost: input.boosting });
     // Storefront / sign emissives pop vibrantly at night; bloom stays crisp
     for (const e of emissives) e.m.emissiveIntensity = Math.min(e.base, 1.5) * (0.22 + 0.48 * nightK) + Math.min(e.base, 3.2) * 0.65 * nightK;
@@ -1656,7 +1778,7 @@ export async function createWorldScene(o: WorldSceneOpts): Promise<WorldScene> {
     if (mode === 'foot' || Math.abs(cur.speed) < 4) { let best: WorldPoi | null = null, bd = 1e9; for (const p of pois) { const d = Math.hypot(cur.x - p.x, cur.z - p.z); const r = (p.r ?? 4) + (mode === 'drive' ? carR + 2 : 0); if (d < r && d < bd) { bd = d; best = p; } }
       if (best) return { kind: best.kind, label: best.label, id: best.id }; }
     const dl = pad(cur.x, cur.z); if (dl && (mode === 'foot' || Math.abs(cur.speed) < 4)) return { kind: 'dealer', label: 'DEALERSHIP', id: dl.id };
-    if (nearReady && Math.hypot(cur.x - SPAWN.x, cur.z - SPAWN.z) < 8 && (mode === 'foot' || Math.abs(cur.speed) < 4)) return { kind: 'garage', label: dmgOf().condition < 100 ? 'GARAGE · REPAIR' : 'GARAGE' };
+    if (nearReady && (Math.hypot(cur.x - GARAGE_APRON.x, cur.z - GARAGE_APRON.z) < 13 || Math.hypot(cur.x - SPAWN.x, cur.z - SPAWN.z) < 8) && (mode === 'foot' || Math.abs(cur.speed) < 4)) return { kind: 'garage', label: dmgOf().condition < 100 ? 'MECHANIC · REPAIR' : 'MECHANIC · GARAGE' };
     return null; };
   /** t1025u: a race opponent's model: same loader / stretch / rotation / scale as setVehicle, wheels spin + front wheels steer, no driver, no lights */
   async function createRacerModel(id: string): Promise<Racer> {
@@ -1713,6 +1835,23 @@ export async function createWorldScene(o: WorldSceneOpts): Promise<WorldScene> {
         const [px, pz] = spot ?? [cur.x + fx * 6, cur.z + fz * 6]; parked.x = px; parked.z = pz; parked.y = surfaceY(px, pz, cur.y) + LIFT; parked.heading = h + Math.PI / 2; parked.speed = 0; copyCar(prev, cur); say('Your ' + (WORLD_VEHICLE_BY_ID[id]?.name ?? 'car') + ' is ready: tap ENTER'); } },
     setQuality(nq) { const norm = normalizeWorldQuality(nq); if (qName === norm) return; qName = norm; fountain.setQuality(fountainQ(norm)); city.setTerrainDetail(0); q = QUAL[norm]; dpr = canvasDpr(q.dpr); setShadow(); camera.far = q.far * 2; (scene.fog as THREE.Fog).far = q.far; makePost(); resize(); traffic?.setLevel(q.cars, q.peds);
       scene.traverse((m: any) => { if (m.material?.needsUpdate !== undefined && m.isMesh) { const ms = Array.isArray(m.material) ? m.material : [m.material]; ms.forEach((x: any) => (x.needsUpdate = true)); } }); },
+    setGraphics(cfg: GraphicsSettings) {
+      gfx = { ...cfg };
+      saveGraphicsSettings(gfx);
+      const norm = normalizeWorldQuality(presetToWorldQuality(gfx.preset));
+      qName = norm; q = QUAL[norm];
+      const texCap = gfx.textureQuality === 'low' ? 1.0 : gfx.textureQuality === 'medium' ? 1.5 : q.dpr;
+      dpr = canvasDpr(Math.min(q.dpr, texCap));
+      fountain.setQuality(fountainQ(norm));
+      setShadow();
+      camera.far = q.far * 2; (scene.fog as THREE.Fog).far = q.far;
+      applyHour(hour);
+      makePost();
+      resize();
+      traffic?.setLevel(gfx.preset === 'low' ? 10 : q.cars, gfx.preset === 'low' ? 14 : q.peds);
+      scene.traverse((m: any) => { if (m.material?.needsUpdate !== undefined && m.isMesh) { const ms = Array.isArray(m.material) ? m.material : [m.material]; ms.forEach((x: any) => (x.needsUpdate = true)); } });
+    },
+    getGraphics() { return { ...gfx }; },
     setDistrictOpen(id, open, animate) { city.setDistrictOpen(id, open, animate); refreshIndex(); if (open && animate) city.celebrate(id); },
     setMountainCheckpoint(cp) { mountain.setActiveCheckpoint(cp); },
     setMountainCollected(ids) { mountain.setCollected(ids); },
@@ -1821,7 +1960,7 @@ export async function createWorldScene(o: WorldSceneOpts): Promise<WorldScene> {
     qaState() { return { tr: !!tr, drivingOwn, ghosts: ghosts.map((g) => ({ id: g.id, own: g.own, x: Math.round(g.x), z: Math.round(g.z) })), veh: veh.id, mode, steer: +cur.steer.toFixed(3), inSteer: input.steer, wheels: wheels.map((w) => w.o.name + (w.front ? 'F' : '') + ':' + [w.up.x, w.up.y, w.up.z, w.axle.x, w.axle.y, w.axle.z].map((v) => v.toFixed(2)).join(',')).join(' ') } as any; },
     damage() { return dmgOf(); },
     repair(kinds) { dmgAll[dmgKey()] = kinds ? repairKinds(dmgOf(), kinds) : freshDamage(); saveDamage(dmgAll); placeDecals(); },
-    tow() { const g = { x: SPAWN.x, z: SPAWN.z }; cur.x = g.x; cur.z = g.z; cur.y = surfaceY(g.x, g.z) + LIFT; cur.speed = 0; cur.heading = SPAWN.heading; copyCar(prev, cur); if (mode !== 'drive') copyCar(parked, cur); say('Towed to your garage'); },
+    tow() { const g = GARAGE_APRON; cur.x = g.x; cur.z = g.z; cur.y = surfaceY(g.x, g.z) + LIFT; cur.speed = 0; cur.heading = g.heading; copyCar(prev, cur); if (mode !== 'drive') copyCar(parked, cur); say('Towed to Auto Mechanic Shop'); },
     qaImpact(r, f, vEq) { if (!IS_PREVIEW || !car) return null; const h = cur.heading; const fx0 = -Math.sin(h), fz0 = -Math.cos(h), rx = Math.cos(h), rz = -Math.sin(h); const dx = rx * r + fx0 * f, dz = rz * r + fz0 * f, l = Math.hypot(dx, dz) || 1;
       contact.nx = -dx / l; contact.nz = -dz / l; contact.impact = vEq; contact.id = 'wall'; const sev = classify(vEq); if (sev !== 'none' && !raceSafe) onHit(sev, vEq); return { sev: raceSafe ? 'none' : sev, last: lastHit, cond: dmgOf().condition, eff, vis: dmgVis?.stats() }; },
     qaDamage() { return IS_PREVIEW ? { key: dmgKey(), state: dmgOf(), eff, vis: dmgVis?.stats(), dbg: dmgVis?.debug(), last: lastHit, fx: fx.active() } : null; },
