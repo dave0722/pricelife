@@ -423,7 +423,7 @@ export function WorldScreen() {
           {hud?.flying ? <View style={{ position: 'absolute', right: 88, bottom: 0 }}><Stick kind="lift" size={liftSize} testID="world-lift-stick" getInput={() => scene?.input} /></View> : null}
           {hud?.msg ? <View style={{ position: 'absolute', right: 0, top: -34, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 10, backgroundColor: 'rgba(10,14,30,0.85)' }}><Text testID="world-msg" style={{ fontFamily: F.body, fontSize: 12, color: '#fff' }}>{tx(hud.msg)}</Text></View> : null}
           {/* Use: pops up only next to something you can use, labelled for it */}
-          {hud?.interact ? <View style={{ position: 'absolute', left: -30, top: 10 }}><RoundBtn testID="world-interact" glyph={USE_GLYPH[ik ?? 'car'] ?? '✋'} label={tx(hud.interact.label)} glow={ik === 'hunt' ? '#FFD23F' : ik === 'pickup' || ik === 'drop' || ik === 'board' ? '#FF3FD0' : '#4CD07D'} size={70} wide={118} onPress={() => { scene?.interact(); haptic('tap'); }} /></View> : null}
+          {hud?.interact && !(hud.flying && (hud.alt ?? 0) > 3.5) ? <View style={{ position: 'absolute', right: drive ? 84 : 150, bottom: drive ? (frame.tablet ? 102 : 92) : 0, alignItems: 'flex-end' }}><RoundBtn testID="world-interact" glyph={USE_GLYPH[ik ?? 'car'] ?? '✋'} label={tx(hud.interact.label)} glow={ik === 'hunt' ? '#FFD23F' : ik === 'pickup' || ik === 'drop' || ik === 'board' ? '#FF3FD0' : '#4CD07D'} size={70} wide={118} onPress={() => { scene?.interact(); haptic('tap'); }} /></View> : null}
           <View style={{ position: 'absolute', right: drive ? 0 : 84, bottom: 0 }}>
             <RoundBtn testID="world-boost" glyph={drive ? '🔥' : '🏃'} label={drive && (hud?.coolLeft ?? 0) > 0 ? `${Math.ceil(hud!.coolLeft)}s` : drive ? tx('BOOST') : tx('RUN')} size={btnBoost} glow={(hud?.boostLeft ?? 0) > 0 ? GOLD : undefined}
               onDown={() => { if (inp) inp.boost = true; }} onUp={() => { if (inp) inp.boost = false; }} /></View>
@@ -431,10 +431,10 @@ export function WorldScreen() {
             {/* t943u: no BRAKE button: letting go of the stick (or pulling it back) slows the car */}
             {drive ? null : <RoundBtn testID="world-jump" glyph="⤒" label={tx('JUMP')} size={btnJump} glow={CYAN} onDown={() => { if (inp) inp.jump = true; }} />}</View>
           {drive ? <View style={{ position: 'absolute', right: 4, bottom: frame.tablet ? 102 : 92 }}><RoundBtn testID="world-exit" glyph="🚪" label={tx('EXIT')} size={btnExit} onPress={() => scene?.exitVehicle()} /></View> : null}
-          {drive && hud?.dead ? <View style={{ position: 'absolute', left: 150, bottom: 40 }}><Btn testID="world-tow" title={tx('ENGINE WRECKED · TOW TO GARAGE')} color={MAG} onPress={() => { scene?.tow(); haptic('tap'); }} /></View> : null}
           {drive && hud?.police ? <View style={{ position: 'absolute', right: 4, bottom: frame.tablet ? 172 : 158 }}><RoundBtn testID="world-siren" glyph={hud.siren === 1 ? '🚨' : hud.siren === 2 ? '🔇' : hud.emergency === 'fire' ? '🚒' : hud.emergency === 'ambulance' ? '🚑' : '🚓'} label={hud.siren === 1 ? tx('ON') : hud.siren === 2 ? tx('MUTED') : tx('SIREN')} size={52} glow={hud.siren ? '#ff3344' : undefined} onPress={() => scene?.toggleSiren()} /></View> : null}
         </View>
       </View>
+      {drive && hud?.dead ? <View pointerEvents="box-none" style={{ position: 'absolute', left: 16, right: 16, bottom: ins.bottom + 216, alignItems: 'center' }}><Btn testID="world-tow" title={tx('ENGINE WRECKED · TOW TO GARAGE')} color={MAG} onPress={() => { scene?.tow(); haptic('tap'); }} /></View> : null}
 
       {sheet === 'garage' ? (
         <View style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(6,3,18,0.72)', paddingTop: top + 40, paddingHorizontal: 12, paddingBottom: ins.bottom + 12, zIndex: 40 }]}>

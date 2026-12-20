@@ -16,7 +16,7 @@ import { Sky } from 'three/examples/jsm/objects/Sky.js';
 import { KTX2Loader } from '../road/vendor/KTX2Loader.js';
 import { createPost } from '../road/post';
 import { buildChinook } from '../road/chinook';
-import { STEP, newCar, copyCar, stepCar, stepFoot, collide, indexColliders, newInput, flies, setGround, tickWorldBoost, ENTER_R, type CarState, type DriveInput, type Collider } from './physics';
+import { STEP, newCar, copyCar, stepCar, stepFoot, collide, collideAir, holdAirSlide, AIR_PROP_CLEAR, indexColliders, newInput, flies, setGround, tickWorldBoost, ENTER_R, type CarState, type DriveInput, type Collider } from './physics';
 import { startExit, type ExitActor } from './npcExit';
 import { brakeStep, newBrakeState } from './brakeLogic';
 import { stepFlight } from './flight';
@@ -988,11 +988,14 @@ export async function createWorldScene(o: WorldSceneOpts): Promise<WorldScene> {
       else if (rSnap && mode === 'drive') { const fl = flies(veh); stepCar(cur, !fl && rGrip > 1 ? gripVeh() : vehEff, input, STEP); // t1076u runner power-ups
         if (!fl && rGrip > 1) cur.vLat *= 0.8; if (fl && rStab > 0) { cur.roll = (cur.roll ?? 0) * (1 - 0.5 * rStab); cur.vLat *= 1 - 0.3 * rStab; cur.pitch = (cur.pitch ?? 0) * (1 - 0.2 * rStab); } }
       else stepCar(cur, vehEff, input, STEP);
-      const air = mode === 'drive' && flies(veh) && cur.y - surfaceY(cur.x, cur.z, cur.y) > 10;
-      const near = query(cur.x, cur.z, Math.max(10, carLen * 0.8 + 4)); const tc = traffic && !air && !(runnerOn && mode === 'foot') ? traffic.colliders(cur.x, cur.z, 8) : null;
+      if (mode === 'drive' && flies(veh)) holdAirSlide(cur, STEP);
+      const flyAlt = mode === 'drive' && flies(veh) ? cur.y - surfaceY(cur.x, cur.z, cur.y) : 0;
+      const air = flyAlt > 10;
+      const flyClear = flyAlt > AIR_PROP_CLEAR; // t1168u: belly above traffic / props: 3D building-only collision with wall sliding
+      const near = query(cur.x, cur.z, Math.max(10, carLen * 0.8 + 4)); const tc = traffic && !air && !flyClear && !(runnerOn && mode === 'foot') ? traffic.colliders(cur.x, cur.z, 8) : null;
       // t948u: a car collides as its real oriented footprint (mesh bounds, mirrors trimmed), not a padded circle
       const mb = mode === 'drive' && !veh.fly && !air ? (moverBox.hw = carHalfW * 0.9, moverBox.hl = carLen / 2, moverBox) : undefined;
-      let hit = collide(cur, mode === 'foot' ? 0.4 : carR, near, air, mb); if (mode === 'foot' && hasParked) { parkedCol[0].x = parked.x; parkedCol[0].z = parked.z; parkedCol[0].hx = carHalfW * 0.9 + 0.05; parkedCol[0].hz = carLen / 2 + 0.05; parkedCol[0].h = parked.heading; parkedCol[0].minY = flies(veh) && parked.y - surfaceY(parked.x, parked.z, parked.y) > 1.5 ? parked.y - 0.3 : parked.y - 2; /* t1041u: an aircraft standing on a roof is not a wall for the pilot who stepped out on the same roof */ parkedCol[0].maxY = parked.y + 2.5; hit = collide(cur, 0.4, parkedCol, false) ?? hit; } if (ghosts.length) { const gc = ghosts.filter((g) => Math.abs(g.x - cur.x) < 12 && Math.abs(g.z - cur.z) < 12).map((g) => g.col); if (gc.length) hit = collide(cur, mode === 'foot' ? 0.4 : carR, gc, false, mb) ?? hit; } if (tc && tc.length) hit = collide(cur, mode === 'foot' ? 0.4 : carR, tc, false, mb) ?? hit; if (dynCols && !air) { const dc = dynCols(cur.x, cur.z); if (dc && dc.length) hit = collide(cur, mode === 'foot' ? 0.4 : carR, dc, false, mb) ?? hit; }
+      let hit = flyClear ? collideAir(cur, carR, near, surfaceY(cur.x, cur.z, cur.y), input, STEP) : collide(cur, mode === 'foot' ? 0.4 : carR, near, air, mb); if (mode === 'foot' && hasParked) { parkedCol[0].x = parked.x; parkedCol[0].z = parked.z; parkedCol[0].hx = carHalfW * 0.9 + 0.05; parkedCol[0].hz = carLen / 2 + 0.05; parkedCol[0].h = parked.heading; parkedCol[0].minY = flies(veh) && parked.y - surfaceY(parked.x, parked.z, parked.y) > 1.5 ? parked.y - 0.3 : parked.y - 2; /* t1041u: an aircraft standing on a roof is not a wall for the pilot who stepped out on the same roof */ parkedCol[0].maxY = parked.y + 2.5; hit = collide(cur, 0.4, parkedCol, false) ?? hit; } if (ghosts.length) { const gc = ghosts.filter((g) => Math.abs(g.x - cur.x) < 12 && Math.abs(g.z - cur.z) < 12).map((g) => g.col); if (gc.length) hit = (flyClear ? collideAir(cur, carR, gc, surfaceY(cur.x, cur.z, cur.y), input, STEP) : collide(cur, mode === 'foot' ? 0.4 : carR, gc, false, mb)) ?? hit; } if (tc && tc.length && !flyClear) hit = collide(cur, mode === 'foot' ? 0.4 : carR, tc, false, mb) ?? hit; if (dynCols && !air && !flyClear) { const dc = dynCols(cur.x, cur.z); if (dc && dc.length) hit = collide(cur, mode === 'foot' ? 0.4 : carR, dc, false, mb) ?? hit; }
       // the bay: ground vehicles and walkers cannot enter the water
       if (!(mode === 'drive' && flies(veh)) && isWater(cur.x, cur.z)) {
         // Push cleanly toward dry bank so long buses/vans never wedge sideways down a river/canal embankment
@@ -1162,7 +1165,7 @@ export async function createWorldScene(o: WorldSceneOpts): Promise<WorldScene> {
       const g = nearestGate(draw.x, draw.z, locked); const dl = driving && Math.abs(draw.speed) < 16 ? pad(draw.x, draw.z) : (!driving ? pad(draw.x, draw.z) : null);
       const nearCar = mode === 'foot' && !tr && hasParked && nearOwn(draw.x, draw.z);
       if (msg && now - msgT > 2500) msg = null;
-      o.onHud({ vehicle: veh.id, condition: Math.round(dmgOf().condition), dead: eff.dead && dmgMode === 'performance', interact: interactTarget(), charState: runner ? runner.state() : 'IDLE', msg, clock: clockLabel(hour), hour, phase: phaseOf(hour), weather: weather.state.id, speedKmh: Math.round(Math.abs(draw.speed) * 3.6), x: draw.x, z: draw.z, heading: draw.heading, mode, nearCar, flying: driving && fly, alt: Math.max(0, Math.round(draw.y - (groundAt(draw.x, draw.z, draw.y) - LIFT))), boostLeft, coolLeft,
+      o.onHud({ vehicle: veh.id, condition: Math.round(dmgOf().condition), dead: !veh.fly && eff.dead && dmgMode === 'performance', interact: interactTarget(), charState: runner ? runner.state() : 'IDLE', msg, clock: clockLabel(hour), hour, phase: phaseOf(hour), weather: weather.state.id, speedKmh: Math.round((fly ? Math.hypot(draw.speed, draw.vLat) : Math.abs(draw.speed)) * 3.6), x: draw.x, z: draw.z, heading: draw.heading, mode, nearCar, flying: driving && fly, alt: Math.max(0, Math.round(draw.y - (groundAt(draw.x, draw.z, draw.y) - LIFT))), boostLeft, coolLeft,
         gate: g ? { district: g.district, dist: g.dist } : null, district: districtAt(draw.z, draw.x), dealer: dl ? { id: dl.id, name: dl.name, district: dl.district, tiers: dl.tiers } : null, car: ((): WorldHud['car'] => { const g = ghosts.find((q) => q.own); if (g) return { x: g.x, z: g.z, heading: g.heading }; return mode === 'foot' && hasParked ? { x: parked.x, z: parked.z, heading: parked.heading } : null; })(), borrowed: !drivingOwn, tod, police: driving && !!veh.emergency, siren, emergency: veh.emergency, elevM: Math.max(0, Math.round(draw.y)), surface: surfaceTypeAt(draw.x, draw.z, draw.y, onGroundRoad(draw.x, draw.z, 1.5)) }); }
   }
 
@@ -1234,6 +1237,8 @@ export async function createWorldScene(o: WorldSceneOpts): Promise<WorldScene> {
   }
   const interactTarget = (): WorldHud['interact'] => {
     if (tr || !nearReady) return null; // t983u: no buttons while loading
+    // t1168u: ground-level prompts (ENTER, garage, dealership, delivery board, hunts, cargo) never show while flying above them
+    if (mode === 'drive' && flies(veh) && cur.y - surfaceY(cur.x, cur.z, cur.y) > AIR_PROP_CLEAR) return null;
     if (mode === 'foot' && hasParked && nearOwn(cur.x, cur.z)) return { kind: 'car', label: 'ENTER' };
     if (mode === 'foot') { const g = nearGhost(cur.x, cur.z); if (g) return { kind: 'car', label: g.own ? 'ENTER' : 'ENTER', id: `ghost:${ghosts.indexOf(g)}` };
       const p = nearParked(cur.x, cur.z); if (p && WORLD_VEHICLE_BY_ID[p.model]) return { kind: 'car', label: 'ENTER', id: `parked:${parkedCars.indexOf(p)}` };
@@ -1285,7 +1290,7 @@ export async function createWorldScene(o: WorldSceneOpts): Promise<WorldScene> {
     applyCustom(c: VehicleCustom) { if (car && !veh.fly) applyVehicleCustomization(car, c); },
     stats() { const a = Array.from(ft.subarray(0, fn)).sort((x, y) => x - y); const avg = a.reduce((s, v) => s + v, 0) / Math.max(1, a.length); const ts = traffic?.stats() ?? { cars: 0, peds: 0, stopped: 0 };
       return { build: { ...TB, places: places.size, instances: [...places.values()].reduce((n, a) => n + a.length, 0), cells: cells.length }, terrain: city.terrainStats(), drivers: traffic?.driverStats(), fps: avg ? 1000 / avg : 0, frameMsAvg: avg, p95: a[Math.floor(0.95 * (a.length - 1))] ?? 0, calls: lastCalls, tris: lastTris, loadMs, firstFrameMs, playableMs, nearMs, net: fetcher.stats(), failedAssets: [...failedModels, ...fetcher.stats().failed], geometries: renderer.info.memory.geometries, textures: renderer.info.memory.textures, heapMB: (performance as any).memory ? Math.round((performance as any).memory.usedJSHeapSize / 1048576) : null, dpr, quality: qName, cars: ts.cars, peds: ts.peds, stopped: ts.stopped }; },
-    advance(sec) { for (let i = 0; i < Math.round(sec / STEP); i++) { if (mode === 'foot') stepFoot(cur, input, STEP); else stepCar(cur, veh, input, STEP); const air = mode === 'drive' && flies(veh) && cur.y - surfaceY(cur.x, cur.z, cur.y) > 10; collide(cur, mode === 'foot' ? 0.4 : carR, query(cur.x, cur.z, 8), air); } copyCar(prev, cur); acc = 0; },
+    advance(sec) { for (let i = 0; i < Math.round(sec / STEP); i++) { if (mode === 'foot') stepFoot(cur, input, STEP); else { stepCar(cur, veh, input, STEP); if (flies(veh)) holdAirSlide(cur, STEP); } const fa = mode === 'drive' && flies(veh) ? cur.y - surfaceY(cur.x, cur.z, cur.y) : 0; const air = fa > 10; if (fa > AIR_PROP_CLEAR) collideAir(cur, carR, query(cur.x, cur.z, 8), surfaceY(cur.x, cur.z, cur.y), input, STEP); else collide(cur, mode === 'foot' ? 0.4 : carR, query(cur.x, cur.z, 8), air); } copyCar(prev, cur); acc = 0; },
     qaTraffic() { return traffic?.list() ?? []; },
     qaPeds() { return traffic?.listPeds() ?? []; },
     qaFreeze(on: boolean) { if (IS_PREVIEW) qaFrozen = on; },

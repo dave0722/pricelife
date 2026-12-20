@@ -46,7 +46,7 @@ export const JUMP_VY = 5.4;
 export const GRAVITY = 18;
 export const ENTER_R = 3.8;
 
-export interface CarState { x: number; z: number; y: number; heading: number; speed: number; vLat: number; steer: number; yawRate: number; accel: number; vy: number; /** t967u flight: rotor spool 0..1, visual bank / pitch (rad) */ spool?: number; roll?: number; pitch?: number }
+export interface CarState { x: number; z: number; y: number; heading: number; speed: number; vLat: number; steer: number; yawRate: number; accel: number; vy: number; /** t967u flight: rotor spool 0..1, visual bank / pitch (rad) */ spool?: number; roll?: number; pitch?: number; /** t1168u flight wall-slide memory: chosen tangent sign, contact time, anchor */ airSlideDir?: number; airTouchT?: number; airAx?: number; airAz?: number; airStuck?: number; airFreeT?: number; airTx?: number; airTz?: number; airTv?: number; airHold?: number }
 export interface DriveInput {
   throttle: number; steer: number; brake: boolean;
   climb: number; boost: boolean; jump: boolean;
@@ -282,6 +282,118 @@ export function collide(s: CarState, r: number, cs: readonly Collider[], air = f
   return hit;
 }
 
+/** t1168u: true circle (radius r) vs an oriented box / axis box. Normal points obstacle -> aircraft, so at a building CORNER it points
+ *  straight away from the corner (the old square mover picked a flat face axis there and kept sliding back into the corner). */
+function circleObbPen(px: number, pz: number, r: number, c: Collider): boolean {
+  let cx: number, cz: number, ch: number, hx: number, hz: number;
+  if (c.kind === 'box') { cx = (c.minX + c.maxX) / 2; cz = (c.minZ + c.maxZ) / 2; ch = 0; hx = (c.maxX - c.minX) / 2; hz = (c.maxZ - c.minZ) / 2; }
+  else if (c.kind === 'obb') { cx = c.x; cz = c.z; ch = c.h; hx = c.hx; hz = c.hz; }
+  else return false;
+  const fx = -Math.sin(ch), fz = -Math.cos(ch), rx = Math.cos(ch), rz = -Math.sin(ch);
+  const dx = px - cx, dz = pz - cz; const lf = dx * fx + dz * fz, lr = dx * rx + dz * rz;
+  const qf = clamp(lf, -hz, hz), qr = clamp(lr, -hx, hx);
+  if (qf === lf && qr === lr) { // centre inside the box: leave through the nearest face
+    const pf = hz - Math.abs(lf), pr = hx - Math.abs(lr);
+    let nf: number, nr: number;
+    if (pf < pr) { nf = (lf >= 0 ? 1 : -1); nr = 0; SAT.pen = pf + r; } else { nf = 0; nr = (lr >= 0 ? 1 : -1); SAT.pen = pr + r; }
+    SAT.nx = fx * nf + rx * nr; SAT.nz = fz * nf + rz * nr; return true;
+  }
+  const cf = lf - qf, cr = lr - qr; const d = Math.hypot(cf, cr);
+  if (d >= r) return false;
+  const wx = fx * cf + rx * cr, wz = fz * cf + rz * cr;
+  SAT.nx = wx / d; SAT.nz = wz / d; SAT.pen = r - d; return true;
+}
+/** t1168u: an aircraft whose belly is more than this far above the ground flies OVER traffic cars, parked cars, trees, lamps,
+ *  bins, rails, guardrails and other ground props: only buildings / towers (3D height checked) and the map edge still block it. */
+export const AIR_PROP_CLEAR = 3.5;
+/** vertical reach above its base of a ground prop whose collider carries no maxY (trees, lamps, bins, parked deco cars, rails...) */
+const PROP_TOP: Record<string, number> = { tree: 14, lamp: 9, sign: 3.5, rail: 1.4, guardrail: 1.4, bin: 1.8, car: 2.2, parked: 2.6, traffic: 3.2 };
+export function isAirSolid(c: Collider): boolean { return c.layer === 'all' || !!c.air || /^(house|landmark|station|podium|cabin|summit-tower|tower|airport)/.test(c.id ?? ''); }
+/** top of a collider in world Y (Infinity when unknown and tall) */
+function colliderTop(c: Collider, groundY: number): number {
+  if (c.maxY !== undefined) return c.maxY;
+  if (isAirSolid(c)) return Infinity;
+  return groundY + (PROP_TOP[c.id ?? ''] ?? 4.5);
+}
+/**
+ * t1168u flight collision for helicopters / planes above AIR_PROP_CLEAR.
+ *  - 3D: a collider only blocks while the aircraft's y is between its minY and its top (+0.3 m margin), so flying above a roof,
+ *    a traffic car or a tree never collides, and tall towers still do.
+ *  - ground props never block an aircraft that is above AIR_PROP_CLEAR.
+ *  - overlap is pushed out along the wall normal + 0.06 m clearance; the velocity INTO the wall is removed and the tangential
+ *    part is kept in full (stored as speed + vLat so the flight model does not throw it away). Pressing straight into a wall with
+ *    the stick held keeps a gentle slide along it (steer picks the side), so the aircraft never pins at 0 km/h.
+ */
+export function collideAir(s: CarState, r: number, cs: readonly Collider[], groundY: number, inp?: { throttle: number; steer: number }, dt = STEP): string | null {
+  let hit: string | null = null; contact.impact = 0;
+  const fx = -Math.sin(s.heading), fz = -Math.cos(s.heading), rx = Math.cos(s.heading), rz = -Math.sin(s.heading);
+  let vx = fx * s.speed + rx * s.vLat, vz = fz * s.speed + rz * s.vLat;
+  let hitNx = 0, hitNz = 0, touched = false;
+  const nxs: number[] = [], nzs: number[] = [];
+  for (let pass = 0; pass < 3; pass++) {
+    let any = false;
+    for (let i = 0; i < cs.length; i++) {
+      const c = cs[i];
+      if (c.minY !== undefined && s.y < c.minY) continue;
+      const solid = isAirSolid(c);
+      if (!solid && s.y - groundY > AIR_PROP_CLEAR) continue;
+      if (s.y > colliderTop(c, groundY) + 0.3) continue;
+      let nx = 0, nz = 0, pen = 0;
+      if (c.kind === 'obb') { if (!circleObbPen(s.x, s.z, r, c)) continue; nx = SAT.nx; nz = SAT.nz; pen = SAT.pen; }
+      else { let dx = 0, dz = 0, d = 0;
+        if (c.kind === 'circle') { dx = s.x - c.x; dz = s.z - c.z; d = Math.hypot(dx, dz); pen = c.r + r - d; }
+        else { const px = clamp(s.x, c.minX, c.maxX), pz = clamp(s.z, c.minZ, c.maxZ); dx = s.x - px; dz = s.z - pz; d = Math.hypot(dx, dz); pen = r - d;
+          if (d < 1e-6) { const l = s.x - c.minX, rr = c.maxX - s.x, t = s.z - c.minZ, b = c.maxZ - s.z; const m = Math.min(l, rr, t, b);
+            dx = m === l ? -1 : m === rr ? 1 : 0; dz = m === t ? -1 : m === b ? 1 : 0; d = 1; pen = m + r; } }
+        if (pen <= 0) continue; nx = dx / (d || 1); nz = dz / (d || 1); }
+      s.x += nx * (pen + 0.06); s.z += nz * (pen + 0.06);
+      const vn = vx * nx + vz * nz;
+      if (vn < 0) { vx -= nx * vn; vz -= nz * vn; if (-vn > contact.impact) { contact.impact = -vn; contact.nx = nx; contact.nz = nz; contact.id = c.id ?? 'wall'; } }
+      hitNx = nx; hitNz = nz; touched = true; any = true;
+      if (!nxs.some((x, k) => x * nx + nzs[k] * nz > 0.985)) { nxs.push(nx); nzs.push(nz); }
+      if (!hit) hit = c.id ?? 'wall';
+    }
+    if (!any) break;
+  }
+  if (touched) {
+    const push = inp ? Math.max(Math.abs(inp.throttle), 0) : 0;
+    const steering = !!inp && Math.abs(inp.steer) > 0.2;
+    // progress check: while touching a wall, remember where the slide started; if 0.45 s of contact moved us < 0.6 m, the slide runs into
+    // another wall (corner) -> flip the slide direction so the aircraft backs out along the wall instead of pinning.
+    s.airTouchT = (s.airTouchT ?? 0) + dt; s.airFreeT = 0;
+    if (s.airAx === undefined || s.airAz === undefined || (s.airTouchT ?? 0) <= dt * 1.5) { s.airAx = s.x; s.airAz = s.z; }
+    if ((s.airTouchT ?? 0) > 0.45) { const moved = Math.hypot(s.x - (s.airAx ?? s.x), s.z - (s.airAz ?? s.z));
+      if (moved < 0.6) { s.airSlideDir = -(s.airSlideDir ?? 1) || 1; s.airStuck = (s.airStuck ?? 0) + 1; } else s.airStuck = 0;
+      s.airTouchT = dt; s.airAx = s.x; s.airAz = s.z; }
+    const tx = -hitNz, tz = hitNx;
+    if ((push > 0.15 || steering) && nxs.length < 2) {
+      const fwdT = fx * tx + fz * tz;
+      let dir: number;
+      if (steering) { const lh_x = -Math.sin(s.heading + 0.3) + Math.sin(s.heading), lh_z = -Math.cos(s.heading + 0.3) + Math.cos(s.heading); const leftT = lh_x * tx + lh_z * tz; dir = Math.sign(leftT || 1) * (inp!.steer > 0 ? 1 : -1); s.airSlideDir = dir; }
+      else { if (!s.airSlideDir) s.airSlideDir = Math.sign(fwdT || 1); dir = s.airSlideDir; }
+      const want = dir * (6 * Math.max(push, steering ? 0.6 : 0));
+      // set the along-wall speed directly (never below the slide speed in the chosen direction) and drop anything into the wall
+      let vt = vx * tx + vz * tz; if (Math.sign(vt) !== dir || Math.abs(vt) < Math.abs(want)) vt = want;
+      const vn = vx * hitNx + vz * hitNz;
+      vx = tx * vt + hitNx * Math.max(0, vn); vz = tz * vt + hitNz * Math.max(0, vn);
+      s.airTx = tx * dir; s.airTz = tz * dir; s.airTv = Math.abs(vt); s.airHold = 0.3;
+    }
+    if (nxs.length >= 2) { // touching two walls at once: ease out along the combined outward normal
+      let sx = 0, sz = 0; for (let k = 0; k < nxs.length; k++) { sx += nxs[k]; sz += nzs[k]; }
+      const sl = Math.hypot(sx, sz);
+      if (sl > 0.2) { sx /= sl; sz /= sl; const vo = vx * sx + vz * sz; const want = push > 0.15 || steering ? 6 : 2; if (vo < want) { vx += sx * (want - vo); vz += sz * (want - vo); } s.airTx = sx; s.airTz = sz; s.airTv = want; s.airHold = 0.35; }
+    }
+    if ((s.airStuck ?? 0) >= 2) { // still pinned after flipping: drift straight off the wall(s) along the outward normal
+      let sx = hitNx, sz = hitNz; if (nxs.length >= 2) { sx = 0; sz = 0; for (let k = 0; k < nxs.length; k++) { sx += nxs[k]; sz += nzs[k]; } }
+      const sl = Math.hypot(sx, sz) || 1; sx /= sl; sz /= sl; vx = sx * 6; vz = sz * 6;
+      s.airTx = sx; s.airTz = sz; s.airTv = 6; s.airHold = 0.35;
+      if ((s.airStuck ?? 0) >= 4) s.airStuck = 0;
+    }
+    s.speed = vx * fx + vz * fz; s.vLat = vx * rx + vz * rz;
+  } else if (s.airTouchT) { s.airFreeT = (s.airFreeT ?? 0) + dt; if (s.airFreeT > 0.35) { s.airTouchT = 0; s.airSlideDir = 0; s.airStuck = 0; s.airFreeT = 0; s.airAx = undefined; s.airAz = undefined; } }
+  return hit;
+}
+
 /** 32 m spatial hash so a large city grid does not test every collider every step. */
 export function indexColliders(cs: readonly Collider[]) {
   const CELL = 32;
@@ -314,4 +426,15 @@ export function inBounds(x: number, z: number): boolean {
 }
 export function airborne(s: CarState, v?: WorldVehicle): boolean {
   return (s.y || 0) - groundAt(s.x, s.z, s.y) > FLY_CLEAR && (!v || flies(v));
+}
+
+/** t1168u: called right after stepFlight while airborne: keeps the wall-slide velocity for a short time after leaving contact,
+ *  otherwise the flight model steers the speed back along the nose (into the wall / back into the corner) and the aircraft jitters in place. */
+export function holdAirSlide(s: CarState, dt = STEP): void {
+  if (!s.airHold || s.airHold <= 0 || s.airTx === undefined || s.airTz === undefined) return;
+  s.airHold -= dt;
+  const tx = s.airTx, tz = s.airTz; const fx = -Math.sin(s.heading), fz = -Math.cos(s.heading), rx = Math.cos(s.heading), rz = -Math.sin(s.heading);
+  let vx = fx * s.speed + rx * s.vLat, vz = fz * s.speed + rz * s.vLat;
+  const vt = vx * tx + vz * tz; const want = s.airTv ?? 0;
+  if (vt < want) { vx += tx * (want - vt); vz += tz * (want - vt); s.speed = vx * fx + vz * fz; s.vLat = vx * rx + vz * rz; }
 }
