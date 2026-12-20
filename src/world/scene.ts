@@ -1247,8 +1247,11 @@ export async function createWorldScene(o: WorldSceneOpts): Promise<WorldScene> {
       if (disposed || entry.taken) return;
       holder.add(inner);
       holder.updateMatrixWorld(true);
+      // t1204u: Box3.setFromObject is WORLD space and the wrap already sits at ground height (~4.8 m airport, ~9.5 m base),
+      // so subtract the parent's world Y to get the model-local bottom (otherwise every parked fleet model sank by the ground height).
       const bb = new THREE.Box3().setFromObject(inner);
-      if (Number.isFinite(bb.min.y)) inner.position.y -= bb.min.y - 0.02;
+      const pwY = holder.getWorldPosition(new THREE.Vector3()).y;
+      if (Number.isFinite(bb.min.y)) inner.position.y -= bb.min.y - pwY - 0.02;
     }).catch(() => {
       if (disposed || entry.taken) return;
       const fallback = createProcFleetMesh(sp.id);

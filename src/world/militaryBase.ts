@@ -12,7 +12,7 @@
  */
 import * as THREE from 'three';
 import { MILITARY_BASE, MILITARY_GATE, MILITARY_RUNWAY, MILITARY_CARD_SPOT, surfaceY, type Deck } from './layout';
-import { createInterceptorJetMesh, type FleetGlbLoader } from './militaryVehicles';
+import { createInterceptorJetMesh, loadProcFleetMesh, type FleetGlbLoader } from './militaryVehicles';
 import type { ProcVehicleSpawn } from './airport';
 import type { Collider } from './physics';
 
@@ -326,29 +326,80 @@ export function buildMilitaryBase(loadGlb?: FleetGlbLoader): MilitaryBaseBuild {
   // ===========================================================================
   // 5. RESTRICTED MILITARY AIRCRAFT HANGARS (Animated Sliding Doors)
   // ===========================================================================
-  const milHangars: { left: THREE.Mesh; right: THREE.Mesh; hx: number; hz: number; k: number; col: Collider }[] = [];
+  // t1204u: BIG hollow walk-in / drive-in hangars. Open east front (sliding doors only), separate side + back walls,
+  // arched roof on steel trusses, concrete floor, bay lights and tool racks. Colliders only on the side/back walls (+ closed doors).
+  type MilHangar = { left: THREE.Mesh; right: THREE.Mesh; hx: number; hz: number; k: number; col: Collider; doorTravel: number; doorClosedZ: number };
+  const milHangars: MilHangar[] = [];
+  const M_HANGER_IN = std(0x6d7682, 0.8, { metalness: 0.2 });
+  const M_BAY_LIGHT = std(0xfff4d6, 0.2, { emissive: 0xffe6b0, emissiveIntensity: 2.6 });
+  const M_TRUSS = std(0x8a95a3, 0.4, { metalness: 0.75 });
+  const HW = 44, HD = 56, HH = 13, ARCH = 5.5; // interior ~44 m deep (X) x 56 m wide (Z), 13 m walls + 5.5 m arch
   const buildMilHangar = (hx: number, hz: number, id: string) => {
-    const hw = 28, hd = 34, hh = 12;
     const hg = new THREE.Group();
     hg.position.set(hx, baseY, hz);
     group.add(hg);
-    addBox(hg, hw, 0.2, hd, 0, 0, 0, M_CONCRETE);
-    decks.push({ minX: hx - hw / 2, maxX: hx + hw / 2, minZ: hz - hd / 2, maxZ: hz + hd / 2, top: baseY + 0.2 - LIFT });
-    addBox(hg, 0.9, hh, hd, -hw / 2, 0.2, 0, M_OLIVE_DARK);
-    addBox(hg, hw, hh, 0.9, 0, 0.2, -hd / 2, M_OLIVE_DARK);
-    addBox(hg, hw, hh, 0.9, 0, 0.2, hd / 2, M_OLIVE_DARK);
-    addBox(hg, hw + 1.4, 0.9, hd + 1.4, 0, hh + 0.2, 0, M_DARK);
-    const dl = addBox(hg, 0.5, hh - 0.4, hd / 2 - 0.5, hw / 2, 0.2, -hd / 4, M_STEEL);
-    const dr = addBox(hg, 0.5, hh - 0.4, hd / 2 - 0.5, hw / 2, 0.2, hd / 4, M_STEEL);
-    addCollider(hx - hw / 2 - 0.6, hx - hw / 2 + 0.6, hz - hd / 2, hz + hd / 2, id + '-w', baseY, hh);
-    addCollider(hx - hw / 2, hx + hw / 2, hz - hd / 2 - 0.6, hz - hd / 2 + 0.6, id + '-n', baseY, hh);
-    addCollider(hx - hw / 2, hx + hw / 2, hz + hd / 2 - 0.6, hz + hd / 2 + 0.6, id + '-s', baseY, hh);
-    const col: Collider = { kind: 'box', minX: hx + hw / 2 - 0.5, maxX: hx + hw / 2 + 0.5, minZ: hz - hd / 2 + 1, maxZ: hz + hd / 2 - 1, id: id + '-door', minY: baseY - 2, maxY: baseY + hh };
+    addBox(hg, HW, 0.2, HD, 0, 0, 0, M_CONCRETE);
+    decks.push({ minX: hx - HW / 2, maxX: hx + HW / 2 + 1, minZ: hz - HD / 2, maxZ: hz + HD / 2, top: baseY + 0.2 - LIFT });
+    addBox(hg, 0.9, HH, HD, -HW / 2, 0.2, 0, M_OLIVE_DARK);
+    addBox(hg, 0.5, HH - 0.2, HD - 1.8, -HW / 2 + 0.7, 0.2, 0, M_HANGER_IN);
+    addBox(hg, HW, HH, 0.9, 0, 0.2, -HD / 2, M_OLIVE_DARK);
+    addBox(hg, HW - 1.8, HH - 0.2, 0.5, 0, 0.2, -HD / 2 + 0.7, M_HANGER_IN);
+    addBox(hg, HW, HH, 0.9, 0, 0.2, HD / 2, M_OLIVE_DARK);
+    addBox(hg, HW - 1.8, HH - 0.2, 0.5, 0, 0.2, HD / 2 - 0.7, M_HANGER_IN);
+    // East front: header above the door + two narrow corner posts (doorway itself fully open, no wall behind the doors)
+    addBox(hg, 0.9, 2.2, HD, HW / 2, HH - 2.0, 0, M_OLIVE_DARK);
+    addBox(hg, 0.9, HH - 2.0, 1.6, HW / 2, 0.2, -HD / 2 + 0.8, M_OLIVE_DARK);
+    addBox(hg, 0.9, HH - 2.0, 1.6, HW / 2, 0.2, HD / 2 - 0.8, M_OLIVE_DARK);
+    const archGeo = new THREE.CylinderGeometry(HD / 2 + 0.6, HD / 2 + 0.6, HW + 1.6, 28, 1, true, 0, Math.PI);
+    const arch = new THREE.Mesh(archGeo, new THREE.MeshStandardMaterial({ color: 0x3b4631, roughness: 0.7, metalness: 0.3, side: THREE.DoubleSide }));
+    arch.rotation.z = Math.PI / 2;
+    arch.scale.set(1, 1, ARCH / (HD / 2 + 0.6));
+    arch.position.set(0, HH + 0.2, 0);
+    arch.castShadow = true;
+    hg.add(arch);
+    const capShape = new THREE.Shape();
+    capShape.moveTo(-HD / 2 - 0.6, 0);
+    capShape.absellipse(0, 0, HD / 2 + 0.6, ARCH, 0, Math.PI, false, 0);
+    capShape.lineTo(-HD / 2 - 0.6, 0);
+    const capGeo = new THREE.ShapeGeometry(capShape, 20);
+    for (const sx of [-HW / 2 - 0.4, HW / 2 + 0.4]) {
+      const cap = new THREE.Mesh(capGeo, M_OLIVE_DARK);
+      cap.rotation.y = Math.PI / 2;
+      cap.position.set(sx, HH + 0.2, 0);
+      hg.add(cap);
+    }
+    for (let i = 0; i < 5; i++) {
+      const tx = -HW / 2 + 4 + i * ((HW - 8) / 4);
+      const rib = new THREE.Mesh(new THREE.TorusGeometry(HD / 2 - 0.4, 0.22, 6, 24, Math.PI), M_TRUSS);
+      rib.rotation.y = Math.PI / 2;
+      rib.scale.set(1, ARCH / (HD / 2 - 0.4), 1);
+      rib.position.set(tx, HH + 0.1, 0);
+      hg.add(rib);
+      for (const lz of [-HD / 4, HD / 4]) {
+        const lamp = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.25, 0.9), M_BAY_LIGHT);
+        lamp.position.set(tx, HH + ARCH * 0.72, lz);
+        hg.add(lamp);
+      }
+    }
+    for (const sz of [-HD / 2 + 2.2, HD / 2 - 2.2]) {
+      addBox(hg, 10, 1.1, 1.6, -HW / 2 + 8, 0.2, sz, M_STEEL);
+      addBox(hg, 6, 2.4, 0.6, -HW / 2 + 8, 1.3, sz + (sz < 0 ? -0.6 : 0.6), M_TRUSS);
+      addBox(hg, 8, 1.1, 1.6, HW / 2 - 10, 0.2, sz, M_STEEL);
+    }
+    addBox(hg, HW - 2, 0.02, 0.3, 0, 0.2, -HD / 2 + 6, M_GOLD_GLOW);
+    addBox(hg, HW - 2, 0.02, 0.3, 0, 0.2, HD / 2 - 6, M_GOLD_GLOW);
+    const doorW = HD / 2 - 1.2;
+    const dl = addBox(hg, 0.5, HH - 2.2, doorW, HW / 2 + 0.35, 0.2, -doorW / 2, M_STEEL);
+    const dr = addBox(hg, 0.5, HH - 2.2, doorW, HW / 2 + 0.35, 0.2, doorW / 2, M_STEEL);
+    addCollider(hx - HW / 2 - 0.6, hx - HW / 2 + 0.6, hz - HD / 2, hz + HD / 2, id + '-w', baseY, HH);
+    addCollider(hx - HW / 2, hx + HW / 2, hz - HD / 2 - 0.6, hz - HD / 2 + 0.6, id + '-n', baseY, HH);
+    addCollider(hx - HW / 2, hx + HW / 2, hz + HD / 2 - 0.6, hz + HD / 2 + 0.6, id + '-s', baseY, HH);
+    const col: Collider = { kind: 'box', minX: hx + HW / 2 - 0.5, maxX: hx + HW / 2 + 0.9, minZ: hz - HD / 2 + 1, maxZ: hz + HD / 2 - 1, id: id + '-door', minY: baseY - 2, maxY: baseY + HH };
     colliders.push(col);
-    milHangars.push({ left: dl, right: dr, hx: hx + hw / 2, hz, k: 0, col });
+    milHangars.push({ left: dl, right: dr, hx: hx + HW / 2, hz, k: 0, col, doorTravel: doorW + 0.6, doorClosedZ: doorW / 2 });
   };
-  buildMilHangar(530, -1560, 'mil-hangar-1');
-  buildMilHangar(530, -1730, 'mil-hangar-2');
+  buildMilHangar(522, -1560, 'mil-hangar-1');
+  buildMilHangar(522, -1730, 'mil-hangar-2');
 
   // ===========================================================================
   // 6. PATROLLING MILITARY GUARDS
@@ -430,6 +481,110 @@ export function buildMilitaryBase(loadGlb?: FleetGlbLoader): MilitaryBaseBuild {
     { id: 'military-transport', x: 562, z: -1730, rotY: 0, militaryOnly: true },
   ];
 
+  // ===========================================================================
+  // 9b. HD DISPLAY AIRCRAFT INSIDE THE BIG HANGARS + AMBIENT MILITARY AIR TRAFFIC (t1204u / t1205u)
+  // ===========================================================================
+  const groundInto = (parent: THREE.Object3D, inner: THREE.Object3D) => {
+    parent.updateMatrixWorld(true);
+    const bb = new THREE.Box3().setFromObject(inner);
+    const pwY = parent.getWorldPosition(new THREE.Vector3()).y;
+    if (Number.isFinite(bb.min.y)) inner.position.y -= bb.min.y - pwY - 0.02;
+  };
+  const displaySpots: { id: string; x: number; z: number; rotY: number }[] = [
+    { id: 'fighter-jet', x: 516, z: -1573, rotY: Math.PI / 2 },
+    { id: 'ah64-apache', x: 518, z: -1547, rotY: Math.PI / 2 },
+    { id: 'ch47-chinook', x: 515, z: -1730, rotY: Math.PI / 2 },
+    { id: 'uh60-blackhawk', x: 520, z: -1712, rotY: Math.PI / 2 },
+  ];
+  if (loadGlb) for (const d of displaySpots) {
+    const wrap = new THREE.Group();
+    wrap.name = 'mil-hangar-display-' + d.id;
+    wrap.position.set(d.x, baseY + 0.2, d.z);
+    wrap.rotation.y = d.rotY;
+    const holder = new THREE.Group();
+    holder.rotation.y = Math.PI; // fleet GLBs face +Z; matches parked fleet orientation
+    wrap.add(holder);
+    group.add(wrap);
+    void loadProcFleetMesh(d.id, loadGlb).then((inner) => { holder.add(inner); groundInto(holder, inner); }).catch(() => undefined);
+  }
+
+  type Ambient = { root: THREE.Group; rotors: THREE.Object3D[]; nav: THREE.Mesh[]; kind: 'jet' | 'heli'; phase: number; period: number };
+  const ambient: Ambient[] = [];
+  const navRed = new THREE.MeshBasicMaterial({ color: new THREE.Color(3, 0.1, 0.1), toneMapped: false });
+  const navGreen = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.1, 3, 0.2), toneMapped: false });
+  const navWhite = new THREE.MeshBasicMaterial({ color: new THREE.Color(3, 3, 3), toneMapped: false });
+  const navGeo = new THREE.SphereGeometry(0.28, 6, 5);
+  const RWX = MILITARY_RUNWAY.x;
+  const addAmbient = (id: string, kind: 'jet' | 'heli', phase: number, period: number) => {
+    const root = new THREE.Group();
+    root.name = 'mil-ambient-' + id;
+    const holder = new THREE.Group();
+    holder.rotation.y = Math.PI;
+    root.add(holder);
+    const nav: THREE.Mesh[] = [];
+    for (const [nx, ny, nz, m] of [[-6, 1.6, 0, navRed], [6, 1.6, 0, navGreen], [0, 2.2, -7, navWhite]] as const) {
+      const n = new THREE.Mesh(navGeo, m);
+      n.position.set(nx * (kind === 'heli' ? 0.55 : 1), ny, nz * (kind === 'heli' ? 0.8 : 1));
+      root.add(n);
+      nav.push(n);
+    }
+    group.add(root);
+    const a: Ambient = { root, rotors: [], nav, kind, phase, period };
+    ambient.push(a);
+    if (loadGlb) void loadProcFleetMesh(id, loadGlb).then((inner) => {
+      holder.add(inner);
+      groundInto(holder, inner);
+      inner.traverse((o) => { if (/^(front_rotor|rear_rotor|main_rotor|tail_rotor)$/.test(o.name)) a.rotors.push(o); });
+    }).catch(() => undefined);
+  };
+  addAmbient('fighter-jet', 'jet', 0, 96);
+  addAmbient('fighter-jet', 'jet', 0.5, 110);
+  addAmbient('uh60-blackhawk', 'heli', 0.25, 120);
+
+  const smooth = (t: number) => t * t * (3 - 2 * t);
+  const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
+  /** position along the ambient loop; returns heading via finite difference */
+  const ambientPos = (a: Ambient, u: number, out: THREE.Vector3) => {
+    const gy = baseY + 0.1;
+    if (a.kind === 'jet') {
+      // 0-.12 takeoff roll (heading -Z), .12-.26 climb, .26-.70 banked orbit over base & bay, .70-.86 approach, .86-1 rollout
+      if (u < 0.12) { const t = u / 0.12; out.set(RWX, gy, lerp(-1870, -1640, t * t)); }
+      else if (u < 0.26) { const t = (u - 0.12) / 0.14; out.set(RWX, gy + 150 * t * t, lerp(-1640, -1380, t)); }
+      else if (u < 0.70) { const t = (u - 0.26) / 0.44; const ang = -Math.PI / 2 + t * Math.PI * 2; out.set(RWX + Math.cos(ang) * 230, 150 + Math.sin(t * Math.PI * 2) * 12, -1130 + Math.sin(ang) * 250); }
+      else if (u < 0.86) { const t = smooth((u - 0.70) / 0.16); out.set(RWX, lerp(150, gy, t), lerp(-1380, -1880, t)); }
+      else { const t = (u - 0.86) / 0.14; out.set(RWX, gy, lerp(-1880, -1870, t * (2 - t))); }
+    } else {
+      // helicopter: lift from H2 pad, orbit, return and hover down
+      const px = 470, pz = -1670;
+      if (u < 0.10) { const t = smooth(u / 0.10); out.set(px, gy + 0.3 + 60 * t, pz); }
+      else if (u < 0.20) { const t = smooth((u - 0.10) / 0.10); out.set(lerp(px, 490, t), 60.3 + gy, lerp(pz, -1500, t)); }
+      else if (u < 0.80) { const t = (u - 0.20) / 0.60; const ang = t * Math.PI * 2; out.set(300 + Math.cos(ang) * 190, gy + 62 + Math.sin(ang * 2) * 6, -1500 + Math.sin(ang) * 210); }
+      else if (u < 0.90) { const t = smooth((u - 0.80) / 0.10); out.set(lerp(490, px, t), gy + 62 - 40 * t, lerp(-1500, pz, t)); }
+      else { const t = smooth((u - 0.90) / 0.10); out.set(px, gy + 22.3 - 22 * t, pz); }
+    }
+  };
+  const tmpA = new THREE.Vector3(), tmpB = new THREE.Vector3();
+  const updateAmbient = (dt: number) => {
+    for (const a of ambient) {
+      a.phase = (a.phase + dt / a.period) % 1;
+      ambientPos(a, a.phase, tmpA);
+      ambientPos(a, (a.phase + 0.002) % 1, tmpB);
+      a.root.position.copy(tmpA);
+      const dx = tmpB.x - tmpA.x, dy = tmpB.y - tmpA.y, dz = tmpB.z - tmpA.z;
+      if (dx * dx + dz * dz > 1e-6) {
+        // models face -Z after the holder PI flip, so heading uses atan2(-dx, -dz)
+        a.root.rotation.y = Math.atan2(-dx, -dz);
+        a.root.rotation.x = -Math.atan2(dy, Math.hypot(dx, dz)) * (a.kind === 'heli' ? 0.4 : 1);
+      }
+      // bank into turns: compare heading change
+      const turn = Math.atan2(tmpB.x - tmpA.x, tmpB.z - tmpA.z);
+      void turn;
+      for (const r of a.rotors) { if (r.name === 'tail_rotor') r.rotation.x += dt * 40; else r.rotation.y += dt * 28; }
+      const blink = Math.sin(tAnim * 6 + a.period) > 0.2;
+      for (const n of a.nav) n.visible = blink;
+    }
+  };
+
   let isAuthorized = false;
   let gateK = 0;
   let bunkerK = 0;
@@ -491,13 +646,14 @@ export function buildMilitaryBase(loadGlb?: FleetGlbLoader): MilitaryBaseBuild {
       const bTarget = authorized && nearBunker ? 1 : 0;
       bunkerK += (bTarget - bunkerK) * Math.min(1, dt * 2.5);
       bunkerDoor.position.y = baseY + 2.7 + bunkerK * 4.5;
+      updateAmbient(dt);
       // Restricted Military Hangars (open ONLY when authorized & near)
       for (const h of milHangars) {
         const near = authorized && Math.hypot(playerX - h.hx, playerZ - h.hz) < 34;
         const target = near ? 1 : 0;
         h.k += (target - h.k) * Math.min(1, dt * 2.4);
-        h.left.position.z = -8.5 - h.k * 14;
-        h.right.position.z = 8.5 + h.k * 14;
+        h.left.position.z = -h.doorClosedZ - h.k * h.doorTravel;
+        h.right.position.z = h.doorClosedZ + h.k * h.doorTravel;
         if (authorized && h.k > 0.6) {
           h.col.minY = 1e9;
           h.col.maxY = -1e9;
