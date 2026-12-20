@@ -54,6 +54,10 @@ export interface DriveInput {
   mx: number; mz: number;
   /** scene-managed: true while a boost burst is active (vehicles) or Run is held (on foot, unlimited) */
   boosting: boolean;
+  /** Phase B swimming/diving controls */
+  dive?: boolean;
+  surface?: boolean;
+  climbWater?: boolean;
 }
 export type Collider = (
   { kind: 'box'; minX: number; maxX: number; minZ: number; maxZ: number } |
@@ -180,22 +184,32 @@ export function stepCar(s: CarState, v: WorldVehicle, inp: DriveInput, dt = STEP
 
 /** On foot: stick in world space (inp.mx / inp.mz), sprint, jump. Heading faces the move.
  * `turnMul` (default 1) scales the heading-turn rate; FPV Lamborfeeties passes 0.5 so the view is less twitchy. */
-export function stepFoot(s: CarState, inp: DriveInput, dt = STEP, turnMul = 1): void {
+export function stepFoot(s: CarState, inp: DriveInput, dt = STEP, turnMul = 1, speedMul = 1): void {
   const mx = clamp(inp.mx, -1, 1), mz = clamp(inp.mz, -1, 1);
   const mag = Math.hypot(mx, mz);
-  const cap = (inp.boosting ? SPRINT_SPEED : WALK_SPEED);
+  const cap = (inp.boosting ? SPRINT_SPEED : WALK_SPEED) * speedMul;
   const want = mag > 1e-3 ? cap * Math.min(1, mag) : 0;
-  const onGround = s.y <= groundAt(s.x, s.z, s.y) + 0.02;
-  s.speed += (want - s.speed) * (1 - Math.exp(-dt * (onGround ? 10 : 2.5))); // air control: steer, not stop
+  const g0 = groundAt(s.x, s.z, s.y);
+  const wasGrounded = s.y <= g0 + 0.08 && s.vy <= 0.1;
+  s.speed += (want - s.speed) * (1 - Math.exp(-dt * (wasGrounded ? 10 : 2.5))); // air control: steer, not stop
   if (want < 0.05 && Math.abs(s.speed) < 0.08) s.speed = 0;
-  if (mag > 0.08) { const tgt = Math.atan2(-mx, -mz); let d = tgt - s.heading; d = Math.atan2(Math.sin(d), Math.cos(d)); const mr = (onGround ? 11 : 5) * turnMul * dt; s.heading += Math.max(-mr, Math.min(mr, d)); }
+  if (mag > 0.08) { const tgt = Math.atan2(-mx, -mz); let d = tgt - s.heading; d = Math.atan2(Math.sin(d), Math.cos(d)); const mr = (wasGrounded ? 11 : 5) * turnMul * dt; s.heading += Math.max(-mr, Math.min(mr, d)); }
   const fx = -Math.sin(s.heading), fz = -Math.cos(s.heading);
+  const moveDist = Math.abs(s.speed) * dt;
   s.x += fx * s.speed * dt; s.z += fz * s.speed * dt;
   const gy = groundAt(s.x, s.z, s.y);
-  const grounded = s.y <= gy + 0.001;
-  if (grounded) { s.y = gy; s.vy = 0; if (inp.jump) s.vy = JUMP_VY; }
-  s.vy -= GRAVITY * dt; s.y += s.vy * dt;
-  if (s.y < gy) { s.y = gy; s.vy = 0; }
+  // t1179u downhill slope hugging: stay smoothly grounded when walking/running down hills & trails
+  const slopeTol = Math.max(0.55, moveDist * 1.6);
+  const grounded = s.y <= gy + 0.02 || (wasGrounded && !inp.jump && s.vy <= 0.1 && s.y > gy && s.y - gy <= slopeTol);
+  if (grounded) {
+    s.y = gy;
+    s.vy = 0;
+    if (inp.jump) { s.vy = JUMP_VY; s.y += s.vy * dt; }
+  } else {
+    s.vy -= GRAVITY * dt;
+    s.y += s.vy * dt;
+    if (s.y <= gy) { s.y = gy; s.vy = 0; }
+  }
 }
 
 /** Push a circle of radius r out of colliders. When `air` is true, only layer:'all' colliders (gates, map edge) apply. */

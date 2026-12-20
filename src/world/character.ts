@@ -18,8 +18,8 @@ import * as THREE from 'three';
 import type { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js';
 
-export type CharState = 'IDLE' | 'WALKING' | 'RUNNING' | 'SPRINTING' | 'JUMPING' | 'FALLING' | 'LANDING' | 'ENTERING_VEHICLE' | 'DRIVING' | 'EXITING_VEHICLE';
-export interface CharInput { speed: number; grounded: boolean; vy: number; sprint: boolean }
+export type CharState = 'IDLE' | 'WALKING' | 'RUNNING' | 'SPRINTING' | 'JUMPING' | 'FALLING' | 'LANDING' | 'ENTERING_VEHICLE' | 'EXITING_VEHICLE' | 'DRIVING' | 'INTERACTING' | 'SITTING' | 'WADING' | 'TREADING' | 'SWIMMING' | 'DIVING' | 'CLIMBING';
+export interface CharInput { speed: number; grounded: boolean; vy: number; sprint: boolean; water?: 'dry' | 'ankle' | 'knee' | 'waist' | 'tread' | 'swim' | 'fast-swim' | 'dive' | 'climb'; }
 export interface WorldCharacter {
   root: THREE.Object3D;
   /** on foot, standing on a board / scooter, or seated (bikes, driving) */
@@ -132,9 +132,29 @@ export function createCharacter(a: RigAssets, outfit: Outfit = PLAYER_OUTFIT): W
       if (scripted) { st = scripted; setT({ interact: 0.75, idle: 0.25 }); return st; }
       if (pose === 'sit') { st = 'DRIVING'; setT({ sit: 1 }); return st; }
       if (pose === 'stand') { st = 'IDLE'; setT({ idle: 1 }); return st; }
+      if (i.water && i.water !== 'dry') {
+        airT = 0;
+        if (i.water === 'climb') { st = 'CLIMBING'; setT({ jog: 0.6, idle: 0.4 }); return st; }
+        if (i.water === 'dive') { st = 'DIVING'; setT({ jog: Math.abs(i.speed) > 0.4 ? 0.85 : 0.35, idle: Math.abs(i.speed) > 0.4 ? 0.15 : 0.65 }); return st; }
+        if (i.water === 'swim' || i.water === 'fast-swim') { st = 'SWIMMING'; setT({ sprint: i.water === 'fast-swim' && A.sprint ? 0.8 : 0, jog: i.water === 'fast-swim' && A.sprint ? 0.2 : 0.9, idle: 0.1 }); return st; }
+        if (i.water === 'tread') { st = 'TREADING'; setT({ walk: A.walk ? 0.5 : 0, idle: A.walk ? 0.5 : 1 }); return st; }
+        // Shallow wading (ankle / knee / waist)
+        const s = Math.abs(i.speed);
+        if (s < 0.15) { st = 'IDLE'; setT({ idle: 1 }); return st; }
+        st = i.water === 'waist' ? 'WADING' : 'WALKING';
+        setT(A.walk ? { walk: 0.85, jog: 0.15 } : { jog: 1 }); return st;
+      }
       if (!i.grounded) {
         if (airT === 0 && i.vy > 0.5 && A.jStart) { A.jStart.reset().play(); }
-        airT += 1 / 60; st = i.vy > 0 ? 'JUMPING' : 'FALLING';
+        airT += 1 / 60;
+        // t1179u coyote grace: only show FALLING when actually jumping or sustained airborne (>0.14s)
+        if (i.vy <= 0.5 && airT < 0.14) {
+          const s = Math.abs(i.speed);
+          if (s < 0.15) { st = 'IDLE'; setT({ idle: 1 }); return st; }
+          st = s < 2.0 ? 'WALKING' : 'RUNNING';
+          setT(s < 2.0 && A.walk ? { walk: 1 } : { jog: 1 }); return st;
+        }
+        st = i.vy > 0 ? 'JUMPING' : 'FALLING';
         setT(st === 'JUMPING' && airT < 0.35 ? { jStart: 1 } : { jLoop: 1 }); return st;
       }
       if (airT > 0.2) { landT = 0.32; if (A.jLand) A.jLand.reset().play(); } airT = 0;

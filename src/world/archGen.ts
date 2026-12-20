@@ -73,7 +73,8 @@ export function createProcLib(opts: { lite?: boolean } = {}) { const LITE = !!op
     glassRail: () => mat('glassRail', { color: '#9fc4d0', roughness: 0.05, metalness: 0.3, transparent: true, opacity: 0.28, depthWrite: false }),
     teak: () => mat('teak', { roughness: 0.6 }, tex('teak', 128, boards('#8a5a34'))),
     alu: () => mat('alu', { color: '#2a2c2f', roughness: 0.4, metalness: 0.8 }),
-    pool: () => mat('pool', { color: '#2bb3d6', roughness: 0.05, metalness: 0.1, emissive: '#0b5a72', emissiveIntensity: 0.25 }),
+    pool: () => mat('pool', { color: '#29c5e8', roughness: 0.06, metalness: 0.12, emissive: '#0a6582', emissiveIntensity: 0.28, transparent: true, opacity: 0.8 }),
+  poolLiner: () => mat('poolLiner', { color: '#083a52', roughness: 0.35, metalness: 0.05 }),
     travertine: () => mat('travertine', { roughness: 0.7 }, tex('travertine', 128, pavers('#e3d6bd'))),
     lawnLux: () => mat('lawnLux', { roughness: 0.95 }, tex('lawnLux', 256, lawn('#4f8a35', 0))),
     hedge: () => mat('hedge', { color: '#2f5a2a', roughness: 1 }),
@@ -186,7 +187,19 @@ export function createProcLib(opts: { lite?: boolean } = {}) { const LITE = !!op
     // Subtle stone curbing along both edges of the estate driveway
     for (const sx of [-1, 1]) b.box(0.22, 0.1, z1 - z0, dx + sx * (ww / 2 + 0.11), 0.025, (z0 + z1) / 2, M.stoneWall(), 1.5, true);
   };
-  const pool = (b: B, x: number, z: number, w: number, d: number, deck = 2) => { b.box(w + deck * 2, 0.12, d + deck * 2, x, 0, z, M.travertine(), 1.6, true); b.box(w, 0.04, d, x, 0.11, z, M.pool(), 1, true); for (let i = 0; i < 3; i++) { b.box(0.7, 0.35, 1.9, x - w / 2 + 1.2 + i * 1.3, 0.12, z + d / 2 + deck - 1.1, M.render(), 1, true); } b.cyl(0.04, 0.04, 2.2, x + w / 2 + 1, 0.12, z + d / 2 + 0.8, M.alu()); const pg = new THREE.ConeGeometry(1.3, 0.5, 10); pg.translate(x + w / 2 + 1, 2.4, z + d / 2 + 0.8); b.add(pg, M.render(), true); };
+  const pool = (b: B, x: number, z: number, w: number, d: number, deck = 2) => {
+    // Perimeter travertine coping around recessed deep-blue liner + translucent water surface (matches PROC_POOLS)
+    b.box(w + deck * 2, 0.34, deck, x, 0, z - d / 2 - deck / 2, M.travertine(), 1.6, true);
+    b.box(w + deck * 2, 0.34, deck, x, 0, z + d / 2 + deck / 2, M.travertine(), 1.6, true);
+    b.box(deck, 0.34, d, x - w / 2 - deck / 2, 0, z, M.travertine(), 1.6, true);
+    b.box(deck, 0.34, d, x + w / 2 + deck / 2, 0, z, M.travertine(), 1.6, true);
+    b.box(w, 0.04, d, x, 0.02, z, M.poolLiner(), 1, true);
+    b.box(w, 0.04, d, x, 0.26, z, M.pool(), 1, true);
+    // Stainless steel climb-out handrails at shallow end
+    for (const rz of [-0.28, 0.28]) { b.cyl(0.03, 0.03, 0.85, x - w / 2 - 0.18, 0.28, z + rz, M.alu()); b.cyl(0.03, 0.03, 0.45, x - w / 2 + 0.12, 0.32, z + rz, M.alu()); }
+    for (let i = 0; i < 3; i++) { b.box(0.7, 0.35, 1.9, x - w / 2 + 1.2 + i * 1.3, 0.34, z + d / 2 + deck - 1.1, M.render(), 1, true); }
+    b.cyl(0.04, 0.04, 2.2, x + w / 2 + 1, 0.34, z + d / 2 + 0.8, M.alu()); const pg = new THREE.ConeGeometry(1.3, 0.5, 10); pg.translate(x + w / 2 + 1, 2.6, z + d / 2 + 0.8); b.add(pg, M.render(), true);
+  };
   const luxLot = (b: B, lw: number, ld: number) => b.box(lw, 0.05, ld, 0, 0, 0, M.lawnLux(), 3, true);
   const buildLux = (slug: string): THREE.Group => {
     const b = new B(); const r = R(slug); const sp = PROC[slug]; const [lw, ld] = sp.lot; const dx = sp.drive ?? 0; luxLot(b, lw, ld); const G = M.glass();
@@ -309,7 +322,7 @@ export function createProcLib(opts: { lite?: boolean } = {}) { const LITE = !!op
     if (slug === 'proc-is-compound') { lawnNew(b, lw, ld); b.box(lw, 0.06, 12, 0, 0, -ld / 2 + 6, X.sand(), 3, true); // private beach at the back
       const z0 = -12; b.box(26, 4, 14, -6, 0.15, z0, G); b.box(30, 0.4, 17, -6, 4.15, z0 + 1, M.render(), 2); b.box(22, 3.8, 12, -4, 4.55, z0 - 1, M.render(), 2); b.box(14, 3.0, 0.1, -2, 4.9, z0 + 5.05, G); b.box(26, 0.4, 15, -4, 8.35, z0 - 0.5, M.render(), 2);
       b.box(12, 4, 12, 16, 0.15, z0 - 1, M.render(), 2); b.box(10, 3.4, 0.1, 16, 0.4, z0 + 5.05, G); b.box(14, 0.4, 14, 16, 4.15, z0 - 1, M.teak(), 1.5); for (let i = 0; i < 12; i++) b.box(0.15, 3.6, 0.4, 7 + i * 0.5, 4.55, z0 + 5.2, M.teak(), 1, true);
-      { const pw = 26, pd = 7, px = -2, pz = 6; b.box(pw + 6, 0.5, pd + 6, px, 0, pz, M.travertine(), 1.6, true); b.box(pw, 0.06, pd, px, 0.5, pz, M.pool(), 1, true); b.box(pw, 0.5, 0.3, px, 0, pz + pd / 2 + 0.15, M.pool(), 1, true); } // infinity edge
+      { const pw = 26, pd = 7, px = -2, pz = 6; b.box(pw + 6, 0.56, 3, px, 0, pz - pd / 2 - 1.5, M.travertine(), 1.6, true); b.box(pw + 6, 0.56, 3, px, 0, pz + pd / 2 + 1.5, M.travertine(), 1.6, true); b.box(3, 0.56, pd, px - pw / 2 - 1.5, 0, pz, M.travertine(), 1.6, true); b.box(3, 0.56, pd, px + pw / 2 + 1.5, 0, pz, M.travertine(), 1.6, true); b.box(pw, 0.06, pd, px, 0.04, pz, M.poolLiner(), 1, true); b.box(pw, 0.06, pd, px, 0.51, pz, M.pool(), 1, true); b.box(pw, 0.5, 0.3, px, 0, pz + pd / 2 + 0.15, M.pool(), 1, true); for (const rz of [-0.3, 0.3]) b.cyl(0.035, 0.035, 0.9, px - pw / 2 - 0.2, 0.5, pz + rz, M.alu()); } // infinity edge
       cabana(b, -17, 6); cabana(b, 13, 6); for (let i = 0; i < 6; i++) b.box(0.7, 0.35, 1.9, -12 + i * 2.2, 0.5, 11.5, M.render(), 1, true);
       b.box(16, 0.08, 16, 18, 0.02, 15, X.helipad(), 16, true); drive(b, dx, z0 + 7, ld / 2, 5); gate(b, lw, ld, dx, M.render(), X.goldLux());
       for (const [x, z] of [[-26, 18], [-26, 4], [-22, -20], [26, -20], [8, 18], [-10, 18], [-4, -22], [12, -22]]) b.palm(x, z, 8 + r() * 4); for (let i = 0; i < 4; i++) { const ux = -20 + i * 7; b.cyl(0.04, 0.04, 2.3, ux, 0, -ld / 2 + 5, M.alu()); const pg = new THREE.ConeGeometry(1.2, 0.45, 10); pg.translate(ux, 2.4, -ld / 2 + 5); b.add(pg, X.canvasW(), true); } }

@@ -31,6 +31,10 @@ import { createWeatherSystem, type WeatherId } from './weather';
 import { buildStreetDetail } from './streetDetail';
 import { validateSceneLights, attachVehicleLightRig, type VehicleLightRig } from './lightValidation';
 import { loadVehicleCustom, applyVehicleCustomization, type VehicleCustom } from './customization';
+import { clearWaterPools, registerLotPools, getWaterPools, getMarinaDocks, dockDeckAt, sampleWaterAt, waveHeightAt, getBeachAccessPoint, type BoatTypeId, type DockSlipBoat } from './waterSystem';
+import { createWaterFx, buildMarinaMeshes, buildTreasureMeshes, buildPoolWaterMeshes } from './waterFx';
+import { BOAT_SPECS, BOAT_IDS, isBoatId, stepBoat, createBoatMesh, type BoatVisualRig } from './boats';
+import { createSwimState, stepSwim, wadingSpeedMul, triggerClimbOut, type WaterPosture } from './swimPhysics';
 import { resolveSeatConfig } from './seatConfig';
 import { buildCity } from './cityScene';
 import { buildMountainScene } from './mountainScene';
@@ -117,6 +121,15 @@ export interface WorldHud {
   dead?: boolean;
   /** driving (or last in) a borrowed street car: not yours, never counted */
   borrowed?: boolean;
+  /** Phase B universal water / swimming / boat HUD state */
+  waterPosture?: WaterPosture;
+  swimming?: boolean;
+  underwater?: boolean;
+  canDive?: boolean;
+  canClimbOut?: boolean;
+  oxygen?: number;
+  waterDepth?: number;
+  inBoat?: boolean;
 }
 export interface Racer { group: THREE.Group; hw: number; hl: number; setPose(x: number, y: number, z: number, heading: number, steer: number, speed: number, pitch?: number, roll?: number): void; dispose(): void }
 export type InteractKind = 'car' | 'garage' | 'dealer' | 'repair' | 'hunt' | 'board' | 'pickup' | 'drop' | 'race' | 'kiosk';
@@ -134,6 +147,8 @@ export interface WorldSceneOpts {
   onImpact?: (level: number) => void;
   /** called every 3rd rendered frame from the scene's own loop (HUD minimap: no second loop) */
   onFrame?: () => void;
+  /** Phase B: awarded when player collects a sunken underwater treasure chest */
+  onTreasure?: (reward: number, name: string) => void;
 }
 export interface WorldScene {
   input: DriveInput;
@@ -164,6 +179,10 @@ export interface WorldScene {
   enterVehicle(): boolean;
   /** the contextual INTERACT action (E / big button) */
   interact(): void;
+  /** Phase B: climb out of a pool or onto a marina dock ladder */
+  climbOut(): boolean;
+  /** Phase B QA helper: inspect water, pools, marinas, boats, and swim state */
+  qaWater?(): unknown;
   setPois(p: WorldPoi[]): void;
   /** t1024u Street Race: more city points drawn / interactable alongside the activity ones (set separately, so neither list overwrites the other) */
   setExtraPois(p: WorldPoi[]): void;
@@ -365,7 +384,12 @@ export async function createWorldScene(o: WorldSceneOpts): Promise<WorldScene> {
   const DECK_CELL = 32; const deckGrid = new Map<string, Deck[]>(); /* t1041u: roofs of every building: lots, landmarks (shops, hangars, tower, ...) and the stations (hospital, fire, police) */ const allDecks: Deck[] = [...lots.flatMap((l) => l.decks ?? []), ...landmarkPieces().decks, ...stationSet.decks, ...fountainDecks()]; (globalThis as any).__allDecks = allDecks; for (const d of allDecks) for (let gx = Math.floor(d.minX / DECK_CELL); gx <= Math.floor(d.maxX / DECK_CELL); gx++) for (let gz = Math.floor(d.minZ / DECK_CELL); gz <= Math.floor(d.maxZ / DECK_CELL); gz++) { const k = gx + ':' + gz; const a = deckGrid.get(k); if (a) a.push(d); else deckGrid.set(k, [d]); }
   const deckAt = (x: number, z: number, y: number | undefined, base: number) => { const a = deckGrid.get(Math.floor(x / DECK_CELL) + ':' + Math.floor(z / DECK_CELL)); if (!a) return base; let best = base;
     for (const d of a) if (x >= d.minX && x <= d.maxX && z >= d.minZ && z <= d.maxZ && (!d.obb || obbContains(d.obb, x, z)) && d.top > best && (y === undefined ? d.top - base < 1.0 : y >= d.top - 0.75)) best = d.top; return best; };
-  setGround((x, z, y) => deckAt(x, z, y === undefined ? undefined : y - LIFT, surfaceY(x, z, y)) + LIFT); (globalThis as any).__deckAt = (x: number, z: number, y?: number) => deckAt(x, z, y, surfaceY(x, z, y));
+  setGround((x, z, y) => {
+    const base = deckAt(x, z, y === undefined ? undefined : y - LIFT, surfaceY(x, z, y)) + LIFT;
+    const dk = dockDeckAt(x, z);
+    if (dk && (y === undefined || y >= dk.deckY - 0.65)) return Math.max(base, dk.deckY + LIFT);
+    return base;
+  }); (globalThis as any).__deckAt = (x: number, z: number, y?: number) => deckAt(x, z, y, surfaceY(x, z, y));
   /** t976u: reusable vehicle placement validator (all districts): the whole footprint (hw x hl, yaw) must be clear of every collider
    * (buildings, fountains, pools, podium walls), not in water, on near-level ground (<= 0.5 m across the corners); else the nearest
    * valid spot within 8 m on a spiral, or null (then nothing is placed) */
@@ -382,8 +406,10 @@ export async function createWorldScene(o: WorldSceneOpts): Promise<WorldScene> {
   const driveways: { x: number; y: number; z: number; rotY: number; w: number; d: number; inLot: number; walk: number; roadY: number; lotY: number; estate: boolean; podium: boolean }[] = [];
   const stoneM = new THREE.MeshStandardMaterial({ color: '#9c9388', roughness: 0.9 }); disposables.push(stoneM);
   const foundG: THREE.BufferGeometry[] = [];
+  clearWaterPools();
   for (const l of lots) {
     put(l.house);
+    registerLotPools(l.house.model, l.house.x, l.found ? l.found.y1 : (l.house.y ?? terrainY(l.house.x, l.house.z)), l.house.z, l.house.rotY ?? 0, l.house.scale ?? 1);
     if (l.found) { const f = l.found; const g = new THREE.BoxGeometry(f.w + 0.8, f.y1 - f.y0, f.d + 0.8); g.rotateY(f.rotY); g.translate(f.x, (f.y0 + f.y1) / 2, f.z); foundG.push(g); }
     const d = l.driveway; const h = l.house; const fx = Math.sin(h.rotY), fz = Math.cos(h.rotY); const sx = fz, sz = -fx;
     if (d) { const sp = PROC[h.model]; const inLot = sp && sp.body ? Math.max(1.2, Math.min(7, (sp.lot[1] / 2 - (sp.body[2] + sp.body[1] / 2) - 2.0) * h.scale)) : 1.0;
@@ -810,7 +836,9 @@ export async function createWorldScene(o: WorldSceneOpts): Promise<WorldScene> {
     const v = WORLD_VEHICLE_BY_ID[id]; if (!v) return; const tok = ++vehToken; cur.spool = 0; cur.roll = 0; cur.pitch = 0; input.climb = 0; parkedAir = false; // t967u
     if (v.foot) { if (car) { carRoot.remove(car); car = null; } veh = v; wheels = []; spins = []; thrusters = []; carRoot.visible = false; blob.visible = false; footOnly = true; if (mode === 'drive') { mode = 'foot'; copyCar(parked, cur); } hasParked = false; return; }
     let inner: THREE.Object3D;
-    if (v.file === 'proc:chinook') inner = buildChinook(); else { try { inner = (await (v.source === 'rr' ? loadAt(`${roadBase}models/${v.file}`, `rr:${v.file}`, 0) : model(v.id, 0))).clone(true); } catch (e) { console.warn('world vehicle', v.id, e); failedModels.push(v.id); say('Car model could not load: using a placeholder'); inner = placeholderCar(); } }
+    activeBoatRig = null;
+    if (isBoatId(v.id)) { activeBoatRig = createBoatMesh(v.id); inner = activeBoatRig.root; }
+    else if (v.file === 'proc:chinook') inner = buildChinook(); else { try { inner = (await (v.source === 'rr' ? loadAt(`${roadBase}models/${v.file}`, `rr:${v.file}`, 0) : model(v.id, 0))).clone(true); } catch (e) { console.warn('world vehicle', v.id, e); failedModels.push(v.id); say('Car model could not load: using a placeholder'); inner = placeholderCar(); } }
     if (tok !== vehToken) return;
     const holder = new THREE.Group(); const b = inner;
     if (v.stretch) { b.traverse((n: any) => { if (n.isMesh && !/wheel|caliper|brake|tire|rim/i.test(n.name) && !/wheel_/i.test(n.parent?.name || '')) { n.scale.z *= v.stretch!; n.position.z *= v.stretch!; } }); ['wheel_FL', 'wheel_FR', 'wheel_RL', 'wheel_RR'].forEach((nm) => { const x = b.getObjectByName(nm); if (x) x.position.z *= v.stretch!; }); }
@@ -820,11 +848,11 @@ export async function createWorldScene(o: WorldSceneOpts): Promise<WorldScene> {
       const isWheelOrGlass = /wheel|tire|tyre|rubber|glass|window|lamp|light|interior|seat|dash/i.test((m.name || '') + ' ' + (m.parent?.name || ''));
       if (!isWheelOrGlass) for (const mt of mats) { if (mt && !mt.transparent && mt.roughness !== undefined && !/tire|rubber|glass|lamp/i.test(mt.name || '')) { mt.roughness = Math.min(mt.roughness, 0.24); mt.metalness = Math.max(mt.metalness ?? 0, 0.52); mt.envMapIntensity = Math.max(mt.envMapIntensity ?? 1, 1.55); } } } });
     b.traverse((n: any) => { if (v.fly && /^gear_/.test(n.name)) n.visible = false; });
-    holder.add(b); holder.rotation.y = Math.PI; // models face +Z, the vehicle drives toward -Z at heading 0
+    holder.add(b); if (!isBoatId(v.id)) holder.rotation.y = Math.PI; // GLB models face +Z; procedural boats already face -Z
     // Grounding fix: shift vehicle model vertically so tire bottoms (min.y) sit cleanly on top of road/ground with zero sinking
     holder.updateMatrixWorld(true);
     const groundBB = new THREE.Box3().setFromObject(b);
-    if (Number.isFinite(groundBB.min.y)) { b.position.y -= groundBB.min.y - 0.015; }
+    if (!isBoatId(v.id) && Number.isFinite(groundBB.min.y)) { b.position.y -= groundBB.min.y - 0.015; }
     lightBar = null; siren = 0; try { audio.siren(null); } catch { /* audio not created yet */ }
     if (car) await renderer.compileAsync(holder, camera, scene).catch(() => undefined);
     if (tok !== vehToken) return;
@@ -870,7 +898,7 @@ export async function createWorldScene(o: WorldSceneOpts): Promise<WorldScene> {
   const readKeys = () => {
     const f = keys.has('ArrowUp') || keys.has('KeyW'), b = keys.has('ArrowDown') || keys.has('KeyS'), l = keys.has('ArrowLeft') || keys.has('KeyA'), rr2 = keys.has('ArrowRight') || keys.has('KeyD');
     const move = f || b || l || rr2 || keys.has('Space');
-    if (move || keyDriven) { input.throttle = f ? 1 : b ? -1 : 0; input.steer = (l ? 1 : 0) - (rr2 ? 1 : 0); input.brake = mode === 'drive' && keys.has('Space'); input.jump = mode === 'foot' && keys.has('Space'); keyDriven = move; }
+    if (move || keyDriven) { input.throttle = f ? 1 : b ? -1 : 0; input.steer = (l ? 1 : 0) - (rr2 ? 1 : 0); input.brake = mode === 'drive' && keys.has('Space'); input.jump = mode === 'foot' && !swimState.swimming && keys.has('Space'); input.dive = mode === 'foot' && swimState.swimming && keys.has('KeyQ'); input.surface = mode === 'foot' && swimState.underwater && keys.has('Space'); keyDriven = move; }
     input.climb = (keys.has('KeyR') ? 1 : 0) - (keys.has('KeyF') || keys.has('KeyQ') ? 1 : 0);
     input.boost = keys.has('ShiftLeft') || keys.has('ShiftRight');
   };
@@ -977,6 +1005,48 @@ export async function createWorldScene(o: WorldSceneOpts): Promise<WorldScene> {
   const dmgOf = () => (dmgAll[dmgKey()] ??= freshDamage());
   let dmgVis: DamageVisual | null = null; let eff: Effects = dmgEffects(freshDamage()); let carH0 = 1.4; let lastHit: { sev: Severity; vEq: number; zone: string; wheel: number; glass: boolean; parts: string[]; ms: number } | null = null;
   const fx = createCrashFx(scene);
+  const waterFx = createWaterFx(scene); disposables.push(waterFx);
+  const marinaVis = buildMarinaMeshes(scene); disposables.push(marinaVis);
+  const treasureVis = buildTreasureMeshes(scene); disposables.push(treasureVis);
+  const poolWaterVis = buildPoolWaterMeshes(scene); disposables.push(poolWaterVis);
+  const swimState = createSwimState();
+  const UNDERWATER_BG = new THREE.Color('#094a66');
+  let activeBoatRig: BoatVisualRig | null = null;
+  let waterFxT = 0; let lastSplashAt = 0;
+  interface MooredBoat { slip: DockSlipBoat; rig: BoatVisualRig; taken: boolean; }
+  const mooredBoats: MooredBoat[] = [];
+  for (const dock of getMarinaDocks()) {
+    for (const slip of dock.boats) {
+      const rig = createBoatMesh(slip.boatType);
+      rig.root.position.set(slip.x, WATER_Y - 0.04, slip.z);
+      rig.root.rotation.y = slip.heading;
+      scene.add(rig.root);
+      mooredBoats.push({ slip, rig, taken: false });
+    }
+  }
+  const nearMooredBoat = (x: number, z: number): MooredBoat | null => {
+    let best: MooredBoat | null = null, bd = 8.0;
+    for (const mb of mooredBoats) {
+      if (mb.taken) continue;
+      const sp = BOAT_SPECS[mb.slip.boatType];
+      const d = bodyDist(x, z, mb.slip.x, mb.slip.z, mb.slip.heading, sp.length * 0.5, sp.beam * 0.5);
+      if (d < Math.max(5.5, sp.beam + 3.0) && d < bd) { bd = d; best = mb; }
+    }
+    return best;
+  };
+  async function boardMooredBoat(mb: MooredBoat) {
+    if (mode !== 'foot' || tr) return;
+    leaveCurrentAsGhost();
+    mb.taken = true;
+    mb.rig.root.visible = false;
+    parked.x = mb.slip.x; parked.z = mb.slip.z; parked.y = WATER_Y - 0.04; parked.heading = mb.slip.heading;
+    drivingOwn = false;
+    await setVehicle(mb.slip.boatType);
+    copyCar(cur, parked); copyCar(prev, cur);
+    mode = 'drive'; swimState.swimming = false; swimState.underwater = false; swimState.posture = 'dry';
+    glance = 0; input.climb = 0; input.dive = false; input.surface = false;
+    say(`Boarded ${BOAT_SPECS[mb.slip.boatType].name}`);
+  }
   const effV = { ...WORLD_VEHICLE_BY_ID['kei-van'] } as WorldVehicle;
   function effVeh(): WorldVehicle { Object.assign(effV, veh); effV.accel = veh.accel * eff.accel; effV.top = veh.top * eff.top; effV.grip = Math.min(1, veh.grip * eff.grip); effV.steer = veh.steer * eff.steer; return effV; }
   /** push the saved state into the visuals + gameplay effects (spawn, repair, after a hit) */
@@ -1066,7 +1136,15 @@ export async function createWorldScene(o: WorldSceneOpts): Promise<WorldScene> {
     if (tr) { stepTransition(Math.min(0.3, rawDt)); acc = 0; } // wall-clock: a janky frame never stalls getting in / out
     while (acc >= STEP) {
       copyCar(prev, cur); const px0 = cur.x, pz0 = cur.z;
-      tickParkedAir(STEP); if (mode === 'foot') stepFoot(cur, input, STEP, isLamborfeetiesFpv(camMode, veh) ? FPV_FEET_TURN_MUL : 1); else if (vehEff !== veh) { const s0 = input.steer, t0 = input.throttle; const sp = Math.min(1, Math.abs(cur.speed) / 8);
+      tickParkedAir(STEP);
+      const inBoatNow = mode === 'drive' && isBoatId(veh.id);
+      if (mode === 'foot') {
+        const swimTook = stepSwim(cur, input, { dive: !!input.dive, surface: !!input.surface, climb: !!input.climbWater }, swimState, STEP, now / 1000);
+        input.climbWater = false;
+        if (!swimTook) stepFoot(cur, input, STEP, isLamborfeetiesFpv(camMode, veh) ? FPV_FEET_TURN_MUL : 1, wadingSpeedMul(swimState.posture));
+      } else if (inBoatNow) {
+        stepBoat(cur, BOAT_SPECS[veh.id as BoatTypeId], input, STEP, now / 1000);
+      } else if (vehEff !== veh) { const s0 = input.steer, t0 = input.throttle; const sp = Math.min(1, Math.abs(cur.speed) / 8);
         input.steer = Math.max(-1, Math.min(1, s0 - eff.pull * sp + (1 - eff.stability) * 0.35 * sp * Math.sin(now / 170 + cur.x))); if (eff.dead) input.throttle = 0; stepCar(cur, vehEff, input, STEP); input.steer = s0; input.throttle = t0; }
       else if (rSnap && mode === 'drive') { const fl = flies(veh); stepCar(cur, !fl && rGrip > 1 ? gripVeh() : vehEff, input, STEP); // t1076u runner power-ups
         if (!fl && rGrip > 1) cur.vLat *= 0.8; if (fl && rStab > 0) { cur.roll = (cur.roll ?? 0) * (1 - 0.5 * rStab); cur.vLat *= 1 - 0.3 * rStab; cur.pitch = (cur.pitch ?? 0) * (1 - 0.2 * rStab); } }
@@ -1078,14 +1156,17 @@ export async function createWorldScene(o: WorldSceneOpts): Promise<WorldScene> {
       const near = query(cur.x, cur.z, Math.max(10, carLen * 0.8 + 4)); const tc = traffic && !air && !flyClear && !(runnerOn && mode === 'foot') ? traffic.colliders(cur.x, cur.z, 8) : null;
       // t948u: a car collides as its real oriented footprint (mesh bounds, mirrors trimmed), not a padded circle
       const mb = mode === 'drive' && !veh.fly && !air ? (moverBox.hw = carHalfW * 0.9, moverBox.hl = carLen / 2, moverBox) : undefined;
-      let hit = flyClear ? collideAir(cur, carR, near, surfaceY(cur.x, cur.z, cur.y), input, STEP) : collide(cur, mode === 'foot' ? 0.4 : carR, near, air, mb); if (mode === 'foot' && hasParked) { parkedCol[0].x = parked.x; parkedCol[0].z = parked.z; parkedCol[0].hx = carHalfW * 0.9 + 0.05; parkedCol[0].hz = carLen / 2 + 0.05; parkedCol[0].h = parked.heading; parkedCol[0].minY = flies(veh) && parked.y - surfaceY(parked.x, parked.z, parked.y) > 1.5 ? parked.y - 0.3 : parked.y - 2; /* t1041u: an aircraft standing on a roof is not a wall for the pilot who stepped out on the same roof */ parkedCol[0].maxY = parked.y + 2.5; hit = collide(cur, 0.4, parkedCol, false) ?? hit; } if (ghosts.length) { const gc = ghosts.filter((g) => Math.abs(g.x - cur.x) < 12 && Math.abs(g.z - cur.z) < 12).map((g) => g.col); if (gc.length) hit = (flyClear ? collideAir(cur, carR, gc, surfaceY(cur.x, cur.z, cur.y), input, STEP) : collide(cur, mode === 'foot' ? 0.4 : carR, gc, false, mb)) ?? hit; } if (tc && tc.length && !flyClear) hit = collide(cur, mode === 'foot' ? 0.4 : carR, tc, false, mb) ?? hit; if (dynCols && !air && !flyClear) { const dc = dynCols(cur.x, cur.z); if (dc && dc.length) hit = collide(cur, mode === 'foot' ? 0.4 : carR, dc, false, mb) ?? hit; }
-      // the bay: ground vehicles and walkers cannot enter the water
-      if (!(mode === 'drive' && flies(veh)) && isWater(cur.x, cur.z)) {
-        // Push cleanly toward dry bank so long buses/vans never wedge sideways down a river/canal embankment
-        const gxW = surfaceY(px0 + 2, pz0) - surfaceY(px0 - 2, pz0), gzW = surfaceY(px0, pz0 + 2) - surfaceY(px0, pz0 - 2);
-        const gL = Math.hypot(gxW, gzW) || 1;
-        cur.x = px0 + (gxW / gL) * 0.35; cur.z = pz0 + (gzW / gL) * 0.35;
-        cur.vLat = 0; cur.speed *= 0.25; hit = hit ?? 'water';
+      const inPoolSwim = mode === 'foot' && swimState.inWater && swimState.sample.kind === 'pool';
+      let hit = inPoolSwim ? null : (flyClear ? collideAir(cur, carR, near, surfaceY(cur.x, cur.z, cur.y), input, STEP) : collide(cur, mode === 'foot' ? 0.4 : carR, near, air, mb)); if (mode === 'foot' && hasParked) { parkedCol[0].x = parked.x; parkedCol[0].z = parked.z; parkedCol[0].hx = carHalfW * 0.9 + 0.05; parkedCol[0].hz = carLen / 2 + 0.05; parkedCol[0].h = parked.heading; parkedCol[0].minY = flies(veh) && parked.y - surfaceY(parked.x, parked.z, parked.y) > 1.5 ? parked.y - 0.3 : parked.y - 2; /* t1041u: an aircraft standing on a roof is not a wall for the pilot who stepped out on the same roof */ parkedCol[0].maxY = parked.y + 2.5; hit = collide(cur, 0.4, parkedCol, false) ?? hit; } if (ghosts.length) { const gc = ghosts.filter((g) => Math.abs(g.x - cur.x) < 12 && Math.abs(g.z - cur.z) < 12).map((g) => g.col); if (gc.length) hit = (flyClear ? collideAir(cur, carR, gc, surfaceY(cur.x, cur.z, cur.y), input, STEP) : collide(cur, mode === 'foot' ? 0.4 : carR, gc, false, mb)) ?? hit; } if (tc && tc.length && !flyClear) hit = collide(cur, mode === 'foot' ? 0.4 : carR, tc, false, mb) ?? hit; if (dynCols && !air && !flyClear) { const dc = dynCols(cur.x, cur.z); if (dc && dc.length) hit = collide(cur, mode === 'foot' ? 0.4 : carR, dc, false, mb) ?? hit; }
+      // Phase B: walkers & boats enter water freely; only ground cars are stopped at deep water (> 0.65m)
+      if (mode === 'drive' && !flies(veh) && !isBoatId(veh.id)) {
+        const ws = sampleWaterAt(cur.x, cur.z, cur.y, now / 1000);
+        if (ws.inWater && ws.depth > 0.65 && ws.kind !== 'pool') {
+          const gxW = surfaceY(px0 + 2, pz0) - surfaceY(px0 - 2, pz0), gzW = surfaceY(px0, pz0 + 2) - surfaceY(px0, pz0 - 2);
+          const gL = Math.hypot(gxW, gzW) || 1;
+          cur.x = px0 + (gxW / gL) * 0.35; cur.z = pz0 + (gzW / gL) * 0.35;
+          cur.vLat = 0; cur.speed *= 0.25; hit = hit ?? 'water';
+        }
       }
       // t946u: a locked airport is closed from the air too (no flying in over the fence)
       if (!airportOpen && inAirport(cur.x, cur.z, 3) && !inAirport(px0, pz0, 3)) { cur.x = px0; cur.z = pz0; cur.speed *= -0.2; hit = hit ?? 'water'; if (now - airportMsgT > 3000) { airportMsgT = now; say('Private airport: $20B net worth required'); } }
@@ -1094,7 +1175,7 @@ export async function createWorldScene(o: WorldSceneOpts): Promise<WorldScene> {
       acc -= STEP;
     }
     // t981u fall-through failsafe, once every 4th frame (cheap): below the ground by > 1 m, or deep inside a building, for 2 checks -> last good spot
-    if (frameNo % 4 === 0 && !tr) { const gy = groundAt(cur.x, cur.z, cur.y); const under = cur.y < gy - 1.0 || !Number.isFinite(cur.y); const inside = !under && embedded(cur.x, cur.y + 0.9, cur.z);
+    if (frameNo % 4 === 0 && !tr && !(mode === 'foot' && swimState.inWater) && !(mode === 'drive' && isBoatId(veh.id))) { const gy = groundAt(cur.x, cur.z, cur.y); const under = cur.y < gy - 1.0 || !Number.isFinite(cur.y); const inside = !under && embedded(cur.x, cur.y + 0.9, cur.z);
       if (under || inside) { if (++badSteps >= 2) { const lg = (lastGood && Math.hypot(lastGood.x - cur.x, lastGood.z - cur.z) < 30 ? lastGood : null) ?? (() => { for (let rr = 2; rr < 40; rr += 2) for (let k = 0; k < 12; k++) { const x = cur.x + Math.cos(k * 0.52) * rr, z = cur.z + Math.sin(k * 0.52) * rr; const y = groundAt(x, z); if (freeSpot(x, z, y)) return { x, y, z }; } return { x: SPAWN.x, y: groundAt(SPAWN.x, SPAWN.z), z: SPAWN.z }; })();
           cur.x = lg.x; cur.z = lg.z; cur.y = lg.y; cur.vy = 0; cur.speed = 0; copyCar(prev, cur); badSteps = 0; failsafeN++; (globalThis as any).__failsafe = { n: failsafeN, under, inside, at: [cur.x, cur.y, cur.z] }; } }
       else { badSteps = 0; if (Math.abs(cur.y - gy) < 0.3 && !(mode === 'drive' && flies(veh) && cur.y - gy > 1)) { if (!lastGood) lastGood = { x: 0, y: 0, z: 0 }; lastGood.x = cur.x; lastGood.y = cur.y; lastGood.z = cur.z; } } }
@@ -1140,9 +1221,16 @@ export async function createWorldScene(o: WorldSceneOpts): Promise<WorldScene> {
         if (runner.root.parent !== scene) scene.add(runner.root);
         if (tr) { runner.root.visible = tr.visible; runner.setPose('foot'); runner.root.position.set(tr.x, tr.y, tr.z); charYaw = tr.h; runner.root.rotation.set(0, charYaw, 0); runner.drive({ speed: tr.walk ? 1.6 : 0, grounded: true, vy: 0, sprint: false }); }
         else if (!driving) { runner.root.visible = true; runner.setPose('foot'); runner.root.position.set(draw.x, draw.y, draw.z);
-          let dh = draw.heading - charYaw; dh = Math.atan2(Math.sin(dh), Math.cos(dh)); charYaw += dh * Math.min(1, dt * 14); runner.root.rotation.set(0, charYaw, 0);
-          if (crouchK > 0.01) { runner.root.scale.set(1, 1 - 0.48 * crouchK, 1); runner.root.rotateX(-0.5 * crouchK); }
-          const gy = groundAt(draw.x, draw.z, draw.y); runner.drive({ speed: Math.abs(draw.speed), grounded: draw.y <= gy + 0.05, vy: cur.vy, sprint: input.boosting }); }
+          let dh = draw.heading - charYaw; dh = Math.atan2(Math.sin(dh), Math.cos(dh)); charYaw += dh * Math.min(1, dt * 14);
+          runner.root.rotation.order = 'YXZ';
+          const swimPitch = swimState.posture === 'dive' ? -1.18 : (swimState.posture === 'swim' || swimState.posture === 'fast-swim') ? -1.05 : swimState.posture === 'tread' ? -0.18 : 0;
+          const swimRoll = (swimState.posture === 'swim' || swimState.posture === 'fast-swim') ? Math.sin(t * (swimState.posture === 'fast-swim' ? 8.5 : 5.5)) * 0.22 : 0;
+          runner.root.rotation.set(swimPitch, charYaw, swimRoll);
+          if (crouchK > 0.01 && !swimState.swimming) { runner.root.scale.set(1, 1 - 0.48 * crouchK, 1); runner.root.rotateX(-0.5 * crouchK); }
+          const gy = groundAt(draw.x, draw.z, draw.y);
+          // t1179u: allow slope tolerance so walking/running downhill never flashes FALLING pose
+          const isGrounded = !swimState.swimming && (draw.y <= gy + 0.14 || (cur.vy <= 0.1 && draw.y <= gy + 0.55));
+          runner.drive({ speed: Math.abs(draw.speed), grounded: isGrounded, vy: cur.vy, sprint: input.boosting, water: swimState.posture }); }
         else { runner.root.visible = false; }
       }
       if (!(driving && car && !veh.fly) && runner.root.scale.x !== 1) { runner.root.scale.setScalar(1); runner.root.rotation.order = 'XYZ'; runner.root.rotation.x = 0; }
@@ -1150,14 +1238,22 @@ export async function createWorldScene(o: WorldSceneOpts): Promise<WorldScene> {
       if (exitActor && !qaFrozen && !exitActor.tick(dt)) exitActor = null;
     }
     bodyRoll += ((-cur.yawRate * cur.speed * 0.006) - bodyRoll) * (1 - Math.exp(-dt * 6)); bodyPitch += ((cur.accel * 0.004) - bodyPitch) * (1 - Math.exp(-dt * 6));
-    if (car) { car.rotation.z = THREE.MathUtils.clamp(bodyRoll, -0.07, 0.07); car.rotation.x = THREE.MathUtils.clamp(-bodyPitch, -0.04, 0.04); }
+    if (car) {
+      if (driving && isBoatId(veh.id)) {
+        car.rotation.z = cur.roll ?? 0;
+        car.rotation.x = cur.pitch ?? 0;
+      } else {
+        car.rotation.z = THREE.MathUtils.clamp(bodyRoll, -0.07, 0.07);
+        car.rotation.x = THREE.MathUtils.clamp(-bodyPitch, -0.04, 0.04);
+      }
+    }
     if (wheels.length) { const rr0 = wheels[0].r; wheelSpin += (draw.speed * dt) / rr0; const dd = car ? dmgOf() : null; for (const w of wheels) { WQ1.setFromAxisAngle(w.up, w.front ? cur.steer : 0); WQ2.setFromAxisAngle(w.axle, wheelSpin); w.o.quaternion.multiplyQuaternions(WQ1, WQ2);
         if (dd && w.idx >= 0 && (dd.wheels[w.idx] > 0.05 || dd.tires[w.idx] >= 0.8)) { const side = w.idx % 2 === 0 ? -1 : 1; WQ1.setFromAxisAngle(w.fwd, side * (0.16 * dd.wheels[w.idx] + (dd.tires[w.idx] >= 0.8 ? 0.06 : 0))); w.o.quaternion.premultiply(WQ1); } } } // bent rim = visible camber, a flat tire leans the wheel
     for (const s of spins) { s.o.rotation[s.axis] += fly ? s.rate * dt : (draw.speed * dt / 0.34) * s.rate; }
     for (const th of thrusters) th.rotation.x = -draw.speed * 0.004;
-    blob.position.set(carX, carY + 0.08, carZ); blob.rotation.set(0, carH, 0); blob.visible = carRoot.visible && !fly;
+    blob.position.set(carX, carY + 0.08, carZ); blob.rotation.set(0, carH, 0); blob.visible = carRoot.visible && !fly && !isBoatId(veh.id);
     // chase camera
-    if (free) { camPos.copy(free.pos); camLook.copy(free.look); camera.position.copy(camPos); camera.lookAt(camLook);
+    if (free) { camPos.copy(free.pos); camLook.copy(free.look); if (!driving && swimState.underwater) { camPos.y = Math.min(camPos.y, swimState.surfaceY - 0.35); } camera.position.copy(camPos); camera.lookAt(camLook);
       if (driving && !fly && camMode !== 'first') { camera.rotation.z += -cur.steer * Math.min(1, Math.abs(draw.speed) / 18) * 0.045; }
       if (car && car.userData._lightRig) {
         (car.userData._lightRig as VehicleLightRig).update({ dt, speedMps: draw.speed, braking: input.throttle < -0.05 || (Math.abs(draw.speed) < 0.3 && driving), nightK, sirenOn: siren > 0, t });
@@ -1165,7 +1261,7 @@ export async function createWorldScene(o: WorldSceneOpts): Promise<WorldScene> {
     else {
       const fx = -Math.sin(draw.heading), fz = -Math.cos(draw.heading); const bigV = driving ? Math.max(1, carR / 1.2) : 1;
       const zf = camMode === 'far' ? 2.0 : 1; const back = ((driving ? 6.2 * Math.min(1.85, bigV) : 4.3) + Math.min(2.4, Math.abs(draw.speed) * 0.05)) * zf;
-      const camH = ((driving ? 2.55 * Math.min(1.65, bigV) : 2.25) + Math.min(0.95, Math.abs(draw.speed) * 0.02)) * (camMode === 'far' ? 2.2 : 1);
+      const camH = (!driving && swimState.underwater ? 0.15 : ((driving ? 2.55 * Math.min(1.65, bigV) : 2.25) + Math.min(0.95, Math.abs(draw.speed) * 0.02))) * (camMode === 'far' ? 2.2 : 1);
       // look-drag (right side on touch, mouse drag on desktop): free orbit on foot, a temporary glance while driving
       const lookIdle = now - lastLook > 1600;
       if (!driving) { const tx = tr ? tr.x : draw.x, tz = tr ? tr.z : draw.z, ty = tr ? tr.y : draw.y;
@@ -1211,10 +1307,59 @@ export async function createWorldScene(o: WorldSceneOpts): Promise<WorldScene> {
     city.update(dt, t, camera.position); mountain.update(dt, t, nightK); setLamps(t);
     const wSt = weather.update(dt, camera.position, nightK);
     (city as any).setNight?.(nightK, wSt.wetK);
+    const camUnderwater = mode === 'foot' && swimState.underwater && camera.position.y < swimState.surfaceY - 0.05;
     if (scene.fog instanceof THREE.Fog) {
-      const fNearBase = 120 + (1 - nightK) * 100;
-      scene.fog.near = Math.max(18, fNearBase * (1 - 0.65 * wSt.fogK - 0.35 * wSt.stormK));
-      scene.fog.far = Math.max(115, q.far * (1 - 0.62 * wSt.fogK - 0.30 * wSt.stormK));
+      if (camUnderwater) {
+        scene.fog.color.copy(UNDERWATER_BG);
+        scene.fog.near = 1.5;
+        scene.fog.far = 38;
+        scene.background = UNDERWATER_BG;
+        sky.visible = false;
+      } else {
+        const fNearBase = 120 + (1 - nightK) * 100;
+        scene.fog.near = Math.max(18, fNearBase * (1 - 0.65 * wSt.fogK - 0.35 * wSt.stormK));
+        scene.fog.far = Math.max(115, q.far * (1 - 0.62 * wSt.fogK - 0.30 * wSt.stormK));
+      }
+    }
+    // Phase B: Water VFX, moored boat bobbing, active boat wakes & sunken treasures
+    waterFxT += dt;
+    if (waterFxT >= 0.08) {
+      waterFxT = 0;
+      if (mode === 'foot' && swimState.inWater) {
+        const sp = Math.abs(draw.speed);
+        if (swimState.underwater) {
+          waterFx.bubble(draw.x, draw.y + 1.1, draw.z, sp > 1 ? 2 : 1);
+        } else if (swimState.swimming) {
+          waterFx.ripple(draw.x, swimState.surfaceY, draw.z, 0.55, sp > 1 ? 2.8 : 1.9, 1.1);
+          if (sp > 1.2) {
+            waterFx.splash(draw.x, swimState.surfaceY, draw.z, 3, 1.8, 0.55);
+            if (now - lastSplashAt > 520) { lastSplashAt = now; audio.splash(0.35); }
+          }
+        } else if (sp > 0.5) {
+          const k = swimState.posture === 'waist' ? 1.0 : swimState.posture === 'knee' ? 0.72 : 0.45;
+          waterFx.ripple(draw.x, swimState.surfaceY, draw.z, 0.35 * k, 1.8 * k, 0.85);
+          waterFx.splash(draw.x, swimState.surfaceY, draw.z, Math.ceil(3 * k), 1.4 * k, 0.35);
+          if (now - lastSplashAt > 480) { lastSplashAt = now; audio.splash(0.22 * k); }
+        }
+      } else if (driving && isBoatId(veh.id)) {
+        const bsp = BOAT_SPECS[veh.id as BoatTypeId];
+        waterFx.wake(draw.x, WATER_Y + waveHeightAt(draw.x, draw.z, t), draw.z, draw.heading, bsp.beam * 0.5, draw.speed);
+      }
+    }
+    waterFx.tick(dt, t, swimState.inWater ? swimState.surfaceY : WATER_Y);
+    if (activeBoatRig?.updateLights) activeBoatRig.updateLights(t, siren > 0);
+    for (const mb of mooredBoats) {
+      if (mb.taken) continue;
+      mb.rig.root.position.y = WATER_Y + waveHeightAt(mb.slip.x, mb.slip.z, t) - 0.04;
+      mb.rig.root.rotation.z = Math.sin(t * 1.6 + mb.slip.x) * 0.035;
+      mb.rig.root.rotation.x = Math.cos(t * 1.3 + mb.slip.z) * 0.025;
+      if (mb.rig.updateLights) mb.rig.updateLights(t, false);
+    }
+    const foundTr = treasureVis.tick(t, waterFx, draw.x, draw.y + 0.8, draw.z, mode === 'foot' && swimState.underwater);
+    if (foundTr) {
+      say(`💎 ${foundTr.name}! +${foundTr.reward.toLocaleString()}`);
+      audio.splash(0.85);
+      o.onTreasure?.(foundTr.reward, foundTr.name);
     }
     if (wSt.stormK > 0.02 || wSt.flashK > 0.01) {
       sun.intensity = Math.max(0, sun.intensity * (1 - 0.55 * wSt.stormK) + wSt.flashK * 2.2);
@@ -1239,7 +1384,7 @@ export async function createWorldScene(o: WorldSceneOpts): Promise<WorldScene> {
     // distance culling of instanced cells (a few per frame)
     CULL_U.uCullCam.value.copy(camera.position); CULL_U.uCullBase.value = q.cull;
     if (frameNo % 6 === 0) { const cx = camera.position.x, cz = camera.position.z; for (const c of cells) { const bs = c.mesh.boundingSphere; if (!bs) continue; const d = Math.hypot(bs.center.x - cx, bs.center.z - cz) - bs.radius; c.mesh.visible = d < q.cull * (c.tall ? 2.4 : c.small ? 0.42 : c.heavy ? 0.68 : 1); if (c.caster) c.mesh.castShadow = d < shadowR(); } }
-    audio.update({ speed: draw.speed, top: veh.top, mode, fly, boosting: input.boosting, city: Math.min(1, (traffic?.stats().cars ?? 0) / 20) });
+    audio.update({ speed: draw.speed, top: veh.top, mode, fly, boat: driving && isBoatId(veh.id), underwater: mode === 'foot' && swimState.underwater, boosting: input.boosting, city: Math.min(1, (traffic?.stats().cars ?? 0) / 20) });
     renderer.info.reset(); if (post) post.render(); else renderer.render(scene, camera); lastCalls = renderer.info.render.calls; lastTris = renderer.info.render.triangles;
     if (firstFrameMs === null) { firstFrameMs = performance.now() - t0; (globalThis as any).__worldFirstFrame = true; }
     if (frameNo === 20 || frameNo === 70) blankGuard();
@@ -1249,7 +1394,7 @@ export async function createWorldScene(o: WorldSceneOpts): Promise<WorldScene> {
       const nearCar = mode === 'foot' && !tr && hasParked && nearOwn(draw.x, draw.z);
       if (msg && now - msgT > 2500) msg = null;
       o.onHud({ vehicle: veh.id, condition: Math.round(dmgOf().condition), dead: !veh.fly && eff.dead && dmgMode === 'performance', interact: interactTarget(), charState: runner ? runner.state() : 'IDLE', msg, clock: clockLabel(hour), hour, phase: phaseOf(hour), weather: weather.state.id, speedKmh: Math.round((fly ? Math.hypot(draw.speed, draw.vLat) : Math.abs(draw.speed)) * 3.6), x: draw.x, z: draw.z, heading: draw.heading, mode, nearCar, flying: driving && fly, alt: Math.max(0, Math.round(draw.y - (groundAt(draw.x, draw.z, draw.y) - LIFT))), boostLeft, coolLeft,
-        gate: g ? { district: g.district, dist: g.dist } : null, district: districtAt(draw.z, draw.x), dealer: dl ? { id: dl.id, name: dl.name, district: dl.district, tiers: dl.tiers } : null, car: ((): WorldHud['car'] => { const g = ghosts.find((q) => q.own); if (g) return { x: g.x, z: g.z, heading: g.heading }; return mode === 'foot' && hasParked ? { x: parked.x, z: parked.z, heading: parked.heading } : null; })(), borrowed: !drivingOwn, tod, police: driving && !!veh.emergency, siren, emergency: veh.emergency, elevM: Math.max(0, Math.round(draw.y)), surface: surfaceTypeAt(draw.x, draw.z, draw.y, onGroundRoad(draw.x, draw.z, 1.5)) }); }
+        gate: g ? { district: g.district, dist: g.dist } : null, district: districtAt(draw.z, draw.x), dealer: dl ? { id: dl.id, name: dl.name, district: dl.district, tiers: dl.tiers } : null, car: ((): WorldHud['car'] => { const g = ghosts.find((q) => q.own); if (g) return { x: g.x, z: g.z, heading: g.heading }; return mode === 'foot' && hasParked ? { x: parked.x, z: parked.z, heading: parked.heading } : null; })(), borrowed: !drivingOwn, tod, police: driving && !!veh.emergency, siren, emergency: veh.emergency, elevM: Math.max(0, Math.round(draw.y)), surface: surfaceTypeAt(draw.x, draw.z, draw.y, onGroundRoad(draw.x, draw.z, 1.5)), waterPosture: mode === 'foot' ? swimState.posture : 'dry', swimming: mode === 'foot' && swimState.swimming, underwater: mode === 'foot' && swimState.underwater, canDive: mode === 'foot' && swimState.canDive, canClimbOut: mode === 'foot' && swimState.canClimbOut, oxygen: swimState.oxygen, waterDepth: Math.round(swimState.depth * 100) / 100, inBoat: driving && isBoatId(veh.id) }); }
   }
 
   // ---- load everything (real progress), then start the loop
@@ -1300,6 +1445,35 @@ export async function createWorldScene(o: WorldSceneOpts): Promise<WorldScene> {
         const sides: [number, number][] = [[-rx, -rz], [rx, rz], [-fxx, -fzz], [fxx, fzz]]; const safe = (x: number, z: number) => [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]].every(([a, b]) => groundAt(x + a, z + b, cur.y) >= g0 - 0.3); // 1 m of the same surface all round
         let ok: [number, number] = [sides[0][0] * side, sides[0][1] * side]; let found = false; for (const k of [1, 0.6, 0.3]) { for (const [ux, uz] of sides) if (!found && safe(cur.x + ux * side * k, cur.z + uz * side * k) && !blocked(cur.x + ux * side * k, cur.y, cur.z + uz * side * k)) { ok = [ux * side * k, uz * side * k]; found = true; } } cur.x += ok[0]; cur.z += ok[1]; } cur.y -= 0.6; cur.vy = Math.min(0, cur.vy); cur.speed = Math.abs(sp0); cur.roll = 0; cur.pitch = 0;
       if (sp0 < 0) cur.heading = h + Math.PI; copyCar(prev, cur); mode = 'foot'; lookYaw = cur.heading; charYaw = cur.heading; input.climb = 0; input.throttle = 0; input.steer = 0; runner?.act(null); return true; }
+    // Phase B: exit boat cleanly onto a nearby dock OR right into swimming mode on open water!
+    if (isBoatId(veh.id)) {
+      cur.speed = 0; cur.vLat = 0; copyCar(parked, cur);
+      const h = parked.heading; const rx = Math.cos(h), rz = -Math.sin(h);
+      const bsp = BOAT_SPECS[veh.id as BoatTypeId];
+      const side = bsp.beam * 0.5 + 1.6;
+      let landedDock: { x: number; z: number; y: number } | null = null;
+      for (const sgn of [-1, 1]) {
+        for (const dist of [side, side + 1.5, side + 2.8]) {
+          const tx = parked.x + rx * sgn * dist, tz = parked.z + rz * sgn * dist;
+          const dk = dockDeckAt(tx, tz);
+          if (dk) { landedDock = { x: tx, z: tz, y: dk.deckY + LIFT }; break; }
+        }
+        if (landedDock) break;
+      }
+      if (landedDock) {
+        cur.x = landedDock.x; cur.z = landedDock.z; cur.y = landedDock.y;
+        swimState.swimming = false; swimState.underwater = false; swimState.posture = 'dry';
+      } else {
+        cur.x = parked.x - rx * side; cur.z = parked.z - rz * side; cur.y = WATER_Y - 1.15;
+        swimState.swimming = true; swimState.underwater = false; swimState.posture = 'tread';
+        waterFx.splash(cur.x, WATER_Y, cur.z, 10, 2.4, 0.7);
+        audio.splash(0.75);
+      }
+      cur.roll = 0; cur.pitch = 0; cur.vy = 0; copyCar(prev, cur);
+      mode = 'foot'; lookYaw = cur.heading; charYaw = cur.heading;
+      input.throttle = 0; input.steer = 0; runner?.act(null);
+      return true;
+    }
     if (Math.abs(cur.speed) > 2.2) { say('Slow down to get out'); return false; }
     cur.speed = 0; cur.vLat = 0; copyCar(parked, cur); copyCar(prev, cur); // the car stays exactly here
     const h = parked.heading; const rx = Math.cos(h), rz = -Math.sin(h), fx = -Math.sin(h), fz = -Math.cos(h); const side = carHalfW + 0.9, endL = carLen / 2 + 1.1;
@@ -1314,6 +1488,7 @@ export async function createWorldScene(o: WorldSceneOpts): Promise<WorldScene> {
     if (mode !== 'foot' || tr) return false;
     if (hasParked && nearOwn(cur.x, cur.z) && !parkedAir) { startEnter(); return true; }
     const g = nearGhost(cur.x, cur.z); if (g) { void takeCar({ kind: 'ghost', g }); return true; }
+    const mb = nearMooredBoat(cur.x, cur.z); if (mb) { void boardMooredBoat(mb); return true; }
     const p = nearParked(cur.x, cur.z); if (p && parkedVehicleId(p.model)) { void takeCar({ kind: 'parked', p }); return true; }
     const tc = traffic?.nearStopped(cur.x, cur.z, ENTER_BODY); if (tc && parkedVehicleId(tc.model)) { void takeCar({ kind: 'traffic', t: tc }); return true; }
     return false;
@@ -1324,6 +1499,7 @@ export async function createWorldScene(o: WorldSceneOpts): Promise<WorldScene> {
     if (mode === 'drive' && flies(veh) && cur.y - surfaceY(cur.x, cur.z, cur.y) > AIR_PROP_CLEAR) return null;
     if (mode === 'foot' && hasParked && nearOwn(cur.x, cur.z)) return { kind: 'car', label: 'ENTER' };
     if (mode === 'foot') { const g = nearGhost(cur.x, cur.z); if (g) return { kind: 'car', label: g.own ? 'ENTER' : 'ENTER', id: `ghost:${ghosts.indexOf(g)}` };
+      const mb = nearMooredBoat(cur.x, cur.z); if (mb) return { kind: 'car', label: `ENTER ${BOAT_SPECS[mb.slip.boatType].name.toUpperCase()}`, id: `boat:${mb.slip.id}` };
       const p = nearParked(cur.x, cur.z); if (p && parkedVehicleId(p.model)) return { kind: 'car', label: 'ENTER', id: `parked:${parkedCars.indexOf(p)}` };
       const tc = traffic?.nearStopped(cur.x, cur.z, ENTER_BODY); if (tc && parkedVehicleId(tc.model)) return { kind: 'car', label: 'ENTER', id: `traffic:${tc.i}` }; }
     if (mode === 'foot' || Math.abs(cur.speed) < 4) { let best: WorldPoi | null = null, bd = 1e9; for (const p of pois) { const d = Math.hypot(cur.x - p.x, cur.z - p.z); const r = (p.r ?? 4) + (mode === 'drive' ? carR + 2 : 0); if (d < r && d < bd) { bd = d; best = p; } }
@@ -1353,6 +1529,30 @@ export async function createWorldScene(o: WorldSceneOpts): Promise<WorldScene> {
   const api: WorldScene = {
     toggleSiren: () => { if (!veh.emergency) return 0; siren = (siren + 1) % 3; audio.siren(siren === 1 ? veh.emergency : null); return siren; },
     input,
+    climbOut() { if (mode !== 'foot') return false; return triggerClimbOut(cur, swimState); },
+    qaWater() {
+      const pools = getWaterPools();
+      const docks = getMarinaDocks();
+      const beach = getBeachAccessPoint();
+      return {
+        posture: swimState.posture,
+        inWater: swimState.inWater,
+        swimming: swimState.swimming,
+        underwater: swimState.underwater,
+        depth: swimState.depth,
+        surfaceY: swimState.surfaceY,
+        oxygen: swimState.oxygen,
+        canDive: swimState.canDive,
+        canClimbOut: swimState.canClimbOut,
+        inBoat: mode === 'drive' && isBoatId(veh.id),
+        vehicle: veh.id,
+        poolCount: pools.length,
+        islandPools: pools.filter((p) => p.id.startsWith('proc-is-')).slice(0, 5).map((p) => ({ id: p.id, x: p.x, z: p.z, surfaceY: p.surfaceY, deckY: p.deckY })),
+        marinas: docks.map((d) => ({ id: d.id, name: d.name, landX: d.landX, landZ: d.landZ, seaX: d.seaX, seaZ: d.seaZ, deckY: d.deckY, boats: d.boats })),
+        boatTypes: BOAT_IDS,
+        beach,
+      };
+    },
     // the garage / dealer picker changes YOUR car: it comes to you (a borrowed car you were in is left behind, not kept)
     // t942u: picking a car in the Garage makes it the ACTIVE car: on foot it appears next to you (or comes to you if you picked the one you already own), while driving it swaps in place
     setVehicle: async (id: string) => { if (!WORLD_VEHICLE_BY_ID[id]) return; const wasFoot = mode === 'foot' && !tr; const same = id === veh.id && drivingOwn && !ghosts.some((q) => q.own);
@@ -1374,7 +1574,31 @@ export async function createWorldScene(o: WorldSceneOpts): Promise<WorldScene> {
     qaCustom() { return car ? { id: veh.id, paintedCount: Number(car.userData._customPaintedCount ?? 0), sampleHex: (car.userData._customSampleHex ?? null) as string | null } : null; },
     stats() { const a = Array.from(ft.subarray(0, fn)).sort((x, y) => x - y); const avg = a.reduce((s, v) => s + v, 0) / Math.max(1, a.length); const ts = traffic?.stats() ?? { cars: 0, peds: 0, stopped: 0 };
       return { build: { ...TB, places: places.size, instances: [...places.values()].reduce((n, a) => n + a.length, 0), cells: cells.length }, terrain: city.terrainStats(), drivers: traffic?.driverStats(), fps: avg ? 1000 / avg : 0, frameMsAvg: avg, p95: a[Math.floor(0.95 * (a.length - 1))] ?? 0, calls: lastCalls, tris: lastTris, loadMs, firstFrameMs, playableMs, nearMs, net: fetcher.stats(), failedAssets: [...failedModels, ...fetcher.stats().failed], geometries: renderer.info.memory.geometries, textures: renderer.info.memory.textures, heapMB: (performance as any).memory ? Math.round((performance as any).memory.usedJSHeapSize / 1048576) : null, dpr, quality: qName, cars: ts.cars, peds: ts.peds, stopped: ts.stopped }; },
-    advance(sec) { for (let i = 0; i < Math.round(sec / STEP); i++) { if (mode === 'foot') stepFoot(cur, input, STEP); else { stepCar(cur, veh, input, STEP); if (flies(veh)) holdAirSlide(cur, STEP); } const fa = mode === 'drive' && flies(veh) ? cur.y - surfaceY(cur.x, cur.z, cur.y) : 0; const air = fa > 10; if (fa > AIR_PROP_CLEAR) collideAir(cur, carR, query(cur.x, cur.z, 8), surfaceY(cur.x, cur.z, cur.y), input, STEP); else collide(cur, mode === 'foot' ? 0.4 : carR, query(cur.x, cur.z, 8), air); } copyCar(prev, cur); acc = 0; },
+    advance(sec) {
+      const tNow = performance.now() / 1000;
+      for (let i = 0; i < Math.round(sec / STEP); i++) {
+        if (mode === 'foot') {
+          if (Math.hypot(input.mx, input.mz) < 0.01 && Math.abs(input.throttle) > 0.01) {
+            const fx = -Math.sin(cur.heading), fz = -Math.cos(cur.heading);
+            input.mx = fx * input.throttle; input.mz = fz * input.throttle;
+          }
+          const swimTook = stepSwim(cur, input, { dive: !!input.dive, surface: !!input.surface, climb: !!input.climbWater }, swimState, STEP, tNow + i * STEP);
+          if (!swimTook) stepFoot(cur, input, STEP, 1, wadingSpeedMul(swimState.posture));
+        } else if (isBoatId(veh.id)) {
+          stepBoat(cur, BOAT_SPECS[veh.id as BoatTypeId], input, STEP, tNow + i * STEP);
+        } else {
+          stepCar(cur, veh, input, STEP);
+          if (flies(veh)) holdAirSlide(cur, STEP);
+        }
+        if (!(mode === 'drive' && isBoatId(veh.id)) && !(mode === 'foot' && swimState.inWater && swimState.sample.kind === 'pool')) {
+          const fa = mode === 'drive' && flies(veh) ? cur.y - surfaceY(cur.x, cur.z, cur.y) : 0;
+          const air = fa > 10;
+          if (fa > AIR_PROP_CLEAR) collideAir(cur, carR, query(cur.x, cur.z, 8), surfaceY(cur.x, cur.z, cur.y), input, STEP);
+          else collide(cur, mode === 'foot' ? 0.4 : carR, query(cur.x, cur.z, 8), air);
+        }
+      }
+      copyCar(prev, cur); acc = 0;
+    },
     qaTraffic() { return traffic?.list() ?? []; },
     qaPeds() { return traffic?.listPeds() ?? []; },
     qaFreeze(on: boolean) { if (IS_PREVIEW) qaFrozen = on; },
@@ -1407,7 +1631,14 @@ export async function createWorldScene(o: WorldSceneOpts): Promise<WorldScene> {
     },
     qaExit() { return exitActor ? { phase: exitActor.phase(), ...exitActor.pos() } : null; },
     pose() { return { x: cur.x, z: cur.z, y: cur.y, heading: cur.heading, speed: cur.speed, mode }; },
-    teleport(x, z, heading) { cur.x = prev.x = x; cur.z = prev.z = z; cur.heading = prev.heading = heading; cur.speed = prev.speed = 0; cur.y = prev.y = surfaceY(x, z) + LIFT; const fx = -Math.sin(heading), fz = -Math.cos(heading); camPos.set(x - fx * 9, cur.y + 3.8, z - fz * 9); camLook.set(x + fx * 6, cur.y + 1.3, z + fz * 6); },
+    teleport(x, z, heading) {
+      cur.x = prev.x = x; cur.z = prev.z = z; cur.heading = prev.heading = heading; lookYaw = heading; charYaw = heading; cur.speed = prev.speed = 0;
+      const wp = sampleWaterAt(x, z);
+      cur.y = prev.y = wp.inWater && wp.kind === 'pool' ? wp.surfaceY - 0.5 : groundAt(x, z);
+      input.mx = 0; input.mz = 0;
+      const fx = -Math.sin(heading), fz = -Math.cos(heading);
+      camPos.set(x - fx * 9, cur.y + 3.8, z - fz * 9); camLook.set(x + fx * 6, cur.y + 1.3, z + fz * 6);
+    },
     freeCam(pos, look) { free = pos ? { pos: new THREE.Vector3(...pos), look: new THREE.Vector3(...(look ?? [pos[0], pos[1], pos[2] - 10])) } : null; },
     exitVehicle, enterVehicle,
     interact() { const it = interactTarget(); if (!it) return; if (it.kind === 'car') { if (it.id?.startsWith('parked:')) void takeCar({ kind: 'parked', p: parkedCars[Number(it.id.slice(7))] }); else if (it.id?.startsWith('ghost:')) void takeCar({ kind: 'ghost', g: ghosts[Number(it.id.slice(6))] }); else if (it.id?.startsWith('traffic:')) { const t = traffic?.nearStopped(cur.x, cur.z, ENTER_BODY + 0.8); if (t) void takeCar({ kind: 'traffic', t }); } else startEnter(); } else o.onInteract?.(it.kind, it.id); },

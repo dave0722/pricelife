@@ -36,6 +36,8 @@ export interface WorldVehicle {
   hover?: boolean;
   /** flies in open airspace */
   fly?: boolean;
+  /** watercraft (boats & jet skis with real buoyancy water physics) */
+  water?: boolean;
   /** Lamborfeeties: you are the vehicle (on foot) */
   foot?: boolean;
   /** a rider is shown on the vehicle: standing (boards, scooter) or seated (bikes) */
@@ -120,7 +122,15 @@ export const WORLD_VEHICLES: WorldVehicle[] = [...RR_VEHICLES, ...NEW_VEHICLES].
 export const BORROW_ONLY: WorldVehicle[] = [N('police-car', 'Police Cruiser', 0, { top: 46, accel: 8, brake: 12, steer: 0.52, grip: 0.9, mass: 1800, wheelbase: 2.8, emergency: 'police' }, 'Borrowed from the motor pool. Lights and siren on the button.'),
   N('ambulance', 'Ambulance', 0, { top: 40, accel: 6, brake: 10, steer: 0.46, grip: 0.86, mass: 3500, wheelbase: 3.4, emergency: 'ambulance' }, 'City Hospital rig. Red/white lights, wail siren.'),
   N('fire-truck', 'Fire Engine', 0, { top: 32, accel: 4.2, brake: 8, steer: 0.4, grip: 0.84, mass: 14000, wheelbase: 4.2, emergency: 'fire' }, 'Station 1 pumper. Heavy, slow, air-horn siren.')];
-export const WORLD_VEHICLE_BY_ID = Object.fromEntries([...WORLD_VEHICLES, ...BORROW_ONLY].map((v) => [v.id, v])) as Record<string, WorldVehicle>;
+/** 5 distinct functional watercraft (Phase B / AYE-135) */
+export const BOAT_VEHICLES: WorldVehicle[] = [
+  { ...N('jet-ski', 'Jet Ski', 2, { top: 31, accel: 14, brake: 10, steer: 0.72, grip: 0.85, mass: 360, wheelbase: 2.1, rider: 'sit' }, 'Hyper-agile personal watercraft. Carves tight wakes with heavy spray.'), water: true, file: 'proc:jet-ski' },
+  { ...N('fishing-boat', 'Harbor Fishing Boat', 3, { top: 18, accel: 6.5, brake: 6, steer: 0.48, grip: 0.9, mass: 2600, wheelbase: 4.5 }, 'Steady deep-V coastal trawler with cabin wheelhouse and rod rack.'), water: true, file: 'proc:fishing-boat' },
+  { ...N('speedboat', 'Offshore Speedboat', 5, { top: 36, accel: 13.5, brake: 9, steer: 0.58, grip: 0.88, mass: 1900, wheelbase: 5.0 }, 'Stepped-hull twin-outboard runabout. Explosive bow rise and clean V-wake.'), water: true, file: 'proc:speedboat' },
+  { ...N('police-boat', 'Marine Patrol Police Boat', 0, { top: 34, accel: 13, brake: 9, steer: 0.56, grip: 0.88, mass: 3200, wheelbase: 5.5, emergency: 'police' }, 'High-speed harbor pursuit cruiser with flashing red/blue lightbar and siren.'), water: true, file: 'proc:police-boat' },
+  { ...N('luxury-yacht', 'Billionaire Superyacht', 9, { top: 22, accel: 5.5, brake: 5, steer: 0.36, grip: 0.92, mass: 18000, wheelbase: 10.5 }, 'Tri-deck teak superyacht. Heavy momentum, wide graceful turning radius.'), water: true, file: 'proc:luxury-yacht' },
+];
+export const WORLD_VEHICLE_BY_ID = Object.fromEntries([...WORLD_VEHICLES, ...BOAT_VEHICLES, ...BORROW_ONLY].map((v) => [v.id, v])) as Record<string, WorldVehicle>;
 export const DEFAULT_WORLD_VEHICLE = 'kei-van';
 /** the final tier -> vehicles table (existing wealth levels, existing rides + the 2 added per level) */
 export function tierTable(): { tier: number; name: string; threshold: number; existing: string[]; added: string[] }[] {

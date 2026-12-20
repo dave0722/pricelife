@@ -20,9 +20,9 @@ export const PROC: Record<string, ProcSpec> = {
   'proc-st-walkup': { lot: [15, 15, 10.6], body: [14, 11, -1.5], roof: 10.1 }, // t1041u: 9.6 wall + 0.5 cornice slab (the 9.67 tar sheet is inside it)
   'proc-st-boarded': { lot: [10, 15, 8.4], body: [8, 8, -1.5] },
   // ---- Luxury Hills: real luxury architecture on big gated lots
-  'proc-lx-modern': { lot: [36, 34, 9], body: [24, 11, -8], drive: 13, roof: 7.75, roofRect: [3, -8.5, 23.6, 10.6], solids: [{ b: [-4, 6, 14.4, 4.6], h: 0.7 }], park: [13.2, 8, 0] },
-  'proc-lx-medit': { lot: [38, 36, 10.5], body: [30, 22, -6], drive: -14, solids: [{ c: [0, 11, 1.7], h: 0.8 }, { b: [0, 1, 10.4, 4.9], h: 0.7 }], park: [-14, 12, 0] },
-  'proc-lx-estate': { lot: [44, 40, 13], body: [38, 13, -10], drive: 0, solids: [{ c: [0, 10, 2.3], h: 1.0 }, { b: [0, -18.5, 16.4, 3.6], h: 0.7 }, { b: [-12, 6, 12, 1], h: 1.1 }, { b: [12, 6, 12, 1], h: 1.1 }, { b: [-18.5, 12, 1, 10], h: 1.1 }, { b: [18.5, 12, 1, 10], h: 1.1 }], park: [-4.8, 12.5, Math.PI / 2] },
+  'proc-lx-modern': { lot: [36, 34, 9], body: [24, 11, -8], drive: 13, roof: 7.75, roofRect: [3, -8.5, 23.6, 10.6], park: [13.2, 8, 0] },
+  'proc-lx-medit': { lot: [38, 36, 10.5], body: [30, 22, -6], drive: -14, solids: [{ c: [0, 11, 1.7], h: 0.8 }], park: [-14, 12, 0] },
+  'proc-lx-estate': { lot: [44, 40, 13], body: [38, 13, -10], drive: 0, solids: [{ c: [0, 10, 2.3], h: 1.0 }, { b: [-12, 6, 12, 1], h: 1.1 }, { b: [12, 6, 12, 1], h: 1.1 }, { b: [-18.5, 12, 1, 10], h: 1.1 }, { b: [18.5, 12, 1, 10], h: 1.1 }], park: [-4.8, 12.5, Math.PI / 2] },
   'proc-lx-hillside': { lot: [34, 34, 12], body: [28, 16, -7], drive: 12, roof: 10.95, roofRect: [3, -11.7, 15.6, 8.6], solids: [{ b: [0, 2.5, 30.4, 3.2], h: 3.45 }], park: [12, 12, 0] },
   'proc-lx-tennis': { lot: [22, 40, 3.6], body: [0.1, 0.1, 0] },
   // ---- Suburban Heights: newer, larger 2-story detached homes with attached garages, lawns, porches; townhouse rows
@@ -36,9 +36,9 @@ export const PROC: Record<string, ProcSpec> = {
   'proc-dt-condo': { lot: [26, 22, 56], body: [26, 22, 0], roof: 55.4, roofRect: [0, 0, 23.6, 19.6] },
   'proc-dt-hotel': { lot: [36, 20, 62], body: [36, 20, 0], roof: 59, roofRect: [0, 0, 33.6, 15.6] },
   // ---- Billionaire Island: enormous waterfront compounds and resorts
-  'proc-is-compound': { lot: [56, 48, 12], body: [40, 14, -12], drive: 20, roof: 8.75, roofRect: [-4, -12.5, 25.6, 14.6], solids: [{ b: [-2, 6, 26.4, 7.4], h: 1.0 }], park: [20, 11, 0] },
-  'proc-is-resort': { lot: [50, 40, 22], body: [48, 18, -9], roof: 20.75, roofRect: [0, -13, 37, 11], /* t1041u: flat resort roof (mesh top-down scan) */ solids: [{ b: [-2, 12, 26.4, 7.4], h: 0.9 }, { c: [13, 12, 3.1], h: 0.9 }] },
-  'proc-is-cubic': { lot: [44, 40, 13], body: [30, 16, -8], drive: -15, solids: [{ b: [-4, 8, 16.4, 4.9], h: 0.7 }], park: [-15, 11, 0] },
+  'proc-is-compound': { lot: [56, 48, 12], body: [40, 14, -12], drive: 20, roof: 8.75, roofRect: [-4, -12.5, 25.6, 14.6], park: [20, 11, 0] },
+  'proc-is-resort': { lot: [50, 40, 22], body: [48, 18, -9], roof: 20.75, roofRect: [0, -13, 37, 11], /* t1041u: flat resort roof (mesh top-down scan) */ },
+  'proc-is-cubic': { lot: [44, 40, 13], body: [30, 16, -8], drive: -15, park: [-15, 11, 0] },
   // ---- Elite International: monumental futuristic landmark towers, HQs, plazas
   'proc-el-twist': { lot: [36, 36, 150], body: [26, 26, 0] },
   'proc-el-spire': { lot: [36, 36, 182], body: [30, 30, 0] },

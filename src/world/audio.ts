@@ -3,10 +3,10 @@
  * speed-following engine tone for ground vehicles, rotor / wind for aircraft, footsteps-free on foot. Starts on the first
  * user gesture (browser rule) and respects the app's Sound setting (`enabled()`).
  */
-export interface WorldAudio { /** one-shot crash: 1 minor .. 4 severe (+ breaking glass) */ impact(level: number, glass?: boolean): void; update(s: { speed: number; top: number; mode: 'drive' | 'foot'; fly: boolean; boosting: boolean; city: number }): void; dispose(): void; /** emergency siren on (police wail / ambulance fast wail / fire air-horn hi-lo) or off (null) */ siren(kind: 'police' | 'fire' | 'ambulance' | null): void }
+export interface WorldAudio { /** one-shot crash: 1 minor .. 4 severe (+ breaking glass) */ impact(level: number, glass?: boolean): void; /** one-shot water splash (0.2 light .. 1.0 dive) */ splash(intensity?: number): void; update(s: { speed: number; top: number; mode: 'drive' | 'foot'; fly: boolean; boat?: boolean; underwater?: boolean; boosting: boolean; city: number }): void; dispose(): void; /** emergency siren on (police wail / ambulance fast wail / fire air-horn hi-lo) or off (null) */ siren(kind: 'police' | 'fire' | 'ambulance' | null): void }
 export function createWorldAudio(enabled: () => boolean): WorldAudio {
   const AC: typeof AudioContext | undefined = (globalThis as any).AudioContext || (globalThis as any).webkitAudioContext;
-  if (!AC) return { impact() {}, update() {}, dispose() {}, siren() {} };
+  if (!AC) return { impact() {}, splash() {}, update() {}, dispose() {}, siren() {} };
   let sirenG: GainNode | null = null, sirenWant = false; let sirO: OscillatorNode, sirL: OscillatorNode, sirD: GainNode, sirKind = '';
   let ctx: AudioContext | null = null; let master: GainNode, cityG: GainNode, engG: GainNode, windG: GainNode, osc: OscillatorNode, osc2: OscillatorNode, lp: BiquadFilterNode;
   const start = () => {
@@ -32,6 +32,17 @@ export function createWorldAudio(enabled: () => boolean): WorldAudio {
       const th = ctx.createOscillator(); th.type = 'sine'; th.frequency.setValueAtTime(90 - level * 10, t); th.frequency.exponentialRampToValueAtTime(38, t + 0.25); const tg = ctx.createGain(); tg.gain.setValueAtTime(0.15 + level * 0.12, t); tg.gain.exponentialRampToValueAtTime(0.001, t + 0.3); th.connect(tg); tg.connect(master); th.start(t); th.stop(t + 0.32);
       if (glass) { const gs = ctx.createBufferSource(); gs.buffer = noiseBuf; const hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 3200; const gg = ctx.createGain(); gg.gain.setValueAtTime(0.35, t); gg.gain.exponentialRampToValueAtTime(0.001, t + 0.45); gs.playbackRate.value = 1.6; gs.connect(hp); hp.connect(gg); gg.connect(master); gs.start(t + 0.02);
         for (let i = 0; i < 7; i++) { const tt = t + 0.03 + Math.random() * 0.35; const p = ctx.createOscillator(); p.type = 'sine'; p.frequency.value = 2400 + Math.random() * 3800; const pg = ctx.createGain(); pg.gain.setValueAtTime(0.06, tt); pg.gain.exponentialRampToValueAtTime(0.001, tt + 0.08); p.connect(pg); pg.connect(master); p.start(tt); p.stop(tt + 0.1); } }
+    },
+    splash(intensity = 0.5) {
+      if (!ctx || !enabled() || ctx.state !== 'running') return;
+      const t = ctx.currentTime; const k = Math.max(0.15, Math.min(1, intensity));
+      const len = Math.floor((0.18 + k * 0.24) * ctx.sampleRate);
+      const b = ctx.createBuffer(1, len, ctx.sampleRate); const d = b.getChannelData(0);
+      for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.exp(-i / ((0.05 + k * 0.08) * ctx.sampleRate));
+      const n = ctx.createBufferSource(); n.buffer = b;
+      const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.setValueAtTime(650 + k * 700, t); bp.Q.value = 0.9;
+      const g = ctx.createGain(); g.gain.setValueAtTime(0.16 * k, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.22 + k * 0.2);
+      n.connect(bp); bp.connect(g); g.connect(master); n.start(t);
     },
     update(s) {
       if (!ctx || ctx.state !== 'running') return; const on = enabled(); const t = ctx.currentTime; master.gain.setTargetAtTime(on ? 0.5 : 0, t, 0.2); if (sirenG) sirenG.gain.setTargetAtTime(sirenWant && on ? 0.07 : 0, t, 0.08);

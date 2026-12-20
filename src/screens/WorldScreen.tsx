@@ -207,7 +207,7 @@ export function WorldScreen() {
     if (!web || !canvasRef.current) { setFailed(true); return; }
     let alive = true; let made: WorldScene | null = null;
     import('../world/scene').then(({ createWorldScene }) => createWorldScene({ canvas: canvasRef.current!, quality: q, vehicle, unlocked, camera: (prefs.cam as CamMode) || 'regular', onCamera: (m) => { setCam(m); saveLocalPrefs({ cam: m }); }, soundOn: () => (globalThis as any).__sound !== false,
-      onHud: (h) => setHud(h), onLoad: (p, l) => { setLoad(p); setLoadLabel(l); }, onFatal: (r) => { if (alive) setFatal(r); }, onBump: () => haptic('tap'), onFrame: () => frameFn.current(), onImpact: (lv) => actRef.current.impact(lv),
+      onHud: (h) => setHud(h), onLoad: (p, l) => { setLoad(p); setLoadLabel(l); }, onFatal: (r) => { if (alive) setFatal(r); }, onBump: () => haptic('tap'), onTreasure: (reward, name) => { setMtnBonus((b) => b + reward); sfx('fanfare'); haptic('success'); toast(`💎 ${name} · +${money(reward)}`); }, onFrame: () => frameFn.current(), onImpact: (lv) => actRef.current.impact(lv),
       onInteract: (k, id) => { if (k === 'kiosk') { raceRef.current.openKiosk(true); return; } if (actRef.current.onInteract(k, id)) { haptic('tap'); return; } if (k === 'dealer') { setDealerOpen(id ?? null); haptic('tap'); return; } if (k === 'garage' || k === 'repair') { setAtShop(true); setSheet('garage'); haptic('tap'); } } }))
       .then((s) => { if (!alive) { s.dispose(); return; } made = s; setScene(s); (globalThis as any).__worldStats = () => s.stats(); (globalThis as any).__worldScene = s; })
       .catch((e) => { console.warn('world', e); if (alive) { setFailed(true); setFatal(String((e && e.message) || e).slice(0, 160)); } });
@@ -442,9 +442,33 @@ export function WorldScreen() {
           </Glass>
         </View>) : null}
 
+      {/* Phase B: Underwater teal caustic vignette + O2 breath indicator */}
+      {hud?.underwater ? (
+        <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(6, 78, 108, 0.28)', borderWidth: 6, borderColor: 'rgba(34, 211, 238, 0.22)' }]}>
+          <View style={{ position: 'absolute', top: top + 88, alignSelf: 'center', paddingHorizontal: 12, paddingVertical: 5, borderRadius: 12, backgroundColor: 'rgba(6,24,42,0.82)', borderWidth: 1, borderColor: (hud.oxygen ?? 1) < 0.28 ? '#ff5566' : '#38e8ff', flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+            <Text style={{ fontFamily: F.black, fontSize: 11, color: '#8ef7ff' }}>🫧 O₂ {Math.round((hud.oxygen ?? 1) * 100)}%</Text>
+            <View style={{ width: 72, height: 6, borderRadius: 3, backgroundColor: 'rgba(255,255,255,0.16)', overflow: 'hidden' }}>
+              <View style={{ width: `${Math.round((hud.oxygen ?? 1) * 100)}%` as any, height: 6, backgroundColor: (hud.oxygen ?? 1) < 0.28 ? '#ff5566' : '#38e8ff' }} />
+            </View>
+            <Text style={{ fontFamily: F.hud, fontSize: 10, color: '#bceeff' }}>{(hud.waterDepth ?? 0).toFixed(1)}m</Text>
+          </View>
+        </View>
+      ) : null}
       {/* bottom-left joystick (+ climb pads when flying); bottom-right Use / Run / JUMP / EXIT / BOOST independently anchored so nothing ever clips on 390px phones */}
       <View pointerEvents="box-none" style={{ position: 'absolute', left: 12, bottom: ins.bottom + 16, alignItems: 'flex-start', gap: 8, maxWidth: 190 }}>
         {hud?.flying ? <View testID="world-flight-mode" style={{ paddingHorizontal: 8, paddingVertical: 2, borderRadius: 8, backgroundColor: 'rgba(10,14,30,0.6)', borderWidth: 1, borderColor: hexA('#7CF0FF', 0.5) }}><Text style={{ fontFamily: F.black, fontSize: 10, color: '#7CF0FF', letterSpacing: 0.6 }}>{tx('FLIGHT')} · {hud.alt ?? 0} m</Text></View> : null}
+        {!drive && hud?.waterPosture && hud.waterPosture !== 'dry' ? (
+          <View testID="world-water-mode" style={{ paddingHorizontal: 8, paddingVertical: 2, borderRadius: 8, backgroundColor: 'rgba(6,28,48,0.78)', borderWidth: 1, borderColor: hexA('#38E8FF', 0.65) }}>
+            <Text style={{ fontFamily: F.black, fontSize: 10, color: '#7CF0FF', letterSpacing: 0.6 }}>
+              🌊 {hud.underwater ? 'DIVING' : hud.swimming ? 'SWIMMING' : hud.waterPosture.toUpperCase() + ' WADE'} · {(hud.waterDepth ?? 0).toFixed(1)}m
+            </Text>
+          </View>
+        ) : null}
+        {drive && hud?.inBoat ? (
+          <View testID="world-boat-mode" style={{ paddingHorizontal: 8, paddingVertical: 2, borderRadius: 8, backgroundColor: 'rgba(6,28,48,0.78)', borderWidth: 1, borderColor: hexA('#38E8FF', 0.65) }}>
+            <Text style={{ fontFamily: F.black, fontSize: 10, color: '#7CF0FF', letterSpacing: 0.6 }}>🚤 WATERCRAFT</Text>
+          </View>
+        ) : null}
         {mtnAct ? <View style={{ paddingHorizontal: 10, paddingVertical: 4, borderRadius: 10, backgroundColor: 'rgba(16,12,32,0.88)', marginBottom: 4, borderWidth: 1, borderColor: mtnAct.act.color }}><Text style={{ fontFamily: F.black, fontSize: 11.5, color: '#FFD23F' }}>🏁 {mtnAct.act.name} · CP {mtnAct.idx + 1}/{mtnAct.act.checkpoints.length} · {mtnAct.left}s</Text></View> : nearMtnAct ? <Pressable onPress={() => { setMtnAct({ act: nearMtnAct, idx: 0, left: nearMtnAct.timeLimitSec }); const cp = nearMtnAct.checkpoints[0]; scene?.setMountainCheckpoint?.({ x: cp.x, z: cp.z, r: cp.r, color: nearMtnAct.color }); toast(`Started ${nearMtnAct.name}!`); }} style={{ paddingHorizontal: 10, paddingVertical: 5, borderRadius: 12, backgroundColor: 'rgba(16,28,22,0.92)', marginBottom: 4, borderWidth: 1.5, borderColor: nearMtnAct.color }}><Text style={{ fontFamily: F.black, fontSize: 11, color: '#fff' }}>🏁 START {nearMtnAct.name.toUpperCase()} (+{money(nearMtnAct.reward)})</Text></Pressable> : null}
         {drive ? <View style={{ paddingHorizontal: 10, paddingVertical: 3, borderRadius: 10, backgroundColor: 'rgba(10,14,30,0.7)', alignSelf: 'center' }}><Text testID="world-speed" style={{ fontFamily: F.black, fontSize: 15, color: '#fff' }}>{hud?.speedKmh ?? 0} km/h</Text></View> : null}
         <Stick getInput={() => scene?.input} size={stickSize} />
@@ -456,11 +480,19 @@ export function WorldScreen() {
           {/* Use: pops up only next to something you can use, labelled for it */}
           {hud?.interact && !(hud.flying && (hud.alt ?? 0) > 3.5) ? <View style={{ position: 'absolute', right: drive ? 84 : 150, bottom: drive ? (frame.tablet ? 102 : 92) : 0, alignItems: 'flex-end' }}><RoundBtn testID="world-interact" glyph={USE_GLYPH[ik ?? 'car'] ?? '✋'} label={tx(hud.interact.label)} glow={ik === 'hunt' ? '#FFD23F' : ik === 'pickup' || ik === 'drop' || ik === 'board' ? '#FF3FD0' : '#4CD07D'} size={70} wide={118} onPress={() => { scene?.interact(); haptic('tap'); }} /></View> : null}
           <View style={{ position: 'absolute', right: drive ? 0 : 84, bottom: 0 }}>
-            <RoundBtn testID="world-boost" glyph={drive ? '🔥' : '🏃'} label={drive && (hud?.coolLeft ?? 0) > 0 ? `${Math.ceil(hud!.coolLeft)}s` : drive ? tx('BOOST') : tx('RUN')} size={btnBoost} glow={(hud?.boostLeft ?? 0) > 0 ? GOLD : undefined}
+            <RoundBtn testID="world-boost" glyph={drive ? '🔥' : '🏃'} label={drive && (hud?.coolLeft ?? 0) > 0 ? `${Math.ceil(hud!.coolLeft)}s` : drive ? tx('BOOST') : hud?.swimming ? tx('SWIM+') : tx('RUN')} size={btnBoost} glow={(hud?.boostLeft ?? 0) > 0 ? GOLD : undefined}
               onDown={() => { if (inp) inp.boost = true; }} onUp={() => { if (inp) inp.boost = false; }} /></View>
           <View style={{ position: 'absolute', right: 0, bottom: 0 }}>
             {/* t943u: no BRAKE button: letting go of the stick (or pulling it back) slows the car */}
-            {drive ? null : <RoundBtn testID="world-jump" glyph="⤒" label={tx('JUMP')} size={btnJump} glow={CYAN} onDown={() => { if (inp) inp.jump = true; }} />}</View>
+            {drive ? null : hud?.swimming ? (
+              hud.underwater ? (
+                <RoundBtn testID="world-surface" glyph="⬆" label={tx('SURFACE')} size={btnJump} glow="#38E8FF" onDown={() => { if (inp) inp.surface = true; }} onUp={() => { if (inp) inp.surface = false; }} />
+              ) : hud.canDive ? (
+                <RoundBtn testID="world-dive" glyph="🤿" label={tx('DIVE')} size={btnJump} glow="#00D4FF" onDown={() => { if (inp) inp.dive = true; }} onUp={() => { if (inp) inp.dive = false; }} />
+              ) : null
+            ) : <RoundBtn testID="world-jump" glyph="⤒" label={tx('JUMP')} size={btnJump} glow={CYAN} onDown={() => { if (inp) inp.jump = true; }} />}</View>
+          {!drive && hud?.underwater ? <View style={{ position: 'absolute', right: 4, bottom: frame.tablet ? 102 : 92 }}><RoundBtn testID="world-dive-deeper" glyph="⬇" label={tx('DIVE')} size={btnExit} glow="#00B8FF" onDown={() => { if (inp) inp.dive = true; }} onUp={() => { if (inp) inp.dive = false; }} /></View> : null}
+          {!drive && hud?.canClimbOut && !hud.underwater ? <View style={{ position: 'absolute', right: 4, bottom: frame.tablet ? 102 : 92 }}><RoundBtn testID="world-climb-out" glyph="🪜" label={tx('CLIMB')} size={btnExit} glow={GREEN} onPress={() => { scene?.climbOut(); haptic('tap'); }} /></View> : null}
           {drive ? <View style={{ position: 'absolute', right: 4, bottom: frame.tablet ? 102 : 92 }}><RoundBtn testID="world-exit" glyph="🚪" label={tx('EXIT')} size={btnExit} onPress={() => scene?.exitVehicle()} /></View> : null}
           {drive && hud?.police ? <View style={{ position: 'absolute', right: 4, bottom: frame.tablet ? 172 : 158 }}><RoundBtn testID="world-siren" glyph={hud.siren === 1 ? '🚨' : hud.siren === 2 ? '🔇' : hud.emergency === 'fire' ? '🚒' : hud.emergency === 'ambulance' ? '🚑' : '🚓'} label={hud.siren === 1 ? tx('ON') : hud.siren === 2 ? tx('MUTED') : tx('SIREN')} size={52} glow={hud.siren ? '#ff3344' : undefined} onPress={() => scene?.toggleSiren()} /></View> : null}
       </View>
