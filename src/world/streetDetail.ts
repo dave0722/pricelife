@@ -7,6 +7,7 @@
  * - Sidewalk bollards & urban trash bins along curbs
  */
 import * as THREE from 'three';
+import { applyDetail } from '../gfx/procSurface';
 import { DIMS } from './footprints';
 import { GLB_ROOFS } from './geo/roofs';
 const LIFT = 0.07;
@@ -230,7 +231,7 @@ export function buildStreetDetail(
   // 1. Lush organic bushes / hedges
   makeIM(
     new THREE.DodecahedronGeometry(0.85, 1),
-    new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.88, metalness: 0.02 }),
+    applyDetail(new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.88, metalness: 0.02 }), 'foliage', 0.8, 1),
     bushMats,
     bushCols,
     false
@@ -259,7 +260,7 @@ export function buildStreetDetail(
   })();
   makeIM(
     frondG,
-    new THREE.MeshStandardMaterial({ color: '#2f7a36', roughness: 0.78, side: THREE.DoubleSide }),
+    applyDetail(new THREE.MeshStandardMaterial({ color: '#2f7a36', roughness: 0.78, side: THREE.DoubleSide }), 'foliage', 1.2, 1),
     frondMats,
     undefined,
     false

@@ -8,6 +8,7 @@
  */
 import { assetUrl } from './netProfile';
 import { INNER, CHUNK, buildOcean, outerY, groundColor } from './landscape';
+import { applyDetail } from '../gfx/procSurface';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import {
@@ -61,6 +62,8 @@ export interface City {
   lamps: { x: number; y: number; z: number }[];
   attachModels(): Promise<void>;
   tickWater(t: number): void;
+  /** gfx upgrade: sun direction for the ocean glitter path */
+  setWaterSun?(d: THREE.Vector3, c?: THREE.Color): void;
   celebrate(id: DistrictId): void;
   dealerDisplay: { x: number; y: number; z: number; r: number; id: string }[];
   lampGlow: THREE.Mesh | null;
@@ -75,7 +78,7 @@ export interface City {
 
 const LOD_CELL = [4, 8, 16];
 export function buildCity(env: CityEnv, openIds: ReadonlySet<string>): City {
-  let tickWater: (t: number) => void = () => {};
+  let tickWater: (t: number) => void = () => {}; let oceanSetSun: (d: THREE.Vector3, c?: THREE.Color) => void = () => {};
   const { statics, disposables, scene, base } = env;
   const colliders: Collider[] = env.colliders;
   const track = <T extends { dispose(): void }>(o: T): T => { disposables.push(o); return o; };
@@ -90,20 +93,28 @@ export function buildCity(env: CityEnv, openIds: ReadonlySet<string>): City {
       diffuseColor.rgb *= mix(tA.rgb, tB.rgb, 0.4) * mix(1.0, macro, ${amt.toFixed(2)});
     #endif`); }; m.customProgramCacheKey = () => 'antitile' + k1 + k2; return m; };
   const grassM = track(antiTile(new THREE.MeshStandardMaterial({ map: tex('lawn_detail_diff.jpg', true), normalMap: tex('lawn_detail_nor_gl.jpg', false), normalScale: new THREE.Vector2(0.7, 0.7), roughness: 0.97, vertexColors: true }), 0.37, 0.045, 0.55, 0.55));
+  applyDetail(grassM, 'ground', 0.55, 1); // gfx upgrade: procedural surface detail
   const walkM = track(new THREE.MeshStandardMaterial({ map: (() => { const t = texL.load(assetUrl('/textures/pbr/sidewalk_albedo.png')); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; track(t); return t; })(), normalMap: (() => { const t = texL.load(assetUrl('/textures/pbr/sidewalk_normal.png')); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; track(t); return t; })(), normalScale: new THREE.Vector2(0.5, 0.5), roughness: 0.9, color: '#ece8e2', polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
+  applyDetail(walkM, 'wall', 0.7, 0.8); // gfx upgrade: procedural surface detail
   /** kerb faces, pavement skirts, driveways' edges: same concrete, no depth offset (vertical faces) */
   const curbM = track(new THREE.MeshStandardMaterial({ map: walkM.map, normalMap: walkM.normalMap, color: '#dcd8d2', roughness: 0.85 }));
+  applyDetail(curbM, 'wall', 0.7, 0.7); // gfx upgrade: procedural surface detail
   const vergeM = track(new THREE.MeshStandardMaterial({ map: grassM.map, normalMap: grassM.normalMap, normalScale: new THREE.Vector2(0.55, 0.55), vertexColors: true, roughness: 0.96, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }));
+  applyDetail(vergeM, 'ground', 0.55, 0.9); // gfx upgrade: procedural surface detail
   const pbrTex = (p: string, srgb: boolean) => { const t = texL.load(assetUrl('/textures/pbr/' + p)); t.wrapS = t.wrapT = THREE.RepeatWrapping; if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; track(t); return t; };
   const wetRoughTex = pbrTex('asphalt_roughness.png', false);
   const dryRoughTex = wetRoughTex;
   const asphaltM = track(antiTile(new THREE.MeshStandardMaterial({ map: pbrTex('asphalt_albedo.png', true), normalMap: pbrTex('asphalt_normal.png', false), roughnessMap: dryRoughTex, normalScale: new THREE.Vector2(0.95, 0.95), roughness: 0.82, metalness: 0.04, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }), 0.29, 0.02, 0.18, 0.45));
+  applyDetail(asphaltM, 'asphalt', 0.9, 1); // gfx upgrade: procedural surface detail
   /** street asphalt: same maps + a per-vertex tone (wear / resurfacing patches), world-scaled UVs so junctions and roads match */
   const streetM = track(antiTile(new THREE.MeshStandardMaterial({ map: asphaltM.map, normalMap: asphaltM.normalMap, roughnessMap: asphaltM.roughnessMap, normalScale: new THREE.Vector2(0.85, 0.85), roughness: 0.78, metalness: 0.04, vertexColors: true, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }), 0.29, 0.02, 0.18, 0.45));
+  applyDetail(streetM, 'asphalt', 0.9, 1); // gfx upgrade: procedural surface detail
   /** painted markings (white / yellow per vertex), thermoplastic: a bit smoother than the asphalt */
   const markM = track(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.62, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6 }));
   const stoneM = track(new THREE.MeshStandardMaterial({ map: walkM.map, normalMap: walkM.normalMap, color: '#b8aea4', roughness: 0.8 }));
+  applyDetail(stoneM, 'wall', 0.7, 0.8); // gfx upgrade: procedural surface detail
   const concreteM = track(new THREE.MeshStandardMaterial({ color: '#a9a7a4', roughness: 0.85 }));
+  applyDetail(concreteM, 'wall', 0.6, 0.9); // gfx upgrade: procedural surface detail
   const goldM = track(new THREE.MeshStandardMaterial({ color: '#ffcf4a', metalness: 1, roughness: 0.25, emissive: new THREE.Color('#5a3a00'), emissiveIntensity: 0.6 }));
   const paintM = track(new THREE.MeshStandardMaterial({ color: '#f2efe6', roughness: 0.6, polygonOffset: true, polygonOffsetFactor: -5, polygonOffsetUnits: -5 }));
   const steelM = track(new THREE.MeshStandardMaterial({ color: '#d1432b', metalness: 0.45, roughness: 0.42 }));
@@ -164,7 +175,7 @@ export function buildCity(env: CityEnv, openIds: ReadonlySet<string>): City {
       const want = Math.min(2, (d < 300 ? 0 : d < 800 ? 1 : 2) + nearDetail); c.want = want; if (want !== c.lod && d < bd) { bd = d; best = c; } }
     if (best) setLod(best, best.want);
   };
-  { const ocean = buildOcean((x, z) => (x > INNER.x0 && x < INNER.x1 && z > INNER.z0 && z < INNER.z1 ? terrainY(x, z) : outerY(x, z))); scene.add(ocean.mesh); disposables.push(ocean); tickWater = ocean.tick; }
+  { const ocean = buildOcean((x, z) => (x > INNER.x0 && x < INNER.x1 && z > INNER.z0 && z < INNER.z1 ? terrainY(x, z) : outerY(x, z))); scene.add(ocean.mesh); disposables.push(ocean); tickWater = ocean.tick; oceanSetSun = ocean.setSun; }
 
   // ================================================================= roads (WORLD POLISH): asphalt ribbons, painted markings, kerbed
   // pavements with outer skirts, and real junctions (geo/junctionGeo.ts: road ends + curb returns + corner pavements), per 1024 m tile
@@ -672,7 +683,7 @@ export function buildCity(env: CityEnv, openIds: ReadonlySet<string>): City {
     },
     celebrate(id) { const gs = GATES.filter((g) => g.district === id); if (!gs.length) return; const ref = lastCam ?? { x: gs[0].x, z: gs[0].z }; let g = gs[0], bd = 1e18; for (const q of gs) { const d = Math.hypot(q.x - ref.x, q.z - ref.z); if (d < bd) { bd = d; g = q; } }
       ring.position.set(g.x, g.y + 0.3, g.z); pulse.position.set(g.x, g.y + 6, g.z); celebrate = 0; },
-    tickWater: (t: number) => tickWater(t),
+    tickWater: (t: number) => tickWater(t), setWaterSun: (d, c) => oceanSetSun(d, c),
     terrainStats() { const lod: [number, number, number] = [0, 0, 0]; let n = 0; for (const c of chunks) if (c.mesh) { n++; lod[c.lod]++; } return { chunks: n, lod, built: tStats.built, ms: Math.round(tStats.ms) }; },
     setTerrainDetail(near) { nearDetail = Math.max(0, Math.min(2, near)); },
     setRoadWetness(wet) {

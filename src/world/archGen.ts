@@ -4,6 +4,7 @@
  * Materials and canvas textures are shared per library (one per scene) so all lots of a district batch together. */
 import * as THREE from 'three';
 import { roofFittings, PROC } from './archSpec';
+import { applyDetail } from '../gfx/procSurface';
 
 type Draw = (g: CanvasRenderingContext2D, n: number, r: () => number) => void;
 const mkRng = (s: number) => () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; };
@@ -17,7 +18,7 @@ export function createProcLib(opts: { lite?: boolean } = {}) { const LITE = !!op
     if (typeof document !== 'undefined') { const c = document.createElement('canvas'); c.width = c.height = n; const g = c.getContext('2d'); if (g) { draw(g, n, mkRng(hash(key))); t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; } }
     texC.set(key, t); return t;
   };
-  const mat = (key: string, o: THREE.MeshStandardMaterialParameters, map?: THREE.Texture | null) => { let m = matC.get(key); if (!m) { m = new THREE.MeshStandardMaterial({ roughness: 0.85, ...o, map: map ?? null }); m.name = 'proc:' + key; matC.set(key, m); } return m; };
+  const mat = (key: string, o: THREE.MeshStandardMaterialParameters, map?: THREE.Texture | null) => { let m = matC.get(key); if (!m) { m = new THREE.MeshStandardMaterial({ roughness: 0.85, ...o, map: map ?? null }); m.name = 'proc:' + key; if (/stucco|render|concrete|brick|plaster|stone|siding|wall|limestone|travertine/i.test(key) && !/glass|window|roof|tile|shingle/i.test(key)) applyDetail(m, 'wall', 0.55, 0.9); if (/^(hedge|frond|cypress)$/i.test(key)) applyDetail(m, 'foliage', 0.9, 1); matC.set(key, m); } return m; };
   // ---------------- textures (1 texture tile = 1 m unless noted by the UV tile size)
   const noise = (g: CanvasRenderingContext2D, n: number, r: () => number, a: number, cnt = 900) => { for (let i = 0; i < cnt; i++) { const v = r() < 0.5 ? 0 : 255; g.fillStyle = `rgba(${v},${v},${v},${a * r()})`; g.fillRect(r() * n, r() * n, 1 + r() * 3, 1 + r() * 3); } };
   const brick = (base: string, mortar: string, dirt: number): Draw => (g, n, r) => { g.fillStyle = mortar; g.fillRect(0, 0, n, n); const rows = 16, bh = n / rows, bw = n / 4; // tile = 1.1 m

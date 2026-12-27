@@ -42,19 +42,19 @@ export function groundColor(out: THREE.Color, x: number, z: number, y: number, s
 }
 
 /** ocean: depth-tinted, foamy at the shore, animated normals; one draw, opaque */
-export function buildOcean(heightAt: (x: number, z: number) => number): { mesh: THREE.Mesh; tick(t: number): void; dispose(): void } {
+export function buildOcean(heightAt: (x: number, z: number) => number): { mesh: THREE.Mesh; tick(t: number): void; setSun(d: THREE.Vector3, c?: THREE.Color): void; dispose(): void } {
   const W = 384, H = 384; const data = new Uint8Array(W * H * 4);
   const bx = INNER.x0 - 300, bz = INNER.z0 - 300, bw = INNER.x1 - INNER.x0 + 600, bh = INNER.z1 - INNER.z0 + 600;
   for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) { const x = bx + ((i + 0.5) / W) * bw, z = bz + ((j + 0.5) / H) * bh; const inner = x > INNER.x0 && x < INNER.x1 && z > INNER.z0 && z < INNER.z1;
     const d = Math.max(0, WATER_Y - heightAt(x, z)); const k = (j * W + i) * 4; data[k] = Math.min(255, Math.round((d / 40) * 255)); data[k + 1] = inner ? 255 : 0; data[k + 3] = 255; }
   const depthT = new THREE.DataTexture(data, W, H, THREE.RGBAFormat); depthT.magFilter = THREE.LinearFilter; depthT.minFilter = THREE.LinearFilter; depthT.needsUpdate = true;
   const g = new THREE.PlaneGeometry(OUTER.x1 - OUTER.x0, OUTER.z1 - OUTER.z0, 1, 1); g.rotateX(-Math.PI / 2); g.translate((OUTER.x0 + OUTER.x1) / 2, WATER_Y, (OUTER.z0 + OUTER.z1) / 2);
-  const m = new THREE.MeshStandardMaterial({ color: '#1e6f93', roughness: 0.12, metalness: 0.0, envMapIntensity: 1.2 });
-  const uni = { uTime: { value: 0 }, uDepth: { value: depthT }, uB: { value: new THREE.Vector4(bx, bz, bw, bh) } };
+  const m = new THREE.MeshStandardMaterial({ color: '#1e6f93', roughness: 0.07, metalness: 0.0, envMapIntensity: 1.6 }); // gfx upgrade: glossier water
+  const uni = { uTime: { value: 0 }, uDepth: { value: depthT }, uB: { value: new THREE.Vector4(bx, bz, bw, bh) }, uSunDir: { value: new THREE.Vector3(-0.45, 0.55, -0.7).normalize() }, uSunCol: { value: new THREE.Color(1.0, 0.86, 0.66) } };
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, uni);
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWPos;').replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvWPos = (modelMatrix * vec4(transformed, 1.0)).xyz;');
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vWPos; uniform float uTime; uniform sampler2D uDepth; uniform vec4 uB;')
+    sh.fragmentShader = 'vec3 vWNrm;\n' + sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vWPos; uniform float uTime; uniform sampler2D uDepth; uniform vec4 uB; uniform vec3 uSunDir; uniform vec3 uSunCol;')
       .replace('vec4 diffuseColor = vec4( diffuse, opacity );', `vec2 duv = (vWPos.xz - uB.xy) / uB.zw; vec4 dd = texture2D(uDepth, clamp(duv, 0.0, 1.0)); float dep = (duv.x < 0.0 || duv.x > 1.0 || duv.y < 0.0 || duv.y > 1.0) ? 40.0 : dd.r * 40.0;
         vec3 shallow = vec3(0.24, 0.66, 0.68), mid = vec3(0.09, 0.42, 0.55), deep = vec3(0.03, 0.17, 0.30);
         vec3 wc = mix(shallow, mid, smoothstep(0.3, 4.0, dep)); wc = mix(wc, deep, smoothstep(4.0, 26.0, dep));
@@ -67,8 +67,26 @@ export function buildOcean(heightAt: (x: number, z: number) => number): { mesh: 
           gr += vec2(0.31, -0.23) * cos(dot(p, vec2(0.31, -0.23)) + t * 2.6) * 0.35;
           gr += vec2(-0.52, -0.41) * cos(dot(p, vec2(-0.52, -0.41)) + t * 3.4) * 0.18;
           float fade = 1.0 - smoothstep(150.0, 1400.0, length(vWPos - cameraPosition)); vec3 nw = normalize(vec3(-gr.x * fade, 1.0, -gr.y * fade));
-          normal = normalize((viewMatrix * vec4(nw, 0.0)).xyz); }`);
+          normal = normalize((viewMatrix * vec4(nw, 0.0)).xyz); vWNrm = nw; }`)
+      .replace('#include <opaque_fragment>', `
+{
+  // gfx upgrade: Fresnel sky reflection (environment map) + warm sun glitter path on the animated ripples
+  vec3 Vw = normalize(cameraPosition - vWPos); vec3 Nw = normalize(vWNrm);
+  float fres = 0.02 + 0.98 * pow(1.0 - clamp(dot(Vw, Nw), 0.0, 1.0), 5.0);
+  vec3 Rw = reflect(-Vw, Nw); Rw.y = abs(Rw.y);
+  #if defined( USE_ENVMAP ) && defined( ENVMAP_TYPE_CUBE_UV )
+    vec3 Rv = normalize((viewMatrix * vec4(Rw, 0.0)).xyz);
+    vec3 skyR = textureCubeUV(envMap, Rv, 0.08).rgb;
+  #else
+    vec3 skyR = vec3(0.45, 0.62, 0.82);
+  #endif
+  outgoingLight = mix(outgoingLight, skyR, clamp(fres * 0.55, 0.0, 0.7));
+  vec3 Hw = normalize(Vw + normalize(uSunDir));
+  float sp = pow(max(dot(Nw, Hw), 0.0), 220.0) * 2.4 + pow(max(dot(Nw, Hw), 0.0), 36.0) * 0.08;
+  outgoingLight += uSunCol * sp * step(0.0, uSunDir.y);
+}
+#include <opaque_fragment>`);
   };
   const mesh = new THREE.Mesh(g, m); mesh.name = 'ocean'; mesh.receiveShadow = false; mesh.renderOrder = 1; mesh.userData.keep = true;
-  return { mesh, tick: (t) => { uni.uTime.value = t; }, dispose: () => { g.dispose(); m.dispose(); depthT.dispose(); } };
+  return { mesh, tick: (t) => { uni.uTime.value = t; }, setSun: (d: THREE.Vector3, c?: THREE.Color) => { uni.uSunDir.value.copy(d); if (c) uni.uSunCol.value.copy(c); }, dispose: () => { g.dispose(); m.dispose(); depthT.dispose(); } };
 }

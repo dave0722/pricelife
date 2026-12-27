@@ -22,6 +22,7 @@ import { buildChinook } from './chinook';
 import { createPerfMon, modelStats, type PerfMon } from './perfmon';
 import { IS_PREVIEW } from '../config/preview';
 import * as THREE from 'three';
+import { createDustPool, applyDetail } from '../gfx/procSurface';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { KTX2Loader } from './vendor/KTX2Loader.js';
 import { setObstacleLoader } from './gfx/obstacles';
@@ -395,7 +396,7 @@ export async function createRoadScene(o: RoadSceneOpts) {
   // Hybrid cinematic lighting: cool skylight, warm key, restrained magenta/cyan accents. Ultra increases
   // material readability without washing out the dark night palette.
   scene.add(new THREE.HemisphereLight(0x9bb8ff, 0x17101d, tier === 'ultra' ? 0.82 : 0.7));
-  const key = new THREE.DirectionalLight(0xffdfc4, thumb ? 0.85 : (tier === 'ultra' ? 0.82 : 0.6)); key.position.set(-3, 6, 4); scene.add(key);
+  const key = new THREE.DirectionalLight(0xffd2a6, thumb ? 0.95 : (tier === 'ultra' ? 0.95 : 0.74)); key.position.set(-6, 3.4, 4.5); scene.add(key); // gfx upgrade: low-angle warm sun with rim-lit edges
   const fill = new THREE.DirectionalLight(0x5e9dff, tier === 'ultra' && !thumb ? 0.28 : 0.12); fill.position.set(5, 3, -5); scene.add(fill);
   const magenta = new THREE.PointLight(0xff3fd0, thumb ? 14 : 10, 14); const cyan = new THREE.PointLight(0x22e6ff, thumb ? 14 : 10, 14); scene.add(magenta, cyan);
   // neon rim light from behind and above the ride: a cool edge on the silhouette so it separates from the dark city
@@ -672,6 +673,7 @@ export async function createRoadScene(o: RoadSceneOpts) {
   const DUST = 28; const dust: { s: THREE.Sprite; on: boolean; life: number; age: number; vx: number; vz: number; g: number }[] = [];
   let dustAcc = 0;
   for (let i = 0; i < DUST; i++) { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: cloudTex, color: new THREE.Color(0.62, 0.55, 0.62), transparent: true, depthWrite: false, opacity: 0 })); sp.visible = false; scene.add(sp); dust.push({ s: sp, on: false, life: 1, age: 0, vx: 0, vz: 0, g: 0 }); }
+  const footDust = createDustPool(scene, 64, 'foot-dust'); let footDustAcc = 0;
   function updateDust(dt: number) {
     const live = lowAir() && !!vehicle && !lowTier && fxQ > 0.5 && !coinReduced && view !== 'menu' && dt > 0;
     const heli = mode === 'heli', reach = heli ? 14 : 9; // rotor wash reaches ~45 ft; a jet / rocket wake ~30 ft
@@ -2031,6 +2033,17 @@ if (uHasLogo > 0.5 && natural > 0.5 && goldBody < 0.5 && jk > 0.5 && vBind.z < -
         shadowLight.target.position.set(sx, gy, 0); shadowLight.target.updateMatrixWorld(); catcher.position.set(sx, gy + 0.02, 0);
         (shadow.material as THREE.MeshBasicMaterial).opacity = flying ? 0.3 * (1 - aglNow / 40) : 0.4; } } // the soft blob stays as contact darkening under the real shadow
     updateDust(dt);
+    { // gfx upgrade: soft sun-lit dust puffs kicked up behind the runner's feet (+ light tire dust on ground rides)
+      const runnerFeet = runOn && mode === 'walk' && !flying && runY < 0.15 && runSlide < 0.5 && !runFrozen && view !== 'menu';
+      const tireDust = !runOn && groundWorld && !flying && !!def.wheelR && routeV > 18 && view !== 'menu' && view !== 'garage';
+      if ((runnerFeet || tireDust) && dt > 0) {
+        footDustAcc += dt * (runnerFeet ? 16 : 9);
+        const sx = root.position.x + (coinPhase || runOn ? coinSteerX : 0);
+        while (footDustAcc >= 1) { footDustAcc -= 1; const side = Math.random() < 0.5 ? -0.18 : 0.18;
+          footDust.emit(sx + side + (Math.random() - 0.5) * 0.2, 0.08, 0.35 + Math.random() * 0.3, (Math.random() - 0.5) * 0.5, 0.35 + Math.random() * 0.4, 0, runnerFeet ? 0.16 : 0.4, runnerFeet ? 0.5 : 0.8, 0.78, 0.66, 0.56); }
+      } else footDustAcc = 0;
+      footDust.tick(dt, Math.max(0, routeV) * 0.9);
+    }
     headPool.visible = !flying && !!def.wheelR && mode !== 'walk' && view !== 'garage' && view !== 'menu';
     if (headPool.visible) { const hl = Math.max(dim.len, 0.8); onPath(hl * 0.5 + 3.2, root.position.x + (coinPhase || runOn ? coinSteerX : 0), 0.035); headPool.position.set(pp.x, pp.y, pp.z); headPool.rotation.y = -pathHeading(world.path.tab, pathD, hl * 0.5 + 3.2); headPool.scale.set(Math.max(dim.w, 0.7) * 2.4, 1, 6.5); (headPool.material as THREE.MeshBasicMaterial).opacity = 0.26 + 0.04 * Math.sin(t * 0.9); }
     // streaks: lane dashes on the road surface at exactly the ground speed
@@ -2094,7 +2107,7 @@ if (uHasLogo > 0.5 && natural > 0.5 && goldBody < 0.5 && jk > 0.5 && vBind.z < -
     });
     const dbg = (globalThis as any).__roadCam as number[] | undefined; // dev harness only: inspect a ride from any angle
     // the sprite lamps / road streaks are only for the painted-plate views now (the world has its own lamps)
-    if (worldOn) { ambient.visible = false; streakGroup.visible = groundWorld && (boost > 0.05 || fxB > 0.05 || rushK > 0.05 || !!coinPhase) && view !== 'menu' && !coinReduced; }
+    if (worldOn) { ambient.visible = false; streakGroup.visible = groundWorld && (boost > 0.05 || fxB > 0.05 || rushK > 0.05 || !!coinPhase || (runOn && routeV > 14)) && view !== 'menu' && !coinReduced; } // gfx upgrade: subtle speed streaks for the runner at speed
     if (dbg) { camera.position.set(dbg[0], dbg[1] + alt, dbg[2]); camera.lookAt(0, dbg[3] + alt, 0); }
     // the 3D world: on the ground you travel down it at your real speed; in the air it streams below at flight speed
     world.group.visible = !thumb && worldOn && (groundWorld || flyC.k > 0.5); scene.fog = world.group.visible ? fog : null;

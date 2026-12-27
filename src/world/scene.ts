@@ -7,6 +7,7 @@
  */
 import * as THREE from 'three';
 import { trackPad } from './track';
+import { applyDetail, createDustPool } from '../gfx/procSurface';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { createFetcher, detectProfile, assetUrl, type Fetcher, type NetProfile, type NetStats, PROFILES } from './netProfile';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
@@ -314,6 +315,32 @@ export async function createWorldScene(o: WorldSceneOpts): Promise<WorldScene> {
   const su = (sky.material as THREE.ShaderMaterial).uniforms; su.mieCoefficient.value = 0.006; su.mieDirectionalG.value = 0.86;
   const sunDir = new THREE.Vector3();
   const hemi = new THREE.HemisphereLight(0x9fb4ff, 0x5a4630, 0.55); scene.add(hemi);
+  // gfx upgrade: distant atmospheric mountain silhouettes ringing the horizon (two hazy ranges, tinted by the fog colour), one draw call
+  const farRidge = (() => {
+    const pos: number[] = [], at: number[] = [], idx: number[] = []; const N = 192;
+    [[3500, 420, 0], [4300, 680, 1]].forEach(([R, H, L]) => {
+      const b = pos.length / 3;
+      for (let i = 0; i <= N; i++) {
+        const a = (i / N) * Math.PI * 2; let h = 0;
+        for (let o = 1; o <= 6; o++) h += Math.pow(Math.abs(Math.sin(a * (1.5 + o * 2.1 + L * 0.7) + o * 1.3 + L * 2.7)), 1.5) / o;
+        h = H * (0.22 + 0.42 * h * (0.6 + 0.4 * Math.sin(a * 2.0 + L)));
+        pos.push(Math.cos(a) * R, -80, Math.sin(a) * R, Math.cos(a) * R, h, Math.sin(a) * R); at.push(0, L, 1, L);
+        if (i) { const v = b + (i - 1) * 2; idx.push(v, v + 2, v + 1, v + 1, v + 2, v + 3); }
+      }
+    });
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('aT', new THREE.Float32BufferAttribute(at, 2)); g.setIndex(idx);
+    const m = new THREE.ShaderMaterial({
+      side: THREE.DoubleSide, depthWrite: false, fog: false,
+      uniforms: { uFog: { value: new THREE.Color('#86a9cf') }, uNight: { value: 0 }, uSunDir: { value: new THREE.Vector3(0, 1, 0) } },
+      vertexShader: 'attribute vec2 aT; varying vec2 vT; varying vec3 vP; void main(){ vT = aT; vec3 p = position; p.xz += cameraPosition.xz; vP = p; gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0); }',
+      fragmentShader: 'uniform vec3 uFog; uniform float uNight; uniform vec3 uSunDir; varying vec2 vT; varying vec3 vP; void main(){ vec3 dir = normalize(vec3(vP.x - cameraPosition.x, 0.0, vP.z - cameraPosition.z)); float sunSide = max(0.0, dot(dir, normalize(vec3(uSunDir.x, 0.0, uSunDir.z))));' +
+        ' vec3 base = mix(uFog * 0.62, uFog * 0.84, vT.y); base = mix(base, uFog * 0.35 + vec3(0.01, 0.015, 0.03), uNight * 0.8);' +
+        ' base += vec3(1.0, 0.72, 0.45) * sunSide * 0.08 * (1.0 - uNight);' +
+        ' float top = smoothstep(0.0, 0.25, vT.x); gl_FragColor = vec4(mix(uFog, base, 0.35 + 0.65 * top), 1.0);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}',
+    });
+    const mesh = new THREE.Mesh(g, m); mesh.frustumCulled = false; mesh.renderOrder = -2; mesh.name = 'far-ridges'; scene.add(mesh);
+    return m;
+  })();
   const sun = new THREE.DirectionalLight(0xffc38a, 2.6); scene.add(sun); scene.add(sun.target);
   let tod: TimeOfDay = 'day'; let glowK = 0; let nightK = 0; let hour = readClock(Date.now(), 10); let timeScale = 1; const dayMin = o.dayMinutes ?? DAY_MINUTES_DEFAULT;
   const moonCol = new THREE.Color('#8ea8e6');
@@ -370,7 +397,7 @@ export async function createWorldScene(o: WorldSceneOpts): Promise<WorldScene> {
     const aoMul = gfx.ambientOcclusion ? 1.0 : 0.78;
     hemi.color.setRGB(L.hemiSky[0], L.hemiSky[1], L.hemiSky[2]); hemi.groundColor.setRGB(L.hemiGround[0] * aoMul, L.hemiGround[1] * aoMul, L.hemiGround[2] * aoMul); hemi.intensity = L.hemiI;
     const fogCol = (scene.fog as THREE.Fog).color; fogCol.setRGB(L.fog[0], L.fog[1], L.fog[2]); (scene.fog as THREE.Fog).near = L.fogNear;
-    nightDomeMat.uniforms.uHorizon.value.copy(fogCol);
+    nightDomeMat.uniforms.uHorizon.value.copy(fogCol); farRidge.uniforms.uFog.value.copy(fogCol); farRidge.uniforms.uNight.value = L.night; farRidge.uniforms.uSunDir.value.copy(sunDir);
     const domeOp = THREE.MathUtils.smoothstep(L.night, 0.25, 0.68);
     nightDomeMat.uniforms.uOpacity.value = domeOp;
     nightDome.visible = domeOp > 0.01;
@@ -768,11 +795,13 @@ export async function createWorldScene(o: WorldSceneOpts): Promise<WorldScene> {
     const t2 = new THREE.Mesh(new THREE.ConeGeometry(2.15, 3.3, 8), leafMid); t2.position.y = 6.7; t2.rotation.y = 0.38; g.add(t2);
     const t3 = new THREE.Mesh(new THREE.ConeGeometry(1.55, 2.9, 8), leafMid); t3.position.y = 8.7; t3.rotation.y = 0.82; g.add(t3);
     const t4 = new THREE.Mesh(new THREE.ConeGeometry(0.95, 2.4, 7), leafTop); t4.position.y = 10.5; t4.rotation.y = 1.25; g.add(t4);
+    for (const lm of [leafDark, leafMid, leafTop]) applyDetail(lm, 'foliage', 0.7, 1);
     disposables.push(barkM, leafDark, leafMid, leafTop);
     return g;
   };
   const instanceOne = async (slug: string, ps: Place[], prio: number) => {
-    const root = slug === 'scots-pine' ? makeRealisticPine() : await model(slug, prio); root.updateMatrixWorld(true); try { const wt = fitWindows(slug, root); if (wt.length) winTpl.set(slug, wt); } catch (e) { console.warn('world windows fit', slug, e); }
+    const root = slug === 'scots-pine' ? makeRealisticPine() : await model(slug, prio); root.updateMatrixWorld(true);
+    if (/tree|pine|palm|bush|hedge|shrub/.test(slug) && slug !== 'scots-pine') { const seen = new Set<THREE.Material>(); root.traverse((x: any) => { if (!x.isMesh) return; for (const mm of (Array.isArray(x.material) ? x.material : [x.material]) as THREE.MeshStandardMaterial[]) { if (!mm || seen.has(mm) || !(mm as any).isMeshStandardMaterial) continue; seen.add(mm); if (/leaf|leaves|foliage|canopy|frond|needle|bush|tree/i.test(mm.name || '') || /tree|pine|palm/.test(slug) && !/bark|trunk|wood|stem/i.test(mm.name || '')) applyDetail(mm, 'foliage', 0.8, 0.9); } }); } // gfx upgrade: layered foliage shading try { const wt = fitWindows(slug, root); if (wt.length) winTpl.set(slug, wt); } catch (e) { console.warn('world windows fit', slug, e); }
     const parts = mergeByMaterial(root);
     const rootBox = new THREE.Box3().setFromObject(root);
     const sizeV = rootBox.getSize(new THREE.Vector3());
@@ -1188,6 +1217,8 @@ export async function createWorldScene(o: WorldSceneOpts): Promise<WorldScene> {
   const dmgOf = () => (dmgAll[dmgKey()] ??= freshDamage());
   let dmgVis: DamageVisual | null = null; let eff: Effects = dmgEffects(freshDamage()); let carH0 = 1.4; let lastHit: { sev: Severity; vEq: number; zone: string; wheel: number; glass: boolean; parts: string[]; ms: number } | null = null;
   const fx = createCrashFx(scene);
+  // gfx upgrade: soft sun-lit billboard dust behind the tires (driving) and small foot puffs (on foot)
+  const groundDust = createDustPool(scene, 110, 'ground-dust'); disposables.push(groundDust); let dustAccW = 0;
   const waterFx = createWaterFx(scene); disposables.push(waterFx);
   const marinaVis = buildMarinaMeshes(scene); disposables.push(marinaVis);
   const treasureVis = buildTreasureMeshes(scene); disposables.push(treasureVis);
@@ -1716,7 +1747,7 @@ export async function createWorldScene(o: WorldSceneOpts): Promise<WorldScene> {
     // world clock: continuous day / night, lights fade with it
     if (now - lastSave > 3000 && !paused) { lastSave = now; savePose(); }
     hour = advanceHour(hour, dt * timeScale, dayMin); if (frameNo % 3 === 0) applyHour(hour); if (frameNo % 300 === 0) saveClock(hour);
-    if (qName !== 'optimized-high' || frameNo % 2 === 0) city.tickWater(now / 1000); fountain.update((now - fountainT0) / 1000, nightK, sunDir, camera, renderer.domElement.height);
+    if (qName !== 'optimized-high' || frameNo % 2 === 0) city.tickWater(now / 1000); city.setWaterSun?.(sunDir, sun.color); fountain.update((now - fountainT0) / 1000, nightK, sunDir, camera, renderer.domElement.height);
     windows?.setNight(nightK); nightSky.update(nightK, sunDir, camera.position); traffic?.setNight(nightK);
     neonCity.group.visible = gfx.dynamicLighting; neonCity.setNight(gfx.dynamicLighting ? nightK : 0); neonCity.update(dt, camera.position, nightK);
     weather.group.visible = gfx.weather;
@@ -1730,7 +1761,24 @@ export async function createWorldScene(o: WorldSceneOpts): Promise<WorldScene> {
     if (traffic && !qaFrozen) traffic.update(dt, t, { x: draw.x, z: draw.z, speed: driving ? draw.speed : draw.speed * 0.5, heading: draw.heading, foot: !driving });
     tickLightBar(now); tickBrakeLights(dt, driving); airport.tick(dt, draw.x, draw.z); militaryBase.tick(dt, draw.x, draw.z, hasMilitaryCard);
     if (car && veh.id === 'battle-tank') { const tur = car.getObjectByName('tank_turret'); if (tur) tur.rotation.y += (cur.steer * 0.75 - tur.rotation.y) * Math.min(1, dt * 4); }
-    if (car && carRoot.visible && eff.smoke > 0) fx.smoke(carX - Math.sin(carH) * carLen * 0.36, carY + carH0 * 0.85, carZ - Math.cos(carH) * carLen * 0.36, eff.smoke, dt); fx.tick(dt, carY); if (siren === 1 && !driving) { siren = 2; audio.siren(null); }
+    if (car && carRoot.visible && eff.smoke > 0) fx.smoke(carX - Math.sin(carH) * carLen * 0.36, carY + carH0 * 0.85, carZ - Math.cos(carH) * carLen * 0.36, eff.smoke, dt); fx.tick(dt, carY);
+    { // ground dust: emitted behind the rear wheels when moving, tinted by the sun (warm by day, cool at night)
+      const sp = Math.abs(draw.speed); const surf: string = surfaceTypeAt(draw.x, draw.z, draw.y);
+      const loose = surf === 'dirt' || surf === 'gravel' || surf === 'mud' || surf === 'grass';
+      const want = mode === 'drive' && !fly && !cur.airborne && sp > (loose ? 4 : 13) && !isBoatId(veh.id);
+      const wantFoot = mode === 'foot' && sp > 3.2 && !swimState.inWater;
+      if (want || wantFoot) {
+        dustAccW += dt * (want ? Math.min(34, 6 + sp * 0.7) * (loose ? 1.6 : 0.55) : 7);
+        const fxn2 = -Math.sin(draw.heading), fzn2 = -Math.cos(draw.heading);
+        const warm = 1 - nightK; const tint: [number, number, number] = loose ? [0.62 * warm + 0.12, 0.52 * warm + 0.12, 0.38 * warm + 0.14] : [0.72 * warm + 0.16, 0.68 * warm + 0.16, 0.62 * warm + 0.18];
+        while (dustAccW >= 1) { dustAccW -= 1;
+          if (want) { const side = Math.random() < 0.5 ? -1 : 1; const rx2 = Math.cos(draw.heading) * side * carR * 0.7, rz2 = -Math.sin(draw.heading) * side * carR * 0.7;
+            groundDust.emit(draw.x - fxn2 * carLen * 0.42 + rx2, draw.y + 0.25, draw.z - fzn2 * carLen * 0.42 + rz2, -fxn2 * 1.2 + (Math.random() - 0.5) * 1.4, 0.5 + Math.random() * 0.6, -fzn2 * 1.2 + (Math.random() - 0.5) * 1.4, loose ? 0.9 : 0.6, loose ? 1.3 : 0.9, tint[0], tint[1], tint[2]); }
+          else groundDust.emit(draw.x - fxn2 * 0.25 + (Math.random() - 0.5) * 0.3, draw.y + 0.08, draw.z - fzn2 * 0.25 + (Math.random() - 0.5) * 0.3, (Math.random() - 0.5) * 0.4, 0.35, (Math.random() - 0.5) * 0.4, 0.32, 0.6, tint[0], tint[1], tint[2]);
+        }
+      } else dustAccW = 0;
+      groundDust.tick(dt);
+    } if (siren === 1 && !driving) { siren = 2; audio.siren(null); }
     // distance culling of instanced cells (a few per frame)
     CULL_U.uCullCam.value.copy(camera.position); CULL_U.uCullBase.value = q.cull;
     if (frameNo % 6 === 0) { const cx = camera.position.x, cz = camera.position.z; for (const c of cells) { const bs = c.mesh.boundingSphere; if (!bs) continue; const d = Math.hypot(bs.center.x - cx, bs.center.z - cz) - bs.radius; c.mesh.visible = d < q.cull * (c.tall ? 2.4 : c.small ? 0.42 : c.heavy ? 0.68 : 1); if (c.caster) c.mesh.castShadow = d < shadowR(); } }

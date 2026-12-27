@@ -204,6 +204,10 @@ void main(){
   float gn = vnoise(q * 0.045), gn2 = vnoise(q * 0.37 + 3.0), fineK = 1.0 - smoothstep(0.5, 3.0, px);
   vec3 grass = mix(vec3(0.03, 0.058, 0.022), vec3(0.058, 0.085, 0.03), gn) * (0.82 + 0.36 * mix(0.5, gn2, fineK));
   vec3 col = grass;
+  // gfx upgrade: terrain micro-variation (grass clumps, dry patches, soil speckle)
+  { float clump = vnoise(q * 0.9), fine = vnoise(q * 3.1 + 5.0); col *= 0.9 + 0.2 * mix(0.5, fine, fineK);
+    col = mix(col, col * vec3(1.25, 1.12, 0.75), smoothstep(0.58, 0.82, vnoise(q * 0.018 + 21.0)) * 0.45 * (1.0 - wtr));
+    col *= 0.94 + 0.12 * clump; }
   { float crop = step(0.6, lh) * (1.0 - town); vec3 rows = mix(vec3(0.07, 0.07, 0.03), vec3(0.045, 0.07, 0.025), mix(0.5, step(0.5, fract(q.x * 0.6 + lh * 7.0)), fineK));
     col = mix(col, rows, crop); col = mix(col, vec3(0.07, 0.055, 0.035) * (0.8 + 0.4 * gn2), step(0.93, lh) * (1.0 - town)); }
   float hedge = 1.0 - smoothstep(0.0, 0.02 + px / 60.0, min(min(lf.x, 1.0 - lf.x), min(lf.y, 1.0 - lf.y)));
@@ -260,7 +264,7 @@ void main(){
     float fres = 0.04 + 0.96 * pow(1.0 - max(dot(v, wn), 0.0), 5.0);
     vec3 sky = mix(skyHaze, skyMid, smoothstep(0.0, 0.6, r.y)) * 0.85;
     vec3 deep = vec3(0.01, 0.025, 0.06) + vec3(0.0, 0.04, 0.06) * (1.0 - smoothstep(0.0, 40.0, dist * 0.02));
-    vec3 sea = mix(deep, sky, fres * 0.9);
+    vec3 sea = mix(deep, sky, fres * 0.9) + sky * fres * 0.12; // gfx upgrade: crisper sky reflection at grazing angles
     float sd = max(dot(r, sunDir), 0.0);
     sea += sunCol * (pow(sd, 400.0) * 6.0 + pow(sd, 40.0) * 0.5) * (0.4 + 0.6 * amp);
     // night lights on the water: the town glow reflected
@@ -340,6 +344,16 @@ void main(){
   { float lz = (fract((z - 18.75) / 37.5 + 0.5) - 0.5) * 37.5; float dx = 12.0 - abs(x); col += lampsOn * vec3(1.0, 0.62, 0.32) * 0.22 * exp(-lz * lz / 40.0 - dx * dx / 30.0); }
   col *= 0.93 + 0.1 * smoothstep(0.0, 1.0, fract(sin(dot(vec2(floor(z * 4.0), floor(x * 4.0)), vec2(12.9898, 78.233))) * 43758.5453)) * (1.0 - smoothstep(0.02, 0.2, length(vec2(fwidth(z), px))));
   col *= 1.0 - 0.18 * (1.0 - smoothstep(0.3, 1.2, abs(abs(fract((x + 12.0) / 6.0) - 0.5) * 6.0 - 1.0))); // worn wheel tracks
+  // gfx upgrade: procedural asphalt micro-grain, patchy lane wear and faint polished tire tracks (faded with distance, no shimmer)
+  { float nearK = 1.0 - smoothstep(0.03, 0.3, length(vec2(fwidth(z), px)));
+    float micro = vn(vec2(x * 5.3, z * 5.1)) * 0.6 + vn(vec2(x * 11.0, z * 10.3)) * 0.4;
+    col *= 1.0 + (micro - 0.5) * 0.16 * (0.25 + 0.75 * nearK);
+    float laneW = vn(vec2(x * 0.21, z * 0.035) + 13.0); col *= 1.0 + (laneW - 0.5) * 0.14;
+    float tracks = exp(-pow((abs(x) - 3.1) / 0.38, 2.0)) + exp(-pow((abs(x) - 8.9) / 0.38, 2.0)) + (runLaneW > 0.0 ? 0.6 * exp(-pow((abs(x) - 1.6) / 0.35, 2.0)) : 0.0);
+    col *= 1.0 - clamp(tracks, 0.0, 1.0) * 0.07 * (0.6 + 0.4 * vn(vec2(x * 0.5, z * 0.08)));
+    // dry-road sheen: a faint warm sky reflection at grazing angles (wet roads already reflect below)
+    vec3 Vg = normalize(cameraPosition - vW); float frG = pow(1.0 - clamp(abs(Vg.y), 0.0, 1.0), 5.0);
+    col += skyHaze * frG * 0.05 * (1.0 - smoothstep(60.0, 400.0, length(cameraPosition - vW)) * 0.5); }
   // WEATHER-RESPONSIVE ASPHALT: the road retains a faint polished-night sheen when dry, then progressively
   // darkens and reflects the sky, puddles and lamp streaks as the existing rain cycle intensifies.
   { float spill = exp(-edge * 0.7) * (0.012 + wetness * 0.018); col += neon * spill;
