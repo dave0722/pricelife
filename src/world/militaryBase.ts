@@ -12,7 +12,7 @@
  */
 import * as THREE from 'three';
 import { MILITARY_BASE, MILITARY_GATE, MILITARY_RUNWAY, MILITARY_CARD_SPOT, surfaceY, type Deck } from './layout';
-import { createInterceptorJetMesh, loadProcFleetMesh, type FleetGlbLoader } from './militaryVehicles';
+import { createInterceptorJetMesh, loadProcFleetMesh, groundLocal, type FleetGlbLoader } from './militaryVehicles';
 import type { ProcVehicleSpawn } from './airport';
 import type { Collider } from './physics';
 
@@ -95,8 +95,8 @@ export function buildMilitaryBase(loadGlb?: FleetGlbLoader): MilitaryBaseBuild {
   const Y = (x: number, z: number) => surfaceY(x, z);
   const baseY = MILITARY_BASE.level;
 
-  const M_CONCRETE = std(0x8d959e, 0.88);
-  const M_ASPHALT = std(0x2d323a, 0.92);
+  const M_CONCRETE = std(0x8a929b, 0.84);
+  const M_ASPHALT = std(0x272c33, 0.86); // t1208u: deeper tarmac with a touch more specular contrast
   const M_OLIVE = std(0x4b563c, 0.72);
   const M_OLIVE_DARK = std(0x313a27, 0.78);
   const M_DESERT = std(0xa3916e, 0.75);
@@ -479,109 +479,128 @@ export function buildMilitaryBase(loadGlb?: FleetGlbLoader): MilitaryBaseBuild {
     { id: 'ch47-chinook', x: 470, z: -1780, rotY: -Math.PI / 2, militaryOnly: true },
     { id: 'fighter-jet', x: 562, z: -1560, rotY: 0, militaryOnly: true },
     { id: 'military-transport', x: 562, z: -1730, rotY: 0, militaryOnly: true },
+    // t1208u: the aircraft INSIDE both big hangars are real enterable / flyable spawns (nose toward the east door so they taxi straight out)
+    { id: 'fighter-jet', x: 514, z: -1574, rotY: -Math.PI / 2, militaryOnly: true },
+    { id: 'ah64-apache', x: 514, z: -1546, rotY: -Math.PI / 2, militaryOnly: true },
+    { id: 'ch47-chinook', x: 512, z: -1742, rotY: -Math.PI / 2, militaryOnly: true },
+    { id: 'uh60-blackhawk', x: 514, z: -1716, rotY: -Math.PI / 2, militaryOnly: true },
   ];
 
   // ===========================================================================
   // 9b. HD DISPLAY AIRCRAFT INSIDE THE BIG HANGARS + AMBIENT MILITARY AIR TRAFFIC (t1204u / t1205u)
   // ===========================================================================
-  const groundInto = (parent: THREE.Object3D, inner: THREE.Object3D) => {
-    parent.updateMatrixWorld(true);
-    const bb = new THREE.Box3().setFromObject(inner);
-    const pwY = parent.getWorldPosition(new THREE.Vector3()).y;
-    if (Number.isFinite(bb.min.y)) inner.position.y -= bb.min.y - pwY - 0.02;
-  };
-  const displaySpots: { id: string; x: number; z: number; rotY: number }[] = [
-    { id: 'fighter-jet', x: 516, z: -1573, rotY: Math.PI / 2 },
-    { id: 'ah64-apache', x: 518, z: -1547, rotY: Math.PI / 2 },
-    { id: 'ch47-chinook', x: 515, z: -1730, rotY: Math.PI / 2 },
-    { id: 'uh60-blackhawk', x: 520, z: -1712, rotY: Math.PI / 2 },
-  ];
-  if (loadGlb) for (const d of displaySpots) {
-    const wrap = new THREE.Group();
-    wrap.name = 'mil-hangar-display-' + d.id;
-    wrap.position.set(d.x, baseY + 0.2, d.z);
-    wrap.rotation.y = d.rotY;
-    const holder = new THREE.Group();
-    holder.rotation.y = Math.PI; // fleet GLBs face +Z; matches parked fleet orientation
-    wrap.add(holder);
-    group.add(wrap);
-    void loadProcFleetMesh(d.id, loadGlb).then((inner) => { holder.add(inner); groundInto(holder, inner); }).catch(() => undefined);
-  }
+  // t1208u: hangar display aircraft replaced by enterable ProcVehicleSpawn entries above (scene.ts parks + grounds them).
 
-  type Ambient = { root: THREE.Group; rotors: THREE.Object3D[]; nav: THREE.Mesh[]; kind: 'jet' | 'heli'; phase: number; period: number };
+  type Ambient = { root: THREE.Group; rotors: THREE.Object3D[]; kind: 'jet' | 'heli'; phase: number; period: number; lane: number };
   const ambient: Ambient[] = [];
-  const navRed = new THREE.MeshBasicMaterial({ color: new THREE.Color(3, 0.1, 0.1), toneMapped: false });
-  const navGreen = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.1, 3, 0.2), toneMapped: false });
-  const navWhite = new THREE.MeshBasicMaterial({ color: new THREE.Color(3, 3, 3), toneMapped: false });
-  const navGeo = new THREE.SphereGeometry(0.28, 6, 5);
   const RWX = MILITARY_RUNWAY.x;
-  const addAmbient = (id: string, kind: 'jet' | 'heli', phase: number, period: number) => {
+  const addAmbient = (id: string, kind: 'jet' | 'heli', phase: number, period: number, lane = 0) => {
     const root = new THREE.Group();
     root.name = 'mil-ambient-' + id;
+    root.rotation.order = 'YXZ';
     const holder = new THREE.Group();
     holder.rotation.y = Math.PI;
     root.add(holder);
-    const nav: THREE.Mesh[] = [];
-    for (const [nx, ny, nz, m] of [[-6, 1.6, 0, navRed], [6, 1.6, 0, navGreen], [0, 2.2, -7, navWhite]] as const) {
-      const n = new THREE.Mesh(navGeo, m);
-      n.position.set(nx * (kind === 'heli' ? 0.55 : 1), ny, nz * (kind === 'heli' ? 0.8 : 1));
-      root.add(n);
-      nav.push(n);
-    }
     group.add(root);
-    const a: Ambient = { root, rotors: [], nav, kind, phase, period };
+    const a: Ambient = { root, rotors: [], kind, phase, period, lane };
     ambient.push(a);
     if (loadGlb) void loadProcFleetMesh(id, loadGlb).then((inner) => {
       holder.add(inner);
-      groundInto(holder, inner);
+      groundLocal(inner, 0.02); // gear / skids 2 cm above the root origin
       inner.traverse((o) => { if (/^(front_rotor|rear_rotor|main_rotor|tail_rotor)$/.test(o.name)) a.rotors.push(o); });
     }).catch(() => undefined);
   };
-  addAmbient('fighter-jet', 'jet', 0, 96);
-  addAmbient('fighter-jet', 'jet', 0.5, 110);
-  addAmbient('uh60-blackhawk', 'heli', 0.25, 120);
+  addAmbient('fighter-jet', 'jet', 0, 120, 0);
+  addAmbient('fighter-jet', 'jet', 0.5, 132, 1);
+  addAmbient('uh60-blackhawk', 'heli', 0.25, 140);
 
-  const smooth = (t: number) => t * t * (3 - 2 * t);
+  const smooth = (t: number) => { t = Math.max(0, Math.min(1, t)); return t * t * (3 - 2 * t); };
   const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
-  /** position along the ambient loop; returns heading via finite difference */
+  const DEG = Math.PI / 180;
+  // Surfaces: tarmac top baseY+0.08, helipad top baseY+0.285. Root sits on the surface so gear (root+0.02) never sinks in.
+  const JET_GY = baseY + 0.08;
+  const HELI_GY = baseY + 0.285;
+  const PADX = 404, PADZ = -1780; // dedicated ambient helipad spot west of H3 (clear of the parked Chinook)
+  /** position along the ambient loop */
   const ambientPos = (a: Ambient, u: number, out: THREE.Vector3) => {
-    const gy = baseY + 0.1;
+    u = ((u % 1) + 1) % 1;
     if (a.kind === 'jet') {
-      // 0-.12 takeoff roll (heading -Z), .12-.26 climb, .26-.70 banked orbit over base & bay, .70-.86 approach, .86-1 rollout
-      if (u < 0.12) { const t = u / 0.12; out.set(RWX, gy, lerp(-1870, -1640, t * t)); }
-      else if (u < 0.26) { const t = (u - 0.12) / 0.14; out.set(RWX, gy + 150 * t * t, lerp(-1640, -1380, t)); }
-      else if (u < 0.70) { const t = (u - 0.26) / 0.44; const ang = -Math.PI / 2 + t * Math.PI * 2; out.set(RWX + Math.cos(ang) * 230, 150 + Math.sin(t * Math.PI * 2) * 12, -1130 + Math.sin(ang) * 250); }
-      else if (u < 0.86) { const t = smooth((u - 0.70) / 0.16); out.set(RWX, lerp(150, gy, t), lerp(-1380, -1880, t)); }
-      else { const t = (u - 0.86) / 0.14; out.set(RWX, gy, lerp(-1880, -1870, t * (2 - t))); }
+      const gy = JET_GY;
+      const x0 = RWX; // both jets use the runway centreline, separated in time by phase
+      if (u < 0.16) { // takeoff roll: accelerating
+        const t = u / 0.16; out.set(x0, gy, lerp(-1900, -1660, t * t));
+      } else if (u < 0.21) { // rotation + lift-off
+        const t = (u - 0.16) / 0.05; out.set(x0, gy + 6 * t * t, lerp(-1660, -1560, t));
+      } else if (u < 0.34) { // steady climb
+        const t = (u - 0.21) / 0.13; out.set(x0, gy + 6 + 134 * smooth(t) , lerp(-1560, -1300, t));
+      } else if (u < 0.68) { // wide orbit over base & bay
+        const t = (u - 0.34) / 0.34; const ang = -Math.PI / 2 + t * Math.PI * 2;
+        out.set(RWX + Math.cos(ang) * 260, gy + 140 + Math.sin(t * Math.PI * 2) * 8, -1040 + Math.sin(ang) * 260);
+      } else if (u < 0.80) { // turn onto final + stabilized descent (gentle slope)
+        const t = smooth((u - 0.68) / 0.12); out.set(RWX, lerp(gy + 140, gy + 28, t), lerp(-1300, -1660, t));
+      } else if (u < 0.88) { // short final + flare to touchdown
+        const t = (u - 0.80) / 0.08; const e = 1 - (1 - t) * (1 - t); out.set(RWX, gy + 28 * (1 - e), lerp(-1660, -1800, t));
+      } else { // rollout, decelerating
+        const t = (u - 0.88) / 0.12; out.set(RWX, gy, lerp(-1800, -1900, 1 - (1 - t) * (1 - t)));
+      }
     } else {
-      // helicopter: lift from H2 pad, orbit, return and hover down
-      const px = 470, pz = -1670;
-      if (u < 0.10) { const t = smooth(u / 0.10); out.set(px, gy + 0.3 + 60 * t, pz); }
-      else if (u < 0.20) { const t = smooth((u - 0.10) / 0.10); out.set(lerp(px, 490, t), 60.3 + gy, lerp(pz, -1500, t)); }
-      else if (u < 0.80) { const t = (u - 0.20) / 0.60; const ang = t * Math.PI * 2; out.set(300 + Math.cos(ang) * 190, gy + 62 + Math.sin(ang * 2) * 6, -1500 + Math.sin(ang) * 210); }
-      else if (u < 0.90) { const t = smooth((u - 0.80) / 0.10); out.set(lerp(490, px, t), gy + 62 - 40 * t, lerp(-1500, pz, t)); }
-      else { const t = smooth((u - 0.90) / 0.10); out.set(px, gy + 22.3 - 22 * t, pz); }
+      const gy = HELI_GY;
+      const px = PADX, pz = PADZ;
+      if (u < 0.08) { const t = smooth(u / 0.08); out.set(px, gy + 16 * t, pz); } // vertical liftoff
+      else if (u < 0.18) { const t = smooth((u - 0.08) / 0.10); out.set(lerp(px, 500, t), gy + 16 + 34 * t, lerp(pz, -1560, t)); } // transition
+      else if (u < 0.74) { const t = (u - 0.18) / 0.56; const ang = t * Math.PI * 2; out.set(330 + Math.cos(ang) * 170, gy + 50 + Math.sin(ang * 2) * 4, -1560 + Math.sin(ang) * 180); }
+      else if (u < 0.84) { const t = smooth((u - 0.74) / 0.10); out.set(lerp(330 + Math.cos(0) * 170, px, t), lerp(gy + 50, gy + 14, t), lerp(-1560, pz, t)); } // return, descending to hover
+      else if (u < 0.90) { out.set(px, gy + 14, pz); } // level hover over the pad
+      else { const t = smooth((u - 0.90) / 0.10); out.set(px, gy + 14 * (1 - t), pz); } // gentle vertical touchdown
     }
   };
-  const tmpA = new THREE.Vector3(), tmpB = new THREE.Vector3();
+  const tmpA = new THREE.Vector3(), tmpB = new THREE.Vector3(), tmpC = new THREE.Vector3();
+  const headingOf = (p: THREE.Vector3, q: THREE.Vector3) => Math.atan2(-(q.x - p.x), -(q.z - p.z));
+  const wrapPi = (d: number) => Math.atan2(Math.sin(d), Math.cos(d));
   const updateAmbient = (dt: number) => {
     for (const a of ambient) {
       a.phase = (a.phase + dt / a.period) % 1;
-      ambientPos(a, a.phase, tmpA);
-      ambientPos(a, (a.phase + 0.002) % 1, tmpB);
+      const u = a.phase;
+      ambientPos(a, u, tmpA);
+      ambientPos(a, u + 0.003, tmpB);
+      ambientPos(a, u - 0.003, tmpC);
       a.root.position.copy(tmpA);
       const dx = tmpB.x - tmpA.x, dy = tmpB.y - tmpA.y, dz = tmpB.z - tmpA.z;
-      if (dx * dx + dz * dz > 1e-6) {
-        // models face -Z after the holder PI flip, so heading uses atan2(-dx, -dz)
-        a.root.rotation.y = Math.atan2(-dx, -dz);
-        a.root.rotation.x = -Math.atan2(dy, Math.hypot(dx, dz)) * (a.kind === 'heli' ? 0.4 : 1);
+      const moving = dx * dx + dz * dz > 1e-4;
+      let pitch = 0, roll = 0;
+      if (a.kind === 'jet') {
+        if (moving) a.root.rotation.y = headingOf(tmpA, tmpB);
+        const fpa = Math.atan2(dy, Math.hypot(dx, dz)); // flight-path angle
+        if (u < 0.16) pitch = 0;
+        else if (u < 0.21) pitch = lerp(0, 12 * DEG, smooth((u - 0.16) / 0.05));
+        else if (u < 0.34) pitch = Math.max(6 * DEG, Math.min(13 * DEG, fpa + 4 * DEG));
+        else if (u < 0.68) pitch = Math.max(-3 * DEG, Math.min(6 * DEG, fpa + 2 * DEG));
+        else if (u < 0.80) pitch = lerp(-5 * DEG, -4 * DEG, (u - 0.68) / 0.12);
+        else if (u < 0.88) pitch = lerp(-4 * DEG, 6 * DEG, smooth((u - 0.80) / 0.08)); // flare
+        else pitch = lerp(3 * DEG, 0, smooth((u - 0.88) / 0.05));
+        // bank from turn rate (heading change across the sample window)
+        if (u >= 0.21 && u < 0.86 && moving) {
+          const hPrev = headingOf(tmpC, tmpA), hNext = headingOf(tmpA, tmpB);
+          const dH = wrapPi(hNext - hPrev);
+          roll = Math.max(-38 * DEG, Math.min(38 * DEG, dH * 9));
+        }
+      } else {
+        if (moving) a.root.rotation.y = headingOf(tmpA, tmpB);
+        if (u < 0.08) pitch = 0;
+        else if (u < 0.18) pitch = -7 * DEG * smooth((u - 0.08) / 0.06);
+        else if (u < 0.74) pitch = -6 * DEG;
+        else if (u < 0.84) pitch = lerp(-6 * DEG, 6 * DEG, smooth((u - 0.74) / 0.10)); // deceleration flare
+        else if (u < 0.90) pitch = 6 * DEG * (1 - smooth((u - 0.84) / 0.06));
+        else pitch = 0;
+        pitch = Math.max(-9 * DEG, Math.min(7 * DEG, pitch));
+        if (u >= 0.18 && u < 0.80 && moving) {
+          const hPrev = headingOf(tmpC, tmpA), hNext = headingOf(tmpA, tmpB);
+          roll = Math.max(-20 * DEG, Math.min(20 * DEG, wrapPi(hNext - hPrev) * 7));
+        }
       }
-      // bank into turns: compare heading change
-      const turn = Math.atan2(tmpB.x - tmpA.x, tmpB.z - tmpA.z);
-      void turn;
+      a.root.rotation.x = pitch;
+      a.root.rotation.z += (roll - a.root.rotation.z) * Math.min(1, dt * 3);
       for (const r of a.rotors) { if (r.name === 'tail_rotor') r.rotation.x += dt * 40; else r.rotation.y += dt * 28; }
-      const blink = Math.sin(tAnim * 6 + a.period) > 0.2;
-      for (const n of a.nav) n.visible = blink;
     }
   };
 

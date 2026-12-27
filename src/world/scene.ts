@@ -60,7 +60,7 @@ import { createDamageVisual, type DamageVisual } from './deform';
 import { createCrashFx } from './fx';
 import { buildAirport, type ProcVehicleSpawn } from './airport';
 import { buildMilitaryBase } from './militaryBase';
-import { createProcFleetMesh, loadProcFleetMesh, isProcFleetId, type FleetGlbLoader } from './militaryVehicles';
+import { createProcFleetMesh, loadProcFleetMesh, isProcFleetId, groundLocal, type FleetGlbLoader } from './militaryVehicles';
 import { loadMilitaryCard, saveMilitaryCard, checkMilitaryAirspace, isInsideMilitaryGround, MILITARY_COMMAND_SPOT, MILITARY_EJECT_SPOT, type AirspaceZone } from './militaryAccess';
 import { buildFountain } from './fountain';
 import { fountainColliders, fountainDecks } from './fountainSpec';
@@ -1246,16 +1246,14 @@ export async function createWorldScene(o: WorldSceneOpts): Promise<WorldScene> {
     void loadProcFleetMesh(sp.id, fleetGlbLoader).then((inner) => {
       if (disposed || entry.taken) return;
       holder.add(inner);
-      holder.updateMatrixWorld(true);
-      // t1204u: Box3.setFromObject is WORLD space and the wrap already sits at ground height (~4.8 m airport, ~9.5 m base),
-      // so subtract the parent's world Y to get the model-local bottom (otherwise every parked fleet model sank by the ground height).
-      const bb = new THREE.Box3().setFromObject(inner);
-      const pwY = holder.getWorldPosition(new THREE.Vector3()).y;
-      if (Number.isFinite(bb.min.y)) inner.position.y -= bb.min.y - pwY - 0.02;
+      // t1208u: ground from LOCAL matrices. The old world-space Box3 read stale (identity) ancestor matrices for the
+      // synchronously built APC / tank, so those were lifted by the ground height and floated ~9.5 m over the tarmac.
+      groundLocal(inner, 0.02);
     }).catch(() => {
       if (disposed || entry.taken) return;
       const fallback = createProcFleetMesh(sp.id);
       holder.add(fallback);
+      groundLocal(fallback, 0.02);
     });
   }
   const nearProcFleet = (x: number, z: number): ParkedProcVeh | null => {

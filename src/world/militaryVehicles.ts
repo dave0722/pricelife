@@ -592,6 +592,44 @@ function buildBattleTank(): THREE.Group {
 // ---------------------------------------------------------------------------
 // Async HD GLB Fleet Loader (13 studio GLB-based vehicles + 2 sculpted armored vehicles)
 // ---------------------------------------------------------------------------
+/**
+ * t1208u: lowest point of `obj` expressed in its parent's local frame, computed from LOCAL matrices only.
+ * THREE.Box3.setFromObject() reads ancestor matrixWorld values, which are still identity until the first render:
+ * synchronously built models (APC, tank) were measured in local space while the parent Y was read in world space,
+ * which lifted every parked APC / tank by the ground height (~9.5 m at Fort Price). This is immune to that.
+ */
+export function localBottomY(obj: THREE.Object3D): number {
+  let minY = Infinity;
+  const v = new THREE.Vector3();
+  const walk = (o: THREE.Object3D, pm: THREE.Matrix4) => {
+    o.updateMatrix();
+    const m = new THREE.Matrix4().multiplyMatrices(pm, o.matrix);
+    const mesh = o as THREE.Mesh;
+    if ((mesh as unknown as { isMesh?: boolean }).isMesh && mesh.geometry) {
+      const geo = mesh.geometry;
+      if (!geo.boundingBox) geo.computeBoundingBox();
+      const bb = geo.boundingBox;
+      if (bb && Number.isFinite(bb.min.y)) {
+        for (let i = 0; i < 8; i++) {
+          v.set(i & 1 ? bb.max.x : bb.min.x, i & 2 ? bb.max.y : bb.min.y, i & 4 ? bb.max.z : bb.min.z).applyMatrix4(m);
+          if (v.y < minY) minY = v.y;
+        }
+      }
+    }
+    for (const c of o.children) walk(c, m);
+  };
+  walk(obj, new THREE.Matrix4());
+  return minY;
+}
+
+/** Sit `inner` (child of `holder`) so its lowest point is `clear` above the holder origin. */
+export function groundLocal(inner: THREE.Object3D, clear = 0.02): number {
+  inner.position.y = 0;
+  const b = localBottomY(inner);
+  if (Number.isFinite(b)) inner.position.y = clear - b;
+  return Number.isFinite(b) ? b : 0;
+}
+
 export async function loadProcFleetMesh(id: string, loadGlb: FleetGlbLoader): Promise<THREE.Group> {
   if (id === 'military-apc') return buildMilitaryAPC();
   if (id === 'battle-tank') return buildBattleTank();
