@@ -549,7 +549,7 @@ void main(){
   add('pineLo', [[pineLoGeo, loTreeMat]], 24); add('oliveLo', [[oliveLoGeo, loTreeMat]], 24);
   add('stree', [[oliveLoGeo, loTreeMat]], 24);
   // t1157u: 6 distinct architectural storefront/building archetypes (shared PBR vertex-color mat, anti-repetition pooled)
-  const variedShopMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.78, metalness: 0.08 });
+  const variedShopMat = bendMat(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.78, metalness: 0.08 })); // rigid bend: town shop rows stay locked to the road edges through curves (were left in flat road space and slid sideways)
   const variedShopGeos = buildVariedShopGeometries();
   for (const sk of SHOP_ARCHETYPES) add(sk, [[variedShopGeos[sk], variedShopMat]], 8);
   const shopPicker = new AntiRepeatPicker<ShopArchetype>(SHOP_ARCHETYPES, 3); // street / park trees in town (Dec 1)
