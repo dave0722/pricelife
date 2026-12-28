@@ -36,7 +36,7 @@ import { mergeStatic, type MergeResult } from './merge';
 import { HANDLING, AIR_HANDLING, createBody, gust, type Body } from './handling';
 import { createPost } from './post';
 import { TIER_CONFIG, type RoadTier } from './quality';
-import { canvasDpr } from '../ui/iosWeb';
+import { canvasDpr, isMobileGpu, MOBILE_DPR_CAP } from '../ui/iosWeb';
 import { PATH_MIN_L, PATH_N, PATH_BEHIND, fillPath, pathPoint, pathHeading, headingRate, gradeAt, elevAt, type PathShape } from './path';
 import { createMarkers, markerLayout, type MarkerStop } from './markers';
 import { createSky } from './sky';
@@ -296,7 +296,9 @@ export async function createRoadScene(o: RoadSceneOpts) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: aaCanvas, alpha: thumb, powerPreference: 'high-performance', preserveDrawingBuffer: !!o.still || thumb });
   if (thumb) renderer.setClearColor(0x000000, 0);
   renderer.localClippingEnabled = true;
-  const maxDpr = canvasDpr(o.maxDpr ?? 2);
+  // older phones: cap at 1.5x regardless of tier (fill rate grows with DPR squared); the governor can go lower
+  const mobileGpu = isMobileGpu() && !thumb;
+  const maxDpr = mobileGpu ? Math.min(canvasDpr(o.maxDpr ?? 2), MOBILE_DPR_CAP) : canvasDpr(o.maxDpr ?? 2);
   const maxAniso = renderer.capabilities.getMaxAnisotropy();
   // Ultra honours the selected maximum-quality pixel-ratio cap immediately; High retains its conservative 1.75x
   // startup and runtime governor. Ultra remains subject to the existing governor so sustained frame drops can recover.
@@ -475,7 +477,7 @@ export async function createRoadScene(o: RoadSceneOpts) {
   const catcher = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.ShadowMaterial({ color: 0x05020c, opacity: 0.72, transparent: true, depthWrite: false }));
   catcher.receiveShadow = true; catcher.layers.set(RIDE_LAYER); catcher.visible = false; catcher.renderOrder = 2; catcher.scale.set(16, 1, 16);
   if (shadowOn) {
-    const sc = shadowLight.shadow; sc.mapSize.set(tcfg.shadow, tcfg.shadow); sc.camera.near = 1; sc.camera.far = 80; /* aircraft cast from up to ~60 m above the ground */ sc.bias = -0.0004; sc.normalBias = 0.02; sc.radius = 3;
+    const sc = shadowLight.shadow; const sms = mobileGpu ? Math.min(tcfg.shadow, 1024) : tcfg.shadow; sc.mapSize.set(sms, sms); sc.camera.near = 1; sc.camera.far = 80; /* aircraft cast from up to ~60 m above the ground */ sc.bias = -0.0004; sc.normalBias = 0.02; sc.radius = 3;
     scene.add(shadowLight, shadowLight.target, catcher);
   }
   if ((globalThis as any).__roadQA) (globalThis as any).__roadShadowDbg = () => ({ enabled: renderer.shadowMap.enabled, shadowOn, lightCast: shadowLight.castShadow, catcherVis: catcher.visible, catcherPos: catcher.position.toArray(), lightPos: shadowLight.position.toArray(), casters: (() => { let n = 0; vehicle?.traverse((o: any) => { if (o.castShadow) n++; }); return n; })(), mapSize: shadowLight.shadow.mapSize.toArray(), hasMap: !!shadowLight.shadow.map, catcher, shadowLight });
@@ -2037,7 +2039,7 @@ if (uHasLogo > 0.5 && natural > 0.5 && goldBody < 0.5 && jk > 0.5 && vBind.z < -
       const runnerFeet = runOn && mode === 'walk' && !flying && runY < 0.15 && runSlide < 0.5 && !runFrozen && view !== 'menu';
       const tireDust = !runOn && groundWorld && !flying && !!def.wheelR && routeV > 18 && view !== 'menu' && view !== 'garage';
       if ((runnerFeet || tireDust) && dt > 0) {
-        footDustAcc += dt * (runnerFeet ? 16 : 9);
+        footDustAcc += dt * (runnerFeet ? 16 : 9) * (fxQ > 0.5 ? 1 : 0.45) * (worldLite ? 0.6 : 1);
         const sx = root.position.x + (coinPhase || runOn ? coinSteerX : 0);
         while (footDustAcc >= 1) { footDustAcc -= 1; const side = Math.random() < 0.5 ? -0.18 : 0.18;
           footDust.emit(sx + side + (Math.random() - 0.5) * 0.2, 0.08, 0.35 + Math.random() * 0.3, (Math.random() - 0.5) * 0.5, 0.35 + Math.random() * 0.4, 0, runnerFeet ? 0.16 : 0.4, runnerFeet ? 0.5 : 0.8, 0.78, 0.66, 0.56); }
@@ -2296,7 +2298,8 @@ if (uHasLogo > 0.5 && natural > 0.5 && goldBody < 0.5 && jk > 0.5 && vBind.z < -
       govern();
       winFrames = 0; winMiss = 0; winMax = 0;
     }
-    if (pendingDpr && !coinPhase) { dpr = pendingDpr; pendingDpr = 0; resize(); }
+    // resolution steps normally wait for the next question; if the drive itself is badly slow (< ~24 fps) apply now: one resize beats seconds of stutter
+    if (pendingDpr && (!coinPhase || lastFps < 24)) { dpr = pendingDpr; pendingDpr = 0; resize(); }
   }
   // ---- frame-time governor (perf audit): steady frame pacing beats a higher average. Judged on missed frames (a frame
   // that took > 1.45x the target interval, i.e. a skipped vsync = the judder you see), not on the CPU time of the JS
@@ -2306,7 +2309,7 @@ if (uHasLogo > 0.5 && natural > 0.5 && goldBody < 0.5 && jk > 0.5 && vBind.z < -
   // question (a resize is a reallocation), so nothing changes size mid-drive; no notch recompiles a shader.
   let winFrames = 0, winMiss = 0, winMax = 0, okWindows = 0, effCap = cap, pendingDpr = 0, lastUpAt = -1e9, upHold = 30000, sinceUp = 99;
   let worldLite = !!lowTier;
-  const dprFloor = Math.min(maxDpr, tier === 'low' ? 1.0 : tier === 'medium' ? 1.15 : tier === 'high' ? 1.25 : 1.35);
+  const dprFloor = mobileGpu ? Math.min(maxDpr, 0.85) : Math.min(maxDpr, tier === 'low' ? 1.0 : tier === 'medium' ? 1.15 : tier === 'high' ? 1.25 : 1.35);
   const setCap = (c: number) => { effCap = c; minInterval = 1000 / c - Math.min(4, 250 / c); };
   const curDpr = () => pendingDpr || dpr;
   function stepDown(): boolean {

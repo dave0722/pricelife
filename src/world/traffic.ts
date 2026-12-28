@@ -219,7 +219,7 @@ export async function createTraffic(d: Deps): Promise<Traffic> {
   };
 
   let drv: THREE.InstancedMesh[][] = []; let drvPelvis: THREE.Vector3[] = []; let drvLod = 70, drvShown = 0; let exKind0 = -1, exKinds = 0; let drvOn = true; const drvCap = Math.ceil(CAP_CARS / 2);
-  let nStopped = 0; const colPool: Collider[] = Array.from({ length: 10 }, () => ({ kind: 'obb', x: 0, z: 0, hx: 0.9, hz: 2.2, h: 0, id: 'traffic' } as Collider));
+  let nStopped = 0; const colOut: Collider[] = []; const colPool: Collider[] = Array.from({ length: 10 }, () => ({ kind: 'obb', x: 0, z: 0, hx: 0.9, hz: 2.2, h: 0, id: 'traffic' } as Collider));
   const ccount = { n: 0 };
   function update(dt: number, t: number, pl: { x: number; z: number; speed: number; heading: number; foot?: boolean } | null) {
     dt = Math.min(dt, 0.05); const px = pl?.x ?? 0, pz = pl?.z ?? 0; const sig = signalAt(t);
@@ -334,7 +334,7 @@ export async function createTraffic(d: Deps): Promise<Traffic> {
     setNight(k) { nightK = k; },
     stats() { let c = 0, p = 0; for (const x of cars) if (x.on) c++; for (const x of peds) if (x.on) p++; return { cars: c, peds: p, stopped: nStopped, maxCars, maxPeds }; },
     setLevel(c, p) { maxCars = Math.min(CAP_CARS, c); maxPeds = Math.min(CAP_PEDS, p); let n = 0; for (const x of cars) if (x.on && ++n > maxCars) x.on = false; n = 0; for (const x of peds) if (x.on && ++n > maxPeds) x.on = false; },
-    colliders(x, z, rad) { ccount.n = 0; for (const c of cars) { if (!c.on || ccount.n >= colPool.length) continue; const m = CAR_MODELS[c.model]; const hl = (CAR_LEN[m] ?? 4.5) / 2; if (Math.abs(c.x - x) < rad + hl + 1 && Math.abs(c.z - z) < rad + hl + 1) { const q = colPool[ccount.n++] as any; q.x = c.x; q.z = c.z; q.hx = (CAR_W[m] ?? 1.9) / 2 + 0.05; q.hz = hl + 0.05; q.h = c.heading; q.minY = undefined; q.maxY = c.y + 2.6; } } return colPool.slice(0, ccount.n); },
+    colliders(x, z, rad) { ccount.n = 0; for (const c of cars) { if (!c.on || ccount.n >= colPool.length) continue; const m = CAR_MODELS[c.model]; const hl = (CAR_LEN[m] ?? 4.5) / 2; if (Math.abs(c.x - x) < rad + hl + 1 && Math.abs(c.z - z) < rad + hl + 1) { const q = colPool[ccount.n++] as any; q.x = c.x; q.z = c.z; q.hx = (CAR_W[m] ?? 1.9) / 2 + 0.05; q.hz = hl + 0.05; q.h = c.heading; q.minY = undefined; q.maxY = c.y + 2.6; } } colOut.length = 0; for (let i = 0; i < ccount.n; i++) colOut.push(colPool[i]); return colOut; /* reused scratch, no per-step allocation */ },
     nearStopped(x, z, r) { let best = -1, bd = r; for (let i = 0; i < cars.length; i++) { const c = cars[i]; if (!c.on) continue; /* t1161u: allow entering ANY moving or stopped traffic vehicle GTA-style */ const m = CAR_MODELS[c.model]; const L = (CAR_LEN[m] ?? 4.4) / 2, W = 1.0; const dx = x - c.x, dz = z - c.z; const fx = -Math.sin(c.heading), fz = -Math.cos(c.heading); const lf = dx * fx + dz * fz, ls = dx * -fz + dz * fx; const ex = Math.max(0, Math.abs(lf) - L), ey = Math.max(0, Math.abs(ls) - W); const d = Math.hypot(ex, ey); if (d < bd) { bd = d; best = i; } }
       if (best < 0) return null; const c = cars[best]; return { i: best, x: c.x, z: c.z, y: c.y, heading: c.heading, model: CAR_MODELS[c.model] }; },
     take(i) { const c = cars[i]; if (!c || !c.on) return null; c.on = false; const m = CAR_MODELS[c.model];

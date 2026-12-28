@@ -490,8 +490,10 @@ export function indexColliders(cs: readonly Collider[]) {
     else if (c.kind === 'circle') add(c, c.x - c.r, c.x + c.r, c.z - c.r, c.z + c.r);
     else { const e = Math.hypot(c.hx, c.hz); add(c, c.x - e, c.x + e, c.z - e, c.z + e); }
   }
+  // reused scratch (perf: the query runs every physics step; callers must not retain the result across the next query)
+  const out: Collider[] = []; const seen = new Set<Collider>();
   return (x: number, z: number, r: number): Collider[] => {
-    const out: Collider[] = []; const seen = new Set<Collider>();
+    out.length = 0; seen.clear();
     for (let cx = Math.floor((x - r) / CELL); cx <= Math.floor((x + r) / CELL); cx++)
       for (let cz = Math.floor((z - r) / CELL); cz <= Math.floor((z + r) / CELL); cz++) {
         const a = map.get(key(cx, cz)); if (!a) continue;

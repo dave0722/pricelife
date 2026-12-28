@@ -67,7 +67,7 @@ import { buildFountain } from './fountain';
 import { fountainColliders, fountainDecks } from './fountainSpec';
 import { contact, groundAt, setSoftContacts } from './physics';
 import { IS_PREVIEW, UNLOCK_ALL } from '../config/preview';
-import { canvasDpr } from '../ui/iosWeb';
+import { canvasDpr, isMobileGpu, MOBILE_DPR_CAP } from '../ui/iosWeb';
 import { isLamborfeetiesFpv, applyFeetFpvLookDrag, dampFeetFpvLook, filterFeetFpvStick, FPV_FEET_TURN_MUL, FPV_FEET_CAM_SMOOTH } from './fpvFeet';
 
 export type WorldQuality = 'optimized-high' | 'high' | 'ultra';
@@ -296,7 +296,12 @@ export async function createWorldScene(o: WorldSceneOpts): Promise<WorldScene> {
   o.canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); if (!disposed) o.onFatal?.('The phone paused the 3D graphics (WebGL context lost, usually low memory).'); });
   renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 0.95; renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.shadowMap.enabled = q.shadow > 0; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-  let dpr = canvasDpr(q.dpr); renderer.setPixelRatio(dpr); renderer.info.autoReset = false; let lastCalls = 0, lastTris = 0;
+  // older phones: never start above 1.5x (fill rate grows with DPR squared); the governor can go lower
+  const mobileGpu = isMobileGpu();
+  const mobCap = (v: number) => (mobileGpu ? Math.min(v, MOBILE_DPR_CAP) : v);
+  let dpr = mobCap(canvasDpr(q.dpr)); renderer.setPixelRatio(dpr);
+  let dprCeil = dpr; // highest DPR this session may restore to (quality / graphics setting decides it)
+  renderer.info.autoReset = false; let lastCalls = 0, lastTris = 0;
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(58, 1, 0.15, Math.max(4800, q.far * 2.5));
   scene.add(camera);
@@ -407,13 +412,16 @@ export async function createWorldScene(o: WorldSceneOpts): Promise<WorldScene> {
     renderer.toneMappingExposure = L.exposure; skyBloom = L.bloom * 0.65; };
   const lightDir = new THREE.Vector3(); let skyBloom = 0.3;
   const applyTod = (t: TimeOfDay) => applyHour(TOD_HOUR[t]);
+  let govShadow512 = false; let govShadowSkip = 0; let govCull = 1; let dustRate = 1; let paceCap30 = false;
+  const shadowSkipNow = () => Math.max(q.shadowSkip, mobileGpu ? 2 : 1, govShadowSkip);
   const setShadow = () => {
     const shOn = q.shadow > 0 && gfx.shadows;
     sun.castShadow = shOn; renderer.shadowMap.enabled = shOn;
-    renderer.shadowMap.autoUpdate = q.shadowSkip <= 1;
+    renderer.shadowMap.autoUpdate = shadowSkipNow() <= 1;
     if (q.shadow > 0) {
       const s = sun.shadow, ex = q.shadowExtent;
-      s.mapSize.set(q.shadow, q.shadow);
+      const ms = mobileGpu ? Math.min(q.shadow, govShadow512 ? 512 : 1024) : q.shadow;
+      s.mapSize.set(ms, ms);
       s.camera.left = -ex; s.camera.right = ex; s.camera.top = ex; s.camera.bottom = -ex;
       s.camera.near = 1; s.camera.far = 420; s.bias = -0.00035; s.normalBias = 0.035;
       s.map?.dispose(); (s as any).map = null; s.camera.updateProjectionMatrix();
@@ -1165,7 +1173,7 @@ export async function createWorldScene(o: WorldSceneOpts): Promise<WorldScene> {
     cleanups.push(() => { document.removeEventListener('visibilitychange', onHide); window.removeEventListener('pagehide', onPH); }); }
   let lastSave = 0;
   interface Ghost { id: string; own: boolean; x: number; z: number; y: number; heading: number; obj: THREE.Object3D; col: Collider & { kind: 'obb' } }
-  const ghosts: Ghost[] = []; let drivingOwn = true; const ownId = () => (drivingOwn ? veh.id : ghosts.find((g) => g.own)?.id ?? veh.id);
+  const ghosts: Ghost[] = []; const ghostCols: Collider[] = []; let drivingOwn = true; const ownId = () => (drivingOwn ? veh.id : ghosts.find((g) => g.own)?.id ?? veh.id);
   const ghostR = 2.2; const TAKE_R = 4.2; const ZERO_M = new THREE.Matrix4().makeScale(0, 0, 0);
   /** distance from a point to a car's rectangle (heading = drive heading): the ENTER radius counts from the BODY, not its centre, so walking up to a door / bumper always triggers it */
   const bodyDist = (x: number, z: number, cx: number, cz: number, h: number, hl: number, hw: number) => { const dx = x - cx, dz = z - cz; const lf = dx * -Math.sin(h) + dz * -Math.cos(h), ls = dx * -Math.cos(h) + dz * Math.sin(h); return Math.hypot(Math.max(0, Math.abs(lf) - hl), Math.max(0, Math.abs(ls) - hw)); };
@@ -1358,7 +1366,7 @@ export async function createWorldScene(o: WorldSceneOpts): Promise<WorldScene> {
   // ---- traffic + pedestrians + audio
   let traffic: Traffic | null = null; const audio = createWorldAudio(o.soundOn ?? (() => true));
   const RING = 240; const ft = new Float32Array(RING); let fi = 0, fn = 0, lastT = 0, raf = 0, disposed = false, hudT = 0, slowT = 0, lastDraw = 0, frameNo = 0;
-  const minInterval = () => 1000 / Math.min(q.fps, gfx.fpsTarget) - 2; let lastPast = 0; void lastPast;
+  const minInterval = () => 1000 / (paceCap30 ? 30 : Math.min(q.fps, gfx.fpsTarget)) - 2; let lastPast = 0; void lastPast;
   const pad = (x: number, z: number) => { let best: (typeof DEALERS)[number] | null = null, bd = 1e9; for (const d of DEALERS) { const p = city.dealerDisplay.find((e) => e.id === d.id)!; const q = Math.abs(Math.sin(d.rotY)) >= 0.5; const ox = Math.max(0, Math.abs(x - p.x) - (q ? 6 : 12)), oz = Math.max(0, Math.abs(z - p.z) - (q ? 12 : 6)); const dd = Math.hypot(ox, oz); if (dd < 1.5 && dd < bd) { bd = dd; best = d; } } return best; }; // t980u: on the display pad (+1.5 m), not a 9 m circle
 
   /** t940u root-cause guard: some phone GPUs accept the HalfFloat+MSAA post targets and then draw NOTHING (no exception, a black canvas behind a working HUD).
@@ -1372,6 +1380,46 @@ export async function createWorldScene(o: WorldSceneOpts): Promise<WorldScene> {
   /** t987u: a frame can never kill the picture again: an exception in any part of the frame (the Sprite raycast in the driver-seat probe froze
    * police cars / ambulances / fire trucks on the preview) is caught, counted, and the scene is still rendered */
   let frameErrs = 0;
+
+  // ---- dynamic quality governor (older phones): judged on the wall-clock interval between drawn frames, so a GPU-bound
+  // phone is seen even when JS is idle. Sustained slow frames (> ~38 ms, or well under a 60 fps target) step down one notch
+  // at a time: pixel ratio (down to 0.85 on phones), 60 -> steady 30 fps pacing, cheaper shadow updates (then a 512 map on
+  // phones), fewer dust puffs, shorter decor draw distance. After several smooth seconds one notch is restored, never above
+  // the chosen quality. Resolution changes are spaced out because a resize reallocates the drawing buffers.
+  let govLevel = 0; const govStack: number[] = []; const govDprPrev: number[] = []; let govSlowT = 0, govFastT = 0, govLastChange = -1e9, govAvgMs = 16, govWarm = 0;
+  const govDprFloor = mobileGpu ? 0.85 : 1.0;
+  function govReset() { govLevel = 0; govStack.length = 0; govDprPrev.length = 0; govSlowT = govFastT = 0; paceCap30 = false; govShadowSkip = 0; govCull = 1; dustRate = 1; if (govShadow512) { govShadow512 = false; } }
+  function govApplyShadow() { setShadow(); }
+  function govDown(): boolean {
+    if (dpr > govDprFloor + 0.01) { govStack.push(1); govDprPrev.push(dpr); dpr = Math.max(govDprFloor, dpr - (dpr > 1.2 ? 0.25 : 0.15)); resize(); return true; }
+    if (!paceCap30 && Math.min(q.fps, gfx.fpsTarget) > 30) { govStack.push(2); paceCap30 = true; return true; } // steady 30 beats 40-55 fps judder
+    if (q.shadow > 0 && gfx.shadows && govShadowSkip < 3) { govStack.push(3); govShadowSkip = 3; govApplyShadow(); return true; }
+    if (mobileGpu && q.shadow > 0 && gfx.shadows && !govShadow512) { govStack.push(4); govShadow512 = true; govApplyShadow(); return true; }
+    if (dustRate > 0.4) { govStack.push(5); dustRate = 0.4; return true; }
+    if (govCull > 0.75) { govStack.push(6); govCull = 0.75; return true; }
+    return false;
+  }
+  function govUp(): boolean {
+    const k = govStack.pop(); if (k === undefined) return false;
+    if (k === 1) { dpr = Math.min(dprCeil, govDprPrev.pop() ?? dpr); resize(); }
+    else if (k === 2) paceCap30 = false;
+    else if (k === 3) { govShadowSkip = govStack.includes(3) ? 2 : 0; govApplyShadow(); }
+    else if (k === 4) { govShadow512 = false; govApplyShadow(); }
+    else if (k === 5) dustRate = 1;
+    else if (k === 6) govCull = 1;
+    govLevel = govStack.length; return true;
+  }
+  function governWorld(rawDt: number, now: number) {
+    if (govWarm < 45) { govWarm++; return; } // ignore load-in frames
+    if (rawDt > 0.5 || (typeof document !== 'undefined' && document.hidden)) { govSlowT = 0; return; }
+    const ms = rawDt * 1000; govAvgMs = govAvgMs * 0.9 + ms * 0.1;
+    const target = paceCap30 ? 30 : Math.min(q.fps, gfx.fpsTarget);
+    const slowMs = target > 30 ? 27 : 38; // 60 fps target: below ~37 fps is struggling; 30 fps target: missed frames (> 38 ms)
+    if (ms > slowMs || govAvgMs > slowMs * 0.92) { govSlowT += rawDt; govFastT = 0; } else { govSlowT = Math.max(0, govSlowT - rawDt * 0.6); if (ms < (target > 30 || govStack[govStack.length - 1] === 2 ? 20 : 35.5)) govFastT += rawDt; /* a 30 fps pace lock is only undone when ~60 fps is really held */ else govFastT = Math.max(0, govFastT - rawDt); }
+    if (govSlowT > 0.9 && now - govLastChange > 1200) { govSlowT = 0; if (govDown()) { govLevel = govStack.length; govLastChange = now; govFastT = 0; } }
+    else if (govStack.length && govFastT > 7 && now - govLastChange > 7000) { if (govUp()) govLastChange = now; govFastT = 0; }
+    void slowT;
+  }
   function frame(now: number) {
     raf = requestAnimationFrame(frame);
     try { frameBody(now); } catch (e) { frameErrs++; (globalThis as any).__frameErrs = frameErrs; if (frameErrs <= 5) console.warn('world frame error', e); if (frameErrs === 3) { seatCache = null; (globalThis as any).__noSeatFit = true; }
@@ -1384,9 +1432,7 @@ export async function createWorldScene(o: WorldSceneOpts): Promise<WorldScene> {
     const dt = lastT ? (clampedDt * 0.65 + (ft[(fi + RING - 1) % RING] ? Math.min(0.05, ft[(fi + RING - 1) % RING] / 1000) : clampedDt) * 0.35) : 1 / 60;
     lastT = now; lastDraw = now; frameNo++;
     ft[fi] = dt * 1000; fi = (fi + 1) % RING; fn = Math.min(RING, fn + 1);
-    const dprFloor = qName === 'optimized-high' ? 1.15 : 1.35;
-    if (rawDt > 0.036) slowT += rawDt; else slowT = Math.max(0, slowT - rawDt * 0.5);
-    if (slowT > 2.5 && dpr > dprFloor + 0.01) { dpr = Math.max(dprFloor, dpr - 0.2); slowT = 0; resize(); }
+    governWorld(rawDt, now);
     if (boostMode !== mode) { boostLeft = 0; coolLeft = 0; boostHeld = false; boostMode = mode; } // t1057u: foot meter is not a vehicle burst
     { const st = { boostLeft, coolLeft, boostHeld }; input.boosting = tickWorldBoost(mode, input.boost, st, dt); boostLeft = st.boostLeft; coolLeft = st.coolLeft; boostHeld = st.boostHeld; }
     if (mode === 'foot') { let thr = input.throttle, st = input.steer;
@@ -1422,7 +1468,7 @@ export async function createWorldScene(o: WorldSceneOpts): Promise<WorldScene> {
       // t948u: a car collides as its real oriented footprint (mesh bounds, mirrors trimmed), not a padded circle
       const mb = mode === 'drive' && !veh.fly && !air ? (moverBox.hw = carHalfW * 0.9, moverBox.hl = carLen / 2, moverBox) : undefined;
       const inPoolSwim = mode === 'foot' && swimState.inWater && swimState.sample.kind === 'pool';
-      let hit = inPoolSwim ? null : (flyClear ? collideAir(cur, carR, near, surfaceY(cur.x, cur.z, cur.y), input, STEP) : collide(cur, mode === 'foot' ? 0.4 : carR, near, air, mb)); if (mode === 'foot' && hasParked) { parkedCol[0].x = parked.x; parkedCol[0].z = parked.z; parkedCol[0].hx = carHalfW * 0.9 + 0.05; parkedCol[0].hz = carLen / 2 + 0.05; parkedCol[0].h = parked.heading; parkedCol[0].minY = flies(veh) && parked.y - surfaceY(parked.x, parked.z, parked.y) > 1.5 ? parked.y - 0.3 : parked.y - 2; /* t1041u: an aircraft standing on a roof is not a wall for the pilot who stepped out on the same roof */ parkedCol[0].maxY = parked.y + 2.5; hit = collide(cur, 0.4, parkedCol, false) ?? hit; } if (ghosts.length) { const gc = ghosts.filter((g) => Math.abs(g.x - cur.x) < 12 && Math.abs(g.z - cur.z) < 12).map((g) => g.col); if (gc.length) hit = (flyClear ? collideAir(cur, carR, gc, surfaceY(cur.x, cur.z, cur.y), input, STEP) : collide(cur, mode === 'foot' ? 0.4 : carR, gc, false, mb)) ?? hit; } if (tc && tc.length && !flyClear) hit = collide(cur, mode === 'foot' ? 0.4 : carR, tc, false, mb) ?? hit; if (dynCols && !air && !flyClear) { const dc = dynCols(cur.x, cur.z); if (dc && dc.length) hit = collide(cur, mode === 'foot' ? 0.4 : carR, dc, false, mb) ?? hit; }
+      let hit = inPoolSwim ? null : (flyClear ? collideAir(cur, carR, near, surfaceY(cur.x, cur.z, cur.y), input, STEP) : collide(cur, mode === 'foot' ? 0.4 : carR, near, air, mb)); if (mode === 'foot' && hasParked) { parkedCol[0].x = parked.x; parkedCol[0].z = parked.z; parkedCol[0].hx = carHalfW * 0.9 + 0.05; parkedCol[0].hz = carLen / 2 + 0.05; parkedCol[0].h = parked.heading; parkedCol[0].minY = flies(veh) && parked.y - surfaceY(parked.x, parked.z, parked.y) > 1.5 ? parked.y - 0.3 : parked.y - 2; /* t1041u: an aircraft standing on a roof is not a wall for the pilot who stepped out on the same roof */ parkedCol[0].maxY = parked.y + 2.5; hit = collide(cur, 0.4, parkedCol, false) ?? hit; } if (ghosts.length) { ghostCols.length = 0; for (const g of ghosts) if (Math.abs(g.x - cur.x) < 12 && Math.abs(g.z - cur.z) < 12) ghostCols.push(g.col); const gc = ghostCols; if (gc.length) hit = (flyClear ? collideAir(cur, carR, gc, surfaceY(cur.x, cur.z, cur.y), input, STEP) : collide(cur, mode === 'foot' ? 0.4 : carR, gc, false, mb)) ?? hit; } if (tc && tc.length && !flyClear) hit = collide(cur, mode === 'foot' ? 0.4 : carR, tc, false, mb) ?? hit; if (dynCols && !air && !flyClear) { const dc = dynCols(cur.x, cur.z); if (dc && dc.length) hit = collide(cur, mode === 'foot' ? 0.4 : carR, dc, false, mb) ?? hit; }
       // Phase B: walkers & boats enter water freely; only ground cars are stopped at deep water (> 0.65m)
       if (mode === 'drive' && !flies(veh) && !isBoatId(veh.id)) {
         const ws = sampleWaterAt(cur.x, cur.z, cur.y, now / 1000);
@@ -1680,7 +1726,7 @@ export async function createWorldScene(o: WorldSceneOpts): Promise<WorldScene> {
       const fovT = baseFov + (driving ? Math.min(7, Math.abs(draw.speed) * 0.12) : 0); if (Math.abs(camera.fov - fovT) > 0.05) { camera.fov += (fovT - camera.fov) * (1 - Math.exp(-dt * 4)); camera.updateProjectionMatrix(); }
     }
     // shadow follows the car
-    if (q.shadow > 0 && sun.castShadow) { const sn = (q.shadowExtent * 2) / q.shadow; const sx = Math.round(draw.x / sn) * sn, sz = Math.round(draw.z / sn) * sn; sun.target.position.set(sx, draw.y, sz); sun.position.set(sx + lightDir.x * 180, draw.y + lightDir.y * 180, sz + lightDir.z * 180); sun.target.updateMatrixWorld(); if (q.shadowSkip > 1 && frameNo % q.shadowSkip === 0) renderer.shadowMap.needsUpdate = true; }
+    if (q.shadow > 0 && sun.castShadow) { const sn = (q.shadowExtent * 2) / q.shadow; const sx = Math.round(draw.x / sn) * sn, sz = Math.round(draw.z / sn) * sn; sun.target.position.set(sx, draw.y, sz); sun.position.set(sx + lightDir.x * 180, draw.y + lightDir.y * 180, sz + lightDir.z * 180); sun.target.updateMatrixWorld(); if (shadowSkipNow() > 1 && frameNo % shadowSkipNow() === 0) renderer.shadowMap.needsUpdate = true; }
     city.update(dt, t, camera.position); mountain.update(dt, t, nightK); setLamps(t);
     const wSt = weather.update(dt, camera.position, nightK);
     (city as any).setNight?.(nightK, wSt.wetK);
@@ -1768,7 +1814,7 @@ export async function createWorldScene(o: WorldSceneOpts): Promise<WorldScene> {
       const want = mode === 'drive' && !fly && !cur.airborne && sp > (loose ? 4 : 13) && !isBoatId(veh.id);
       const wantFoot = mode === 'foot' && sp > 3.2 && !swimState.inWater;
       if (want || wantFoot) {
-        dustAccW += dt * (want ? Math.min(34, 6 + sp * 0.7) * (loose ? 1.6 : 0.55) : 7);
+        dustAccW += dt * (want ? Math.min(34, 6 + sp * 0.7) * (loose ? 1.6 : 0.55) : 7) * dustRate;
         const fxn2 = -Math.sin(draw.heading), fzn2 = -Math.cos(draw.heading);
         const warm = 1 - nightK; const tint: [number, number, number] = loose ? [0.62 * warm + 0.12, 0.52 * warm + 0.12, 0.38 * warm + 0.14] : [0.72 * warm + 0.16, 0.68 * warm + 0.16, 0.62 * warm + 0.18];
         while (dustAccW >= 1) { dustAccW -= 1;
@@ -1781,7 +1827,7 @@ export async function createWorldScene(o: WorldSceneOpts): Promise<WorldScene> {
     } if (siren === 1 && !driving) { siren = 2; audio.siren(null); }
     // distance culling of instanced cells (a few per frame)
     CULL_U.uCullCam.value.copy(camera.position); CULL_U.uCullBase.value = q.cull;
-    if (frameNo % 6 === 0) { const cx = camera.position.x, cz = camera.position.z; for (const c of cells) { const bs = c.mesh.boundingSphere; if (!bs) continue; const d = Math.hypot(bs.center.x - cx, bs.center.z - cz) - bs.radius; c.mesh.visible = d < q.cull * (c.tall ? 2.4 : c.small ? 0.42 : c.heavy ? 0.68 : 1); if (c.caster) c.mesh.castShadow = d < shadowR(); } }
+    if (frameNo % 6 === 0) { const cx = camera.position.x, cz = camera.position.z; for (const c of cells) { const bs = c.mesh.boundingSphere; if (!bs) continue; const d = Math.hypot(bs.center.x - cx, bs.center.z - cz) - bs.radius; c.mesh.visible = d < q.cull * govCull * (c.tall ? 2.4 : c.small ? 0.42 : c.heavy ? 0.68 : 1); if (c.caster) c.mesh.castShadow = d < shadowR(); } }
     audio.update({ speed: draw.speed, top: veh.top, mode, fly, boat: driving && isBoatId(veh.id), underwater: mode === 'foot' && swimState.underwater, boosting: input.boosting, city: Math.min(1, (traffic?.stats().cars ?? 0) / 20) });
     renderer.info.reset(); if (post) post.render(); else renderer.render(scene, camera); lastCalls = renderer.info.render.calls; lastTris = renderer.info.render.triangles;
     if (firstFrameMs === null) { firstFrameMs = performance.now() - t0; (globalThis as any).__worldFirstFrame = true; }
@@ -1980,7 +2026,7 @@ export async function createWorldScene(o: WorldSceneOpts): Promise<WorldScene> {
       if (wasFoot && hasParked && !footOnly) { const h = cur.heading; const fx = -Math.sin(h), fz = -Math.cos(h), rx = Math.cos(h), rz = -Math.sin(h); let spot: [number, number] | null = null;
         for (const [a, b] of [[5, 0], [4.2, 3], [4.2, -3], [0, 5.5], [0, -5.5], [-5, 0], [7, 0]] as const) { const x = cur.x + fx * a + rx * b, z = cur.z + fz * a + rz * b; if (freeSpot(x, z, cur.y)) { spot = [x, z]; break; } }
         const [px, pz] = spot ?? [cur.x + fx * 6, cur.z + fz * 6]; parked.x = px; parked.z = pz; parked.y = surfaceY(px, pz, cur.y) + LIFT; parked.heading = h + Math.PI / 2; parked.speed = 0; copyCar(prev, cur); say('Your ' + (WORLD_VEHICLE_BY_ID[id]?.name ?? 'car') + ' is ready: tap ENTER'); } moorBoatIfOnLand(); },
-    setQuality(nq) { const norm = normalizeWorldQuality(nq); if (qName === norm) return; qName = norm; fountain.setQuality(fountainQ(norm)); city.setTerrainDetail(0); q = QUAL[norm]; dpr = canvasDpr(q.dpr); setShadow(); camera.far = q.far * 2; (scene.fog as THREE.Fog).far = q.far; makePost(); resize(); traffic?.setLevel(q.cars, q.peds);
+    setQuality(nq) { const norm = normalizeWorldQuality(nq); if (qName === norm) return; qName = norm; fountain.setQuality(fountainQ(norm)); city.setTerrainDetail(0); q = QUAL[norm]; dpr = dprCeil = mobCap(canvasDpr(q.dpr)); govReset(); setShadow(); camera.far = q.far * 2; (scene.fog as THREE.Fog).far = q.far; makePost(); resize(); traffic?.setLevel(q.cars, q.peds);
       scene.traverse((m: any) => { if (m.material?.needsUpdate !== undefined && m.isMesh) { const ms = Array.isArray(m.material) ? m.material : [m.material]; ms.forEach((x: any) => (x.needsUpdate = true)); } }); },
     setGraphics(cfg: GraphicsSettings) {
       gfx = { ...cfg };
@@ -1988,7 +2034,7 @@ export async function createWorldScene(o: WorldSceneOpts): Promise<WorldScene> {
       const norm = normalizeWorldQuality(presetToWorldQuality(gfx.preset));
       qName = norm; q = QUAL[norm];
       const texCap = gfx.textureQuality === 'low' ? 1.0 : gfx.textureQuality === 'medium' ? 1.5 : q.dpr;
-      dpr = canvasDpr(Math.min(q.dpr, texCap));
+      dpr = dprCeil = mobCap(canvasDpr(Math.min(q.dpr, texCap))); govReset();
       fountain.setQuality(fountainQ(norm));
       setShadow();
       camera.far = q.far * 2; (scene.fog as THREE.Fog).far = q.far;
@@ -2098,7 +2144,7 @@ export async function createWorldScene(o: WorldSceneOpts): Promise<WorldScene> {
       hasParked = false; const sn = rSnap; rSnap = null; rGrip = 1; rStab = 0; if (!sn) return;
       await setVehicle(sn.id); Object.assign(parked, sn.parked); hasParked = sn.has; drivingOwn = sn.own; parkedAir = false; },
     runnerAssist(o) { if (o.grip !== undefined) rGrip = o.grip; if (o.stab !== undefined) rStab = o.stab; },
-    collidersNear(x, z, r) { refreshIndex(); return query(x, z, r); },
+    collidersNear(x, z, r) { refreshIndex(); return query(x, z, r).slice(); },
     dims() { return { hw: carHalfW, hl: carLen / 2, vehicle: veh }; },
     createRacer: (id: string) => createRacerModel(id),
     setCargo(on) { cargoOn = on; },

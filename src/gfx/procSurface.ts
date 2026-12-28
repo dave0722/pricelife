@@ -196,7 +196,8 @@ export function createDustPool(scene: THREE.Scene, n = 96, name = 'dust'): DustP
   });
   const pts = new THREE.Points(g, m); pts.frustumCulled = false; pts.name = name; pts.renderOrder = 4; pts.visible = false; scene.add(pts);
   let head = 0;
-  const sync = (renderer?: THREE.WebGLRenderer) => { const h = renderer ? renderer.getDrawingBufferSize(new THREE.Vector2()).y : (typeof window !== 'undefined' ? window.innerHeight : 800); m.uniforms.uScale.value = h * 0.5; };
+  const syncV = new THREE.Vector2();
+  const sync = (renderer?: THREE.WebGLRenderer) => { const h = renderer ? renderer.getDrawingBufferSize(syncV).y : (typeof window !== 'undefined' ? window.innerHeight : 800); m.uniforms.uScale.value = h * 0.5; };
   pts.onBeforeRender = (renderer, _s, cam) => { sync(renderer); void cam; };
   return {
     points: pts,
