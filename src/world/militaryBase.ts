@@ -15,6 +15,7 @@ import { MILITARY_BASE, MILITARY_GATE, MILITARY_RUNWAY, MILITARY_CARD_SPOT, surf
 import { createInterceptorJetMesh, loadProcFleetMesh, groundLocal, type FleetGlbLoader } from './militaryVehicles';
 import type { ProcVehicleSpawn } from './airport';
 import type { Collider } from './physics';
+import { applyDetail } from '../gfx/procSurface';
 
 export interface MilitaryBaseBuild {
   group: THREE.Group;
@@ -604,8 +605,275 @@ export function buildMilitaryBase(loadGlb?: FleetGlbLoader): MilitaryBaseBuild {
     }
   };
 
+
+  // ===========================================================================
+  // t1216u: FORT PRICE CAUSEWAY DRIVE-IN APPROACH + SECURITY CHECKPOINT, and HD military architecture
+  // ===========================================================================
+  applyDetail(M_CONCRETE, 'wall', 0.35, 0.9);
+  applyDetail(M_ASPHALT, 'asphalt', 0.45, 1);
+  applyDetail(M_OLIVE, 'wall', 0.4, 0.9);
+  applyDetail(M_OLIVE_DARK, 'wall', 0.4, 0.9);
+  applyDetail(M_DESERT, 'wall', 0.4, 0.9);
+  applyDetail(M_STEEL, 'wall', 0.5, 0.7);
+  applyDetail(M_HANGER_IN, 'wall', 0.4, 0.8);
+  const M_ROOF_RED = std(0x8e2f24, 0.7);
+  const M_TRIM = std(0xb9b2a4, 0.8);
+  const M_WIN = std(0x1b2a3a, 0.18, { metalness: 0.55, emissive: 0xffd9a0, emissiveIntensity: 0.35 });
+  const M_GLASS_DARK = std(0x16283a, 0.12, { metalness: 0.7, emissive: 0x6fb7d8, emissiveIntensity: 0.28 });
+  const M_RIB = std(0x5d6750, 0.55, { metalness: 0.45 });
+  const M_YELLOW = std(0xe2b423, 0.6);
+  const M_STRIPE_RED = std(0xc62828, 0.5);
+  const M_FLOOD = std(0xfff1cf, 0.3, { emissive: 0xffe2a8, emissiveIntensity: 2.4 });
+  const M_JERSEY = std(0xc9c3b4, 0.85);
+  applyDetail(M_TRIM, 'wall', 0.4, 0.8); applyDetail(M_JERSEY, 'wall', 0.4, 0.8); applyDetail(M_RIB, 'wall', 0.6, 0.8);
+  signs.push(M_FLOOD);
+
+  // ---- instanced detail buckets (one draw call per material)
+  type Inst = { g: THREE.BufferGeometry; m: THREE.Material; mats: THREE.Matrix4[] };
+  const buckets = new Map<string, Inst>();
+  const boxG = new THREE.BoxGeometry(1, 1, 1);
+  const put = (key: string, m: THREE.Material, x: number, y: number, z: number, sx: number, sy: number, sz: number, ry = 0, rz = 0, g: THREE.BufferGeometry = boxG) => {
+    let b = buckets.get(key); if (!b) { b = { g, m, mats: [] }; buckets.set(key, b); }
+    const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, ry, rz));
+    b.mats.push(new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), q, new THREE.Vector3(sx, sy, sz)));
+  };
+  const flushBuckets = () => {
+    for (const b of buckets.values()) {
+      const im = new THREE.InstancedMesh(b.g, b.m, b.mats.length);
+      b.mats.forEach((mm, i) => im.setMatrixAt(i, mm));
+      im.castShadow = false; im.receiveShadow = true; im.frustumCulled = false;
+      group.add(im);
+    }
+    buckets.clear();
+  };
+
+  // ---- Causeway -> base approach: the bridge deck (8.3 m) ends ~z -1412 over the channel, the base plateau (9.5 m)
+  // starts at z -1420, leaving a water gap. Bridge it with a solid ramp deck + sloped road surface.
+  const AP_X0 = 231.5, AP_X1 = 248.5, AP_Z_S = -1402, AP_Z_N = -1423;
+  const roadTop = 8.3, apronTop = baseY + 0.08;
+  const rampY = (z: number) => { const t = THREE.MathUtils.clamp((AP_Z_S - z) / (AP_Z_S - AP_Z_N), 0, 1); return roadTop + (apronTop - roadTop) * t; };
+  {
+    const w = AP_X1 - AP_X0, cx = (AP_X0 + AP_X1) / 2;
+    const yS = rampY(AP_Z_S), yN = rampY(AP_Z_N);
+    const geo = new THREE.BufferGeometry();
+    const bot = -4.5;
+    // 8 corners: south top/bottom, north top/bottom
+    const v = [
+      AP_X0, yS, AP_Z_S, AP_X1, yS, AP_Z_S, AP_X0, yN, AP_Z_N, AP_X1, yN, AP_Z_N,
+      AP_X0, bot, AP_Z_S, AP_X1, bot, AP_Z_S, AP_X0, bot, AP_Z_N, AP_X1, bot, AP_Z_N,
+    ];
+    const idx = [
+      0, 2, 1, 1, 2, 3, // top
+      4, 5, 6, 5, 7, 6, // bottom
+      0, 1, 4, 1, 5, 4, // south
+      2, 6, 3, 3, 6, 7, // north
+      0, 4, 2, 2, 4, 6, // west
+      1, 3, 5, 3, 7, 5, // east
+    ];
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); geo.setIndex(idx); geo.computeVertexNormals();
+    const ramp = new THREE.Mesh(geo, M_ASPHALT); ramp.receiveShadow = true; ramp.name = 'fort-price-causeway-approach'; group.add(ramp);
+    // concrete parapets along both sides of the approach
+    const len = AP_Z_S - AP_Z_N; const slope = Math.atan2(yN - yS, len);
+    for (const px of [AP_X0 - 0.35, AP_X1 + 0.35]) {
+      const par = new THREE.Mesh(new THREE.BoxGeometry(0.7, 1.0, len), M_CONCRETE);
+      par.position.set(px, (yS + yN) / 2 + 0.5, (AP_Z_S + AP_Z_N) / 2); par.rotation.x = -slope; par.castShadow = true; group.add(par);
+    }
+    void w; void cx;
+    decks.push({ minX: AP_X0 - 0.2, maxX: AP_X1 + 0.2, minZ: AP_Z_N, maxZ: AP_Z_S, top: apronTop - LIFT, topAt: (_x, z) => rampY(z) - LIFT });
+    // painted entry lane markings on the approach
+    for (let z = -1404; z >= -1421; z -= 4) put('yellow', M_YELLOW, 240, rampY(z) + 0.03, z, 0.25, 0.02, 2.2);
+    for (const ex of [233.2, 246.8]) put('white', M_WHITE, ex, (yS + yN) / 2 + 0.03, (AP_Z_S + AP_Z_N) / 2, 0.18, 0.02, len - 1);
+  }
+
+  // ---- Security checkpoint on the causeway, just before the main gate (road surface ~8.3 m)
+  const cpZ = -1394;
+  const cpY = 8.3;
+  const barrierArms: THREE.Group[] = [];
+  {
+    // concrete guardhouse with windows and roof overhang, west side of the lanes
+    const ghX = 227.2;
+    addBox(group, 4.6, 3.2, 5.2, ghX, cpY, cpZ, M_CONCRETE);
+    addBox(group, 4.7, 1.25, 5.3, ghX, cpY + 1.35, cpZ, M_GLASS_DARK);
+    addBox(group, 6.2, 0.35, 6.8, ghX, cpY + 3.2, cpZ, M_OLIVE_DARK);
+    addBox(group, 4.8, 0.25, 5.4, ghX, cpY + 0.0, cpZ, M_TRIM);
+    addCollider(ghX - 2.4, ghX + 2.4, cpZ - 2.7, cpZ + 2.7, 'mil-guardhouse', cpY, 3.6);
+    // security canopy spanning the lanes
+    for (const px of [229.9, 250.1]) addBox(group, 0.55, 6.0, 0.55, px, cpY, cpZ - 1.5, M_STEEL);
+    addBox(group, 21.6, 0.45, 7.2, 240, cpY + 6.0, cpZ - 1.5, M_OLIVE_DARK);
+    addBox(group, 21.8, 0.18, 0.3, 240, cpY + 5.8, cpZ + 2.1, M_YELLOW);
+    for (const lx of [235, 240, 245]) put('flood', M_FLOOD, lx, cpY + 5.85, cpZ - 1.5, 1.2, 0.12, 0.5);
+    // checkpoint sign band
+    addBox(group, 12, 0.9, 0.2, 240, cpY + 6.45, cpZ + 2.15, M_DARK);
+
+    // red/white striped barrier arms, one per lane, hinged on posts beside the lanes
+    const armLane = (postX: number, dir: 1 | -1) => {
+      addBox(group, 0.5, 1.15, 0.5, postX, cpY, cpZ + 2.6, M_YELLOW);
+      const pivot = new THREE.Group(); pivot.position.set(postX + dir * 0.3, cpY + 1.05, cpZ + 2.6); group.add(pivot);
+      const L = 7.6;
+      for (let i = 0; i < 6; i++) {
+        const seg = new THREE.Mesh(new THREE.BoxGeometry(L / 6, 0.16, 0.16), i % 2 ? M_WHITE : M_STRIPE_RED);
+        seg.position.set(dir * (i + 0.5) * (L / 6), 0, 0); pivot.add(seg);
+      }
+      barrierArms.push(pivot);
+    };
+    armLane(231.6, 1);
+    armLane(248.4, -1);
+
+    // yellow/black Jersey barriers + bollards flanking the lanes
+    for (const bx of [229.6, 250.4]) {
+      for (let i = 0; i < 3; i++) {
+        const bz = cpZ + 6 - i * 4.2;
+        addBox(group, 0.8, 0.95, 3.4, bx, cpY, bz, M_JERSEY);
+        put('yellow', M_YELLOW, bx, cpY + 0.62, bz, 0.84, 0.22, 3.42);
+      }
+      for (let i = 0; i < 3; i++) {
+        const bol = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.18, 1.05, 8), M_YELLOW);
+        bol.position.set(bx + (bx < 240 ? 1.1 : -1.1), cpY + 0.52, cpZ + 8.5 + i * 1.6); group.add(bol);
+      }
+    }
+    // checkpoint floodlight poles
+    for (const fx of [228.6, 251.4]) {
+      addBox(group, 0.28, 8.5, 0.28, fx, cpY, cpZ + 4.5, M_STEEL);
+      put('flood', M_FLOOD, fx, cpY + 8.6, cpZ + 4.5, 1.4, 0.35, 0.6);
+    }
+    // painted STOP line + lane arrows on the approach road
+    put('white', M_WHITE, 240, cpY + 0.03, cpZ + 4.2, 15, 0.02, 0.45);
+  }
+
+  // ---- HD architecture details on the flat block buildings
+  const dress = (x: number, z: number, w: number, h: number, d: number, floors: number) => {
+    // concrete plinth + cornice trim
+    put('trim', M_TRIM, x, baseY + 0.35, z, w + 0.5, 0.7, d + 0.5);
+    put('trim', M_TRIM, x, baseY + h - 0.15, z, w + 1.1, 0.35, d + 1.1);
+    // recessed framed windows on the long south/north faces and short east/west faces
+    const rows = Math.max(1, floors);
+    for (let r = 0; r < rows; r++) {
+      const wy = baseY + 1.9 + r * ((h - 2.6) / Math.max(1, rows));
+      const n = Math.max(2, Math.floor(w / 5));
+      for (let i = 0; i < n; i++) {
+        const wx = x - w / 2 + (i + 0.5) * (w / n);
+        for (const s of [-1, 1]) {
+          put('trim', M_TRIM, wx, wy, z + s * (d / 2 + 0.04), 2.3, 1.8, 0.12);
+          put('win', M_WIN, wx, wy, z + s * (d / 2 + 0.1), 1.9, 1.45, 0.08);
+        }
+      }
+      const m = Math.max(1, Math.floor(d / 5));
+      for (let i = 0; i < m; i++) {
+        const wz = z - d / 2 + (i + 0.5) * (d / m);
+        for (const s of [-1, 1]) {
+          put('trim', M_TRIM, x + s * (w / 2 + 0.04), wy, wz, 0.12, 1.8, 2.3);
+          put('win', M_WIN, x + s * (w / 2 + 0.1), wy, wz, 0.08, 1.45, 1.9);
+        }
+      }
+    }
+    // entrance door on the south face
+    put('dark', M_DARK, x, baseY + 1.3, z + d / 2 + 0.08, 1.8, 2.6, 0.12);
+    // rooftop HVAC units + comms antenna
+    put('steel', M_STEEL, x - w * 0.22, baseY + h + 1.25, z, 2.6, 1.2, 1.8);
+    put('steel', M_STEEL, x + w * 0.18, baseY + h + 1.15, z + d * 0.15, 2.0, 1.0, 1.6);
+    put('steel', M_STEEL, x + w * 0.36, baseY + h + 3.4, z - d * 0.25, 0.12, 4.6, 0.12);
+  };
+  dress(215, -1485, 42, 7.2, 16, 2);
+  dress(215, -1545, 42, 7.2, 16, 2);
+  dress(215, -1610, 36, 6.2, 18, 1);
+  dress(320, -1615, 26, 6.5, 18, 1);
+  dress(395, -1475, 34, 8.5, 20, 1);
+  dress(395, -1875, 38, 8.5, 22, 1);
+  dress(215, -1910, 28, 7.5, 22, 1);
+  dress(320, -1535, 34, 9.5, 26, 2);
+  // medical building: repaint the emissive red roof as a real red metal roof
+  group.traverse((o) => {
+    const m = o as THREE.Mesh;
+    if (m.isMesh && m.material === M_RED_GLOW && Math.abs(m.position.x - 320) < 0.1 && Math.abs(m.position.z + 1615) < 0.1) m.material = M_ROOF_RED;
+  });
+  // satellite dish on HQ roof
+  {
+    const dish = new THREE.Mesh(new THREE.SphereGeometry(1.6, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2.6), M_WHITE);
+    dish.position.set(311, baseY + 11.2, -1542); dish.rotation.x = -0.9; group.add(dish);
+  }
+
+  // ---- ATC control tower near the runway threshold
+  let radarDish: THREE.Group | null = null;
+  const beaconMat = std(0xff3b30, 0.3, { emissive: 0xff3020, emissiveIntensity: 2.5 });
+  signs.push(beaconMat);
+  {
+    const tx = 556, tz = -1452;
+    const shaft = new THREE.Mesh(new THREE.CylinderGeometry(2.6, 4.0, 22, 12), M_CONCRETE); shaft.position.set(tx, baseY + 11, tz); shaft.castShadow = true; group.add(shaft);
+    for (let i = 0; i < 5; i++) put('win', M_WIN, tx, baseY + 4 + i * 3.4, tz + 3.3 - i * 0.2, 1.1, 1.6, 0.1);
+    const cat = new THREE.Mesh(new THREE.CylinderGeometry(5.2, 5.2, 0.35, 16), M_TRIM); cat.position.set(tx, baseY + 22, tz); group.add(cat);
+    // catwalk railing
+    const rail = new THREE.Mesh(new THREE.TorusGeometry(5.1, 0.06, 5, 24), M_STEEL); rail.rotation.x = Math.PI / 2; rail.position.set(tx, baseY + 23.1, tz); group.add(rail);
+    for (let i = 0; i < 12; i++) { const a = (i / 12) * Math.PI * 2; put('steel', M_STEEL, tx + Math.cos(a) * 5.1, baseY + 22.65, tz + Math.sin(a) * 5.1, 0.08, 1.0, 0.08); }
+    // angled dark-glass observation cab
+    const cab = new THREE.Mesh(new THREE.CylinderGeometry(4.6, 3.6, 3.6, 12), M_GLASS_DARK); cab.position.set(tx, baseY + 24.0, tz); group.add(cab);
+    const roof = new THREE.Mesh(new THREE.CylinderGeometry(5.0, 4.8, 0.45, 12), M_OLIVE_DARK); roof.position.set(tx, baseY + 26.0, tz); group.add(roof);
+    radarDish = new THREE.Group(); radarDish.position.set(tx, baseY + 26.3, tz);
+    const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.15, 1.6, 6), M_STEEL); mast.position.y = 0.8; radarDish.add(mast);
+    const dish = new THREE.Mesh(new THREE.SphereGeometry(1.7, 12, 6, 0, Math.PI * 2, 0, Math.PI / 3), M_WHITE); dish.rotation.x = Math.PI / 2; dish.position.set(0, 1.8, 0.3); radarDish.add(dish);
+    group.add(radarDish);
+    const beacon = new THREE.Mesh(new THREE.SphereGeometry(0.32, 8, 6), beaconMat); beacon.position.set(tx, baseY + 28.6, tz); group.add(beacon);
+    addBox(group, 0.12, 1.0, 0.12, tx, baseY + 27.6, tz, M_STEEL);
+    addCollider(tx - 4.2, tx + 4.2, tz - 4.2, tz + 4.2, 'mil-atc', baseY, 26);
+  }
+
+  // ---- Hangar exterior ribs, roof vents, bay stencils, floodlights, apron taxi lines
+  const stencil = (txt: string) => {
+    const c = document.createElement('canvas'); c.width = 256; c.height = 128; const g = c.getContext('2d')!;
+    g.clearRect(0, 0, 256, 128); g.fillStyle = '#e8e2c8'; g.font = '900 96px system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(txt, 128, 68);
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return new THREE.MeshStandardMaterial({ map: t, transparent: true, roughness: 0.7 });
+  };
+  ([['01', -1560], ['02', -1730]] as [string, number][]).forEach(([lab, hz]) => {
+    const hx = 522;
+    for (let k = 0; k < 9; k++) {
+      const rx = hx - HW / 2 + 2 + k * ((HW - 4) / 8);
+      for (const s of [-1, 1]) put('rib', M_RIB, rx, baseY + HH / 2, hz + s * (HD / 2 + 0.5), 0.35, HH, 0.3);
+    }
+    for (const vx of [-12, 0, 12]) {
+      const vent = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.3, 1.4, 10), M_STEEL); vent.position.set(hx + vx, baseY + HH + ARCH + 0.4, hz); group.add(vent);
+    }
+    const st = new THREE.Mesh(new THREE.PlaneGeometry(6, 3), stencil(lab));
+    st.position.set(hx + HW / 2 + 0.55, baseY + HH - 1.0, hz); st.rotation.y = Math.PI / 2; group.add(st);
+    for (const s of [-1, 1]) {
+      addBox(group, 0.25, 7, 0.25, hx + HW / 2 + 1.2, baseY + HH - 4.5, hz + s * (HD / 2 - 1), M_STEEL);
+      put('flood', M_FLOOD, hx + HW / 2 + 1.5, baseY + HH - 4.2, hz + s * (HD / 2 - 1), 0.5, 0.4, 1.1);
+    }
+    put('yellow', M_YELLOW, hx + HW / 2 + 16, baseY + 0.1, hz, 28, 0.02, 0.35);
+  });
+
+  // ---- Runway threshold stripes, touchdown zone bars, edge lines
+  {
+    const rx = MILITARY_RUNWAY.x;
+    for (const end of [MILITARY_RUNWAY.z0, MILITARY_RUNWAY.z1]) {
+      const dir = end === MILITARY_RUNWAY.z0 ? -1 : 1;
+      for (let i = 0; i < 8; i++) put('white', M_WHITE, rx - 14 + i * 4, baseY + 0.1, end + dir * 8, 1.8, 0.02, 12);
+      for (const tz of [45, 90]) for (const s of [-1, 1]) put('white', M_WHITE, rx + s * 7, baseY + 0.1, end + dir * tz, 3.2, 0.02, 9);
+    }
+    for (const s of [-1, 1]) put('white', M_WHITE, rx + s * (MILITARY_RUNWAY.w / 2 - 0.8), baseY + 0.1, (MILITARY_RUNWAY.z0 + MILITARY_RUNWAY.z1) / 2, 0.6, 0.02, MILITARY_RUNWAY.z0 - MILITARY_RUNWAY.z1);
+  }
+  for (const pz of [-1560, -1670, -1780]) {
+    const ring = new THREE.Mesh(new THREE.RingGeometry(9.2, 9.8, 40), M_WHITE); ring.rotation.x = -Math.PI / 2; ring.position.set(470, baseY + 0.3, pz); group.add(ring);
+  }
+  for (let i = 0; i < 2; i++) {
+    const pipe = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 15, 8), M_STEEL); pipe.rotation.z = Math.PI / 2; pipe.position.set(352.5 + i * 15, baseY + 1.2, -1925); group.add(pipe);
+  }
+  for (let i = 0; i < 3; i++) {
+    const band = new THREE.Mesh(new THREE.CylinderGeometry(4.9, 4.9, 0.5, 14), M_YELLOW); band.position.set(345 + i * 15, baseY + 5.6, -1925); group.add(band);
+  }
+  {
+    const dx = 300, dz = -1880;
+    addBox(group, 5, 6, 5, dx, baseY, dz, M_CONCRETE);
+    const dome = new THREE.Mesh(new THREE.SphereGeometry(4.2, 18, 12), M_WHITE); dome.position.set(dx, baseY + 6, dz); dome.castShadow = true; group.add(dome);
+    addCollider(dx - 3, dx + 3, dz - 3, dz + 3, 'mil-radar-dome', baseY, 10);
+  }
+  for (const [fx, fz] of [[262, -1440], [262, -1640], [440, -1440], [440, -1940], [560, -1500], [560, -1860]] as [number, number][]) {
+    addBox(group, 0.3, 11, 0.3, fx, baseY, fz, M_STEEL);
+    put('flood', M_FLOOD, fx, baseY + 11.1, fz, 1.8, 0.4, 0.7);
+  }
+  flushBuckets();
+
   let isAuthorized = false;
   let gateK = 0;
+  const barrierArmPivots = barrierArms;
   let bunkerK = 0;
   let tAnim = 0;
 
@@ -637,6 +905,8 @@ export function buildMilitaryBase(loadGlb?: FleetGlbLoader): MilitaryBaseBuild {
       if (authorized !== isAuthorized) this.setAuthorized(authorized);
       // Spin searchlights & access card
       towerLights.forEach((l, i) => { l.rotation.y = tAnim * 0.7 + i * 1.6; });
+      if (radarDish) radarDish.rotation.y = tAnim * 0.9;
+      beaconMat.emissiveIntensity = 1.2 + 1.8 * (0.5 + 0.5 * Math.sin(tAnim * 3.2));
       if (cardGroup.visible) {
         cardGroup.rotation.y += dt * 1.6;
         cardGroup.position.y = 1.85 + Math.sin(tAnim * 2.8) * 0.16;
@@ -652,6 +922,7 @@ export function buildMilitaryBase(loadGlb?: FleetGlbLoader): MilitaryBaseBuild {
       const gateTarget = authorized && nearGate ? 1 : 0;
       gateK += (gateTarget - gateK) * Math.min(1, dt * 3.2);
       gateLeft.position.x = gx - gHalf / 2 - gateK * (gHalf - 0.5);
+      barrierArmPivots.forEach((arm, i) => { arm.rotation.z = (i === 0 ? 1 : -1) * gateK * Math.PI * 0.47; });
       gateRight.position.x = gx + gHalf / 2 + gateK * (gHalf - 0.5);
       if (authorized && gateK > 0.55) {
         gateCollider.minY = 1e9;

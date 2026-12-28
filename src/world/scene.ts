@@ -316,7 +316,7 @@ export async function createWorldScene(o: WorldSceneOpts): Promise<WorldScene> {
   const tick = (l?: string) => { doneN++; if (l) label = l; o.onLoad?.(stage === 'ready' ? 1 : Math.min(0.99, doneN / (nearReady ? totalN : goalN)), label, stage); }; let goalN = 46; // t983u: the loader's bar measures the spawn-area set it waits for
 
   // ---- sky + sun + hemisphere + IBL (time of day)
-  const sky = new Sky(); sky.scale.setScalar(9000); scene.add(sky);
+  const sky = new Sky(); sky.scale.setScalar(9000); sky.frustumCulled = false; scene.add(sky);
   const su = (sky.material as THREE.ShaderMaterial).uniforms; su.mieCoefficient.value = 0.006; su.mieDirectionalG.value = 0.86;
   const sunDir = new THREE.Vector3();
   const hemi = new THREE.HemisphereLight(0x9fb4ff, 0x5a4630, 0.55); scene.add(hemi);
@@ -392,6 +392,8 @@ export async function createWorldScene(o: WorldSceneOpts): Promise<WorldScene> {
   });
   const nightDome = new THREE.Mesh(new THREE.SphereGeometry(8400, 24, 16), nightDomeMat);
   nightDome.frustumCulled = false;
+  // flight blackout fix: sky shells ride with the camera so they can never be left behind or clipped at altitude
+  const followSky = (c: THREE.Vector3) => { sky.position.set(c.x, 0, c.z); nightDome.position.set(c.x, 0, c.z); };
   nightDome.renderOrder = -1;
   scene.add(nightDome);
   const applyHour = (h: number) => { hour = h; const L = lightingAt(h); nightK = L.night; glowK = L.night; tod = L.night > 0.6 ? 'night' : L.elev < 12 ? 'sunset' : 'day';
@@ -1773,6 +1775,8 @@ export async function createWorldScene(o: WorldSceneOpts): Promise<WorldScene> {
     // shadow follows the car
     if (q.shadow > 0 && sun.castShadow) { const sn = (q.shadowExtent * 2) / q.shadow; const sx = Math.round(draw.x / sn) * sn, sz = Math.round(draw.z / sn) * sn; sun.target.position.set(sx, draw.y, sz); sun.position.set(sx + lightDir.x * 180, draw.y + lightDir.y * 180, sz + lightDir.z * 180); sun.target.updateMatrixWorld(); if (shadowSkipNow() > 1 && frameNo % shadowSkipNow() === 0) renderer.shadowMap.needsUpdate = true; }
     city.update(dt, t, camera.position); mountain.update(dt, t, nightK); setLamps(t);
+    if (!Number.isFinite(camera.position.x + camera.position.y + camera.position.z)) { camera.position.set(draw.x, draw.y + 4, draw.z); camPos.copy(camera.position); }
+    followSky(camera.position);
     const wSt = weather.update(dt, camera.position, nightK);
     (city as any).setNight?.(nightK, wSt.wetK);
     const camUnderwater = mode === 'foot' && swimState.underwater && camera.position.y < swimState.surfaceY - 0.05;
@@ -1784,6 +1788,7 @@ export async function createWorldScene(o: WorldSceneOpts): Promise<WorldScene> {
         scene.background = UNDERWATER_BG;
         sky.visible = false;
       } else {
+        if (scene.background !== null) { scene.background = null; const domeOp = nightDomeMat.uniforms.uOpacity.value as number; nightDome.visible = domeOp > 0.01; sky.visible = domeOp < 0.99; }
         const fNearBase = 120 + (1 - nightK) * 100;
         scene.fog.near = Math.max(18, fNearBase * (1 - 0.65 * wSt.fogK - 0.35 * wSt.stormK));
         scene.fog.far = Math.max(115, q.far * (1 - 0.62 * wSt.fogK - 0.30 * wSt.stormK));

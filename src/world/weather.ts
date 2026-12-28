@@ -272,17 +272,23 @@ export function createWeatherSystem(lite: boolean): WeatherSystem {
 
       // 3. Update drifting overhead clouds
       cloudDrift += dt;
-      const dark = 1 - state.stormK * 0.55 - nightK * 0.72 + flashK * 0.45;
-      const cVal = Math.max(0.14, Math.min(1, dark));
-      cloudMat.color.setRGB(cVal * 0.92, cVal * 0.95, Math.min(1, cVal * 1.06));
+      // flight blackout fix: night clouds stay moonlit blue-grey (never near-black slabs)
+      const dark = 1 - state.stormK * 0.45 - nightK * 0.5 + flashK * 0.45;
+      const cVal = Math.max(0.3, Math.min(1, dark));
+      cloudMat.color.setRGB(cVal * 0.86, cVal * 0.92, Math.min(1, cVal * 1.08));
+      // flight blackout fix: the cloud layer (≈95–195 m) sits right at common flight altitudes; fade each slab out as the
+      // camera passes through it so flying never puts the camera inside / against an opaque cloud plane.
       cloudMat.opacity = Math.min(0.75, 0.16 + state.cloudK * 0.48);
       for (let i = 0; i < CLOUD_N; i++) {
         const cl = cloudData[i];
         const rx = ((cl.ox + cloudDrift * cl.spd + 700) % 1400) - 700;
+        const cy = cl.oy - state.stormK * 28;
+        const dy = Math.abs(camPos.y - cy);
+        const pass = dy >= 34 ? 1 : dy <= 14 ? 0.0001 : (dy - 14) / 20; // shrink slabs the camera is flying through
         CM.compose(
-          CP.set(camPos.x + rx, cl.oy - state.stormK * 28, camPos.z + cl.oz),
+          CP.set(camPos.x + rx, cy, camPos.z + cl.oz),
           CQ.setFromAxisAngle(UP, cl.rot),
-          CS.set(cl.sc, 1, cl.sc)
+          CS.set(cl.sc * pass, 1, cl.sc * pass)
         );
         cloudMesh.setMatrixAt(i, CM);
       }

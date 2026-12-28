@@ -44,7 +44,7 @@ export function lightingAt(h: number): Light {
   const hemiI = 0.24 + 0.2 * day + 0.24 * night; // gfx upgrade: a touch more sky fill so shadows never crush to black
   const env = 0.34 + 0.18 * day; // keep night IBL strong so wet puddles & clearcoat cars reflect city lights
   const exposure = mixN(0.92, 0.76, day) + golden * 0.05;
-  const fog = mixC(mixC(hex('#020306'), hex('#d29a86'), golden * 0.9 + (1 - high) * day * 0.1), hex('#86a9cf'), high); // t1208u: clearer azure daytime haze instead of a washed-out white horizon
+  const fog = mixC(mixC(hex('#0b1733'), hex('#d29a86'), golden * 0.9 + (1 - high) * day * 0.1), hex('#86a9cf'), high); // t1208u: clearer azure daytime haze instead of a washed-out white horizon
   return { elev, az, night, day, sun, sunI, moonI, hemiSky, hemiGround, hemiI, env, exposure, fog, fogNear: mixN(140, 260, day), // gfx upgrade: earlier atmospheric depth fade toward the horizon
     turbidity: mixN(2.2, 5.5, golden), rayleigh: mixN(0.9, 2.6, golden) * (night > 0.9 ? 0.4 : 1), mie: 0.004 + golden * 0.004, stars: smooth(0.55, 1, night), bloom: 0.12 + 0.16 * night };
 }
