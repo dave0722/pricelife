@@ -93,15 +93,11 @@ export async function createTraffic(d: Deps): Promise<Traffic> {
   QF.setFromAxisAngle(AY, Math.PI);
   const blenderLoader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
   const loadTrafficModel = async (slug: string): Promise<THREE.Group> => {
-    if (BLENDER_TRAFFIC.has(slug)) {
-      try {
-        const g = await blenderLoader.loadAsync(assetUrl('/road/models/vehicles/' + slug + '.glb'));
-        return (g.scene || g.scenes?.[0]) as THREE.Group;
-      } catch {
-        // fallback to legacy world model
-      }
-    }
-    return d.loadModel(slug === 'police-sedan' ? 'police-car' : 'hatchback');
+    // HD street fleet: every traffic slug resolves (scene.ts HD_MODEL_URL) to a real HD GLB with KTX2 textures,
+    // police / emergency slugs come back with their livery + roof light bar. Never the blocky palette models.
+    void BLENDER_TRAFFIC; void blenderLoader;
+    try { return (await d.loadModel(slug)).clone(true); }
+    catch { return (await d.loadModel('hatchback')).clone(true); }
   };
   for (const slug of CAR_MODELS) {
     const root = (await loadTrafficModel(slug)); root.updateMatrixWorld(true);

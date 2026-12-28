@@ -463,7 +463,46 @@ export async function createWorldScene(o: WorldSceneOpts): Promise<WorldScene> {
     return p;
   }
   const procLib = createProcLib({ lite: false }); // Full HD procedural architecture on every profile
-  const model = (slug: string, prio = 5) => slug.startsWith('proc-') ? (cache.get(slug) ?? (cache.set(slug, Promise.resolve(procLib.build(slug))), cache.get(slug)!)) : loadAt(`${base}models/${slug}.glb`, slug, prio);
+  // HD street fleet: every street / parked / traffic / police / emergency slug resolves to a real HD GLB already in the repo.
+  // The 5 slugs that had no /world/models file (muscle-car, luxury-sedan, luxury-suv, electric-gt, sports-coupe) map to HD files, so no 404s.
+  const HD_MODEL_URL: Record<string, string> = {
+    'muscle-car': `${roadBase}models/muscle-car.glb`, 'electric-gt': `${roadBase}models/electric-gt.glb`, 'sports-coupe': `${roadBase}models/electric-gt.glb`,
+    'luxury-sedan': `${roadBase}models/family-sedan.glb`, 'family-sedan': `${roadBase}models/family-sedan.glb`,
+    'luxury-suv': `${roadBase}models/suv.glb`, 'modern-suv': `${roadBase}models/suv.glb`,
+    supercar: `${roadBase}models/supercar.glb`, 'compact-hatchback': `${base}models/hatchback.glb`,
+    'police-car': `${roadBase}models/family-sedan.glb`, 'police-sedan': `${roadBase}models/family-sedan.glb`, 'police-suv': `${roadBase}models/suv.glb`,
+    'delivery-van': `${base}models/family-minivan.glb`, 'box-truck': `${base}models/motorhome.glb`,
+    ambulance: `${base}models/family-minivan.glb`, 'emergency-vehicle': `${base}models/family-minivan.glb`,
+  };
+  /** livery: police = black / white cruiser, ambulance = white van with a red stripe; both get a roof light bar */
+  const HD_LIVERY: Record<string, 'police' | 'police-suv' | 'ambulance'> = { 'police-car': 'police', 'police-sedan': 'police', 'police-suv': 'police-suv', ambulance: 'ambulance', 'emergency-vehicle': 'ambulance' };
+  const liveryDone = new WeakSet<THREE.Object3D>();
+  function applyHdLivery(root: THREE.Group, kind: 'police' | 'police-suv' | 'ambulance') {
+    if (liveryDone.has(root)) return; liveryDone.add(root);
+    const body = kind === 'ambulance' ? 0xf4f5f7 : kind === 'police-suv' ? 0x141a2c : 0xf1f2f4;
+    const seen = new Map<THREE.Material, THREE.Material>();
+    root.traverse((m: any) => { if (!m.isMesh) return; const swap = (mt: any) => { if (!mt) return mt; if (!/paint/i.test(mt.name || '')) return mt; if (seen.has(mt)) return seen.get(mt)!; const c = mt.clone(); c.color = new THREE.Color(body); if (c.map && kind !== 'ambulance') c.map = null; seen.set(mt, c); return c; };
+      m.material = Array.isArray(m.material) ? m.material.map(swap) : swap(m.material); });
+    root.updateMatrixWorld(true); const bb = new THREE.Box3().setFromObject(root); const c = bb.getCenter(new THREE.Vector3()); const sz = bb.getSize(new THREE.Vector3());
+    const g = new THREE.Group(); g.name = 'hd_livery';
+    if (kind === 'ambulance') { const stripe = new THREE.Mesh(new THREE.BoxGeometry(sz.x + 0.02, 0.22, sz.z * 0.92), new THREE.MeshStandardMaterial({ color: 0xd21f2b, roughness: 0.4 })); stripe.position.set(c.x, bb.min.y + sz.y * 0.42, c.z); g.add(stripe); }
+    else if (kind === 'police') { for (const sx of [-1, 1]) { const door = new THREE.Mesh(new THREE.BoxGeometry(0.02, sz.y * 0.2, sz.z * 0.3), new THREE.MeshStandardMaterial({ color: 0x111318, roughness: 0.45 })); door.position.set(c.x + sx * (sz.x / 2 + 0.005), bb.min.y + sz.y * 0.42, c.z - sz.z * 0.02); g.add(door); } }
+    const barBase = new THREE.Mesh(new THREE.BoxGeometry(sz.x * 0.62, 0.05, 0.3), new THREE.MeshStandardMaterial({ color: 0x15171b, roughness: 0.5 }));
+    const roofY = bb.max.y + 0.02; const barZ = c.z + (kind === 'ambulance' ? sz.z * 0.22 : -sz.z * 0.02);
+    barBase.position.set(c.x, roofY, barZ); g.add(barBase);
+    const lamp = (col: number, sx: number) => { const l = new THREE.Mesh(new THREE.BoxGeometry(sz.x * 0.26, 0.1, 0.26), new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: 0.9, roughness: 0.25 })); l.position.set(c.x + sx * sz.x * 0.15, roofY + 0.07, barZ); g.add(l); };
+    lamp(0xff2030, -1); lamp(kind === 'ambulance' ? 0xfff4f4 : 0x2050ff, 1);
+    root.add(g);
+  }
+  const model = (slug: string, prio = 5) => {
+    if (slug.startsWith('proc-')) return cache.get(slug) ?? (cache.set(slug, Promise.resolve(procLib.build(slug))), cache.get(slug)!);
+    const url = HD_MODEL_URL[slug] ?? `${base}models/${slug}.glb`;
+    const p = loadAt(url, slug, prio);
+    const liv = HD_LIVERY[slug]; if (!liv) return p;
+    const key = slug + '#livery'; let q2 = cache.get(key);
+    if (!q2) { q2 = p.then((root) => { const c = root.clone(true); applyHdLivery(c, liv); return c; }); cache.set(key, q2); }
+    return q2;
+  };
   const statics = new THREE.Group(); scene.add(statics); let staticMerge = { before: 0, after: 0 };
   const nightSky = buildSkyNight(); scene.add(nightSky.group); let windows: ReturnType<typeof buildFittedWindows> | null = null; const winTpl = new Map<string, WindowTpl[]>(); let dmgLamp = false;
   const emissives: { m: THREE.MeshStandardMaterial; base: number }[] = []; const seenEm = new Set<THREE.Material>();
@@ -1014,14 +1053,18 @@ export async function createWorldScene(o: WorldSceneOpts): Promise<WorldScene> {
     lightBar.red.emissiveIntensity = rOn ? 6 : 0.15; lightBar.blue.emissiveIntensity = bOn ? 6 : 0.15;
     const gk = 0.35 + 0.65 * nightK; ((lightBar.gr as any).__sprite as THREE.SpriteMaterial).opacity = rOn ? gk : 0; ((lightBar.gb as any).__sprite as THREE.SpriteMaterial).opacity = bOn ? gk : 0;
   }
+  /** enter-vehicle look: the street / parked / traffic model slug (+ paint tint) the player walked up to; the driven car must show exactly that */
+  type DriveLook = { slug: string; tint?: number };
+  let driveLook: DriveLook | null = null; let nextLook: DriveLook | null | undefined = undefined;
   async function setVehicle(id: string) {
-    const v = WORLD_VEHICLE_BY_ID[id]; if (!v) return; const tok = ++vehToken; cur.spool = 0; cur.roll = 0; cur.pitch = 0; input.climb = 0; parkedAir = false; // t967u
+    const v = WORLD_VEHICLE_BY_ID[id]; if (!v) return; const tok = ++vehToken;
+    const look: DriveLook | null = nextLook === undefined ? null : nextLook; nextLook = undefined; driveLook = look; cur.spool = 0; cur.roll = 0; cur.pitch = 0; input.climb = 0; parkedAir = false; // t967u
     if (v.foot) { if (car) { carRoot.remove(car); car = null; } veh = v; wheels = []; spins = []; thrusters = []; carRoot.visible = false; blob.visible = false; footOnly = true; if (mode === 'drive') { mode = 'foot'; copyCar(parked, cur); } hasParked = false; return; }
     let inner: THREE.Object3D;
     activeBoatRig = null;
     if (isBoatId(v.id)) { activeBoatRig = createBoatMesh(v.id); inner = activeBoatRig.root; }
     else if (v.file === 'proc:chinook') inner = buildChinook();
-    else if (isProcFleetId(v.id)) inner = await loadProcFleetMesh(v.id, fleetGlbLoader); else { try { inner = (await (v.source === 'rr' ? loadAt(`${roadBase}models/${v.file}`, `rr:${v.file}`, 0) : model(v.id, 0))).clone(true); } catch (e) { console.warn('world vehicle', v.id, e); failedModels.push(v.id); say('Car model could not load: using a placeholder'); inner = placeholderCar(); } }
+    else if (isProcFleetId(v.id)) inner = await loadProcFleetMesh(v.id, fleetGlbLoader); else { try { inner = (look ? await model(look.slug, 0) : await (v.source === 'rr' ? loadAt(`${roadBase}models/${v.file}`, `rr:${v.file}`, 0) : model(v.id, 0))).clone(true); } catch (e) { console.warn('world vehicle', v.id, e); failedModels.push(v.id); say('Car model could not load: using a placeholder'); inner = placeholderCar(); } }
     if (tok !== vehToken) return;
     const holder = new THREE.Group(); const b = inner;
     if (v.stretch) { b.traverse((n: any) => { if (n.isMesh && !/wheel|caliper|brake|tire|rim/i.test(n.name) && !/wheel_/i.test(n.parent?.name || '')) { n.scale.z *= v.stretch!; n.position.z *= v.stretch!; } }); ['wheel_FL', 'wheel_FR', 'wheel_RL', 'wheel_RR'].forEach((nm) => { const x = b.getObjectByName(nm); if (x) x.position.z *= v.stretch!; }); }
@@ -1077,7 +1120,8 @@ export async function createWorldScene(o: WorldSceneOpts): Promise<WorldScene> {
     if (car) await renderer.compileAsync(holder, camera, scene).catch(() => undefined);
     if (tok !== vehToken) return;
     if (car) carRoot.remove(car); veh = v; car = holder; carRoot.add(holder);
-    try { const cst = loadVehicleCustom(v.id); applyVehicleCustomization(holder, v.fly || isBoatId(v.id) ? { ...cst, spoiler: false, underglow: v.fly ? null : cst.underglow } : cst); } catch {} // t1202u: no GT spoiler wing on helicopters / aircraft / boats
+    // borrowed street cars keep their own factory look (never the player's saved paint / spoiler for the aliased vehicle id)
+    if (!look) { try { const cst = loadVehicleCustom(v.id); applyVehicleCustomization(holder, v.fly || isBoatId(v.id) ? { ...cst, spoiler: false, underglow: v.fly ? null : cst.underglow } : cst); } catch {} } // t1202u: no GT spoiler wing on helicopters / aircraft / boats
     if (!v.fly && !v.foot && !v.rider) { try { holder.userData._lightRig = attachVehicleLightRig(holder, 1); } catch {} } carRoot.visible = true; blob.visible = true; footOnly = false; hasParked = true;
     { holder.updateMatrixWorld(true); const bb = new THREE.Box3().setFromObject(holder); const tmp = new THREE.Vector3(); bb.getSize(tmp); carH0 = Math.max(0.6, tmp.y); }
     wheels = []; thrusters = []; spins = [];
@@ -1172,7 +1216,7 @@ export async function createWorldScene(o: WorldSceneOpts): Promise<WorldScene> {
   { const onHide = () => { if (document.visibilityState === 'hidden') savePose(); }; const onPH = () => savePose(); document.addEventListener('visibilitychange', onHide); window.addEventListener('pagehide', onPH);
     cleanups.push(() => { document.removeEventListener('visibilitychange', onHide); window.removeEventListener('pagehide', onPH); }); }
   let lastSave = 0;
-  interface Ghost { id: string; own: boolean; x: number; z: number; y: number; heading: number; obj: THREE.Object3D; col: Collider & { kind: 'obb' } }
+  interface Ghost { id: string; look?: DriveLook | null; own: boolean; x: number; z: number; y: number; heading: number; obj: THREE.Object3D; col: Collider & { kind: 'obb' } }
   const ghosts: Ghost[] = []; const ghostCols: Collider[] = []; let drivingOwn = true; const ownId = () => (drivingOwn ? veh.id : ghosts.find((g) => g.own)?.id ?? veh.id);
   const ghostR = 2.2; const TAKE_R = 4.2; const ZERO_M = new THREE.Matrix4().makeScale(0, 0, 0);
   /** distance from a point to a car's rectangle (heading = drive heading): the ENTER radius counts from the BODY, not its centre, so walking up to a door / bumper always triggers it */
@@ -1182,7 +1226,7 @@ export async function createWorldScene(o: WorldSceneOpts): Promise<WorldScene> {
   const nearParked = (x: number, z: number) => { let best: Place | null = null, bd = ENTER_BODY; for (const p of parkedCars) { if ((p as any).taken) continue; if (!parkedVehicleId(p.model)) continue; if (Math.abs(p.x - x) > 14 || Math.abs(p.z - z) > 14) continue; const hl = (p.model === 'business-jet' || p.model === 'city-bus' ? 5.5 : 2.3) * Math.max(0.5, p.scale ?? 1); const d = bodyDist(x, z, p.x, p.z, (p.rotY ?? 0) - Math.PI, hl, 1.2); if (d < enterReach(hl) && d < bd) { bd = d; best = p; } } return best; };
   const nearGhost = (x: number, z: number) => { let best: Ghost | null = null, bd = ENTER_BODY; for (const g of ghosts) { const hl = g.col.hz, hw = g.col.hx; const d = bodyDist(x, z, g.x, g.z, g.heading, hl, hw); if (d < enterReach(hl) && d < bd) { bd = d; best = g; } } return best; };
   function leaveCurrentAsGhost() { if (!car || footOnly || !hasParked) return; const obj = new THREE.Group(); obj.add(car.clone(true)); obj.position.set(parked.x, parked.y, parked.z); obj.rotation.y = parked.heading; scene.add(obj);
-    const col = { kind: 'obb' as const, x: parked.x, z: parked.z, hx: carHalfW * 0.9 + 0.05, hz: carLen / 2 + 0.05, h: parked.heading, id: 'ghost', minY: parked.y - 2, maxY: parked.y + 2.5 }; ghosts.push({ id: veh.id, own: drivingOwn, x: parked.x, z: parked.z, y: parked.y, heading: parked.heading, obj, col }); }
+    const col = { kind: 'obb' as const, x: parked.x, z: parked.z, hx: carHalfW * 0.9 + 0.05, hz: carLen / 2 + 0.05, h: parked.heading, id: 'ghost', minY: parked.y - 2, maxY: parked.y + 2.5 }; ghosts.push({ id: veh.id, look: driveLook, own: drivingOwn, x: parked.x, z: parked.z, y: parked.y, heading: parked.heading, obj, col }); }
   function dropGhost(g: Ghost) { scene.remove(g.obj); const i = ghosts.indexOf(g); if (i >= 0) ghosts.splice(i, 1); }
   async function takeCar(target: { kind: 'parked'; p: Place } | { kind: 'ghost'; g: Ghost } | { kind: 'traffic'; t: { i: number; x: number; z: number; y: number; heading: number; model: string } }) {
     if (mode !== 'foot' || tr) return; const id = target.kind === 'parked' ? (parkedVehicleId(target.p.model) ?? target.p.model) : target.kind === 'traffic' ? (parkedVehicleId(target.t.model) ?? target.t.model) : target.g.id; if (!WORLD_VEHICLE_BY_ID[id]) return;
@@ -1198,6 +1242,7 @@ export async function createWorldScene(o: WorldSceneOpts): Promise<WorldScene> {
     parked.speed = 0; carRoot.visible = false; say(drivingOwn ? 'Back in your car' : 'Borrowed: it stays on the street, not in your garage');
     // borrowed ones far away despawn (your own car never does)
     for (const g of [...ghosts]) if (!g.own && (ghosts.filter((q) => !q.own).length > 3 || Math.hypot(g.x - cur.x, g.z - cur.z) > 400)) dropGhost(g);
+    nextLook = target.kind === 'parked' ? { slug: target.p.model, tint: (target.p as any).tint } : target.kind === 'traffic' ? { slug: target.t.model } : (target.g.own ? null : (target.g.look ?? null));
     await setVehicle(id); startEnter(); }
   const doorPoint = () => { const h = parked.heading; const rx = Math.cos(h), rz = -Math.sin(h), fx = -Math.sin(h), fz = -Math.cos(h); const off = carHalfW + 0.9; return { x: parked.x - rx * off + fx * carLen * 0.08, z: parked.z - rz * off + fz * carLen * 0.08 }; };
   const seatPoint = () => { const h = parked.heading; const rx = Math.cos(h), rz = -Math.sin(h); return { x: parked.x - rx * carHalfW * 0.35, z: parked.z - rz * carHalfW * 0.35 }; };
