@@ -5,7 +5,7 @@
  * Upgrade celebrations and a challenge landing stay blocked. Showdown 1v1 is
  * swipeable but its live clock is not frozen (handled in inAppBack).
  */
-export const NO_BACK_SCREENS = ['upgrade', 'challenge'] as const;
+export const NO_BACK_SCREENS = ['upgrade', 'challenge', 'world'] as const;
 
 export function canSwipeBack(screen: string): boolean {
   return screen !== 'title' && screen !== 'map' && !(NO_BACK_SCREENS as readonly string[]).includes(screen);

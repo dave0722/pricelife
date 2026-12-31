@@ -20,12 +20,19 @@ export interface C130Build {
   colliders: Collider[];
   decks: Deck[];
   signs: THREE.MeshStandardMaterial[];
+  pose: { x: number; y: number; z: number; heading: number };
   /** true when player is near the tail ramp or inside the cargo bay */
   isNearRamp(px: number, pz: number): boolean;
+  /** true when player is inside the forward cargo bay near cockpit bulkhead or at crew door */
+  isNearCockpit(px: number, pz: number): boolean;
   /** true when ramp target is open (lowered) */
   isRampOpen(): boolean;
   /** toggle ramp open/closed; returns new target open state */
   toggleRamp(): boolean;
+  /** immediately close ramp and upper cargo door */
+  closeRampImmediate(): void;
+  /** show or hide the parked walk-in C-130 (hidden while player is flying it) */
+  setParkedVisible(visible: boolean): void;
   /** animate ramp, upper door, and gently idling propellers */
   tick(dt: number, px: number, pz: number): void;
 }
@@ -135,7 +142,7 @@ function buildLoft(rings: [number, number, number][][], closed = true): THREE.Bu
       const b = r * ns + s2;
       const c = (r + 1) * ns + s;
       const d = (r + 1) * ns + s2;
-      idx.push(a, c, b, b, c, d);
+      idx.push(a, b, c, b, d, c);
     }
   }
   const geo = new THREE.BufferGeometry();
@@ -196,13 +203,81 @@ function buildHollowFuselage(
   for (let s = 0; s < segs; s++) {
     const s2 = (s + 1) % segs;
     // Outer wall (normals outward)
-    idx.push(o0 + s, o1 + s, o0 + s2, o0 + s2, o1 + s, o1 + s2);
+    idx.push(o0 + s, o0 + s2, o1 + s, o0 + s2, o1 + s2, o1 + s);
     // Inner wall (normals inward)
-    idx.push(i0 + s, i0 + s2, i1 + s, i0 + s2, i1 + s2, i1 + s);
-    // Rear ring cap at zEnd
-    idx.push(o1 + s, i1 + s, o1 + s2, o1 + s2, i1 + s, i1 + s2);
-    // Front ring cap at zStart
-    idx.push(o0 + s, o0 + s2, i0 + s, o0 + s2, i0 + s2, i0 + s);
+    idx.push(i0 + s, i1 + s, i0 + s2, i0 + s2, i1 + s, i1 + s2);
+    // Rear ring cap at zEnd (facing +Z)
+    idx.push(o1 + s, o1 + s2, i1 + s, o1 + s2, i1 + s2, i1 + s);
+    // Front ring cap at zStart (facing -Z)
+    idx.push(o0 + s, i0 + s, o0 + s2, o0 + s2, i0 + s, i0 + s2);
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  geo.setIndex(idx);
+  geo.computeVertexNormals();
+  return geo;
+}
+
+/** Smooth continuous hollow rear-fuselage arch from main cabin (z=5.5) into upswept tailcone (z=9.9), sealed on both sides down to the ramp sills. */
+function buildRearArch(wallT = 0.24, segs = 18): THREE.BufferGeometry {
+  const stations = [
+    { z: 5.5, rx: 2.15, ryTop: 2.05, ryBot: 1.92, cy: 3.05, aMin: -0.62, aMax: Math.PI + 0.62 },
+    { z: 6.6, rx: 2.04, ryTop: 1.92, ryBot: 1.60, cy: 3.24, aMin: -0.52, aMax: Math.PI + 0.52 },
+    { z: 7.7, rx: 1.91, ryTop: 1.78, ryBot: 1.25, cy: 3.45, aMin: -0.40, aMax: Math.PI + 0.40 },
+    { z: 8.8, rx: 1.77, ryTop: 1.63, ryBot: 0.90, cy: 3.66, aMin: -0.28, aMax: Math.PI + 0.28 },
+    { z: 9.9, rx: 1.62, ryTop: 1.48, ryBot: 0.52, cy: 3.85, aMin: -0.18, aMax: Math.PI + 0.18 },
+  ];
+  const samplePt = (st: typeof stations[0], a: number, inset: number): [number, number, number] => {
+    const ca = Math.cos(a), sa = Math.sin(a);
+    const p = sa < 0 ? 0.72 : 0.88;
+    const rx = Math.max(0.2, st.rx - inset);
+    const ry = Math.max(0.2, (sa >= 0 ? st.ryTop : st.ryBot) - inset);
+    return [
+      Math.sign(ca) * Math.pow(Math.abs(ca), p) * rx,
+      st.cy + Math.sign(sa) * Math.pow(Math.abs(sa), p) * ry,
+      st.z,
+    ];
+  };
+  const pos: number[] = [];
+  const uv: number[] = [];
+  const idx: number[] = [];
+  const oBase: number[] = [];
+  const iBase: number[] = [];
+  for (let r = 0; r < stations.length; r++) {
+    const st = stations[r];
+    const v = r / (stations.length - 1);
+    oBase.push(pos.length / 3);
+    for (let s = 0; s <= segs; s++) {
+      const a = st.aMin + (s / segs) * (st.aMax - st.aMin);
+      const p = samplePt(st, a, 0);
+      pos.push(p[0], p[1], p[2]);
+      uv.push(s / segs, v * 2);
+    }
+    iBase.push(pos.length / 3);
+    for (let s = 0; s <= segs; s++) {
+      const a = st.aMin + (s / segs) * (st.aMax - st.aMin);
+      const p = samplePt(st, a, wallT);
+      pos.push(p[0], p[1], p[2]);
+      uv.push(s / segs, v * 2);
+    }
+  }
+  for (let r = 0; r < stations.length - 1; r++) {
+    for (let s = 0; s < segs; s++) {
+      const oa = oBase[r] + s, ob = oa + 1, oc = oBase[r + 1] + s, od = oc + 1;
+      idx.push(oa, ob, oc, ob, od, oc);
+      const ia = iBase[r] + s, ib = ia + 1, ic = iBase[r + 1] + s, id = ic + 1;
+      idx.push(ia, ic, ib, ib, ic, id);
+    }
+    const ro0 = oBase[r], ro1 = oBase[r + 1], ri0 = iBase[r], ri1 = iBase[r + 1];
+    idx.push(ro0, ro1, ri0, ri0, ro1, ri1);
+    const lo0 = oBase[r] + segs, lo1 = oBase[r + 1] + segs, li0 = iBase[r] + segs, li1 = iBase[r + 1] + segs;
+    idx.push(lo0, li0, lo1, lo1, li0, li1);
+  }
+  const rLast = stations.length - 1;
+  for (let s = 0; s < segs; s++) {
+    idx.push(oBase[0] + s, iBase[0] + s, oBase[0] + s + 1, oBase[0] + s + 1, iBase[0] + s, iBase[0] + s + 1);
+    idx.push(oBase[rLast] + s, oBase[rLast] + s + 1, iBase[rLast] + s, oBase[rLast] + s + 1, iBase[rLast] + s + 1, iBase[rLast] + s);
   }
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
@@ -391,19 +466,11 @@ export function buildC130(cx: number, tarmacY: number, cz: number): C130Build {
     tailCone.castShadow = true;
     group.add(tailCone);
 
-    // Side & top fairing bridging z=+5.5 to z=+9.9 around the ramp opening
-    for (const s of [-1, 1]) {
-      const cheek = new THREE.Mesh(new THREE.BoxGeometry(0.32, 1.85, 4.5), M_FUSE);
-      cheek.position.set(s * 1.92, 3.85, 7.7);
-      cheek.rotation.x = -0.18;
-      cheek.castShadow = true;
-      group.add(cheek);
-    }
-    const crown = new THREE.Mesh(new THREE.BoxGeometry(3.8, 0.38, 4.6), M_FUSE);
-    crown.position.set(0, 4.92, 7.7);
-    crown.rotation.x = 0.06;
-    crown.castShadow = true;
-    group.add(crown);
+    // Continuous curved hollow rear fuselage arch bridging z=+5.5 to z=+9.9 around the ramp opening (zero gaps, zero floating slabs)
+    const rearArch = new THREE.Mesh(buildRearArch(0.24, 18), M_FUSE);
+    rearArch.castShadow = true;
+    rearArch.receiveShadow = true;
+    group.add(rearArch);
 
     // Tall Swept Vertical Stabilizer (Fin): reaches y = 11.6 m!
     const finShape = new THREE.Shape();
@@ -548,6 +615,7 @@ export function buildC130(cx: number, tarmacY: number, cz: number): C130Build {
 
       // 4-blade scimitar propeller hub
       const hub = new THREE.Group();
+      hub.name = 'prop_' + props.length;
       hub.position.set(0, 0, -2.55);
       const sp = new THREE.Mesh(spinnerGeo, M_METAL);
       sp.position.z = -0.35;
@@ -669,9 +737,9 @@ export function buildC130(cx: number, tarmacY: number, cz: number): C130Build {
       }
     }
 
-    // Forward cockpit bulkhead at z = -7.15 with armored crew door & glowing avionics console
-    const bulk = new THREE.Mesh(new THREE.BoxGeometry(3.8, 3.6, 0.26), M_BAY_WALL);
-    bulk.position.set(0, FLOOR_Y + 1.8, -7.15);
+    // Forward cockpit bulkhead at z = -7.15 (sized strictly inside inner fuselage cross-section)
+    const bulk = new THREE.Mesh(new THREE.BoxGeometry(3.26, 2.85, 0.24), M_BAY_WALL);
+    bulk.position.set(0, FLOOR_Y + 1.425, -7.15);
     group.add(bulk);
     const cDoor = new THREE.Mesh(new THREE.BoxGeometry(1.05, 2.05, 0.08), M_FUSE_DARK);
     cDoor.position.set(0, FLOOR_Y + 1.04, -7.0);
@@ -701,8 +769,8 @@ export function buildC130(cx: number, tarmacY: number, cz: number): C130Build {
   // =========================================================================
   const RAMP_LEN = 4.45;
   const RAMP_HINGE_Z = 5.5;
-  const RAMP_CLOSED_ANGLE = -0.34; // tilted up flush with upswept rear fuselage
-  const RAMP_OPEN_ANGLE = 0.285;   // lowered smoothly to touch tarmac (1.28 - 4.45*sin(0.285) ≈ 0.03m!)
+  const RAMP_CLOSED_ANGLE = -0.40; // tilted up flush with upswept rear fuselage sills
+  const RAMP_OPEN_ANGLE = 0.295;   // lowered smoothly to touch tarmac (1.28 - 4.45*sin(0.295) ≈ 0.01m!)
 
   const rampPivot = new THREE.Group();
   rampPivot.position.set(0, FLOOR_Y, RAMP_HINGE_Z);
@@ -739,13 +807,15 @@ export function buildC130(cx: number, tarmacY: number, cz: number): C130Build {
     rampPivot.add(lip);
   }
 
-  // Upper rear cargo door (swings upward inside the tailcone when ramp opens)
+  // Upper rear cargo door (seals upper tail opening when closed; swings upward into tailcone when ramp opens)
   const upperDoorPivot = new THREE.Group();
-  upperDoorPivot.position.set(0, 4.55, 9.7);
+  upperDoorPivot.position.set(0, 4.45, 9.85);
+  upperDoorPivot.rotation.x = 0.36; // closed: angled down to meet the closed ramp lip cleanly
   group.add(upperDoorPivot);
   {
-    const uDoor = new THREE.Mesh(new THREE.BoxGeometry(3.22, 0.16, 4.15), M_FUSE);
-    uDoor.position.set(0, -0.08, -2.07);
+    const uDoor = new THREE.Mesh(new THREE.BoxGeometry(3.16, 0.18, 2.1), M_FUSE);
+    uDoor.position.set(0, -0.78, -0.82);
+    uDoor.rotation.x = 0.42;
     upperDoorPivot.add(uDoor);
   }
 
@@ -754,27 +824,30 @@ export function buildC130(cx: number, tarmacY: number, cz: number): C130Build {
   // =========================================================================
   let rampTargetOpen = false;
   let rampProgress = 0; // 0 = closed, 1 = open
+  let parkedVisible = true;
 
   // Cargo bay floor walkable deck
-  decks.push({
+  const bayDeck: Deck = {
     minX: cx - 1.68,
     maxX: cx + 1.68,
     minZ: cz - 7.05,
     maxZ: cz + RAMP_HINGE_Z + 0.1,
     top: tarmacY + FLOOR_Y - LIFT,
-  });
+    topAt: () => (parkedVisible ? tarmacY + FLOOR_Y - LIFT : tarmacY - LIFT),
+  };
+  decks.push(bayDeck);
 
   // Dynamic sloped rear cargo ramp deck (walkable when ramp is lowered)
   decks.push({
     minX: cx - 1.68,
     maxX: cx + 1.68,
     minZ: cz + RAMP_HINGE_Z,
-    maxZ: cz + RAMP_HINGE_Z + RAMP_LEN + 0.4,
+    maxZ: cz + RAMP_HINGE_Z + RAMP_LEN + 0.5,
     top: tarmacY + FLOOR_Y - LIFT,
     topAt: (_x, z) => {
-      if (rampProgress < 0.65) return tarmacY - LIFT;
-      const u = THREE.MathUtils.clamp((z - (cz + RAMP_HINGE_Z)) / (RAMP_LEN - 0.15), 0, 1);
-      return tarmacY + FLOOR_Y * (1 - u) + 0.03 * u - LIFT;
+      if (!parkedVisible || rampProgress < 0.55) return tarmacY - LIFT;
+      const u = THREE.MathUtils.clamp((z - (cz + RAMP_HINGE_Z)) / (RAMP_LEN - 0.1), 0, 1);
+      return tarmacY + FLOOR_Y * (1 - u) + 0.02 * u - LIFT;
     },
   });
 
@@ -800,34 +873,70 @@ export function buildC130(cx: number, tarmacY: number, cz: number): C130Build {
   colliders.push(rampGateCol);
 
   const isNearRamp = (px: number, pz: number) => {
+    if (!parkedVisible) return false;
     const dx = px - cx;
-    const dz = pz - (cz + 7.2);
-    // Near the rear ramp/tail OR anywhere inside the cargo bay
-    const insideBay = Math.abs(dx) < 2.2 && pz >= cz - 7.2 && pz <= cz + 11.5;
+    const dz = pz - (cz + 8.5);
+    // Near the rear ramp/tail (within ~12m) OR anywhere inside the cargo bay
+    const insideBay = Math.abs(dx) < 2.2 && pz >= cz - 7.2 && pz <= cz + 11.8;
     return insideBay || Math.hypot(dx, dz) < 12.5;
   };
 
+  const isNearCockpit = (px: number, pz: number) => {
+    if (!parkedVisible) return false;
+    const dx = px - cx;
+    // Inside forward cargo bay near cockpit bulkhead OR outside beside forward crew door
+    const inForwardBay = Math.abs(dx) < 2.1 && pz >= cz - 7.3 && pz <= cz - 1.2;
+    const atCrewDoor = Math.abs(dx) < 4.8 && pz >= cz - 12.0 && pz <= cz - 5.2;
+    return inForwardBay || atCrewDoor;
+  };
+
+  const applyRampPose = (p: number) => {
+    const ease = p * p * (3 - 2 * p);
+    rampPivot.rotation.x = RAMP_CLOSED_ANGLE + (RAMP_OPEN_ANGLE - RAMP_CLOSED_ANGLE) * ease;
+    upperDoorPivot.rotation.x = 0.36 - 1.35 * ease;
+    if (!parkedVisible || p > 0.55) {
+      rampGateCol.minY = 1e9;
+      rampGateCol.maxY = -1e9;
+    } else {
+      rampGateCol.minY = tarmacY;
+      rampGateCol.maxY = tarmacY + 4.8;
+    }
+  };
+
   const toggleRamp = () => {
+    if (!parkedVisible) return false;
     rampTargetOpen = !rampTargetOpen;
     return rampTargetOpen;
   };
 
+  const closeRampImmediate = () => {
+    rampTargetOpen = false;
+    rampProgress = 0;
+    applyRampPose(0);
+  };
+
+  const setParkedVisible = (visible: boolean) => {
+    parkedVisible = visible;
+    group.visible = visible;
+    for (const c of colliders) {
+      if (visible) {
+        c.minY = tarmacY;
+        c.maxY = c.id === 'c130-ramp-gate' ? tarmacY + 4.8 : tarmacY + 5.5;
+      } else {
+        c.minY = 1e9;
+        c.maxY = -1e9;
+      }
+    }
+    if (visible) applyRampPose(rampProgress);
+  };
+
   const tick = (dt: number, px: number, pz: number) => {
+    if (!parkedVisible) return;
     const target = rampTargetOpen ? 1 : 0;
     if (rampProgress !== target) {
-      const step = dt * 0.62; // ~1.6s smooth hydraulic animation
+      const step = dt * 0.65; // ~1.5s smooth hydraulic animation
       rampProgress = rampProgress < target ? Math.min(target, rampProgress + step) : Math.max(target, rampProgress - step);
-      const ease = rampProgress * rampProgress * (3 - 2 * rampProgress);
-      rampPivot.rotation.x = RAMP_CLOSED_ANGLE + (RAMP_OPEN_ANGLE - RAMP_CLOSED_ANGLE) * ease;
-      upperDoorPivot.rotation.x = -0.58 * ease;
-      // Open/close rear gate collider
-      if (rampProgress > 0.65) {
-        rampGateCol.minY = 1e9;
-        rampGateCol.maxY = -1e9;
-      } else {
-        rampGateCol.minY = tarmacY;
-        rampGateCol.maxY = tarmacY + 4.8;
-      }
+      applyRampPose(rampProgress);
     }
     // Gentle ground-idle propeller rotation
     const spin = dt * 4.2;
@@ -841,9 +950,25 @@ export function buildC130(cx: number, tarmacY: number, cz: number): C130Build {
     colliders,
     decks,
     signs,
+    pose: { x: cx, y: tarmacY, z: cz, heading: 0 },
     isNearRamp,
+    isNearCockpit,
     isRampOpen: () => rampTargetOpen,
     toggleRamp,
+    closeRampImmediate,
+    setParkedVisible,
     tick,
   };
+}
+
+/** Build a flyable HD C-130J Super Hercules oriented facing +Z (matching militaryVehicles.ts convention; scene.ts rotates holder by Math.PI). */
+export function createC130FlightMesh(): THREE.Group {
+  const built = buildC130(0, 0, 0);
+  built.closeRampImmediate();
+  const root = new THREE.Group();
+  root.name = 'hd_fleet_c130-hercules';
+  built.group.position.set(0, 0, 0);
+  built.group.rotation.y = Math.PI;
+  root.add(built.group);
+  return root;
 }

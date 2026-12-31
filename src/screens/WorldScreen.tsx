@@ -628,13 +628,26 @@ export function WorldScreen() {
             <Text style={{ fontFamily: F.black, fontSize: 11.5, color: '#86EFAC' }}>🎖️ FORT PRICE OPERATIONS TERMINAL</Text>
           </Pressable>
         </View>
-      ) : hud?.nearC130Ramp ? (
-        <View pointerEvents="box-none" style={{ position: 'absolute', top: top + 58, alignSelf: 'center', zIndex: 30 }}>
-          <Pressable testID="world-c130-ramp-btn" onPress={() => scene?.toggleC130Ramp()} style={{ paddingHorizontal: 14, paddingVertical: 7, borderRadius: 12, backgroundColor: 'rgba(18, 26, 38, 0.92)', borderWidth: 1.5, borderColor: '#38BDF8' }}>
-            <Text style={{ fontFamily: F.black, fontSize: 11.5, color: '#BAE6FD' }}>
-              {hud.c130RampOpen ? '✈️ RAISE C-130 CARGO RAMP' : '✈️ LOWER C-130 CARGO RAMP'}
-            </Text>
-          </Pressable>
+      ) : null}
+
+      {(hud?.nearC130Ramp || hud?.nearC130Cockpit) ? (
+        <View pointerEvents="box-none" style={{ position: 'absolute', bottom: ins.bottom + 150, left: 16, right: 16, alignItems: 'center', zIndex: 34 }}>
+          <View style={{ flexDirection: 'row', gap: 10, flexWrap: 'wrap', justifyContent: 'center' }}>
+            {hud?.nearC130Ramp ? (
+              <Pressable testID="world-c130-ramp-btn" onPress={() => scene?.toggleC130Ramp()} style={{ paddingHorizontal: 16, paddingVertical: 10, borderRadius: 14, backgroundColor: 'rgba(14, 24, 38, 0.94)', borderWidth: 1.5, borderColor: '#38BDF8' }}>
+                <Text style={{ fontFamily: F.black, fontSize: 12.5, color: '#BAE6FD', letterSpacing: 0.4 }}>
+                  {hud.c130RampOpen ? '✈️ CLOSE CARGO RAMP' : '✈️ OPEN CARGO RAMP'}
+                </Text>
+              </Pressable>
+            ) : null}
+            {hud?.nearC130Cockpit ? (
+              <Pressable testID="world-c130-fly-btn" onPress={() => void scene?.flyC130()} style={{ paddingHorizontal: 16, paddingVertical: 10, borderRadius: 14, backgroundColor: 'rgba(16, 42, 24, 0.94)', borderWidth: 1.5, borderColor: '#4CD07D' }}>
+                <Text style={{ fontFamily: F.black, fontSize: 12.5, color: '#86EFAC', letterSpacing: 0.4 }}>
+                  🛫 FLY C-130J
+                </Text>
+              </Pressable>
+            ) : null}
+          </View>
         </View>
       ) : null}
 

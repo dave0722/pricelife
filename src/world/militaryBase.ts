@@ -29,8 +29,12 @@ export interface MilitaryBaseBuild {
   setAuthorized(auth: boolean): void;
   setCardCollected(collected: boolean): void;
   isNearC130Ramp(playerX: number, playerZ: number): boolean;
+  isNearC130Cockpit(playerX: number, playerZ: number): boolean;
   isC130RampOpen(): boolean;
   toggleC130Ramp(): boolean;
+  closeC130Ramp(): void;
+  setC130Parked(visible: boolean): void;
+  getC130Pose(): { x: number; y: number; z: number; heading: number };
   tick(dt: number, playerX: number, playerZ: number, authorized: boolean): void;
 }
 
@@ -983,11 +987,23 @@ export function buildMilitaryBase(loadGlb?: FleetGlbLoader): MilitaryBaseBuild {
     isNearC130Ramp(playerX: number, playerZ: number) {
       return c130.isNearRamp(playerX, playerZ);
     },
+    isNearC130Cockpit(playerX: number, playerZ: number) {
+      return c130.isNearCockpit(playerX, playerZ);
+    },
     isC130RampOpen() {
       return c130.isRampOpen();
     },
     toggleC130Ramp() {
       return c130.toggleRamp();
+    },
+    closeC130Ramp() {
+      c130.closeRampImmediate();
+    },
+    setC130Parked(visible: boolean) {
+      c130.setParkedVisible(visible);
+    },
+    getC130Pose() {
+      return c130.pose;
     },
     tick(dt: number, playerX: number, playerZ: number, authorized: boolean) {
       tAnim += dt;

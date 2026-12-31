@@ -6,12 +6,14 @@
  * All models face +Z (matching GLB convention; scene.ts rotates holder by Math.PI).
  */
 import * as THREE from 'three';
+import { createC130FlightMesh } from './c130';
 
 export const PROC_AIRCRAFT_IDS = new Set([
   'passenger-airliner',
   'cargo-aircraft',
   'private-jet',
   'military-transport',
+  'c130-hercules',
   'fighter-jet',
   'ch47-chinook',
   'ah64-apache',
@@ -633,6 +635,7 @@ export function groundLocal(inner: THREE.Object3D, clear = 0.02): number {
 export async function loadProcFleetMesh(id: string, loadGlb: FleetGlbLoader): Promise<THREE.Group> {
   if (id === 'military-apc') return buildMilitaryAPC();
   if (id === 'battle-tank') return buildBattleTank();
+  if (id === 'c130-hercules') return createC130FlightMesh();
 
   const root = new THREE.Group();
   root.name = 'hd_fleet_' + id;
@@ -839,6 +842,7 @@ export async function loadProcFleetMesh(id: string, loadGlb: FleetGlbLoader): Pr
 export function createProcFleetMesh(id: string): THREE.Group {
   if (id === 'military-apc') return buildMilitaryAPC();
   if (id === 'battle-tank') return buildBattleTank();
+  if (id === 'c130-hercules') return createC130FlightMesh();
   const g = new THREE.Group();
   g.name = 'proc_fallback_' + id;
   return g;

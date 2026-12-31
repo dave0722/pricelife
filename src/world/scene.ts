@@ -145,6 +145,7 @@ export interface WorldHud {
   nearMilitaryCommand?: boolean;
   nearC130Ramp?: boolean;
   c130RampOpen?: boolean;
+  nearC130Cockpit?: boolean;
   nearPoliceBoard?: boolean;
   policePursuit?: PolicePursuitHud | null;
   nearShowroomCar?: ShowroomCar | null;
@@ -176,6 +177,7 @@ export interface WorldScene {
   /** police car: cycle OFF → LIGHTS + SIREN → LIGHTS only → OFF; returns the new state */
   toggleSiren(): number;
   toggleC130Ramp(): boolean;
+  flyC130(): Promise<boolean>;
   setQuality(q: WorldQuality): void;
   setGraphics(cfg: GraphicsSettings): void;
   getGraphics(): GraphicsSettings;
@@ -1994,7 +1996,7 @@ export async function createWorldScene(o: WorldSceneOpts): Promise<WorldScene> {
       const nearCar = mode === 'foot' && !tr && hasParked && nearOwn(draw.x, draw.z);
       if (msg && now - msgT > 2500) msg = null;
       o.onHud({ vehicle: veh.id, condition: Math.round(dmgOf().condition), dead: !veh.fly && eff.dead && dmgMode === 'performance', interact: interactTarget(), charState: runner ? runner.state() : 'IDLE', msg, clock: clockLabel(hour), hour, phase: phaseOf(hour), weather: weather.state.id, speedKmh: Math.round((fly ? Math.hypot(draw.speed, draw.vLat) : Math.abs(draw.speed)) * 3.6), x: draw.x, z: draw.z, heading: draw.heading, mode, nearCar, flying: driving && fly, alt: Math.max(0, Math.round(draw.y - (groundAt(draw.x, draw.z, draw.y) - LIFT))), boostLeft, coolLeft,
-        gate: g ? { district: g.district, dist: g.dist } : null, district: districtAt(draw.z, draw.x), dealer: dl ? { id: dl.id, name: dl.name, district: dl.district, tiers: dl.tiers } : null, car: ((): WorldHud['car'] => { const g = ghosts.find((q) => q.own); if (g) return { x: g.x, z: g.z, heading: g.heading }; return mode === 'foot' && hasParked ? { x: parked.x, z: parked.z, heading: parked.heading } : null; })(), borrowed: !drivingOwn, tod, police: driving && !!veh.emergency, siren, emergency: veh.emergency, elevM: Math.max(0, Math.round(draw.y)), surface: surfaceTypeAt(draw.x, draw.z, draw.y, onGroundRoad(draw.x, draw.z, 1.5)), waterPosture: mode === 'foot' ? swimState.posture : 'dry', swimming: mode === 'foot' && swimState.swimming, underwater: mode === 'foot' && swimState.underwater, canDive: mode === 'foot' && swimState.canDive, canClimbOut: mode === 'foot' && swimState.canClimbOut, oxygen: swimState.oxygen, waterDepth: Math.round(swimState.depth * 100) / 100, inBoat: driving && isBoatId(veh.id), hasMilitaryCard, airspace: milAirspaceHud, nearMilitaryCommand: hasMilitaryCard && Math.hypot(draw.x - MILITARY_COMMAND_SPOT.x, draw.z - MILITARY_COMMAND_SPOT.z) < 24, nearPoliceBoard, policePursuit: policePursuitHud, nearShowroomCar, airborne: driving && !!cur.airborne }); }
+        gate: g ? { district: g.district, dist: g.dist } : null, district: districtAt(draw.z, draw.x), dealer: dl ? { id: dl.id, name: dl.name, district: dl.district, tiers: dl.tiers } : null, car: ((): WorldHud['car'] => { const g = ghosts.find((q) => q.own); if (g) return { x: g.x, z: g.z, heading: g.heading }; return mode === 'foot' && hasParked ? { x: parked.x, z: parked.z, heading: parked.heading } : null; })(), borrowed: !drivingOwn, tod, police: driving && !!veh.emergency, siren, emergency: veh.emergency, elevM: Math.max(0, Math.round(draw.y)), surface: surfaceTypeAt(draw.x, draw.z, draw.y, onGroundRoad(draw.x, draw.z, 1.5)), waterPosture: mode === 'foot' ? swimState.posture : 'dry', swimming: mode === 'foot' && swimState.swimming, underwater: mode === 'foot' && swimState.underwater, canDive: mode === 'foot' && swimState.canDive, canClimbOut: mode === 'foot' && swimState.canClimbOut, oxygen: swimState.oxygen, waterDepth: Math.round(swimState.depth * 100) / 100, inBoat: driving && isBoatId(veh.id), hasMilitaryCard, airspace: milAirspaceHud, nearMilitaryCommand: hasMilitaryCard && Math.hypot(draw.x - MILITARY_COMMAND_SPOT.x, draw.z - MILITARY_COMMAND_SPOT.z) < 24, nearC130Ramp: mode === 'foot' && militaryBase.isNearC130Ramp(draw.x, draw.z), c130RampOpen: militaryBase.isC130RampOpen(), nearC130Cockpit: mode === 'foot' && hasMilitaryCard && militaryBase.isNearC130Cockpit(draw.x, draw.z), nearPoliceBoard, policePursuit: policePursuitHud, nearShowroomCar, airborne: driving && !!cur.airborne }); }
   }
 
   // ---- load everything (real progress), then start the loop
@@ -2124,7 +2126,9 @@ export async function createWorldScene(o: WorldSceneOpts): Promise<WorldScene> {
     // t1168u: ground-level prompts (ENTER, garage, dealership, delivery board, hunts, cargo) never show while flying above them
     if (mode === 'drive' && flies(veh) && cur.y - surfaceY(cur.x, cur.z, cur.y) > AIR_PROP_CLEAR) return null;
     if (mode === 'foot' && hasParked && nearOwn(cur.x, cur.z)) return { kind: 'car', label: 'ENTER' };
-    if (mode === 'foot') { const g = nearGhost(cur.x, cur.z); if (g) return { kind: 'car', label: g.own ? 'ENTER' : 'ENTER', id: `ghost:${ghosts.indexOf(g)}` };
+    if (mode === 'foot') {
+      if (hasMilitaryCard && militaryBase.isNearC130Cockpit(cur.x, cur.z)) return { kind: 'car', label: 'FLY C-130J', id: 'c130-fly' };
+      const g = nearGhost(cur.x, cur.z); if (g) return { kind: 'car', label: g.own ? 'ENTER' : 'ENTER', id: `ghost:${ghosts.indexOf(g)}` };
       const mb = nearMooredBoat(cur.x, cur.z); if (mb) return { kind: 'car', label: `ENTER ${BOAT_SPECS[mb.slip.boatType].name.toUpperCase()}`, id: `boat:${mb.slip.id}` };
       const pf = nearProcFleet(cur.x, cur.z); if (pf) return { kind: 'car', label: `ENTER ${(WORLD_VEHICLE_BY_ID[pf.spawn.id]?.name ?? pf.spawn.id).toUpperCase()}`, id: `proc:${parkedProcFleet.indexOf(pf)}` };
       const p = nearParked(cur.x, cur.z); if (p && parkedVehicleId(p.model)) return { kind: 'car', label: 'ENTER', id: `parked:${parkedCars.indexOf(p)}` };
@@ -2175,6 +2179,21 @@ export async function createWorldScene(o: WorldSceneOpts): Promise<WorldScene> {
   };
   const api: WorldScene = {
     toggleC130Ramp() { const open = militaryBase.toggleC130Ramp(); say(open ? 'C-130 cargo ramp lowering — walk inside!' : 'C-130 cargo ramp raising...'); return open; },
+    async flyC130() {
+      if (mode !== 'foot' || tr) return false;
+      if (!hasMilitaryCard) { say('Military Access Card required to fly Fort Price aircraft'); return false; }
+      leaveCurrentAsGhost();
+      militaryBase.closeC130Ramp();
+      militaryBase.setC130Parked(false);
+      const p = militaryBase.getC130Pose();
+      parked.x = p.x; parked.z = p.z; parked.y = p.y; parked.heading = p.heading; parked.speed = 0;
+      drivingOwn = false;
+      await setVehicle('c130-hercules');
+      copyCar(cur, parked); cur.spool = 0; cur.vy = 0; cur.roll = 0; cur.pitch = 0; copyCar(prev, cur);
+      mode = 'drive'; glance = 0; input.climb = 0; tr = null;
+      say('Boarded C-130J Super Hercules — cargo ramp sealed, cleared for taxi & takeoff!');
+      return true;
+    },
     toggleSiren: () => { if (!veh.emergency) return 0; siren = (siren + 1) % 3; audio.siren(siren === 1 ? veh.emergency : null); return siren; },
     input,
     climbOut() { if (mode !== 'foot') return false; return triggerClimbOut(cur, swimState); },
@@ -2306,7 +2325,7 @@ export async function createWorldScene(o: WorldSceneOpts): Promise<WorldScene> {
     },
     freeCam(pos, look) { free = pos ? { pos: new THREE.Vector3(...pos), look: new THREE.Vector3(...(look ?? [pos[0], pos[1], pos[2] - 10])) } : null; },
     exitVehicle, enterVehicle,
-    interact() { const it = interactTarget(); if (!it) return; if (it.kind === 'car') { if (it.id?.startsWith('proc:')) void boardProcFleet(parkedProcFleet[Number(it.id.slice(5))]); else if (it.id?.startsWith('boat:')) { const mb = nearMooredBoat(cur.x, cur.z); if (mb) void boardMooredBoat(mb); } else if (it.id?.startsWith('parked:')) void takeCar({ kind: 'parked', p: parkedCars[Number(it.id.slice(7))] }); else if (it.id?.startsWith('ghost:')) void takeCar({ kind: 'ghost', g: ghosts[Number(it.id.slice(6))] }); else if (it.id?.startsWith('traffic:')) { const t = traffic?.nearStopped(cur.x, cur.z, ENTER_BODY + 0.8); if (t) void takeCar({ kind: 'traffic', t }); } else startEnter(); } else o.onInteract?.(it.kind, it.id); },
+    interact() { const it = interactTarget(); if (!it) return; if (it.kind === 'car') { if (it.id === 'c130-fly') void api.flyC130(); else if (it.id?.startsWith('proc:')) void boardProcFleet(parkedProcFleet[Number(it.id.slice(5))]); else if (it.id?.startsWith('boat:')) { const mb = nearMooredBoat(cur.x, cur.z); if (mb) void boardMooredBoat(mb); } else if (it.id?.startsWith('parked:')) void takeCar({ kind: 'parked', p: parkedCars[Number(it.id.slice(7))] }); else if (it.id?.startsWith('ghost:')) void takeCar({ kind: 'ghost', g: ghosts[Number(it.id.slice(6))] }); else if (it.id?.startsWith('traffic:')) { const t = traffic?.nearStopped(cur.x, cur.z, ENTER_BODY + 0.8); if (t) void takeCar({ kind: 'traffic', t }); } else startEnter(); } else o.onInteract?.(it.kind, it.id); },
     setPois(p) { basePois = p; pois = [...basePois, ...extraPois]; buildPois(); },
     setExtraPois(p) { extraPois = p; pois = [...basePois, ...extraPois]; buildPois(); },
     addTicker(fn) { tickers.push(fn); return () => { const i = tickers.indexOf(fn); if (i >= 0) tickers.splice(i, 1); }; },

@@ -84,6 +84,11 @@ function baseLayer(): HTMLCanvasElement {
   g.fillRect(MILITARY_BASE.x0, MILITARY_BASE.z1, MILITARY_BASE.x1 - MILITARY_BASE.x0, MILITARY_BASE.z0 - MILITARY_BASE.z1);
   g.fillStyle = '#475569';
   g.fillRect(MILITARY_RUNWAY.x - MILITARY_RUNWAY.w / 2, MILITARY_RUNWAY.z1, MILITARY_RUNWAY.w, MILITARY_RUNWAY.z0 - MILITARY_RUNWAY.z1);
+  // Parked C-130J Super Hercules marker on Fort Price apron (395, -1740)
+  g.fillStyle = '#94a3b8';
+  g.fillRect(395 - 2.2, -1740 - 15, 4.4, 30);
+  g.fillRect(395 - 20, -1740 - 3, 40, 5);
+  g.fillRect(395 - 8, -1740 + 10, 16, 3);
   g.save();
   g.strokeStyle = 'rgba(239,68,68,0.85)';
   g.lineWidth = 4;
