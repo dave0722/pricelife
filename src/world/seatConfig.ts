@@ -66,7 +66,9 @@ const OPEN_FOUR_WHEEL = new Set(['golf-cart', 'dune-buggy']);
 
 export function classifyVehicle(id: string, isFlying = false): string {
   const s = id.toLowerCase();
-  if (isFlying || /heli|jet|plane|ufo|fly|hover|drone|rocket|chopper|air|space|shuttle|starship|blimp|saucer|fighter/.test(s)) return 'flying';
+  if (isFlying || /heli|jet(?!-?ski)|plane|ufo|fly|hover|drone|rocket|chopper|air|space|shuttle|starship|blimp|saucer|fighter|chinook|apache|blackhawk|c130|hercules/.test(s)) return 'flying';
+  if (/boat|yacht|jet-?ski|watercraft|ship/.test(s)) return 'sedan';
+  if (/tank|apc|humvee|armored|military/.test(s)) return 'box-truck';
   if (s === 'skate' || /skateboard/.test(s)) return 'skateboard';
   if (s === 'longboard') return 'longboard';
   if (s === 'kick' || /kick-scooter/.test(s)) return 'kick-scooter';

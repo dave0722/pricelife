@@ -62,7 +62,7 @@ export function footBox(p: Place, id: string): Collider { const [fw, fd] = FOOT[
 let _lmp: { decks: Deck[]; cols: Collider[] } | null = null;
 export function landmarkPieces(): { decks: Deck[]; cols: Collider[] } {
   if (_lmp) return _lmp; const decks: Deck[] = [], cols: Collider[] = [];
-  for (const l of LANDMARKS) { const [fw, fd] = FOOT[l.model] ?? [4, 4]; const id = `landmark:${l.model}`; if (l.model === 'business-jet') { cols.push(footBox(l, id)); continue; }
+  for (const l of LANDMARKS) { const [fw, fd] = FOOT[l.model] ?? [4, 4]; const id = `landmark:${l.model}`; if (l.model === 'business-jet') { const gy = l.y ?? terrainY(l.x, l.z); cols.push({ ...footBox(l, id), minY: gy - 1, maxY: gy + 5.5 }); continue; }
     const foot = { x: l.x, z: l.z, hx: (fw * l.scale) / 2, hz: (fd * l.scale) / 2, h: l.rotY }; const pc = glbRoofPieces(l.model, { ...l, y: l.y ?? terrainY(l.x, l.z) }, foot, id, DIMS[l.model]?.[2] ?? 10); decks.push(...pc.decks); cols.push(...pc.cols); }
   return (_lmp = { decks, cols }); }
 /** rails along bridge / elevated decks, tunnel walls, expressway pillars */

@@ -312,7 +312,8 @@ export function WorldScreen() {
   useEffect(() => { saveLocalPrefs({ vehicle }); }, [vehicle]);
   const pickVehicle = (id: string) => { setVehicle(id); saveLocalPrefs({ vehicle: id }); void scene?.setVehicle(id); sfx('tap'); };
   useEffect(() => { scene?.setPaused(sheet === 'pause'); }, [sheet, scene]);
-  const leave = (fn: () => void) => { scene?.savePose(); setSheet('none'); fn(); };
+  const leavingWorldRef = useRef(false);
+  const leave = (fn: () => void) => { leavingWorldRef.current = true; scene?.savePose(); setSheet('none'); fn(); };
   useEffect(() => { scene?.setDamageMode(dmgMode); try { (globalThis as any).localStorage?.setItem(DMG_KEY, dmgMode); } catch {} }, [dmgMode, scene]);
   useEffect(() => { if (!act.jobMsg) return; const id = setTimeout(() => act.setJobMsg(null), 4500); return () => clearTimeout(id); }, [act.jobMsg]);
 
@@ -338,7 +339,38 @@ export function WorldScreen() {
     else if (r.reason === 'short') toast(tx('{amount} to go', { amount: money(r.remaining ?? gi.remaining) }));
     else toast(tx('Could not reach the server. Try again.'));
   }
-  useEffect(() => { if (!web || typeof document === 'undefined') return; const b = document.body.style, h = document.documentElement.style; const ob = b.overscrollBehavior, oh = h.overscrollBehavior, ov = b.overflow; b.overscrollBehavior = 'none'; h.overscrollBehavior = 'none'; b.overflow = 'hidden'; return () => { b.overscrollBehavior = ob; h.overscrollBehavior = oh; b.overflow = ov; }; }, []);
+  useEffect(() => {
+    if (!web || typeof document === 'undefined' || typeof window === 'undefined') return;
+    const b = document.body.style, h = document.documentElement.style;
+    const ob = b.overscrollBehavior, obx = b.overscrollBehaviorX, ota = b.touchAction, ov = b.overflow;
+    const oh = h.overscrollBehavior, ohx = h.overscrollBehaviorX, hta = h.touchAction;
+    b.overscrollBehavior = 'none'; b.overscrollBehaviorX = 'none'; b.touchAction = 'none'; b.overflow = 'hidden';
+    h.overscrollBehavior = 'none'; h.overscrollBehaviorX = 'none'; h.touchAction = 'none';
+    const onTouchStart = (e: TouchEvent) => {
+      if (e.touches.length !== 1) return;
+      const x = e.touches[0].clientX;
+      const edge = 28;
+      if (x <= edge || x >= window.innerWidth - edge) {
+        const t = e.target as HTMLElement | null;
+        if (t && /^(INPUT|TEXTAREA|SELECT|A)$/.test(t.tagName)) return;
+        e.preventDefault();
+      }
+    };
+    document.addEventListener('touchstart', onTouchStart, { passive: false });
+    try { window.history.pushState({ pricelifeWorldGuard: true }, '', window.location.href); } catch {}
+    const onPopState = () => {
+      if (leavingWorldRef.current) return;
+      try { window.history.pushState({ pricelifeWorldGuard: true }, '', window.location.href); } catch {}
+      setSheet((cur) => (cur === 'none' ? 'pause' : cur));
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => {
+      document.removeEventListener('touchstart', onTouchStart);
+      window.removeEventListener('popstate', onPopState);
+      b.overscrollBehavior = ob; b.overscrollBehaviorX = obx; b.touchAction = ota; b.overflow = ov;
+      h.overscrollBehavior = oh; h.overscrollBehaviorX = ohx; h.touchAction = hta;
+    };
+  }, []);
   const inp = scene?.input;
   const frame = useFrame(); // iPad: the 3D view fills the window, every panel sits in the centred column
   const top = ins.top + 10;
@@ -1039,7 +1071,7 @@ export function WorldScreen() {
           <Text style={{ fontFamily: F.body, fontSize: 12.5, color: '#CFC4F2', textAlign: 'center', marginTop: 8, maxWidth: 360 }}>{tx('Your progress is safe. Try again, or use lower graphics (best for older phones and weak connections).')}</Text>
           <Pressable testID="world-fatal-retry" onPress={() => retry3d(false)} style={{ marginTop: 16, paddingVertical: 12, paddingHorizontal: 28, borderRadius: 16, borderWidth: 2, borderColor: HC.green, backgroundColor: hexA(HC.green, 0.25) }}><Text style={{ fontFamily: F.black, fontSize: 16, color: '#fff' }}>{tx('TRY AGAIN')}</Text></Pressable>
           <Pressable testID="world-fatal-low" onPress={() => retry3d(true)} style={{ marginTop: 10, paddingVertical: 12, paddingHorizontal: 28, borderRadius: 16, borderWidth: 2, borderColor: HC.cyan, backgroundColor: hexA(HC.cyan, 0.2) }}><Text style={{ fontFamily: F.black, fontSize: 16, color: '#fff' }}>{tx('LOWER GRAPHICS')}</Text></Pressable>
-          <Pressable testID="world-fatal-home" onPress={() => go('map', { reset: true })} style={{ marginTop: 10, padding: 10 }}><Text style={{ fontFamily: F.black, fontSize: 13, color: '#CFC4F2' }}>{tx('Back to Home')}</Text></Pressable>
+          <Pressable testID="world-fatal-home" onPress={() => { leavingWorldRef.current = true; go('map', { reset: true }); }} style={{ marginTop: 10, padding: 10 }}><Text style={{ fontFamily: F.black, fontSize: 13, color: '#CFC4F2' }}>{tx('Back to Home')}</Text></Pressable>
         </View>) : null}
       {!scene && !fatal ? (
         <View testID="world-loading" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, backgroundColor: '#07031a', alignItems: 'center', justifyContent: 'center', padding: 28, zIndex: 80 }}>

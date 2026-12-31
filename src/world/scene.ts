@@ -1309,7 +1309,7 @@ export async function createWorldScene(o: WorldSceneOpts): Promise<WorldScene> {
     const D = 1.05; const k = Math.min(1, t.t / D); const e = k * k * (3 - 2 * k);
     // door phase: turn to the car, open (Interact clip), slide into / out of the seat
     t.x = t.ax + (t.bx - t.ax) * e; t.z = t.az + (t.bz - t.az) * e; t.y = t.ay + (t.by - t.ay) * e; let dh = t.bh - t.ah; dh = Math.atan2(Math.sin(dh), Math.cos(dh)); t.h = t.ah + dh * Math.min(1, e * 1.6);
-    t.visible = t.kind === 'enter' ? k < 0.18 : k > 0.28;
+    t.visible = t.kind === 'enter' ? false : true;
     if (k >= 1) { runner?.act(null);
       if (t.kind === 'enter') { copyCar(cur, parked); cur.spool = 0; cur.vy = 0; cur.roll = 0; cur.pitch = 0; copyCar(prev, cur); mode = 'drive'; glance = 0; input.climb = 0; }
       else { cur.x = t.x; cur.z = t.z; cur.y = t.y; cur.heading = t.h; cur.speed = 0; cur.vy = 0; cur.roll = 0; cur.pitch = 0; input.climb = 0; input.throttle = 0; input.steer = 0; copyCar(prev, cur); lookYaw = t.h; charYaw = t.h; mode = 'foot'; }
@@ -2100,12 +2100,13 @@ export async function createWorldScene(o: WorldSceneOpts): Promise<WorldScene> {
     }
     if (Math.abs(cur.speed) > 2.2) { say('Slow down to get out'); return false; }
     cur.speed = 0; cur.vLat = 0; copyCar(parked, cur); copyCar(prev, cur); // the car stays exactly here
-    const h = parked.heading; const rx = Math.cos(h), rz = -Math.sin(h), fx = -Math.sin(h), fz = -Math.cos(h); const side = carHalfW + 0.9, endL = carLen / 2 + 1.1;
+    const h = parked.heading; const rx = Math.cos(h), rz = -Math.sin(h), fx = -Math.sin(h), fz = -Math.cos(h); const side = carHalfW + 1.25, endL = carLen / 2 + 1.35;
     const cands: [number, number, number][] = [[-rx * side, -rz * side, h - Math.PI / 2], [rx * side, rz * side, h + Math.PI / 2], [-fx * endL, -fz * endL, h + Math.PI], [fx * endL, fz * endL, h]];
     let pick = cands.find(([dx, dz]) => freeSpot(parked.x + dx, parked.z + dz, parked.y)); if (!pick) { say('No room to get out here'); return false; }
-    const sp = seatPoint(); const ex = parked.x + pick[0], ez = parked.z + pick[1];
-    mode = 'foot'; tr = { kind: 'exit', phase: 'door', t: 0, x: sp.x, y: parked.y, z: sp.z, h: parked.heading, walk: false, visible: false, ax: sp.x, az: sp.z, ay: parked.y, ah: parked.heading, bx: ex, bz: ez, by: surfaceY(ex, ez, parked.y) + LIFT, bh: pick[2], door: { x: ex, z: ez } };
-    runner?.act('EXITING_VEHICLE'); return true;
+    const ex = parked.x + pick[0], ez = parked.z + pick[1], ey = surfaceY(ex, ez, parked.y) + LIFT;
+    cur.x = ex; cur.z = ez; cur.y = ey; cur.heading = pick[2]; cur.speed = 0; cur.vy = 0; cur.roll = 0; cur.pitch = 0;
+    input.climb = 0; input.throttle = 0; input.steer = 0; copyCar(prev, cur); lookYaw = pick[2]; charYaw = pick[2];
+    mode = 'foot'; tr = null; runner?.act(null); return true;
   }
   function nearOwn(x: number, z: number) { return hasParked && bodyDist(x, z, parked.x, parked.z, parked.heading, carLen / 2, carHalfW) < enterReach(carLen / 2); }
   function enterVehicle(): boolean {

@@ -598,7 +598,7 @@ export function buildCity(env: CityEnv, openIds: ReadonlySet<string>): City {
     const spire = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.8, 28, 8), steelM); spire.position.y = 82; tw.add(spire);
     const beacon = new THREE.Mesh(new THREE.SphereGeometry(0.7, 12, 8), track(new THREE.MeshBasicMaterial({ color: new THREE.Color(3, 0.4, 0.4), toneMapped: false }))); beacon.position.y = 96.5; tw.add(beacon);
     for (const m of [shaft, deckM, ring, cap, spire, beacon]) track(m.geometry);
-    colliders.push({ kind: 'circle', x: SUMMIT.x, z: SUMMIT.z, r: 3.8, id: 'tower' }); }
+    colliders.push({ kind: 'circle', x: SUMMIT.x, z: SUMMIT.z, r: 3.8, id: 'tower', minY: sy - 2, maxY: sy + 98 }); }
 
   // ---- dealership aprons: pad, gold ring, neon sign
   const dealerDisplay: City['dealerDisplay'] = [];

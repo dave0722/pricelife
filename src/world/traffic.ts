@@ -210,7 +210,7 @@ export async function createTraffic(d: Deps): Promise<Traffic> {
     return false;
   };
 
-  let drv: THREE.InstancedMesh[][] = []; let drvPelvis: THREE.Vector3[] = []; let drvLod = 70, drvShown = 0; let exKind0 = -1, exKinds = 0; let drvOn = true; const drvCap = Math.ceil(CAP_CARS / 2);
+  let drv: THREE.InstancedMesh[][] = []; let drvPelvis: THREE.Vector3[] = []; let drvLod = 70, drvShown = 0; let exKind0 = -1, exKinds = 0; let drvOn = false; const drvCap = Math.ceil(CAP_CARS / 2);
   let nStopped = 0; const colOut: Collider[] = []; const colPool: Collider[] = Array.from({ length: 10 }, () => ({ kind: 'obb', x: 0, z: 0, hx: 0.9, hz: 2.2, h: 0, id: 'traffic' } as Collider));
   const ccount = { n: 0 };
   function update(dt: number, t: number, pl: { x: number; z: number; speed: number; heading: number; foot?: boolean } | null) {

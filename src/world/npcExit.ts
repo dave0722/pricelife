@@ -15,11 +15,11 @@ export function startExit(o: { rig: RigAssets; outfit: Outfit; car: TakenCar; se
   const { car, seat } = o; const ch = Math.cos(car.heading), sh = Math.sin(car.heading);
   const W = (x: number, z: number): [number, number] => [car.x + x * ch + z * sh, car.z - x * sh + z * ch]; // car frame (x right, z rear) -> world
   const ch0 = createCharacter(o.rig, o.outfit); const c: WorldCharacter = ch0; o.parent.add(c.root);
-  const door = W(seat.x - car.w / 2 - 0.55, seat.z); const rearL = W(seat.x - car.w / 2 - 0.55, car.len / 2 + 1.1);
-  const kerbX = 4.5 + 2.5 * 0.45 - 1.7; const rearR = W(kerbX, car.len / 2 + 1.1);
-  const path: [number, number][] = [door, rearL, rearR]; let seg = 0; let t = 0; let ph: 'seated' | 'out' | 'walk' | 'done' = 'seated'; let yaw = car.heading;
+  const door = W(-car.w / 2 - 0.95, seat.z); const rearL = W(-car.w / 2 - 0.95, car.len / 2 + 1.25);
+  const kerbX = 4.5 + 2.5 * 0.45 - 1.7; const rearR = W(kerbX, car.len / 2 + 1.25);
+  const path: [number, number][] = [door, rearL, rearR]; let seg = 1; let t = 0; let ph: 'seated' | 'out' | 'walk' | 'done' = 'walk'; let yaw = car.heading + Math.PI;
   const sp = W(seat.x - o.pelvis.x, seat.z - o.pelvis.z); const seatY = car.y + seat.y - o.pelvis.y; const P = c.root.position;
-  c.setPose('sit'); P.set(sp[0], seatY, sp[1]); c.root.rotation.set(0, yaw, 0);
+  c.setPose('foot'); P.set(door[0], o.ground(door[0], door[1]), door[1]); c.root.rotation.set(0, yaw, 0);
   const finish = () => { if (ph === 'done') return; ph = 'done'; o.parent.remove(c.root); c.dispose(); o.handoff(car.len / 2 + 1.1); };
   return {
     phase: () => ph, pos: () => ({ x: P.x, z: P.z, y: P.y }), finish,

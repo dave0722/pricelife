@@ -392,7 +392,8 @@ export function isAirSolid(c: Collider): boolean { return c.layer === 'all' || !
 /** top of a collider in world Y (Infinity when unknown and tall) */
 function colliderTop(c: Collider, groundY: number): number {
   if (c.maxY !== undefined) return c.maxY;
-  if (isAirSolid(c)) return Infinity;
+  if (c.layer === 'all' || c.id === 'edge' || (c.id?.startsWith('gate:') ?? false)) return Infinity;
+  if (isAirSolid(c)) return groundY + 18;
   return groundY + (PROP_TOP[c.id ?? ''] ?? 4.5);
 }
 /**
