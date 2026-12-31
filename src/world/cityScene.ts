@@ -64,6 +64,9 @@ export interface City {
   tickWater(t: number): void;
   /** gfx upgrade: sun direction for the ocean glitter path */
   setWaterSun?(d: THREE.Vector3, c?: THREE.Color): void;
+  /** Phase 1: High/Ultra planar mirror reflection on water */
+  oceanMesh?: THREE.Mesh | null;
+  setWaterPlanar?(tex: THREE.Texture | null, mat: THREE.Matrix4, mix: number): void;
   celebrate(id: DistrictId): void;
   dealerDisplay: { x: number; y: number; z: number; r: number; id: string }[];
   lampGlow: THREE.Mesh | null;
@@ -78,7 +81,7 @@ export interface City {
 
 const LOD_CELL = [4, 8, 16];
 export function buildCity(env: CityEnv, openIds: ReadonlySet<string>): City {
-  let tickWater: (t: number) => void = () => {}; let oceanSetSun: (d: THREE.Vector3, c?: THREE.Color) => void = () => {};
+  let tickWater: (t: number) => void = () => {}; let oceanSetSun: (d: THREE.Vector3, c?: THREE.Color) => void = () => {}; let oceanSetPlanar: (tex: THREE.Texture | null, mat: THREE.Matrix4, mix: number) => void = () => {}; let oceanMeshRef: THREE.Mesh | null = null;
   const { statics, disposables, scene, base } = env;
   const colliders: Collider[] = env.colliders;
   const track = <T extends { dispose(): void }>(o: T): T => { disposables.push(o); return o; };
@@ -175,7 +178,7 @@ export function buildCity(env: CityEnv, openIds: ReadonlySet<string>): City {
       const want = Math.min(2, (d < 300 ? 0 : d < 800 ? 1 : 2) + nearDetail); c.want = want; if (want !== c.lod && d < bd) { bd = d; best = c; } }
     if (best) setLod(best, best.want);
   };
-  { const ocean = buildOcean((x, z) => (x > INNER.x0 && x < INNER.x1 && z > INNER.z0 && z < INNER.z1 ? terrainY(x, z) : outerY(x, z))); scene.add(ocean.mesh); disposables.push(ocean); tickWater = ocean.tick; oceanSetSun = ocean.setSun; }
+  { const ocean = buildOcean((x, z) => (x > INNER.x0 && x < INNER.x1 && z > INNER.z0 && z < INNER.z1 ? terrainY(x, z) : outerY(x, z))); scene.add(ocean.mesh); disposables.push(ocean); tickWater = ocean.tick; oceanSetSun = ocean.setSun; oceanSetPlanar = ocean.setPlanar; oceanMeshRef = ocean.mesh; }
 
   // ================================================================= roads (WORLD POLISH): asphalt ribbons, painted markings, kerbed
   // pavements with outer skirts, and real junctions (geo/junctionGeo.ts: road ends + curb returns + corner pavements), per 1024 m tile
@@ -683,7 +686,7 @@ export function buildCity(env: CityEnv, openIds: ReadonlySet<string>): City {
     },
     celebrate(id) { const gs = GATES.filter((g) => g.district === id); if (!gs.length) return; const ref = lastCam ?? { x: gs[0].x, z: gs[0].z }; let g = gs[0], bd = 1e18; for (const q of gs) { const d = Math.hypot(q.x - ref.x, q.z - ref.z); if (d < bd) { bd = d; g = q; } }
       ring.position.set(g.x, g.y + 0.3, g.z); pulse.position.set(g.x, g.y + 6, g.z); celebrate = 0; },
-    tickWater: (t: number) => tickWater(t), setWaterSun: (d, c) => oceanSetSun(d, c),
+    tickWater: (t: number) => tickWater(t), setWaterSun: (d, c) => oceanSetSun(d, c), oceanMesh: oceanMeshRef, setWaterPlanar: (tex, mat, mix) => oceanSetPlanar(tex, mat, mix),
     terrainStats() { const lod: [number, number, number] = [0, 0, 0]; let n = 0; for (const c of chunks) if (c.mesh) { n++; lod[c.lod]++; } return { chunks: n, lod, built: tStats.built, ms: Math.round(tStats.ms) }; },
     setTerrainDetail(near) { nearDetail = Math.max(0, Math.min(2, near)); },
     setRoadWetness(wet) {

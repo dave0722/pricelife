@@ -15,7 +15,8 @@ import { HDRLoader } from 'three/examples/jsm/loaders/HDRLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { Sky } from 'three/examples/jsm/objects/Sky.js';
 import { KTX2Loader } from '../road/vendor/KTX2Loader.js';
-import { createPost } from '../road/post';
+import { createWorldPost } from './post';
+import { buildStaticContactShadows, createContactShadowMat, createHdriSkyDome, createPlanarWaterMirror } from './realism';
 import { buildChinook } from '../road/chinook';
 import { STEP, newCar, copyCar, stepCar, stepFoot, collide, collideAir, holdAirSlide, AIR_PROP_CLEAR, indexColliders, newInput, flies, setGround, tickWorldBoost, ENTER_R, type CarState, type DriveInput, type Collider } from './physics';
 import { startExit, type ExitActor } from './npcExit';
@@ -395,8 +396,11 @@ export async function createWorldScene(o: WorldSceneOpts): Promise<WorldScene> {
   });
   const nightDome = new THREE.Mesh(new THREE.SphereGeometry(8400, 24, 16), nightDomeMat);
   nightDome.frustumCulled = false;
+  // Phase 1: Poly Haven CC0 HDRI sky dome (day + dusk, seamlessly blended into fog & nightDome)
+  const hdriSky = createHdriSkyDome();
+  scene.add(hdriSky.mesh);
   // flight blackout fix: sky shells ride with the camera so they can never be left behind or clipped at altitude
-  const followSky = (c: THREE.Vector3) => { sky.position.set(c.x, 0, c.z); nightDome.position.set(c.x, 0, c.z); };
+  const followSky = (c: THREE.Vector3) => { sky.position.set(c.x, 0, c.z); nightDome.position.set(c.x, 0, c.z); hdriSky.mesh.position.set(c.x, 0, c.z); };
   nightDome.renderOrder = -1;
   scene.add(nightDome);
   const applyHour = (h: number) => { hour = h; const L = lightingAt(h); nightK = L.night; glowK = L.night; tod = L.night > 0.6 ? 'night' : L.elev < 12 ? 'sunset' : 'day';
@@ -414,8 +418,10 @@ export async function createWorldScene(o: WorldSceneOpts): Promise<WorldScene> {
     sky.visible = domeOp < 0.99;
     scene.background = null;
     scene.environmentIntensity = gfx.reflections ? L.env : 0.15;
-    renderer.toneMappingExposure = L.exposure; skyBloom = L.bloom * 0.65; };
-  const lightDir = new THREE.Vector3(); let skyBloom = 0.3;
+    renderer.toneMappingExposure = L.exposure; skyBloom = L.bloom * 0.65;
+    duskK = THREE.MathUtils.clamp(1.0 - Math.abs(L.elev - 8) / 18, 0, 1) * (1 - L.night * 0.75);
+    hdriSky.update({ duskMix: duskK, night: L.night, fogColor: fogCol, weatherDim: lastWeatherDim, exposure: L.exposure }); };
+  const lightDir = new THREE.Vector3(); let skyBloom = 0.3; let duskK = 0; let lastWeatherDim = 0;
   const applyTod = (t: TimeOfDay) => applyHour(TOD_HOUR[t]);
   let govShadow512 = false; let govShadowSkip = 0; let govCull = 1; let dustRate = 1; let paceCap30 = false;
   const shadowSkipNow = () => Math.max(q.shadowSkip, mobileGpu ? 2 : 1, govShadowSkip);
@@ -434,13 +440,51 @@ export async function createWorldScene(o: WorldSceneOpts): Promise<WorldScene> {
     }
   };
   applyHour(hour); setShadow();
-  const pmrem = new THREE.PMREMGenerator(renderer); let envRT: THREE.WebGLRenderTarget | null = null;
-  const loadEnv = () => fetcher.get(assetUrl(`${base}sky-dusk.hdr`), 30).then((buf) => { const u = URL.createObjectURL(new Blob([buf])); return new HDRLoader().loadAsync(u).finally(() => URL.revokeObjectURL(u)); }).then((t) => { t.mapping = THREE.EquirectangularReflectionMapping; envRT = pmrem.fromEquirectangular(t); t.dispose(); scene.environment = envRT.texture; }).catch((e) => console.warn('world env', e)).then(() => tick('Lighting the skyline'));
-
-  // open-world makeover (David 12/15): at night the reflections come from the night city HDRI, like the runner
-  let duskEnv: THREE.Texture | null = null; let nightEnv: THREE.Texture | null = null; let envIsNight = false;
-  const loadNightEnv = () => fetcher.get(assetUrl(`${base}env-night-city.hdr`), 30).then((buf) => { const u = URL.createObjectURL(new Blob([buf])); return new HDRLoader().loadAsync(u).finally(() => URL.revokeObjectURL(u)); }).then((t) => { t.mapping = THREE.EquirectangularReflectionMapping; const rt = pmrem.fromEquirectangular(t); t.dispose(); nightEnv = rt.texture; duskEnv = scene.environment; nightEnvTick(); }).catch((e) => console.warn('world night env', e));
-  const nightEnvTick = () => { if (!nightEnv || !duskEnv) return; const want = envIsNight ? nightK > 0.4 : nightK > 0.6; if (want === envIsNight) return; envIsNight = want; scene.environment = want ? nightEnv : duskEnv; };
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  let dayEnvRT: THREE.WebGLRenderTarget | null = null;
+  let duskEnvRT: THREE.WebGLRenderTarget | null = null;
+  let nightEnvRT: THREE.WebGLRenderTarget | null = null;
+  let dayEnv: THREE.Texture | null = null;
+  let duskEnv: THREE.Texture | null = null;
+  let nightEnv: THREE.Texture | null = null;
+  let activeEnvKind: 'day' | 'dusk' | 'night' | '' = '';
+  const loadHdrTex = (file: string) =>
+    fetcher.get(assetUrl(`${base}${file}`), 30)
+      .then((buf) => { const u = URL.createObjectURL(new Blob([buf])); return new HDRLoader().loadAsync(u).finally(() => URL.revokeObjectURL(u)); });
+  const loadDayEnv = () =>
+    loadHdrTex('sky-day.hdr').then((t) => {
+      t.mapping = THREE.EquirectangularReflectionMapping;
+      dayEnvRT = pmrem.fromEquirectangular(t);
+      dayEnv = dayEnvRT.texture;
+      hdriSky.setDayTexture(t);
+      nightEnvTick();
+    }).catch((e) => console.warn('world day env', e));
+  const loadEnv = () =>
+    loadHdrTex('sky-dusk.hdr').then((t) => {
+      t.mapping = THREE.EquirectangularReflectionMapping;
+      duskEnvRT = pmrem.fromEquirectangular(t);
+      duskEnv = duskEnvRT.texture;
+      hdriSky.setDuskTexture(t);
+      if (!scene.environment) scene.environment = duskEnv;
+      nightEnvTick();
+    }).catch((e) => console.warn('world dusk env', e)).then(() => tick('Lighting the skyline'));
+  const loadNightEnv = () =>
+    loadHdrTex('env-night-city.hdr').then((t) => {
+      t.mapping = THREE.EquirectangularReflectionMapping;
+      nightEnvRT = pmrem.fromEquirectangular(t);
+      t.dispose();
+      nightEnv = nightEnvRT.texture;
+      nightEnvTick();
+    }).catch((e) => console.warn('world night env', e));
+  const nightEnvTick = () => {
+    const want: 'day' | 'dusk' | 'night' = nightK > 0.55 ? 'night' : duskK > 0.45 ? 'dusk' : 'day';
+    const picked = want === 'night' ? (nightEnv ?? duskEnv ?? dayEnv) : want === 'dusk' ? (duskEnv ?? dayEnv ?? nightEnv) : (dayEnv ?? duskEnv ?? nightEnv);
+    if (!picked) return;
+    if (want !== activeEnvKind || scene.environment !== picked) {
+      activeEnvKind = want;
+      scene.environment = picked;
+    }
+  };
 
   // ---- loaders
   const ktx2 = new KTX2Loader().setTranscoderPath(assetUrl(`${roadBase}libs/`).replace(/\?v=.*$/, '')).detectSupport(renderer);
@@ -917,6 +961,8 @@ export async function createWorldScene(o: WorldSceneOpts): Promise<WorldScene> {
   const blobC = document.createElement('canvas'); blobC.width = blobC.height = 64; { const x = blobC.getContext('2d')!; const g = x.createRadialGradient(32, 32, 4, 32, 32, 32); g.addColorStop(0, 'rgba(0,0,0,0.6)'); g.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64); }
   const blobT = new THREE.CanvasTexture(blobC); const blobM = new THREE.MeshBasicMaterial({ map: blobT, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6 }); const blobG = new THREE.PlaneGeometry(1, 1); blobG.rotateX(-Math.PI / 2);
   const blob = new THREE.Mesh(blobG, blobM); blob.renderOrder = 2; scene.add(blob); disposables.push(blobT, blobM, blobG);
+  const runnerBlobM = createContactShadowMat(0.56, -6);
+  const runnerBlob = new THREE.Mesh(blobG, runnerBlobM); runnerBlob.scale.set(1.05, 1, 1.05); runnerBlob.renderOrder = 2; runnerBlob.visible = false; scene.add(runnerBlob); disposables.push(runnerBlobM);
   const head = new THREE.SpotLight(0xfff0d0, 0, 55, 0.44, 0.85, 1.6); head.position.set(0, 0.72, -2.05); head.target.position.set(0, -0.9, -18); carRoot.add(head, head.target);
   let car: THREE.Object3D | null = null; let veh: WorldVehicle = WORLD_VEHICLE_BY_ID[o.vehicle] ?? WORLD_VEHICLE_BY_ID[DEFAULT_WORLD_VEHICLE];
   let wheels: { o: THREE.Object3D; front: boolean; r: number; axle: THREE.Vector3; up: THREE.Vector3; fwd: THREE.Vector3; idx: number }[] = []; let spins: { o: THREE.Object3D; axis: 'x' | 'y' | 'z'; rate: number }[] = []; let carR = 1.6; let carHalfW = 0.9, carLen = 4.2; let wheelSpin = 0; let thrusters: THREE.Object3D[] = [];
@@ -1407,12 +1453,23 @@ export async function createWorldScene(o: WorldSceneOpts): Promise<WorldScene> {
   let cargoOn = false, cargoK = 0;
   const refreshIndex = () => { if (colliders.length !== colN) { colN = colliders.length; query = indexColliders(colliders); } };
 
-  // ---- post
-  let post: ReturnType<typeof createPost> | null = null; const drawScene = () => renderer.render(scene, camera);
-  const makePost = () => { post?.dispose(); post = null; if (q.post && gfx.bloom && !noPost) { try { post = createPost(renderer, drawScene, { msaa: gfx.antiAliasing ? (qName === 'ultra' ? 4 : 2) : 0, bloomDiv: qName === 'ultra' ? 2 : 4 }); } catch (e) { console.warn('world post disabled', e); noPost = true; post = null; return; } post.bloom.strength = 0.38; post.bloom.threshold = 0.88; post.bloom.radius = 0.52; post.grade.uniforms.exposure.value = 1.02; post.grade.uniforms.vignette.value = 0.12; } };
+  // Phase 1: baked contact shadows under static buildings & large props (all tiers, single draw)
+  const staticContactAO = buildStaticContactShadows(colliders, (x, z) => surfaceY(x, z, 200));
+  scene.add(staticContactAO.mesh); disposables.push(staticContactAO);
+
+  // Phase 1: Half-res planar mirror water reflection (High/Ultra tier only, governor-scalable)
+  const planarMirror = createPlanarWaterMirror(WATER_Y);
+  disposables.push(planarMirror);
+  const isHighTier = () => qName === 'high' || qName === 'ultra';
+  let govNoMirror = false, govNoSsao = false, govNoShafts = false;
+  const sunProjV = new THREE.Vector3(), camFwdV = new THREE.Vector3();
+
+  // ---- post (Open World: filmic grade + subtle LUT S-curve, bloom, High/Ultra half-res SSAO & sun shafts)
+  let post: ReturnType<typeof createWorldPost> | null = null; const drawScene = () => renderer.render(scene, camera);
+  const makePost = () => { post?.dispose(); post = null; if (q.post && gfx.bloom && !noPost) { try { post = createWorldPost(renderer, drawScene, { msaa: gfx.antiAliasing ? (qName === 'ultra' ? 4 : 2) : 0, bloomDiv: qName === 'ultra' ? 2 : 4 }); } catch (e) { console.warn('world post disabled', e); noPost = true; post = null; return; } post.bloom.strength = 0.34; post.bloom.threshold = 0.88; post.bloom.radius = 0.48; post.grade.uniforms.exposure.value = 1.02; post.grade.uniforms.vignette.value = 0.12; } };
   makePost();
   let baseFov = 58; let shake = 0;
-  const resize = () => { const w = o.canvas.clientWidth || 1, h = o.canvas.clientHeight || 1; renderer.setPixelRatio(dpr); renderer.setSize(w, h, false); camera.aspect = w / h; baseFov = w / h < 0.75 ? 68 : 58; camera.fov = baseFov; camera.updateProjectionMatrix(); post?.setSize(w, h, dpr); };
+  const resize = () => { const w = o.canvas.clientWidth || 1, h = o.canvas.clientHeight || 1; renderer.setPixelRatio(dpr); renderer.setSize(w, h, false); camera.aspect = w / h; baseFov = w / h < 0.75 ? 68 : 58; camera.fov = baseFov; camera.updateProjectionMatrix(); post?.setSize(w, h, dpr); planarMirror.setSize(w, h, dpr, mobileGpu); };
   resize(); const ro = new ResizeObserver(resize); ro.observe(o.canvas);
 
   // ---- traffic + pedestrians + audio
@@ -1440,9 +1497,12 @@ export async function createWorldScene(o: WorldSceneOpts): Promise<WorldScene> {
   // the chosen quality. Resolution changes are spaced out because a resize reallocates the drawing buffers.
   let govLevel = 0; const govStack: number[] = []; const govDprPrev: number[] = []; let govSlowT = 0, govFastT = 0, govLastChange = -1e9, govAvgMs = 16, govWarm = 0;
   const govDprFloor = mobileGpu ? 0.85 : 1.0;
-  function govReset() { govLevel = 0; govStack.length = 0; govDprPrev.length = 0; govSlowT = govFastT = 0; paceCap30 = false; govShadowSkip = 0; govCull = 1; dustRate = 1; if (govShadow512) { govShadow512 = false; } }
+  function govReset() { govLevel = 0; govStack.length = 0; govDprPrev.length = 0; govSlowT = govFastT = 0; paceCap30 = false; govShadowSkip = 0; govCull = 1; dustRate = 1; govNoMirror = false; govNoSsao = false; govNoShafts = false; if (govShadow512) { govShadow512 = false; } }
   function govApplyShadow() { setShadow(); }
   function govDown(): boolean {
+    if (isHighTier() && gfx.reflections && !govNoMirror) { govStack.push(10); govNoMirror = true; return true; }
+    if (isHighTier() && gfx.ambientOcclusion && !govNoSsao) { govStack.push(11); govNoSsao = true; return true; }
+    if (isHighTier() && gfx.bloom && !govNoShafts) { govStack.push(12); govNoShafts = true; return true; }
     if (dpr > govDprFloor + 0.01) { govStack.push(1); govDprPrev.push(dpr); dpr = Math.max(govDprFloor, dpr - (dpr > 1.2 ? 0.25 : 0.15)); resize(); return true; }
     if (!paceCap30 && Math.min(q.fps, gfx.fpsTarget) > 30) { govStack.push(2); paceCap30 = true; return true; } // steady 30 beats 40-55 fps judder
     if (q.shadow > 0 && gfx.shadows && govShadowSkip < 3) { govStack.push(3); govShadowSkip = 3; govApplyShadow(); return true; }
@@ -1459,6 +1519,9 @@ export async function createWorldScene(o: WorldSceneOpts): Promise<WorldScene> {
     else if (k === 4) { govShadow512 = false; govApplyShadow(); }
     else if (k === 5) dustRate = 1;
     else if (k === 6) govCull = 1;
+    else if (k === 10) govNoMirror = false;
+    else if (k === 11) govNoSsao = false;
+    else if (k === 12) govNoShafts = false;
     govLevel = govStack.length; return true;
   }
   function governWorld(rawDt: number, now: number) {
@@ -1727,6 +1790,8 @@ export async function createWorldScene(o: WorldSceneOpts): Promise<WorldScene> {
     for (const s of spins) { s.o.rotation[s.axis] += fly ? s.rate * dt : (draw.speed * dt / 0.34) * s.rate; }
     for (const th of thrusters) th.rotation.x = -draw.speed * 0.004;
     blob.position.set(carX, carY + 0.08, carZ); blob.rotation.set(0, carH, 0); blob.visible = carRoot.visible && !fly && !isBoatId(veh.id);
+    runnerBlob.visible = !driving && !!runner?.root.visible && !swimState.inWater;
+    if (runnerBlob.visible) { const gy = surfaceY(draw.x, draw.z, draw.y + 0.4); runnerBlob.position.set(draw.x, gy + 0.04, draw.z); }
     // chase camera
     if (free) { camPos.copy(free.pos); camLook.copy(free.look); if (!driving && swimState.underwater) { camPos.y = Math.min(camPos.y, swimState.surfaceY - 0.35); } camera.position.copy(camPos); camera.lookAt(camLook);
       if (driving && !fly && camMode !== 'first') { camera.rotation.z += -cur.steer * Math.min(1, Math.abs(draw.speed) / 18) * 0.045; }
@@ -1884,7 +1949,29 @@ export async function createWorldScene(o: WorldSceneOpts): Promise<WorldScene> {
     CULL_U.uCullCam.value.copy(camera.position); CULL_U.uCullBase.value = q.cull;
     if (frameNo % 6 === 0) { const cx = camera.position.x, cz = camera.position.z; for (const c of cells) { const bs = c.mesh.boundingSphere; if (!bs) continue; const d = Math.hypot(bs.center.x - cx, bs.center.z - cz) - bs.radius; c.mesh.visible = d < q.cull * govCull * (c.tall ? 2.4 : c.small ? 0.42 : c.heavy ? 0.68 : 1); if (c.caster) c.mesh.castShadow = d < shadowR(); } }
     audio.update({ speed: draw.speed, top: veh.top, mode, fly, boat: driving && isBoatId(veh.id), underwater: mode === 'foot' && swimState.underwater, boosting: input.boosting, city: Math.min(1, (traffic?.stats().cars ?? 0) / 20) });
-    renderer.info.reset(); if (post) post.render(); else renderer.render(scene, camera); lastCalls = renderer.info.render.calls; lastTris = renderer.info.render.triangles;
+    lastWeatherDim = gfx.weather ? Math.min(1, wSt.rainK * 0.9 + (wSt.id === 'fog' ? 0.55 : 0)) : 0;
+    const mirrorOn = isHighTier() && gfx.reflections && !govNoMirror;
+    const mirrorActive = planarMirror.render(renderer, scene, camera, city.oceanMesh ?? null, mirrorOn, frameNo);
+    city.setWaterPlanar?.(mirrorActive ? planarMirror.texture : null, planarMirror.textureMatrix, mirrorActive ? 0.78 : 0);
+    if (post) {
+      post.setColorGrade(nightK, duskK);
+      const shaftsOn = isHighTier() && gfx.bloom && !govNoShafts && sunDir.y > -0.02 && nightK < 0.65;
+      if (shaftsOn) {
+        camera.getWorldDirection(camFwdV);
+        const lookSun = Math.max(0, camFwdV.dot(sunDir));
+        sunProjV.copy(camera.position).addScaledVector(sunDir, 900).project(camera);
+        const sx = sunProjV.x * 0.5 + 0.5, sy = sunProjV.y * 0.5 + 0.5;
+        const elevBoost = THREE.MathUtils.clamp(1.15 - sunDir.y * 1.1, 0.35, 1.15);
+        const strength = lookSun > 0.25 && sunProjV.z < 1 ? Math.pow((lookSun - 0.25) / 0.75, 1.6) * elevBoost * (1 - nightK) * (1 - lastWeatherDim * 0.85) * 0.62 : 0;
+        post.setSunShafts(sx, sy, strength, sun.color);
+      } else {
+        post.setSunShafts(0.5, 0.5, 0);
+      }
+    }
+    const ssaoOn = isHighTier() && gfx.ambientOcclusion && !govNoSsao;
+    renderer.info.reset();
+    if (post) post.render({ scene, camera, enabled: ssaoOn }); else renderer.render(scene, camera);
+    lastCalls = renderer.info.render.calls; lastTris = renderer.info.render.triangles;
     if (firstFrameMs === null) { firstFrameMs = performance.now() - t0; (globalThis as any).__worldFirstFrame = true; }
     if (frameNo === 20 || frameNo === 70) blankGuard();
     if (o.onHud && now - hudT > 150) { hudT = now;
@@ -1916,7 +2003,7 @@ export async function createWorldScene(o: WorldSceneOpts): Promise<WorldScene> {
       const driver = loadDriver();
       await inst.near; TB.nearModels = Math.round(performance.now() - t0); label = 'Filling the streets';
       const gates = city.attachModels().then(() => tick()).catch((e) => { console.warn('world gates', e); tick(); });
-      const env = Promise.all([loadEnv(), loadNightEnv()]).then(() => tick('Lighting the skyline')).catch((e) => { console.warn('world env', e); tick(); });
+      const env = Promise.all([loadDayEnv(), loadEnv(), loadNightEnv()]).then(() => tick('Lighting the skyline')).catch((e) => { console.warn('world env', e); tick(); });
       // Upfront preload + GPU warm-up (12 s safety cap so loader never hangs): compile all shaders & warm VRAM before gameplay starts!
       await Promise.race([Promise.all([gates, env, driver]), sleep(12000)]); if (disposed) return;
       try { renderer.compile(scene, camera); renderer.render(scene, camera); renderer.render(scene, camera); } catch { /* ignore warm-up error */ }
@@ -2298,7 +2385,7 @@ export async function createWorldScene(o: WorldSceneOpts): Promise<WorldScene> {
     setPaused(b: boolean) { paused = b; if (b) { savePose(); for (const k of Object.keys(input) as (keyof DriveInput)[]) if (typeof (input as any)[k] === 'number') (input as any)[k] = 0; else if (typeof (input as any)[k] === 'boolean') (input as any)[k] = false; } },
     savePose,
     dispose() { savePose(); disposed = true; fountain.dispose(); fx.dispose(); for (const c of cleanups) c(); runner?.dispose(); traffic?.dispose(); audio.dispose(); cancelAnimationFrame(raf); ro.disconnect(); window.removeEventListener('keydown', kd); window.removeEventListener('keyup', ku);
-      post?.dispose(); envRT?.dispose(); windows?.dispose(); procLib.dispose(); nightSky.dispose(); saveClock(hour); pmrem.dispose(); ktx2.dispose(); for (const d of disposables) { try { d.dispose(); } catch {} }
+      post?.dispose(); dayEnvRT?.dispose(); duskEnvRT?.dispose(); nightEnvRT?.dispose(); hdriSky.dispose(); windows?.dispose(); procLib.dispose(); nightSky.dispose(); saveClock(hour); pmrem.dispose(); ktx2.dispose(); for (const d of disposables) { try { d.dispose(); } catch {} }
       statics.traverse((m: any) => { if (m.isInstancedMesh) m.dispose(); }); renderer.dispose(); },
   };
   void DISTRICTS; void GATE_PANEL_R; void GEO_VERSION; void PARK; void MARINA;

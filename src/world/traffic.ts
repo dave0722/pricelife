@@ -7,6 +7,7 @@
  * Everything is pooled: no allocation per frame.
  */
 import * as THREE from 'three';
+import { createContactShadowMat } from './realism';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { assetUrl } from './netProfile';
@@ -130,6 +131,12 @@ export async function createTraffic(d: Deps): Promise<Traffic> {
     x.fillStyle = gr; x.beginPath(); x.moveTo(22, 128); x.lineTo(42, 128); x.lineTo(64, 0); x.lineTo(0, 0); x.closePath(); x.filter = 'blur(6px)'; x.fill(); }
   const bTex = new THREE.CanvasTexture(bc); const bMat = new THREE.MeshBasicMaterial({ map: bTex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 });
   const beams = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), bMat, CAP_CARS); beams.count = 0; beams.frustumCulled = false; beams.renderOrder = 2; group.add(beams);
+  // Phase 1: baked soft contact shadows under traffic cars & pedestrians (all tiers)
+  const csGeo = new THREE.PlaneGeometry(1, 1); csGeo.rotateX(-Math.PI / 2);
+  const csCarMat = createContactShadowMat(0.62, -5);
+  const csPedMat = createContactShadowMat(0.50, -5);
+  const carShadows = new THREE.InstancedMesh(csGeo, csCarMat, CAP_CARS); carShadows.count = 0; carShadows.frustumCulled = false; carShadows.renderOrder = 1; group.add(carShadows);
+  const pedShadows = new THREE.InstancedMesh(csGeo, csPedMat, CAP_PEDS); pedShadows.count = 0; pedShadows.frustumCulled = false; pedShadows.renderOrder = 1; group.add(pedShadows);
   const BM = new THREE.Matrix4(), BQ = new THREE.Quaternion(), BS = new THREE.Vector3(), BP = new THREE.Vector3(), BC = new THREE.Color();
   const HEAD = new THREE.Color(), TAIL = new THREE.Color(), LC = new THREE.Color(); const S2 = new THREE.Vector3(1, 1, 1);
   // ---- baked pedestrian frames
@@ -288,6 +295,9 @@ export async function createTraffic(d: Deps): Promise<Traffic> {
       Q.setFromAxisAngle(AY, c.heading); QP.setFromAxisAngle(AX, c.pitch); Q.multiply(QP).multiply(QF); M.compose(P.set(c.x, c.y, c.z), Q, S1);
       for (const im of b.meshes) { M2.multiplyMatrices(M, im.userData.local as THREE.Matrix4); im.setMatrixAt(k, M2); } }
     for (let m = 0; m < CAR_MODELS.length; m++) for (const im of carB[m].meshes) { im.count = cnt[m]; im.instanceMatrix.needsUpdate = true; }
+    let ncs = 0;
+    for (const c of cars) { if (!c.on || ncs >= CAP_CARS) continue; const slug = CAR_MODELS[c.model]; const cw = (CAR_W[slug] ?? 1.9) * 1.38, cl = (CAR_LEN[slug] ?? 4.6) * 1.18; Q.setFromAxisAngle(AY, c.heading); M.compose(P.set(c.x, c.y + 0.05, c.z), Q, BS.set(cw, 1, cl)); carShadows.setMatrixAt(ncs++, M); }
+    carShadows.count = ncs; carShadows.visible = ncs > 0; carShadows.instanceMatrix.needsUpdate = true;
     let nl = 0, nb = 0; lights.visible = true;
     for (const c of cars) { if (!c.on) continue; const dv = (c.lastV ?? c.speed) - c.speed; c.lastV = c.speed; c.brk = Math.max(0, (c.brk ?? 0) * Math.exp(-dt * 3) + (dv > dt * 1.2 ? 1 : 0)); const brake = Math.min(1, c.brk ?? 0) > 0.3 && c.speed > 0.3; // t954u: only while actually slowing (not idling at a stop)
       if (nightK < 0.02 && !brake) continue; const L = CAR_LEN[CAR_MODELS[c.model]] ?? 4.4; const fx = -Math.sin(c.heading), fz = -Math.cos(c.heading), rx = Math.cos(c.heading), rz = -Math.sin(c.heading);
@@ -311,6 +321,9 @@ export async function createTraffic(d: Deps): Promise<Traffic> {
     for (const p of peds) { if (!p.on) continue; const f = Math.floor((p.phase % 1) * PED_FRAMES) % PED_FRAMES; const idx = p.kind * PED_FRAMES + f; const k = pc[idx]; if (k >= pedB[idx][0].instanceMatrix.count) continue; pc[idx]++;
       Q.setFromAxisAngle(AY, p.heading); M.compose(P.set(p.x, p.y, p.z), Q, S1); for (const im of pedB[idx]) im.setMatrixAt(k, M); }
     for (let k = 0; k < pedB.length; k++) for (const im of pedB[k]) { im.count = pc[k]; im.instanceMatrix.needsUpdate = true; }
+    let nps = 0;
+    for (const p of peds) { if (!p.on || nps >= CAP_PEDS) continue; Q.setFromAxisAngle(AY, p.heading); M.compose(P.set(p.x, p.y + 0.04, p.z), Q, BS.set(0.95, 1, 0.95)); pedShadows.setMatrixAt(nps++, M); }
+    pedShadows.count = nps; pedShadows.visible = nps > 0; pedShadows.instanceMatrix.needsUpdate = true;
     // Tick ambient Blender sky traffic (hidden on ultra-low traffic budget)
     const showSky = maxCars >= 10;
     for (const sc of skyCraft) {
@@ -350,6 +363,6 @@ export async function createTraffic(d: Deps): Promise<Traffic> {
     list() { const o: { i: number; x: number; z: number; y: number; heading: number; speed: number; model: string }[] = []; cars.forEach((c, i) => { if (c.on) o.push({ i, x: c.x, z: c.z, y: c.y, heading: c.heading, speed: c.speed, model: CAR_MODELS[c.model] }); }); return o; },
     showDrivers(on) { drvOn = on; for (const ims of drv) for (const im of ims) im.visible = on && im.count > 0; },
     driverStats() { return { shown: drvShown, meshes: drv.reduce((a, b) => a + b.length, 0) }; },
-    dispose() { lGeo.dispose(); lMat.dispose(); lTex.dispose(); d.parent.remove(group); group.traverse((o: any) => { if (o.isInstancedMesh) o.dispose(); if (o.geometry && PED_MODELS.length) { /* baked ped geometry is ours; car geometry belongs to the model cache */ } }); },
+    dispose() { lGeo.dispose(); lMat.dispose(); lTex.dispose(); csGeo.dispose(); csCarMat.dispose(); csPedMat.dispose(); d.parent.remove(group); group.traverse((o: any) => { if (o.isInstancedMesh) o.dispose(); if (o.geometry && PED_MODELS.length) { /* baked ped geometry is ours; car geometry belongs to the model cache */ } }); },
   };
 }

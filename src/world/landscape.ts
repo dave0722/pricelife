@@ -42,7 +42,7 @@ export function groundColor(out: THREE.Color, x: number, z: number, y: number, s
 }
 
 /** ocean: depth-tinted, foamy at the shore, animated normals; one draw, opaque */
-export function buildOcean(heightAt: (x: number, z: number) => number): { mesh: THREE.Mesh; tick(t: number): void; setSun(d: THREE.Vector3, c?: THREE.Color): void; dispose(): void } {
+export function buildOcean(heightAt: (x: number, z: number) => number): { mesh: THREE.Mesh; tick(t: number): void; setSun(d: THREE.Vector3, c?: THREE.Color): void; setPlanar(tex: THREE.Texture | null, mat: THREE.Matrix4, mix: number): void; dispose(): void } {
   const W = 384, H = 384; const data = new Uint8Array(W * H * 4);
   const bx = INNER.x0 - 300, bz = INNER.z0 - 300, bw = INNER.x1 - INNER.x0 + 600, bh = INNER.z1 - INNER.z0 + 600;
   for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) { const x = bx + ((i + 0.5) / W) * bw, z = bz + ((j + 0.5) / H) * bh; const inner = x > INNER.x0 && x < INNER.x1 && z > INNER.z0 && z < INNER.z1;
@@ -50,11 +50,12 @@ export function buildOcean(heightAt: (x: number, z: number) => number): { mesh: 
   const depthT = new THREE.DataTexture(data, W, H, THREE.RGBAFormat); depthT.magFilter = THREE.LinearFilter; depthT.minFilter = THREE.LinearFilter; depthT.needsUpdate = true;
   const g = new THREE.PlaneGeometry(OUTER.x1 - OUTER.x0, OUTER.z1 - OUTER.z0, 1, 1); g.rotateX(-Math.PI / 2); g.translate((OUTER.x0 + OUTER.x1) / 2, WATER_Y, (OUTER.z0 + OUTER.z1) / 2);
   const m = new THREE.MeshStandardMaterial({ color: '#1e6f93', roughness: 0.07, metalness: 0.0, envMapIntensity: 1.6 }); // gfx upgrade: glossier water
-  const uni = { uTime: { value: 0 }, uDepth: { value: depthT }, uB: { value: new THREE.Vector4(bx, bz, bw, bh) }, uSunDir: { value: new THREE.Vector3(-0.45, 0.55, -0.7).normalize() }, uSunCol: { value: new THREE.Color(1.0, 0.86, 0.66) } };
+  const dummyPlanar = new THREE.DataTexture(new Uint8Array([120, 160, 200, 255]), 1, 1, THREE.RGBAFormat); dummyPlanar.needsUpdate = true;
+  const uni = { uTime: { value: 0 }, uDepth: { value: depthT }, uB: { value: new THREE.Vector4(bx, bz, bw, bh) }, uSunDir: { value: new THREE.Vector3(-0.45, 0.55, -0.7).normalize() }, uSunCol: { value: new THREE.Color(1.0, 0.86, 0.66) }, uPlanarTex: { value: dummyPlanar as THREE.Texture }, uPlanarMat: { value: new THREE.Matrix4() }, uPlanarMix: { value: 0.0 } };
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, uni);
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWPos;').replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvWPos = (modelMatrix * vec4(transformed, 1.0)).xyz;');
-    sh.fragmentShader = 'vec3 vWNrm;\n' + sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vWPos; uniform float uTime; uniform sampler2D uDepth; uniform vec4 uB; uniform vec3 uSunDir; uniform vec3 uSunCol;')
+    sh.fragmentShader = 'vec3 vWNrm;\n' + sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vWPos; uniform float uTime; uniform sampler2D uDepth; uniform vec4 uB; uniform vec3 uSunDir; uniform vec3 uSunCol; uniform sampler2D uPlanarTex; uniform mat4 uPlanarMat; uniform float uPlanarMix;')
       .replace('vec4 diffuseColor = vec4( diffuse, opacity );', `vec2 duv = (vWPos.xz - uB.xy) / uB.zw; vec4 dd = texture2D(uDepth, clamp(duv, 0.0, 1.0)); float dep = (duv.x < 0.0 || duv.x > 1.0 || duv.y < 0.0 || duv.y > 1.0) ? 40.0 : dd.r * 40.0;
         vec3 shallow = vec3(0.24, 0.66, 0.68), mid = vec3(0.09, 0.42, 0.55), deep = vec3(0.03, 0.17, 0.30);
         vec3 wc = mix(shallow, mid, smoothstep(0.3, 4.0, dep)); wc = mix(wc, deep, smoothstep(4.0, 26.0, dep));
@@ -80,7 +81,19 @@ export function buildOcean(heightAt: (x: number, z: number) => number): { mesh: 
   #else
     vec3 skyR = vec3(0.45, 0.62, 0.82);
   #endif
-  outgoingLight = mix(outgoingLight, skyR, clamp(fres * 0.55, 0.0, 0.7));
+  vec3 reflCol = skyR;
+  if (uPlanarMix > 0.01) {
+    vec4 rp = uPlanarMat * vec4(vWPos, 1.0);
+    if (rp.w > 0.001) {
+      vec2 ruv = rp.xy / rp.w + Nw.xz * 0.032;
+      if (ruv.x > 0.01 && ruv.x < 0.99 && ruv.y > 0.01 && ruv.y < 0.99) {
+        vec3 plC = texture2D(uPlanarTex, ruv).rgb;
+        plC = mix(plC / 12.92, pow((plC + 0.055) / 1.055, vec3(2.4)), step(0.04045, plC));
+        reflCol = mix(skyR, plC, clamp(uPlanarMix, 0.0, 0.9));
+      }
+    }
+  }
+  outgoingLight = mix(outgoingLight, reflCol, clamp(fres * (0.55 + 0.25 * uPlanarMix), 0.0, 0.82));
   vec3 Hw = normalize(Vw + normalize(uSunDir));
   float sp = pow(max(dot(Nw, Hw), 0.0), 220.0) * 2.4 + pow(max(dot(Nw, Hw), 0.0), 36.0) * 0.08;
   outgoingLight += uSunCol * sp * step(0.0, uSunDir.y);
@@ -88,5 +101,5 @@ export function buildOcean(heightAt: (x: number, z: number) => number): { mesh: 
 #include <opaque_fragment>`);
   };
   const mesh = new THREE.Mesh(g, m); mesh.name = 'ocean'; mesh.receiveShadow = false; mesh.renderOrder = 1; mesh.userData.keep = true;
-  return { mesh, tick: (t) => { uni.uTime.value = t; }, setSun: (d: THREE.Vector3, c?: THREE.Color) => { uni.uSunDir.value.copy(d); if (c) uni.uSunCol.value.copy(c); }, dispose: () => { g.dispose(); m.dispose(); depthT.dispose(); } };
+  return { mesh, tick: (t) => { uni.uTime.value = t; }, setSun: (d: THREE.Vector3, c?: THREE.Color) => { uni.uSunDir.value.copy(d); if (c) uni.uSunCol.value.copy(c); }, setPlanar: (tex, mat, mix) => { uni.uPlanarTex.value = tex ?? dummyPlanar; uni.uPlanarMat.value.copy(mat); uni.uPlanarMix.value = tex ? mix : 0; }, dispose: () => { g.dispose(); m.dispose(); depthT.dispose(); dummyPlanar.dispose(); } };
 }
