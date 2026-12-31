@@ -7,6 +7,7 @@
  * - Wide flat paved service forecourt/apron with yellow bay guide stripes and unobstructed drive-out clearance
  */
 import * as THREE from 'three';
+import { applyDetail } from '../gfx/procSurface';
 import { GARAGE, terrainY } from './layout';
 import type { Collider } from './physics';
 import { deckOf, lotObb, obbCol, ROOF_GAP, type Deck } from './geo/roofs';

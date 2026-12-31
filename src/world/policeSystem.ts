@@ -6,6 +6,7 @@
  *   sirens/takedown progress, and PriceLife wealth rewards.
  */
 import * as THREE from 'three';
+import { applyDetail } from '../gfx/procSurface';
 import type { Collider } from './physics';
 import type { Station } from './layout';
 import { surfaceY } from './geo/world';

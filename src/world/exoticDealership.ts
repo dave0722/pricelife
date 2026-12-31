@@ -6,6 +6,7 @@
  * - Walk up to any display pedestal to inspect, buy (or claim in preview), and drive straight out!
  */
 import * as THREE from 'three';
+import { applyDetail } from '../gfx/procSurface';
 import type { Collider } from './physics';
 import { deckOf, lotObb, type Deck } from './geo/roofs';
 import { DEALERS } from './layout';
