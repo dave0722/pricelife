@@ -122,10 +122,26 @@ export function createCharacter(a: RigAssets, outfit: Outfit = PLAYER_OUTFIT): W
   // t927u: the Quaternius rig faces +Z, the World's heading 0 faces -Z, so the model sits in a holder turned 180 degrees:
   // callers set holder yaw = heading and the character faces where it walks (on foot, entering/exiting, seated)
   const holder = new THREE.Group(); holder.name = 'character'; root.rotation.y = Math.PI;
-  // t1185u: ground-contact audit — lift root if mesh sole minY < 0 so shoes always sit flush on groundAt (zero tarmac sinking)
+  // t1219u: ground-contact audit — measure actual animated Idle_Loop sole height + OUTFIT_SHADER 2cm shoe-sole inflation
+  // so shoes rest flush on groundAt on every surface (tarmac, concrete, sidewalks, interiors) with zero sinking
+  const SHOE_INFLATE = 0.024;
+  if (A.idle) { A.idle.setEffectiveWeight(1); mixer.update(0); }
   root.updateMatrixWorld(true);
+  let soleMinY = Infinity;
+  const invRoot = new THREE.Matrix4().copy(root.matrixWorld).invert();
+  const tmpV = new THREE.Vector3();
+  root.traverse((n: any) => {
+    if (n.isBone && /^(foot|toes|ball)_[lr]$/i.test(n.name)) {
+      tmpV.setFromMatrixPosition(n.matrixWorld).applyMatrix4(invRoot);
+      // Quaternius foot/toe bones sit ~0.075m above the shoe sole in scaled rig space
+      const estSole = tmpV.y - 0.075;
+      if (estSole < soleMinY) soleMinY = estSole;
+    }
+  });
   const cbb = new THREE.Box3().setFromObject(root);
-  if (Number.isFinite(cbb.min.y) && cbb.min.y < -0.005) root.position.y -= cbb.min.y;
+  if (Number.isFinite(cbb.min.y)) soleMinY = Math.min(soleMinY, cbb.min.y);
+  const footLift = Number.isFinite(soleMinY) ? Math.max(SHOE_INFLATE, -soleMinY + SHOE_INFLATE) : SHOE_INFLATE;
+  root.position.y += footLift;
   holder.add(root);
   return {
     root: holder,

@@ -116,6 +116,19 @@ export function surfaceY(x: number, z: number, hint?: number): number {
     if (y > deckY) deckY = y; }
   return Math.max(ground, deckY);
 }
+/** extra height (CURB) when standing on a raised pavement strip beside a road (not on any carriageway or junction fan) */
+export function sidewalkLift(x: number, z: number): number {
+  let onWalk = false;
+  for (const q of CG.at(x, z)) {
+    const r = q.r, i = q.i;
+    const a = r.pts[i], b = r.pts[i + 1];
+    const sd = segDist(x, z, a.x, a.z, b.x, b.z);
+    if (sd.d <= r.w / 2 + 0.05) return 0; // on a carriageway
+    if (r.walk > 0 && sd.d <= r.w / 2 + r.walk + 0.05) onWalk = true;
+  }
+  if (!onWalk || junctionAt(x, z)) return 0;
+  return CURB;
+}
 export const isWater = (x: number, z: number) => surfaceY(x, z) < WATER_Y - 0.35;
 export const inTunnel = (x: number, z: number) => { const h = roadNear(x, z, 9); return !!h && h.deck === DECK_TUNNEL && h.d <= h.r.w / 2 + h.r.walk + 0.5; };
 export const onDeck = (x: number, z: number, pad = 0.5) => { const h = roadNear(x, z, 12 + pad); return !!h && h.deck !== DECK_NONE && h.d <= h.r.w / 2 + h.r.walk + pad; };

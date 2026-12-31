@@ -23,7 +23,7 @@ import { brakeStep, newBrakeState } from './brakeLogic';
 import { stepFlight } from './flight';
 import { loadRig, createCharacter, bakeSeated, bakeWalk, type RigAssets, type Outfit, type WorldCharacter, type CharState } from './character';
 import { WORLD_VEHICLE_BY_ID, DEFAULT_WORLD_VEHICLE, type WorldVehicle } from './vehicles';
-import { inAirport, inMilitaryBase, AIRPORT_GATE_ON, MILITARY_GATE, MILITARY_CARD_SPOT, landmarkPieces, ROADS, JUNCTIONS, DECK_NONE, roadPoint, WALK, CURB, SPAWN, GARAGE_APRON, buildLots, staticColliders, LANDMARKS, rng, onRoad, surfaceY, terrainY, districtAt, nearestGate, DEALERS, PARK, MARINA, MARINA_SLIPS, SUMMIT, WATER_Y, isWater, GATE_PANEL_R, inTunnel, onDeck, AREAS, areaAt, GEO_VERSION, WORLD_EXTENT, type Place } from './layout';
+import { inAirport, inMilitaryBase, AIRPORT_GATE_ON, MILITARY_GATE, MILITARY_CARD_SPOT, landmarkPieces, ROADS, JUNCTIONS, DECK_NONE, roadPoint, WALK, CURB, SPAWN, GARAGE_APRON, buildLots, staticColliders, LANDMARKS, rng, onRoad, surfaceY, sidewalkLift, terrainY, districtAt, nearestGate, DEALERS, PARK, MARINA, MARINA_SLIPS, SUMMIT, WATER_Y, isWater, GATE_PANEL_R, inTunnel, onDeck, AREAS, areaAt, GEO_VERSION, WORLD_EXTENT, type Place } from './layout';
 import { obbContains } from './geo/math';
 import { JGEO, inJunctionFan } from './geo/junctionGeo';
 import { createCockpitRig } from './cockpit';
@@ -556,7 +556,9 @@ export async function createWorldScene(o: WorldSceneOpts): Promise<WorldScene> {
   const deckAt = (x: number, z: number, y: number | undefined, base: number) => { const a = deckGrid.get(Math.floor(x / DECK_CELL) + ':' + Math.floor(z / DECK_CELL)); if (!a) return base; let best = base;
     for (const d of a) if (x >= d.minX && x <= d.maxX && z >= d.minZ && z <= d.maxZ && (!d.obb || obbContains(d.obb, x, z))) { const top = d.topAt ? d.topAt(x, z) : d.top; if (top > best && (y === undefined ? top - base < 1.0 : y >= top - 0.75)) best = top; } return best; };
   setGround((x, z, y) => {
-    const base = deckAt(x, z, y === undefined ? undefined : y - LIFT, surfaceY(x, z, y)) + LIFT;
+    const sy = surfaceY(x, z, y);
+    const walkY = sy + sidewalkLift(x, z);
+    const base = deckAt(x, z, y === undefined ? undefined : y - LIFT, walkY) + LIFT;
     const dk = dockDeckAt(x, z);
     if (dk && (y === undefined || y >= dk.deckY - 0.65)) return Math.max(base, dk.deckY + LIFT);
     return base;
@@ -2324,7 +2326,8 @@ export async function createWorldScene(o: WorldSceneOpts): Promise<WorldScene> {
     const slots: THREE.Object3D[] = [];
     scene.traverse((o) => { if (o.userData && o.userData.blockyNpc !== undefined) slots.push(o); });
     slots.forEach((slot, i) => {
-      const feet = Number(slot.userData.blockyNpc) || 0;
+      // slot is already placed at floor level; align GLB sole to y=0 in slot space
+      void slot.userData.blockyNpc;
       for (const c of slot.children) c.visible = false;
       const h = human.clone(true);
       h.traverse((m: any) => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; if (Array.isArray(m.material)) m.material = m.material.map((q: THREE.Material) => q.clone()); else if (m.material) m.material = m.material.clone(); } });
@@ -2336,7 +2339,7 @@ export async function createWorldScene(o: WorldSceneOpts): Promise<WorldScene> {
       const k = hgt > 0.1 ? 1.76 / hgt : 1; h.scale.multiplyScalar(k);
       h.updateMatrixWorld(true);
       const bb3 = new THREE.Box3().setFromObject(h);
-      h.position.y -= bb3.min.y + feet;
+      h.position.y -= bb3.min.y;
       h.rotation.y += (i * 1.7) % (Math.PI * 2);
       h.userData.attachedFixture = true;
       slot.add(h);

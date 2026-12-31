@@ -127,10 +127,10 @@ export function buildMilitaryBase(loadGlb?: FleetGlbLoader): MilitaryBaseBuild {
   // ===========================================================================
   // 1. BASE PAVED APRON, MILITARY RUNWAY 09M/27M & 3 HELIPADS
   // ===========================================================================
-  // Main paved base tarmac slab
-  const tarmac = new THREE.Mesh(new THREE.PlaneGeometry(540, 540), M_ASPHALT);
-  tarmac.rotation.x = -Math.PI / 2;
-  tarmac.position.set(440, baseY + 0.08, -1690);
+  // Main paved base tarmac slab (solid 1.8m concrete apron with textured asphalt top — no thin floating edge from air)
+  const tarmacMats = [M_CONCRETE, M_CONCRETE, M_ASPHALT, M_CONCRETE, M_CONCRETE, M_CONCRETE];
+  const tarmac = new THREE.Mesh(new THREE.BoxGeometry(540, 1.8, 540), tarmacMats);
+  tarmac.position.set(440, baseY + 0.08 - 0.9, -1690);
   tarmac.receiveShadow = true;
   group.add(tarmac);
   decks.push({ minX: 170, maxX: 710, minZ: -1960, maxZ: -1420, top: baseY + 0.08 - LIFT });
@@ -211,7 +211,7 @@ export function buildMilitaryBase(loadGlb?: FleetGlbLoader): MilitaryBaseBuild {
   for (const [tx2, tz2] of [[x0 + 6, zS - 6], [x1 - 6, zS - 6], [x0 + 6, zN + 6], [x1 - 6, zN + 6]]) {
     const tg = new THREE.Group();
     tg.position.set(tx2, baseY, tz2);
-    addBox(tg, 4.2, 11.5, 4.2, 0, 0, 0, M_CONCRETE);
+    addBox(tg, 4.2, 15.5, 4.2, 0, -4.0, 0, M_CONCRETE);
     addBox(tg, 5.4, 2.8, 5.4, 0, 11.5, 0, M_OLIVE_DARK);
     addBox(tg, 5.5, 1.4, 5.5, 0, 12.2, 0, M_GLASS);
     addBox(tg, 6.2, 0.6, 6.2, 0, 14.3, 0, M_DARK);
@@ -227,27 +227,23 @@ export function buildMilitaryBase(loadGlb?: FleetGlbLoader): MilitaryBaseBuild {
   const gateLeft = addBox(group, gHalf, 3.8, 0.65, gx - gHalf / 2, baseY, zS, M_DARK);
   const gateRight = addBox(group, gHalf, 3.8, 0.65, gx + gHalf / 2, baseY, zS, M_DARK);
   addBox(group, gHalf * 2 + 2.4, 1.1, 1.2, gx, baseY + 5.8, zS, M_OLIVE_DARK);
-  addBox(group, 1.2, 6.2, 1.2, gx - gHalf - 0.8, baseY, zS, M_CONCRETE);
-  addBox(group, 1.2, 6.2, 1.2, gx + gHalf + 0.8, baseY, zS, M_CONCRETE);
+  addBox(group, 1.2, 10.2, 1.2, gx - gHalf - 0.8, baseY - 4.0, zS, M_CONCRETE);
+  addBox(group, 1.2, 10.2, 1.2, gx + gHalf + 0.8, baseY - 4.0, zS, M_CONCRETE);
   const gateLampMat = std(0xff2a3c, 0.2, { emissive: 0xff2a3c, emissiveIntensity: 2.2 });
   signs.push(gateLampMat);
   addBox(group, 1.2, 0.6, 1.2, gx, baseY + 6.9, zS, gateLampMat);
 
-  // Checkpoint booth
-  addBox(group, 4.2, 3.4, 4.2, gx + gHalf + 4.2, baseY, zS + 3.2, M_CONCRETE);
-  addBox(group, 4.3, 1.2, 4.3, gx + gHalf + 4.2, baseY + 1.4, zS + 3.2, M_GLASS);
-  addCollider(gx + gHalf + 2.0, gx + gHalf + 6.4, zS + 1.0, zS + 5.4, 'mil-booth', baseY, 4);
-
-  // Dynamic Military Sign facing traffic arriving on Fort Price Causeway
+  // Dynamic Military Sign facing traffic arriving on Fort Price Causeway (grounded on solid checkpoint plaza)
   let signAuth = false;
   const signMat = new THREE.MeshStandardMaterial({ map: makeMilitarySignTex(false), emissive: 0xffffff, emissiveIntensity: 0.55, roughness: 0.4 });
   signMat.emissiveMap = signMat.map;
   signs.push(signMat);
+  const signX = gx + gHalf + 3.2, signZ = zS - 3.5;
   const signBoard = new THREE.Mesh(new THREE.BoxGeometry(8.2, 4.1, 0.25), [M_DARK, M_DARK, M_DARK, M_DARK, signMat, signMat]);
-  signBoard.position.set(gx - gHalf - 5.5, baseY + 4.2, zS + 5.5);
+  signBoard.position.set(signX, baseY + 4.4, signZ);
   group.add(signBoard);
-  addBox(group, 0.35, 4.2, 0.35, gx - gHalf - 8.5, baseY, zS + 5.5, M_STEEL);
-  addBox(group, 0.35, 4.2, 0.35, gx - gHalf - 2.5, baseY, zS + 5.5, M_STEEL);
+  addBox(group, 0.35, 6.4, 0.35, signX - 3.0, baseY - 2.0, signZ, M_STEEL);
+  addBox(group, 0.35, 6.4, 0.35, signX + 3.0, baseY - 2.0, signZ, M_STEEL);
 
   const gateCollider: Collider = { kind: 'box', minX: gx - gHalf, maxX: gx + gHalf, minZ: zS - 1.2, maxZ: zS + 1.2, id: 'gate:military', minY: baseY - 3, maxY: baseY + 8 };
   colliders.push(gateCollider);
@@ -410,7 +406,7 @@ export function buildMilitaryBase(loadGlb?: FleetGlbLoader): MilitaryBaseBuild {
   const addGuard = (x: number, z: number, axis: 'x' | 'z') => {
     const g = new THREE.Group();
     g.userData.blockyNpc = 0;
-    g.position.set(x, baseY, z);
+    g.position.set(x, baseY + 0.08, z);
     addBox(g, 0.44, 0.85, 0.25, 0, 0, 0, M_OLIVE_DARK);
     addBox(g, 0.52, 0.65, 0.3, 0, 0.85, 0, M_OLIVE);
     const hd = new THREE.Mesh(new THREE.SphereGeometry(0.16, 10, 8), M_SKIN);
@@ -420,8 +416,8 @@ export function buildMilitaryBase(loadGlb?: FleetGlbLoader): MilitaryBaseBuild {
     group.add(g);
     guards.push({ g, bx: x, bz: z, phase: guards.length * 1.4, axis });
   };
-  addGuard(gx - 5, zS + 2, 'x');
-  addGuard(gx + 5, zS + 2, 'x');
+  addGuard(gx - 5, zS - 6, 'x');
+  addGuard(gx + 5, zS - 6, 'x');
   addGuard(320, -1512, 'x');
   addGuard(420, -1620, 'z');
   addGuard(280, -1455, 'x');
@@ -649,15 +645,15 @@ export function buildMilitaryBase(loadGlb?: FleetGlbLoader): MilitaryBaseBuild {
 
   // ---- Causeway -> base approach: the bridge deck (8.3 m) ends ~z -1412 over the channel, the base plateau (9.5 m)
   // starts at z -1420, leaving a water gap. Bridge it with a solid ramp deck + sloped road surface.
-  const AP_X0 = 231.5, AP_X1 = 248.5, AP_Z_S = -1402, AP_Z_N = -1423;
-  const roadTop = 8.3, apronTop = baseY + 0.08;
+  const AP_X0 = 223.5, AP_X1 = 256.5, AP_Z_S = -1402, AP_Z_N = -1423;
+  const roadTop = 8.37, apronTop = baseY + 0.08;
   const rampY = (z: number) => { const t = THREE.MathUtils.clamp((AP_Z_S - z) / (AP_Z_S - AP_Z_N), 0, 1); return roadTop + (apronTop - roadTop) * t; };
   {
-    const w = AP_X1 - AP_X0, cx = (AP_X0 + AP_X1) / 2;
+    const cx = 240;
     const yS = rampY(AP_Z_S), yN = rampY(AP_Z_N);
     const geo = new THREE.BufferGeometry();
-    const bot = -4.5;
-    // 8 corners: south top/bottom, north top/bottom
+    const bot = -6.0;
+    // 8 corners: south top/bottom, north top/bottom (wide solid abutment foundation under ramp + gate)
     const v = [
       AP_X0, yS, AP_Z_S, AP_X1, yS, AP_Z_S, AP_X0, yN, AP_Z_N, AP_X1, yN, AP_Z_N,
       AP_X0, bot, AP_Z_S, AP_X1, bot, AP_Z_S, AP_X0, bot, AP_Z_N, AP_X1, bot, AP_Z_N,
@@ -671,23 +667,50 @@ export function buildMilitaryBase(loadGlb?: FleetGlbLoader): MilitaryBaseBuild {
       1, 3, 5, 3, 7, 5, // east
     ];
     geo.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); geo.setIndex(idx); geo.computeVertexNormals();
-    const ramp = new THREE.Mesh(geo, M_ASPHALT); ramp.receiveShadow = true; ramp.name = 'fort-price-causeway-approach'; group.add(ramp);
-    // concrete parapets along both sides of the approach
+    const ramp = new THREE.Mesh(geo, M_CONCRETE); ramp.receiveShadow = true; ramp.name = 'fort-price-causeway-approach'; group.add(ramp);
+    // asphalt roadway strip on top of the sloped approach
     const len = AP_Z_S - AP_Z_N; const slope = Math.atan2(yN - yS, len);
-    for (const px of [AP_X0 - 0.35, AP_X1 + 0.35]) {
-      const par = new THREE.Mesh(new THREE.BoxGeometry(0.7, 1.0, len), M_CONCRETE);
-      par.position.set(px, (yS + yN) / 2 + 0.5, (AP_Z_S + AP_Z_N) / 2); par.rotation.x = -slope; par.castShadow = true; group.add(par);
+    const roadStrip = new THREE.Mesh(new THREE.BoxGeometry(15.2, 0.08, len + 0.5), M_ASPHALT);
+    roadStrip.position.set(cx, (yS + yN) / 2 + 0.02, (AP_Z_S + AP_Z_N) / 2);
+    roadStrip.rotation.x = slope; roadStrip.receiveShadow = true; group.add(roadStrip);
+    // concrete parapets along both outer edges of the approach
+    for (const px of [AP_X0 + 0.35, AP_X1 - 0.35]) {
+      const par = new THREE.Mesh(new THREE.BoxGeometry(0.7, 1.05, len), M_CONCRETE);
+      par.position.set(px, (yS + yN) / 2 + 0.5, (AP_Z_S + AP_Z_N) / 2);
+      par.rotation.x = slope; par.castShadow = true; par.receiveShadow = true; group.add(par);
     }
-    void w; void cx;
-    decks.push({ minX: AP_X0 - 0.2, maxX: AP_X1 + 0.2, minZ: AP_Z_N, maxZ: AP_Z_S, top: apronTop - LIFT, topAt: (_x, z) => rampY(z) - LIFT });
     // painted entry lane markings on the approach
-    for (let z = -1404; z >= -1421; z -= 4) put('yellow', M_YELLOW, 240, rampY(z) + 0.03, z, 0.25, 0.02, 2.2);
-    for (const ex of [233.2, 246.8]) put('white', M_WHITE, ex, (yS + yN) / 2 + 0.03, (AP_Z_S + AP_Z_N) / 2, 0.18, 0.02, len - 1);
+    for (let z = AP_Z_S - 2; z > AP_Z_N + 2; z -= 4.5) put('yellow', M_YELLOW, cx, rampY(z) + 0.07, z, 0.22, 0.02, 2.4);
+    for (const ex of [233.2, 246.8]) put('white', M_WHITE, ex, (yS + yN) / 2 + 0.07, (AP_Z_S + AP_Z_N) / 2, 0.18, 0.02, len - 1);
+    decks.push({ minX: AP_X0, maxX: AP_X1, minZ: AP_Z_N, maxZ: AP_Z_S, top: yN - LIFT, topAt: (_x, z) => rampY(z) + 0.04 - LIFT });
+
+    // Solid concrete checkpoint plaza foundation under z=-1385..-1402 (grounds guardhouse, canopy, barriers, floodlights)
+    const cpLen = 17;
+    const plaza = new THREE.Mesh(new THREE.BoxGeometry(AP_X1 - AP_X0, roadTop - bot, cpLen), M_CONCRETE);
+    plaza.position.set(cx, (roadTop + bot) / 2, -1393.5);
+    plaza.receiveShadow = true;
+    group.add(plaza);
+    const plazaRoad = new THREE.Mesh(new THREE.BoxGeometry(15.2, 0.06, cpLen), M_ASPHALT);
+    plazaRoad.position.set(cx, roadTop + 0.01, -1393.5);
+    plazaRoad.receiveShadow = true;
+    group.add(plazaRoad);
+    for (const px of [AP_X0 + 0.35, AP_X1 - 0.35]) {
+      addBox(group, 0.7, 1.05, cpLen, px, roadTop, -1393.5, M_CONCRETE);
+    }
+    decks.push({ minX: AP_X0, maxX: AP_X1, minZ: -1402, maxZ: -1385, top: roadTop + 0.04 - LIFT });
+
+    // Solid concrete bridge piers under Fort Price Causeway over the water channel (z=-1120..-1368)
+    for (let pz = -1120; pz >= -1368; pz -= 36) {
+      for (const px of [234.5, 245.5]) {
+        put('pier', M_CONCRETE, px, -1.3, pz, 2.2, 17.4, 2.2);
+      }
+      put('pier', M_CONCRETE, cx, 7.05, pz, 14.6, 1.0, 2.6);
+    }
   }
 
   // ---- Security checkpoint on the causeway, just before the main gate (road surface ~8.3 m)
   const cpZ = -1394;
-  const cpY = 8.3;
+  const cpY = roadTop;
   const barrierArms: THREE.Group[] = [];
   {
     // concrete guardhouse with windows and roof overhang, west side of the lanes
@@ -780,7 +803,55 @@ export function buildMilitaryBase(loadGlb?: FleetGlbLoader): MilitaryBaseBuild {
   dress(395, -1475, 34, 8.5, 20, 1);
   dress(395, -1875, 38, 8.5, 22, 1);
   dress(215, -1910, 28, 7.5, 22, 1);
-  dress(320, -1535, 34, 9.5, 26, 2);
+  // Command Center ("Fort Price Operations Terminal") — dedicated exterior architecture keeping 8m south doorway & walkable interior clear
+  {
+    const x = ccX, z = ccZ, w = ccW, h = ccH, d = ccD;
+    // Exterior plinth strips on N/E/W walls and left/right wings of S wall (never inside, never across doorway)
+    put('trim', M_TRIM, x, baseY + 0.35, z - d / 2 - 0.15, w + 0.6, 0.7, 0.4);
+    put('trim', M_TRIM, x - w / 2 - 0.15, baseY + 0.35, z, 0.4, 0.7, d + 0.6);
+    put('trim', M_TRIM, x + w / 2 + 0.15, baseY + 0.35, z, 0.4, 0.7, d + 0.6);
+    put('trim', M_TRIM, x - 10.6, baseY + 0.35, z + d / 2 + 0.15, 13.0, 0.7, 0.4);
+    put('trim', M_TRIM, x + 10.6, baseY + 0.35, z + d / 2 + 0.15, 13.0, 0.7, 0.4);
+    // Roof cornice trim
+    put('trim', M_TRIM, x, baseY + h - 0.15, z, w + 1.2, 0.35, d + 1.2);
+    // Recessed framed windows on North, East, West walls (2 floors)
+    for (let r = 0; r < 2; r++) {
+      const wy = baseY + 2.4 + r * 3.6;
+      for (let i = 0; i < 6; i++) {
+        const wx = x - w / 2 + (i + 0.5) * (w / 6);
+        put('trim', M_TRIM, wx, wy, z - d / 2 - 0.08, 2.5, 1.85, 0.14);
+        put('win', M_WIN, wx, wy, z - d / 2 - 0.14, 2.1, 1.45, 0.08);
+      }
+      for (let i = 0; i < 4; i++) {
+        const wz = z - d / 2 + (i + 0.5) * (d / 4);
+        for (const s of [-1, 1]) {
+          put('trim', M_TRIM, x + s * (w / 2 + 0.08), wy, wz, 0.14, 1.85, 2.5);
+          put('win', M_WIN, x + s * (w / 2 + 0.14), wy, wz, 0.08, 1.45, 2.1);
+        }
+      }
+      // South facade windows ONLY on left/right wings (clear of 8m doorway at x = -4.2..+4.2)
+      for (const wx of [x - 13.2, x - 8.2, x + 8.2, x + 13.2]) {
+        put('trim', M_TRIM, wx, wy, z + d / 2 + 0.08, 2.6, 1.85, 0.14);
+        put('win', M_WIN, wx, wy, z + d / 2 + 0.14, 2.2, 1.45, 0.08);
+      }
+    }
+    // South entrance architectural portal: canopy overhang, flanked steel columns, glazed transom header, warm downlights
+    addBox(group, 11.4, 0.45, 4.2, x, baseY + 6.4, z + d / 2 + 2.0, M_OLIVE_DARK);
+    addBox(group, 11.6, 0.14, 0.2, x, baseY + 6.32, z + d / 2 + 4.1, M_YELLOW);
+    addBox(group, 8.0, 1.6, 0.25, x, baseY + 7.0, z + d / 2 + 0.12, M_GLASS_DARK);
+    for (const sx of [-4.6, 4.6]) {
+      addBox(group, 0.55, 6.4, 0.55, x + sx, baseY + 0.08, z + d / 2 + 3.6, M_STEEL);
+      addBox(group, 0.75, 0.35, 0.75, x + sx, baseY + 0.08, z + d / 2 + 3.6, M_CONCRETE);
+      addBox(group, 0.45, 6.4, 0.9, x + sx * 0.9, baseY + 0.25, z + d / 2, M_TRIM);
+    }
+    for (const lx of [-2.8, 0, 2.8]) put('flood', M_FLOOD, x + lx, baseY + 6.32, z + d / 2 + 2.0, 1.2, 0.1, 0.4);
+    // Interior overhead light strips
+    for (const lz of [-6, 0, 6]) put('flood', M_FLOOD, x, baseY + h - 0.15, z + lz, 14, 0.12, 0.5);
+    // Rooftop HVAC & comms mast
+    put('steel', M_STEEL, x - 7.5, baseY + h + 1.25, z, 2.8, 1.2, 2.0);
+    put('steel', M_STEEL, x + 6.5, baseY + h + 1.15, z + 3.5, 2.2, 1.0, 1.8);
+    put('steel', M_STEEL, x + 12, baseY + h + 3.4, z - 6, 0.14, 4.8, 0.14);
+  }
   // medical building: repaint the emissive red roof as a real red metal roof
   group.traverse((o) => {
     const m = o as THREE.Mesh;

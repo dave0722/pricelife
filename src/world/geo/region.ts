@@ -50,8 +50,10 @@ export const MILITARY_BASE = { x0: 155, x1: 725, z0: -1405, z1: -1975, level: 9.
 export const MILITARY_AIRSPACE = { x0: 105, x1: 775, z0: -1355, z1: -2025, warnPad: 135 };
 export const MILITARY_RUNWAY = { x: 610, z0: -1440, z1: -1940, w: 36, name: '09M/27M' };
 export const MILITARY_LAND: P[] = chaikin([
-  { x: 140, z: -1390 }, { x: 740, z: -1390 }, { x: 755, z: -1690 },
-  { x: 740, z: -1990 }, { x: 440, z: -2010 }, { x: 140, z: -1990 }, { x: 125, z: -1690 },
+  { x: 120, z: -1385 }, { x: 240, z: -1385 }, { x: 640, z: -1385 }, { x: 760, z: -1385 },
+  { x: 770, z: -1465 }, { x: 770, z: -1915 }, { x: 760, z: -2005 },
+  { x: 640, z: -2010 }, { x: 240, z: -2010 }, { x: 120, z: -2005 },
+  { x: 110, z: -1915 }, { x: 110, z: -1465 },
 ], 2, true);
 
 // ---------------------------------------------------------------- coast signed distance raster (+ inland, - offshore)
