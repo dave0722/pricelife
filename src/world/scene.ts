@@ -142,6 +142,8 @@ export interface WorldHud {
   hasMilitaryCard?: boolean;
   airspace?: { zone: AirspaceZone; stage: 0 | 1 | 2 | 3; countdown: number; title: string; detail: string } | null;
   nearMilitaryCommand?: boolean;
+  nearC130Ramp?: boolean;
+  c130RampOpen?: boolean;
   nearPoliceBoard?: boolean;
   policePursuit?: PolicePursuitHud | null;
   nearShowroomCar?: ShowroomCar | null;
@@ -172,6 +174,7 @@ export interface WorldScene {
   setVehicle(id: string): Promise<void>;
   /** police car: cycle OFF → LIGHTS + SIREN → LIGHTS only → OFF; returns the new state */
   toggleSiren(): number;
+  toggleC130Ramp(): boolean;
   setQuality(q: WorldQuality): void;
   setGraphics(cfg: GraphicsSettings): void;
   getGraphics(): GraphicsSettings;
@@ -2045,6 +2048,7 @@ export async function createWorldScene(o: WorldSceneOpts): Promise<WorldScene> {
     say('Your ' + (BOAT_SPECS[veh.id as BoatTypeId].name) + ' is moored at the nearest marina');
   };
   const api: WorldScene = {
+    toggleC130Ramp() { const open = militaryBase.toggleC130Ramp(); say(open ? 'C-130 cargo ramp lowering — walk inside!' : 'C-130 cargo ramp raising...'); return open; },
     toggleSiren: () => { if (!veh.emergency) return 0; siren = (siren + 1) % 3; audio.siren(siren === 1 ? veh.emergency : null); return siren; },
     input,
     climbOut() { if (mode !== 'foot') return false; return triggerClimbOut(cur, swimState); },

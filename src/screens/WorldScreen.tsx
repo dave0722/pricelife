@@ -596,6 +596,14 @@ export function WorldScreen() {
             <Text style={{ fontFamily: F.black, fontSize: 11.5, color: '#86EFAC' }}>🎖️ FORT PRICE OPERATIONS TERMINAL</Text>
           </Pressable>
         </View>
+      ) : hud?.nearC130Ramp ? (
+        <View pointerEvents="box-none" style={{ position: 'absolute', top: top + 58, alignSelf: 'center', zIndex: 30 }}>
+          <Pressable testID="world-c130-ramp-btn" onPress={() => scene?.toggleC130Ramp()} style={{ paddingHorizontal: 14, paddingVertical: 7, borderRadius: 12, backgroundColor: 'rgba(18, 26, 38, 0.92)', borderWidth: 1.5, borderColor: '#38BDF8' }}>
+            <Text style={{ fontFamily: F.black, fontSize: 11.5, color: '#BAE6FD' }}>
+              {hud.c130RampOpen ? '✈️ RAISE C-130 CARGO RAMP' : '✈️ LOWER C-130 CARGO RAMP'}
+            </Text>
+          </Pressable>
+        </View>
       ) : null}
 
       {milOpsOpen ? (

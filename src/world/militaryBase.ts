@@ -16,6 +16,7 @@ import { createInterceptorJetMesh, loadProcFleetMesh, groundLocal, type FleetGlb
 import type { ProcVehicleSpawn } from './airport';
 import type { Collider } from './physics';
 import { applyDetail } from '../gfx/procSurface';
+import { buildC130 } from './c130';
 
 export interface MilitaryBaseBuild {
   group: THREE.Group;
@@ -27,6 +28,9 @@ export interface MilitaryBaseBuild {
   interceptor: THREE.Group;
   setAuthorized(auth: boolean): void;
   setCardCollected(collected: boolean): void;
+  isNearC130Ramp(playerX: number, playerZ: number): boolean;
+  isC130RampOpen(): boolean;
+  toggleC130Ramp(): boolean;
   tick(dt: number, playerX: number, playerZ: number, authorized: boolean): void;
 }
 
@@ -940,6 +944,17 @@ export function buildMilitaryBase(loadGlb?: FleetGlbLoader): MilitaryBaseBuild {
     addBox(group, 0.3, 11, 0.3, fx, baseY, fz, M_STEEL);
     put('flood', M_FLOOD, fx, baseY + 11.1, fz, 1.8, 0.4, 0.7);
   }
+  // ---- HD To-Scale C-130J Super Hercules parked in clear apron space (x=395, z=-1740, facing North, ramp facing South)
+  const c130 = buildC130(395, baseY + 0.08, -1740);
+  group.add(c130.group);
+  colliders.push(...c130.colliders);
+  decks.push(...c130.decks);
+  signs.push(...c130.signs);
+  // Painted yellow apron parking box & centerline around the C-130 stand
+  put('yellow', M_YELLOW, 395, baseY + 0.1, -1740, 0.35, 0.02, 34);
+  for (const sx of [-22, 22]) put('yellow', M_YELLOW, 395 + sx, baseY + 0.1, -1740, 0.3, 0.02, 36);
+  for (const sz of [-18, 18]) put('yellow', M_YELLOW, 395, baseY + 0.1, -1740 + sz, 44, 0.02, 0.3);
+
   flushBuckets();
 
   let isAuthorized = false;
@@ -970,6 +985,15 @@ export function buildMilitaryBase(loadGlb?: FleetGlbLoader): MilitaryBaseBuild {
     },
     setCardCollected(collected: boolean) {
       cardGroup.visible = !collected;
+    },
+    isNearC130Ramp(playerX: number, playerZ: number) {
+      return c130.isNearRamp(playerX, playerZ);
+    },
+    isC130RampOpen() {
+      return c130.isRampOpen();
+    },
+    toggleC130Ramp() {
+      return c130.toggleRamp();
     },
     tick(dt: number, playerX: number, playerZ: number, authorized: boolean) {
       tAnim += dt;
@@ -1008,6 +1032,7 @@ export function buildMilitaryBase(loadGlb?: FleetGlbLoader): MilitaryBaseBuild {
       bunkerK += (bTarget - bunkerK) * Math.min(1, dt * 2.5);
       bunkerDoor.position.y = baseY + 2.7 + bunkerK * 4.5;
       updateAmbient(dt);
+      c130.tick(dt, playerX, playerZ);
       // Restricted Military Hangars (open ONLY when authorized & near)
       for (const h of milHangars) {
         const near = authorized && Math.hypot(playerX - h.hx, playerZ - h.hz) < 34;
