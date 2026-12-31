@@ -40,8 +40,8 @@ export const CAR_W: Record<string, number> = {
   hatchback: 1.83, 'kei-van': 1.6, 'estate-car': 1.87, 'yellow-taxi': 1.92, 'family-minivan': 2.02, 'police-car': 2.1,
 };
 const SKY_CRAFT_SLUGS = ['flying-car', 'hover-compact', 'air-cruiser', 'delivery-drone', 'transport-craft'] as const;
-const PED_MODELS = ['casual-walker', 'hiker', 'dog-walker', 'road-worker'];
-const PED_FRAMES = 4;
+const PED_MODELS: string[] = []; // Phase 2: replaced by HD rigged Quaternius pedestrians via setHdPedestrians()
+const PED_FRAMES = 6;
 const LIFT = 0.07;
 const CYCLE = [8, 2, 1, 8, 2, 1]; const CYCLE_T = CYCLE.reduce((a, b) => a + b, 0);
 /** signal state for the north-south and east-west approach: 'g' go, 'y' amber, 'r' stop */
@@ -69,6 +69,8 @@ export interface Traffic {
   spawnExPed(t: TakenCar, variant: number, back: number): void;
   /** t956u: walking frames for the driver outfits (same order as setDrivers) */
   setDriverWalkers(variants: { geo: THREE.BufferGeometry; mat: THREE.Material }[][][]): void;
+  /** Phase 2: HD rigged Quaternius sidewalk pedestrians (8 outfits x 6 grounded walk frames, instanced) */
+  setHdPedestrians(variants: { geo: THREE.BufferGeometry; mat: THREE.Material }[][][]): void;
   /** car-frame driver seat of a traffic model (x right, y up, z rear) */
   seatOf(model: string): THREE.Vector3 | null;
   /** t955u: seated drivers (baked outfit variants) shown in every moving traffic car within `lod` m of the player */
@@ -139,24 +141,10 @@ export async function createTraffic(d: Deps): Promise<Traffic> {
   const pedShadows = new THREE.InstancedMesh(csGeo, csPedMat, CAP_PEDS); pedShadows.count = 0; pedShadows.frustumCulled = false; pedShadows.renderOrder = 1; group.add(pedShadows);
   const BM = new THREE.Matrix4(), BQ = new THREE.Quaternion(), BS = new THREE.Vector3(), BP = new THREE.Vector3(), BC = new THREE.Color();
   const HEAD = new THREE.Color(), TAIL = new THREE.Color(), LC = new THREE.Color(); const S2 = new THREE.Vector3(1, 1, 1);
-  // ---- baked pedestrian frames
-  const pedB: THREE.InstancedMesh[][] = []; // [kind * FRAMES + frame] -> meshes
-  const pedCap = Math.ceil(CAP_PEDS * 0.5);
-  for (const slug of PED_MODELS) {
-    const g = await d.loadModel(slug); const clip = ((g as any).animations as THREE.AnimationClip[] | undefined)?.find((c) => /walk/i.test(c.name));
-    const root = g; const mixer = clip ? new THREE.AnimationMixer(root) : null; if (mixer && clip) mixer.clipAction(clip).play();
-    for (let f = 0; f < PED_FRAMES; f++) {
-      if (mixer && clip) mixer.setTime((clip.duration * f) / PED_FRAMES); root.updateMatrixWorld(true); const ims: THREE.InstancedMesh[] = [];
-      root.traverse((n: any) => {
-        if (!n.isMesh) return; const src = n.geometry as THREE.BufferGeometry; const pos = src.attributes.position; const out = new Float32Array(pos.count * 3); const v = new THREE.Vector3();
-        for (let i = 0; i < pos.count; i++) { if (n.isSkinnedMesh) n.getVertexPosition(i, v); else v.fromBufferAttribute(pos, i); v.applyMatrix4(n.matrixWorld); out.set([v.x, v.y, v.z], i * 3); }
-        const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(out, 3)); if (src.attributes.uv) geo.setAttribute('uv', src.attributes.uv); if (src.index) geo.setIndex(src.index); geo.computeVertexNormals();
-        const im = new THREE.InstancedMesh(geo, n.material as THREE.Material, pedCap); im.frustumCulled = false; im.count = 0; group.add(im); ims.push(im);
-      });
-      pedB.push(ims);
-    }
-    d.tick();
-  }
+  // ---- baked HD pedestrian frames (populated via setHdPedestrians from Quaternius rig)
+  const pedB: THREE.InstancedMesh[][] = []; // [kind * PED_FRAMES + frame] -> meshes
+  const pedCap = Math.ceil(CAP_PEDS * 0.45);
+  let pedKinds = 0;
 
   // ---- road graph helpers (WORLD REBUILD: polyline roads, junctions with arc-length positions on each road)
   const DRIVE = ROADS.filter((q) => q.kind !== 'drive'); const WALKS = ROADS.filter((q) => q.walk > 0);
@@ -210,13 +198,14 @@ export async function createTraffic(d: Deps): Promise<Traffic> {
 
     const pedPlace = (p: Ped) => { const q = roadPoint(p.s, p.a); const lat = p.lat + p.side * p.aside; p.x = q.x - q.tz * lat; p.z = q.z + q.tx * lat; p.y = q.y + LIFT + CURB; p.heading = Math.atan2(q.tx * p.dir, q.tz * p.dir); };
   const spawnPed = (px: number, pz: number): boolean => {
+    if (pedKinds <= 0) return false;
     const slot = peds.find((p) => !p.on); if (!slot) return false;
     for (let tries = 0; tries < 10; tries++) {
       const s = WALKS[Math.floor(r() * WALKS.length)]; if (s.length < 40) continue; const a = 10 + r() * (s.length - 20); const q = roadPoint(s, a);
       const dist = Math.hypot(q.x - px, q.z - pz); if (dist < 12 || dist > 170) continue;
       if (lockedAt(q.x, q.z) || q.deck !== 0) continue;
       if (crossByRoad.get(s)!.some((c) => Math.abs(c.a - a) < s.w / 2 + s.walk + 6)) continue;
-      slot.on = true; slot.s = s; slot.side = r() < 0.5 ? 1 : -1; slot.a = a; slot.dir = r() < 0.5 ? 1 : -1; slot.speed = 1.1 + r() * 0.6; slot.kind = Math.floor(r() * PED_MODELS.length); slot.phase = r(); slot.aside = 0; slot.lat = slot.side * (s.w / 2 + s.walk * (0.3 + r() * 0.4)); pedPlace(slot); return true;
+      slot.on = true; slot.s = s; slot.side = r() < 0.5 ? 1 : -1; slot.a = a; slot.dir = r() < 0.5 ? 1 : -1; slot.speed = 1.1 + r() * 0.6; slot.kind = Math.floor(r() * pedKinds); slot.phase = r(); slot.aside = 0; slot.lat = slot.side * (s.w / 2 + s.walk * (0.3 + r() * 0.4)); pedPlace(slot); return true;
     }
     return false;
   };
@@ -318,11 +307,20 @@ export async function createTraffic(d: Deps): Promise<Traffic> {
       drvShown = 0; for (let vi = 0; vi < drv.length; vi++) { drvShown += n[vi]; for (const im of drv[vi]) { im.count = n[vi]; im.visible = drvOn && n[vi] > 0; im.instanceMatrix.needsUpdate = true; } } }
     lights.count = nl; lights.instanceMatrix.needsUpdate = true; if (lights.instanceColor) lights.instanceColor.needsUpdate = true; void LC;
     const pc = new Int32Array(pedB.length);
-    for (const p of peds) { if (!p.on) continue; const f = Math.floor((p.phase % 1) * PED_FRAMES) % PED_FRAMES; const idx = p.kind * PED_FRAMES + f; const k = pc[idx]; if (k >= pedB[idx][0].instanceMatrix.count) continue; pc[idx]++;
-      Q.setFromAxisAngle(AY, p.heading); M.compose(P.set(p.x, p.y, p.z), Q, S1); for (const im of pedB[idx]) im.setMatrixAt(k, M); }
-    for (let k = 0; k < pedB.length; k++) for (const im of pedB[k]) { im.count = pc[k]; im.instanceMatrix.needsUpdate = true; }
+    const pedCull2 = 145 * 145;
     let nps = 0;
-    for (const p of peds) { if (!p.on || nps >= CAP_PEDS) continue; Q.setFromAxisAngle(AY, p.heading); M.compose(P.set(p.x, p.y + 0.04, p.z), Q, BS.set(0.95, 1, 0.95)); pedShadows.setMatrixAt(nps++, M); }
+    for (const p of peds) {
+      if (!p.on) continue;
+      const pdx = p.x - px, pdz = p.z - pz;
+      if (pdx * pdx + pdz * pdz > pedCull2) continue;
+      const f = Math.floor((((p.phase % 1) + 1) % 1) * PED_FRAMES) % PED_FRAMES;
+      const idx = p.kind * PED_FRAMES + f;
+      if (idx < 0 || idx >= pedB.length || !pedB[idx].length) continue;
+      const k = pc[idx]; if (k >= pedB[idx][0].instanceMatrix.count) continue; pc[idx]++;
+      Q.setFromAxisAngle(AY, p.heading); M.compose(P.set(p.x, p.y, p.z), Q, S1); for (const im of pedB[idx]) im.setMatrixAt(k, M);
+      if (nps < CAP_PEDS) { M.compose(P.set(p.x, p.y + 0.04, p.z), Q, BS.set(0.95, 1, 0.95)); pedShadows.setMatrixAt(nps++, M); }
+    }
+    for (let k = 0; k < pedB.length; k++) for (const im of pedB[k]) { im.count = pc[k]; im.instanceMatrix.needsUpdate = true; }
     pedShadows.count = nps; pedShadows.visible = nps > 0; pedShadows.instanceMatrix.needsUpdate = true;
     // Tick ambient Blender sky traffic (hidden on ultra-low traffic budget)
     const showSky = maxCars >= 10;
@@ -350,10 +348,15 @@ export async function createTraffic(d: Deps): Promise<Traffic> {
       return { i, variant: drv.length ? i % drv.length : -1, s: c.s, a: c.a, dir: c.dir, side: (c.dir > 0 ? -1 : 1) as 1 | -1, x: c.x, z: c.z, y: c.y, heading: c.heading, model: m, len: CAR_LEN[m] ?? 4.5, w: CAR_W[m] ?? 1.9 }; },
     spawnExPed(t, variant, back) {
       let p = peds.find((q) => !q.on); if (!p) { let far = -1; for (const q of peds) { const dd = Math.hypot(q.x - t.x, q.z - t.z); if (dd > far) { far = dd; p = q; } } } if (!p) return;
-      const kind = variant >= 0 && exKind0 >= 0 && variant < exKinds ? exKind0 + variant : t.i % PED_MODELS.length;
+      const kind = variant >= 0 && exKind0 >= 0 && variant < exKinds ? exKind0 + variant : (pedKinds > 0 ? t.i % pedKinds : 0);
       p.on = true; p.s = t.s; p.side = t.side; p.a = Math.max(4, Math.min(t.s.length - 4, t.a - t.dir * back)); p.dir = (t.dir === 1 ? -1 : 1); p.speed = 1.25; p.kind = kind; p.phase = 0; p.aside = 0; p.lat = t.side * (t.s.w / 2 + Math.max(t.s.walk, 1.2) * 0.45);
       // t963: place at once (the 200 m cull ran on the stale pooled x/z before the first step and killed the walker)
       pedPlace(p); },
+    setHdPedestrians(variants) {
+      if (pedKinds > 0) return;
+      pedKinds = variants.length;
+      for (const frames of variants) for (const parts of frames) pedB.push(parts.map((pp) => { const im = new THREE.InstancedMesh(pp.geo, pp.mat, pedCap); im.frustumCulled = false; im.count = 0; group.add(im); return im; }));
+    },
     setDriverWalkers(variants) { if (exKind0 >= 0) return; exKind0 = pedB.length / PED_FRAMES; exKinds = variants.length;
       for (const frames of variants) for (const parts of frames) pedB.push(parts.map((pp) => { const im = new THREE.InstancedMesh(pp.geo, pp.mat, 6); im.frustumCulled = false; im.count = 0; group.add(im); return im; })); },
     seatOf(model) { const k = CAR_MODELS.indexOf(model); return k >= 0 ? seats[k] : null; },

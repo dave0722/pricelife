@@ -272,6 +272,8 @@ export function buildMechanicShop(): MechanicShopResult {
     box(1.58, 0.08, 0.76, tx, 1.38, -D / 2 + 0.95, chromeM);
   }
   box(3.6, 0.98, 0.9, -0.8, 0.13, -D / 2 + 1.05, darkSteelM);
+  // HD Mechanic NPC stationed by the workbench
+  { const mg = new THREE.Group(); mg.position.set(-0.8, 0.13, -D / 2 + 2.35); mg.userData.blockyNpc = 0.13; mg.userData.npcRole = 'mechanic'; root.add(mg); }
 
   // Tire racks along left interior wall + outdoor tire display stack
   const tireGeo = track(new THREE.TorusGeometry(0.34, 0.13, 8, 16));

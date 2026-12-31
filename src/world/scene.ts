@@ -22,7 +22,7 @@ import { STEP, newCar, copyCar, stepCar, stepFoot, collide, collideAir, holdAirS
 import { startExit, type ExitActor } from './npcExit';
 import { brakeStep, newBrakeState } from './brakeLogic';
 import { stepFlight } from './flight';
-import { loadRig, createCharacter, bakeSeated, bakeWalk, type RigAssets, type Outfit, type WorldCharacter, type CharState } from './character';
+import { loadRig, createCharacter, bakeSeated, bakeWalk, createAnimatedNpc, PEDESTRIAN_OUTFITS, NPC_ROLE_OUTFITS, type NpcRole, type AnimatedNpc, type RigAssets, type Outfit, type WorldCharacter, type CharState } from './character';
 import { WORLD_VEHICLE_BY_ID, DEFAULT_WORLD_VEHICLE, type WorldVehicle } from './vehicles';
 import { inAirport, inMilitaryBase, AIRPORT_GATE_ON, MILITARY_GATE, MILITARY_CARD_SPOT, landmarkPieces, ROADS, JUNCTIONS, DECK_NONE, roadPoint, WALK, CURB, SPAWN, GARAGE_APRON, buildLots, staticColliders, LANDMARKS, rng, onRoad, surfaceY, sidewalkLift, terrainY, districtAt, nearestGate, DEALERS, PARK, MARINA, MARINA_SLIPS, SUMMIT, WATER_Y, isWater, GATE_PANEL_R, inTunnel, onDeck, AREAS, areaAt, GEO_VERSION, WORLD_EXTENT, type Place } from './layout';
 import { obbContains } from './geo/math';
@@ -1474,6 +1474,8 @@ export async function createWorldScene(o: WorldSceneOpts): Promise<WorldScene> {
 
   // ---- traffic + pedestrians + audio
   let traffic: Traffic | null = null; const audio = createWorldAudio(o.soundOn ?? (() => true));
+  const hdNpcs: { npc: AnimatedNpc; slot: THREE.Object3D; lastX: number; lastZ: number }[] = [];
+  const npcWp = new THREE.Vector3();
   const RING = 240; const ft = new Float32Array(RING); let fi = 0, fn = 0, lastT = 0, raf = 0, disposed = false, hudT = 0, slowT = 0, lastDraw = 0, frameNo = 0;
   const minInterval = () => 1000 / (paceCap30 ? 30 : Math.min(q.fps, gfx.fpsTarget)) - 2; let lastPast = 0; void lastPast;
   const pad = (x: number, z: number) => { let best: (typeof DEALERS)[number] | null = null, bd = 1e9; for (const d of DEALERS) { const p = city.dealerDisplay.find((e) => e.id === d.id)!; const q = Math.abs(Math.sin(d.rotY)) >= 0.5; const ox = Math.max(0, Math.abs(x - p.x) - (q ? 6 : 12)), oz = Math.max(0, Math.abs(z - p.z) - (q ? 12 : 6)); const dd = Math.hypot(ox, oz); if (dd < 1.5 && dd < bd) { bd = dd; best = d; } } return best; }; // t980u: on the display pad (+1.5 m), not a 9 m circle
@@ -1926,6 +1928,18 @@ export async function createWorldScene(o: WorldSceneOpts): Promise<WorldScene> {
     if (!sun.castShadow && q.shadow > 0) setShadow();
     if (traffic && !qaFrozen) traffic.update(dt, t, { x: draw.x, z: draw.z, speed: driving ? draw.speed : draw.speed * 0.5, heading: draw.heading, foot: !driving });
     tickLightBar(now); tickBrakeLights(dt, driving); airport.tick(dt, draw.x, draw.z); militaryBase.tick(dt, draw.x, draw.z, hasMilitaryCard);
+    if (hdNpcs.length) {
+      const cx = camera.position.x, cz = camera.position.z;
+      for (const h of hdNpcs) {
+        h.slot.getWorldPosition(npcWp);
+        const dx = npcWp.x - h.lastX, dz = npcWp.z - h.lastZ;
+        const speed = dt > 1e-4 ? Math.hypot(dx, dz) / dt : 0;
+        if (speed > 0.15) h.npc.root.rotation.y = Math.atan2(dx, dz) - h.slot.rotation.y;
+        h.lastX = npcWp.x; h.lastZ = npcWp.z;
+        const distSq = (npcWp.x - cx) * (npcWp.x - cx) + (npcWp.z - cz) * (npcWp.z - cz);
+        h.npc.update(dt, speed, distSq);
+      }
+    }
     if (car && veh.id === 'battle-tank') { const tur = car.getObjectByName('tank_turret'); if (tur) tur.rotation.y += (cur.steer * 0.75 - tur.rotation.y) * Math.min(1, dt * 4); }
     if (car && carRoot.visible && eff.smoke > 0) fx.smoke(carX - Math.sin(carH) * carLen * 0.36, carY + carH0 * 0.85, carZ - Math.cos(carH) * carLen * 0.36, eff.smoke, dt); fx.tick(dt, carY);
     { // ground dust: emitted behind the rear wheels when moving, tinted by the sun (warm by day, cool at night)
@@ -1991,11 +2005,35 @@ export async function createWorldScene(o: WorldSceneOpts): Promise<WorldScene> {
     const playable = setVehicle(veh.id).then(() => { stage = 'playable'; playableMs = performance.now() - t0; (globalThis as any).__worldPlayable = true; tick('Warming up the garage'); o.onLoad?.(Math.min(0.99, doneN / totalN), 'Loading the neighbourhood', 'playable'); });
     // the driver: needed to get out of the car, not to drive; retried once in the background if it fails
     // t955u: every traffic car gets a seated driver (two baked outfits, instanced; hidden past the quality's LOD radius)
-    driverRig = null; let driversOn = false;
+    driverRig = null; let driversOn = false; let hdNpcsAttached = false;
+    const attachHdNpcs = () => {
+      if (hdNpcsAttached || !driverRig || disposed) return;
+      hdNpcsAttached = true;
+      try {
+        const rig = driverRig;
+        const slots: THREE.Object3D[] = [];
+        scene.traverse((o) => { if (o.userData && o.userData.blockyNpc !== undefined) slots.push(o); });
+        slots.forEach((slot, idx) => {
+          for (const c of slot.children) c.visible = false;
+          const role = (slot.userData.npcRole as NpcRole | undefined) ?? 'airport';
+          const pool = NPC_ROLE_OUTFITS[role] ?? NPC_ROLE_OUTFITS.airport;
+          const outfit = pool[idx % pool.length];
+          const npcH = 1.74 + ((idx * 37) % 10) * 0.012;
+          const npc = createAnimatedNpc(rig, outfit, npcH);
+          npc.root.userData.attachedFixture = true;
+          slot.add(npc.root);
+          const wp = new THREE.Vector3();
+          slot.getWorldPosition(wp);
+          hdNpcs.push({ npc, slot, lastX: wp.x, lastZ: wp.z });
+        });
+      } catch (e) { console.warn('world hd npcs', e); }
+    };
     const attachDrivers = () => { if (driversOn || !driverRig || !traffic || disposed || (globalThis as any).__worldNoDrivers) return; driversOn = true;
-      try { const rig = driverRig; drvBaked = DRIVER_OUTFITS.map((o) => bakeSeated(rig, o)); traffic.setDrivers(drvBaked, qName === 'optimized-high' ? 75 : qName === 'high' ? 95 : 120);
-        traffic.setDriverWalkers(DRIVER_OUTFITS.map((o) => bakeWalk(rig, o, 4))); } catch (e) { console.warn('world drivers', e); } };
-    const loadDriver = (attempt = 0): Promise<void> => loadRig({ loadAsync: (u: string) => fetchGltf(u, 1) } as any, `${roadBase}models/runner/`, `${base}models/runner-anims.glb`).then((rig) => { if (disposed) return; const rn = createCharacter(rig); runner = rn; driverRig = rig; attachDrivers(); rn.root.visible = false; scene.add(rn.root); tick('Dressing the driver'); }).catch((e) => { console.warn('world character', e); if (attempt < 1 && !disposed) { fetcher.resetFailed(); return sleep(8000).then(() => loadDriver(1)); } failedModels.push('__driver'); tick(); });
+      try { const rig = driverRig;
+        traffic.setHdPedestrians(PEDESTRIAN_OUTFITS.map((o) => bakeWalk(rig, o, 6)));
+        drvBaked = DRIVER_OUTFITS.map((o) => bakeSeated(rig, o)); traffic.setDrivers(drvBaked, qName === 'optimized-high' ? 75 : qName === 'high' ? 95 : 120);
+        traffic.setDriverWalkers(DRIVER_OUTFITS.map((o) => bakeWalk(rig, o, 6))); } catch (e) { console.warn('world drivers', e); } };
+    const loadDriver = (attempt = 0): Promise<void> => loadRig({ loadAsync: (u: string) => fetchGltf(u, 1) } as any, `${roadBase}models/runner/`, `${base}models/runner-anims.glb`).then((rig) => { if (disposed) return; const rn = createCharacter(rig); runner = rn; driverRig = rig; attachHdNpcs(); attachDrivers(); rn.root.visible = false; scene.add(rn.root); tick('Dressing the driver'); }).catch((e) => { console.warn('world character', e); if (attempt < 1 && !disposed) { fetcher.resetFailed(); return sleep(8000).then(() => loadDriver(1)); } failedModels.push('__driver'); tick(); });
     let readyNear: () => void = () => {}; const ready = new Promise<void>((r) => { readyNear = () => { stage = stage === 'ready' ? 'ready' : 'playable'; (globalThis as any).__worldNearReady = true; r(); }; });
     const done = (async () => {
       await playable; if (disposed) return;
@@ -2385,7 +2423,7 @@ export async function createWorldScene(o: WorldSceneOpts): Promise<WorldScene> {
     setPaused(b: boolean) { paused = b; if (b) { savePose(); for (const k of Object.keys(input) as (keyof DriveInput)[]) if (typeof (input as any)[k] === 'number') (input as any)[k] = 0; else if (typeof (input as any)[k] === 'boolean') (input as any)[k] = false; } },
     savePose,
     dispose() { savePose(); disposed = true; fountain.dispose(); fx.dispose(); for (const c of cleanups) c(); runner?.dispose(); traffic?.dispose(); audio.dispose(); cancelAnimationFrame(raf); ro.disconnect(); window.removeEventListener('keydown', kd); window.removeEventListener('keyup', ku);
-      post?.dispose(); dayEnvRT?.dispose(); duskEnvRT?.dispose(); nightEnvRT?.dispose(); hdriSky.dispose(); windows?.dispose(); procLib.dispose(); nightSky.dispose(); saveClock(hour); pmrem.dispose(); ktx2.dispose(); for (const d of disposables) { try { d.dispose(); } catch {} }
+      for (const h of hdNpcs) h.npc.dispose(); hdNpcs.length = 0; post?.dispose(); dayEnvRT?.dispose(); duskEnvRT?.dispose(); nightEnvRT?.dispose(); hdriSky.dispose(); windows?.dispose(); procLib.dispose(); nightSky.dispose(); saveClock(hour); pmrem.dispose(); ktx2.dispose(); for (const d of disposables) { try { d.dispose(); } catch {} }
       statics.traverse((m: any) => { if (m.isInstancedMesh) m.dispose(); }); renderer.dispose(); },
   };
   void DISTRICTS; void GATE_PANEL_R; void GEO_VERSION; void PARK; void MARINA;
@@ -2411,31 +2449,7 @@ export async function createWorldScene(o: WorldSceneOpts): Promise<WorldScene> {
       const fx = -Math.sin(h), fz = -Math.cos(h); camPos.set(px - fx * 6, g.gy + 3, pz - fz * 6); camLook.set(px, g.gy + 1.2, pz); return true; } catch { return false; } })();
   (globalThis as any).__resumed = resumed;
   if (!resumed && !UNLOCK_ALL) try { const sp = JSON.parse(localStorage.getItem(POSE_KEY) ?? 'null'); if (sp && sp.geo === GEO_VERSION && Number.isFinite(sp.x) && Number.isFinite(sp.z) && !isWater(sp.x, sp.z) && !isLocked(districtAt(sp.z, sp.x)) && !footOnly) api.teleport(sp.x, sp.z, sp.h ?? 0); } catch { /* fresh start */ }
-  // t1202u: replace every blocky box+sphere interior NPC (airport, police HQ, dealership, military base) with a real human GLB
-  try {
-    const human = await loadAt(`${roadBase}models/casual-walker.glb`, 'casual-walker', 2);
-    const slots: THREE.Object3D[] = [];
-    scene.traverse((o) => { if (o.userData && o.userData.blockyNpc !== undefined) slots.push(o); });
-    slots.forEach((slot, i) => {
-      // slot is already placed at floor level; align GLB sole to y=0 in slot space
-      void slot.userData.blockyNpc;
-      for (const c of slot.children) c.visible = false;
-      const h = human.clone(true);
-      h.traverse((m: any) => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; if (Array.isArray(m.material)) m.material = m.material.map((q: THREE.Material) => q.clone()); else if (m.material) m.material = m.material.clone(); } });
-      h.updateMatrixWorld(true);
-      const bb = new THREE.Box3().setFromObject(h); const size = bb.getSize(new THREE.Vector3());
-      const upright = size.y >= Math.max(size.x, size.z) * 0.9;
-      if (!upright) { h.rotation.x = -Math.PI / 2; h.updateMatrixWorld(true); }
-      const bb2 = new THREE.Box3().setFromObject(h); const hgt = bb2.max.y - bb2.min.y;
-      const k = hgt > 0.1 ? 1.76 / hgt : 1; h.scale.multiplyScalar(k);
-      h.updateMatrixWorld(true);
-      const bb3 = new THREE.Box3().setFromObject(h);
-      h.position.y -= bb3.min.y;
-      h.rotation.y += (i * 1.7) % (Math.PI * 2);
-      h.userData.attachedFixture = true;
-      slot.add(h);
-    });
-  } catch (e) { console.warn('interior npc models', e); }
+  // Phase 2: HD rigged animated NPCs are attached in attachHdNpcs() as soon as driverRig loads
   await loading.ready; nearReady = true;
   return api;
 }

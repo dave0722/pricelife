@@ -17,6 +17,7 @@
 import * as THREE from 'three';
 import type { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js';
+import { createContactShadowMat } from './realism';
 
 export type CharState = 'IDLE' | 'WALKING' | 'RUNNING' | 'SPRINTING' | 'JUMPING' | 'FALLING' | 'LANDING' | 'ENTERING_VEHICLE' | 'EXITING_VEHICLE' | 'DRIVING' | 'INTERACTING' | 'SITTING' | 'WADING' | 'TREADING' | 'SWIMMING' | 'DIVING' | 'CLIMBING';
 export interface CharInput { speed: number; grounded: boolean; vy: number; sprint: boolean; water?: 'dry' | 'ankle' | 'knee' | 'waist' | 'tread' | 'swim' | 'fast-swim' | 'dive' | 'climb'; }
@@ -225,13 +226,161 @@ function bakePose(a: RigAssets, o: Outfit, clips: string[], frac: number, flipIt
   root.updateMatrixWorld(true);
   const flip = new THREE.Matrix4(); if (flipIt) flip.makeRotationY(Math.PI); const v = new THREE.Vector3(); const parts: { geo: THREE.BufferGeometry; mat: THREE.Material }[] = [];
   let pelvis: THREE.Vector3 | null = null; root.traverse((n) => { if (!pelvis && /hips|pelvis/i.test(n.name)) pelvis = n.getWorldPosition(new THREE.Vector3()).applyMatrix4(flip); });
+  // Ground walking poses using the a0ede62 sole-offset fix (+2.4cm OUTFIT_SHADER sole inflation)
+  let minY = Infinity;
+  const rawMeshes: { src: THREE.BufferGeometry; out: Float32Array; mat: THREE.Material }[] = [];
   root.traverse((n: any) => {
     if (!n.isMesh) return; const src = n.geometry as THREE.BufferGeometry; const pos = src.attributes.position; const out = new Float32Array(pos.count * 3);
-    for (let i = 0; i < pos.count; i++) { if (n.isSkinnedMesh) n.getVertexPosition(i, v); else v.fromBufferAttribute(pos, i); v.applyMatrix4(n.matrixWorld).applyMatrix4(flip); out[i * 3] = v.x; out[i * 3 + 1] = v.y; out[i * 3 + 2] = v.z; }
-    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(out, 3));
-    for (const k of Object.keys(src.attributes)) if (k !== 'position' && k !== 'normal' && k !== 'skinIndex' && k !== 'skinWeight') geo.setAttribute(k, src.attributes[k]);
-    if (src.index) geo.setIndex(src.index); geo.computeVertexNormals(); geo.computeBoundingSphere();
-    parts.push({ geo, mat: n.material as THREE.Material });
+    for (let i = 0; i < pos.count; i++) {
+      if (n.isSkinnedMesh) n.getVertexPosition(i, v); else v.fromBufferAttribute(pos, i);
+      v.applyMatrix4(n.matrixWorld).applyMatrix4(flip);
+      out[i * 3] = v.x; out[i * 3 + 1] = v.y; out[i * 3 + 2] = v.z;
+      if (!flipIt && v.y < minY) minY = v.y;
+    }
+    rawMeshes.push({ src, out, mat: n.material as THREE.Material });
   });
+  const soleLift = !flipIt && Number.isFinite(minY) ? -minY + 0.024 : 0;
+  for (const rm of rawMeshes) {
+    if (soleLift !== 0) {
+      for (let i = 1; i < rm.out.length; i += 3) rm.out[i] += soleLift;
+    }
+    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(rm.out, 3));
+    for (const k of Object.keys(rm.src.attributes)) if (k !== 'position' && k !== 'normal' && k !== 'skinIndex' && k !== 'skinWeight') geo.setAttribute(k, rm.src.attributes[k]);
+    if (rm.src.index) geo.setIndex(rm.src.index); geo.computeVertexNormals(); geo.computeBoundingSphere();
+    parts.push({ geo, mat: rm.mat });
+  }
   mixer.stopAllAction(); return { parts, pelvis: pelvis ?? new THREE.Vector3(0, 0.53, 0.31) };
+}
+
+/** Phase 2: Varied HD pedestrian outfits (skin, hair, jacket, pants, shoes) for instanced sidewalk crowds */
+export const PEDESTRIAN_OUTFITS: Outfit[] = [
+  { jacket: '#2563eb', pants: '#1e293b', shoe: '#f8fafc', hair: '#3b2416', skin: '#f1c29b' },
+  { jacket: '#dc2626', pants: '#172554', shoe: '#111827', hair: '#1c1917', skin: '#c68652' },
+  { jacket: '#0f766e', pants: '#334155', shoe: '#e2e8f0', hair: '#eab308', skin: '#f6d0b1' },
+  { jacket: '#7c3aed', pants: '#18181b', shoe: '#f43f5e', hair: '#27272a', skin: '#8d5524' },
+  { jacket: '#d97706', pants: '#1e3a5f', shoe: '#f1f5f9', hair: '#6b3e26', skin: '#e0ac69' },
+  { jacket: '#374151', pants: '#111827', shoe: '#cbd5e1', hair: '#a16207', skin: '#f1c29b' },
+  { jacket: '#be185d', pants: '#1f2937', shoe: '#ffffff', hair: '#18181b', skin: '#b97a4b' },
+  { jacket: '#15803d', pants: '#3f3f46', shoe: '#fef3c7', hair: '#78350f', skin: '#d49b6a' },
+];
+
+export type NpcRole = 'guard' | 'police' | 'inmate' | 'dealer' | 'airport' | 'crew' | 'mechanic';
+
+/** Phase 2: Role-specific HD outfits for stationed & patrolling world NPCs */
+export const NPC_ROLE_OUTFITS: Record<NpcRole, Outfit[]> = {
+  guard: [
+    { jacket: '#3f4f2f', pants: '#2d3722', shoe: '#1a1a1a', hair: '#2b1d12', skin: '#e0ac69' },
+    { jacket: '#465434', pants: '#2a331f', shoe: '#171717', hair: '#1c1917', skin: '#8d5524' },
+    { jacket: '#3b492c', pants: '#26301d', shoe: '#1f1f1f', hair: '#6b4423', skin: '#f1c29b' },
+  ],
+  police: [
+    { jacket: '#172554', pants: '#0f172a', shoe: '#111827', hair: '#292524', skin: '#e8b896' },
+    { jacket: '#1e3a8a', pants: '#0f172a', shoe: '#111827', hair: '#18181b', skin: '#b97a4b' },
+  ],
+  inmate: [
+    { jacket: '#ea580c', pants: '#c2410c', shoe: '#e2e8f0', hair: '#27272a', skin: '#d49b6a' },
+  ],
+  dealer: [
+    { jacket: '#111827', pants: '#0f172a', shoe: '#1c1917', hair: '#3b2416', skin: '#f1c29b' },
+  ],
+  airport: [
+    { jacket: '#1e3a8a', pants: '#1e293b', shoe: '#111827', hair: '#451a03', skin: '#e0ac69' },
+    { jacket: '#991b1b', pants: '#1f2937', shoe: '#f8fafc', hair: '#1c1917', skin: '#c68652' },
+    { jacket: '#0f766e', pants: '#1e293b', shoe: '#e2e8f0', hair: '#a16207', skin: '#f6d0b1' },
+  ],
+  crew: [
+    { jacket: '#eab308', pants: '#1e293b', shoe: '#1c1917', hair: '#27272a', skin: '#b97a4b' },
+  ],
+  mechanic: [
+    { jacket: '#1d4ed8', pants: '#1e3a5f', shoe: '#292524', hair: '#3b2416', skin: '#d49b6a' },
+  ],
+};
+
+export interface AnimatedNpc {
+  root: THREE.Group;
+  update(dt: number, movingSpeed: number, distSq: number): void;
+  dispose(): void;
+}
+
+/**
+ * Phase 2: Lightweight HD rigged NPC (Quaternius base + OUTFIT_SHADER + Idle_Loop & Walk_Loop)
+ * with a0ede62 sole-offset grounding, contact shadow decal, and distance-based animation throttling.
+ */
+export function createAnimatedNpc(a: RigAssets, outfit: Outfit, height = 1.78): AnimatedNpc {
+  const rig = dressRig(a, outfit, height);
+  const mixer = new THREE.AnimationMixer(rig);
+  const idleClip = THREE.AnimationClip.findByName(a.clips, 'Idle_Loop');
+  const walkClip = THREE.AnimationClip.findByName(a.clips, 'Walk_Loop');
+  const idleAct = idleClip ? mixer.clipAction(idleClip) : null;
+  const walkAct = walkClip ? mixer.clipAction(walkClip) : null;
+  if (idleAct) { idleAct.enabled = true; idleAct.setEffectiveWeight(1); idleAct.play(); }
+  if (walkAct) { walkAct.enabled = true; walkAct.setEffectiveWeight(0); walkAct.play(); }
+  // Randomize start phase so neighboring NPCs never move in eerie lockstep
+  mixer.update(Math.random() * 2.5);
+
+  // Exact a0ede62 sole-offset grounding
+  const SHOE_INFLATE = 0.024;
+  rig.updateMatrixWorld(true);
+  let soleMinY = Infinity;
+  const invRoot = new THREE.Matrix4().copy(rig.matrixWorld).invert();
+  const tmpV = new THREE.Vector3();
+  rig.traverse((n: any) => {
+    if (n.isBone && /^(foot|toes|ball)_[lr]$/i.test(n.name)) {
+      tmpV.setFromMatrixPosition(n.matrixWorld).applyMatrix4(invRoot);
+      const estSole = tmpV.y - 0.075;
+      if (estSole < soleMinY) soleMinY = estSole;
+    }
+  });
+  const cbb = new THREE.Box3().setFromObject(rig);
+  if (Number.isFinite(cbb.min.y)) soleMinY = Math.min(soleMinY, cbb.min.y);
+  const footLift = Number.isFinite(soleMinY) ? Math.max(SHOE_INFLATE, -soleMinY + SHOE_INFLATE) : SHOE_INFLATE;
+  rig.position.y += footLift;
+
+  const root = new THREE.Group();
+  root.name = 'hd-npc';
+  root.add(rig);
+
+  // Soft baked contact shadow under every HD NPC (all tiers)
+  const shGeo = new THREE.PlaneGeometry(0.95, 0.95);
+  shGeo.rotateX(-Math.PI / 2);
+  const shMat = createContactShadowMat(0.52, -5);
+  const shMesh = new THREE.Mesh(shGeo, shMat);
+  shMesh.position.y = 0.03;
+  shMesh.renderOrder = 1;
+  root.add(shMesh);
+
+  let walkW = 0;
+  let accumDt = 0;
+
+  return {
+    root,
+    update(dt: number, movingSpeed: number, distSq: number) {
+      // Distance LOD + animation throttling so mobile stays 30+ FPS
+      if (distSq > 135 * 135) {
+        root.visible = false;
+        return;
+      }
+      root.visible = true;
+      if (distSq > 85 * 85) return; // static pose at far distance
+      accumDt += dt;
+      if (distSq > 36 * 36 && accumDt < 0.08) return; // ~12 Hz mid-distance throttle
+      const stepDt = accumDt;
+      accumDt = 0;
+
+      const wantWalk = movingSpeed > 0.12 ? 1 : 0;
+      walkW += (wantWalk - walkW) * Math.min(1, stepDt * 8);
+      if (idleAct) idleAct.setEffectiveWeight(1 - walkW);
+      if (walkAct) {
+        walkAct.setEffectiveWeight(walkW);
+        if (wantWalk) walkAct.setEffectiveTimeScale(Math.max(0.6, Math.min(1.6, movingSpeed / 1.35)));
+      }
+      mixer.update(stepDt);
+    },
+    dispose() {
+      mixer.stopAllAction();
+      mixer.uncacheRoot(rig);
+      shGeo.dispose();
+      shMat.dispose();
+    },
+  };
 }

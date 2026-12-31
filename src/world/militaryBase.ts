@@ -405,18 +405,12 @@ export function buildMilitaryBase(loadGlb?: FleetGlbLoader): MilitaryBaseBuild {
   // ===========================================================================
   // 6. PATROLLING MILITARY GUARDS
   // ===========================================================================
-  const M_SKIN = std(0xc99268, 0.7);
   const guards: { g: THREE.Group; bx: number; bz: number; phase: number; axis: 'x' | 'z' }[] = [];
   const addGuard = (x: number, z: number, axis: 'x' | 'z') => {
     const g = new THREE.Group();
     g.userData.blockyNpc = 0;
+    g.userData.npcRole = 'guard';
     g.position.set(x, baseY + 0.08, z);
-    addBox(g, 0.44, 0.85, 0.25, 0, 0, 0, M_OLIVE_DARK);
-    addBox(g, 0.52, 0.65, 0.3, 0, 0.85, 0, M_OLIVE);
-    const hd = new THREE.Mesh(new THREE.SphereGeometry(0.16, 10, 8), M_SKIN);
-    hd.position.set(0, 1.66, 0);
-    g.add(hd);
-    addBox(g, 0.36, 0.14, 0.38, 0, 1.76, 0, M_OLIVE_DARK);
     group.add(g);
     guards.push({ g, bx: x, bz: z, phase: guards.length * 1.4, axis });
   };

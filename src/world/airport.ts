@@ -284,27 +284,22 @@ export function buildAirport(): AirportBuild {
     carousel.add(bag);
   }
 
-  // Interior + Apron NPCs (passengers & airport staff)
-  const M_SKIN = std(0xd19a72, 0.7);
+  // Interior + Apron HD NPCs (passengers, staff & apron ground crew)
   const npcs: { g: THREE.Group; baseX: number; baseZ: number; phase: number; amp: number }[] = [];
-  const addNpc = (x: number, z: number, shirt: THREE.Material, amp = 2.6) => {
+  const addNpc = (x: number, z: number, role: 'airport' | 'crew', amp = 2.6) => {
     const g = new THREE.Group();
     g.userData.blockyNpc = 0.24;
+    g.userData.npcRole = role;
     g.position.set(x, ty + 0.24, z);
-    addBox(g, 0.42, 0.82, 0.24, 0, 0, 0, M_DARK);
-    addBox(g, 0.48, 0.62, 0.28, 0, 0.82, 0, shirt);
-    const hd = new THREE.Mesh(new THREE.SphereGeometry(0.16, 10, 8), M_SKIN);
-    hd.position.set(0, 1.62, 0);
-    g.add(hd);
     group.add(g);
     npcs.push({ g, baseX: x, baseZ: z, phase: npcs.length * 1.3, amp });
   };
-  addNpc(tx + 4, tz - 18, M_RED, 3.2);
-  addNpc(tx - 3, tz - 8, M_GOLD, 2.8);
-  addNpc(tx + 3, tz + 10, M_NAVY, 2.4);
-  addNpc(tx - 5, tz + 21, M_RED, 3.0);
-  addNpc(tx + 6, tz + 24, M_GOLD, 0.4);
-  addNpc(tx - 18, tz - 6, M_GOLD, 3.5); // apron ground crew
+  addNpc(tx + 4, tz - 18, 'airport', 3.2);
+  addNpc(tx - 3, tz - 8, 'airport', 2.8);
+  addNpc(tx + 3, tz + 10, 'airport', 2.4);
+  addNpc(tx - 5, tz + 21, 'airport', 3.0);
+  addNpc(tx + 6, tz + 24, 'airport', 0.4);
+  addNpc(tx - 18, tz - 6, 'crew', 3.5); // apron ground crew
 
   // ===========================================================================
   // 3. ENTERABLE AIR TRAFFIC CONTROL (ATC) TOWER

@@ -315,17 +315,16 @@ export function buildEnterablePoliceHQ(
   signs.push(dispSign);
   box(5.2, 1.3, 0.16, 0, 2.1, -F + 0.55, dispSign, false);
 
-  // Desk Sergeant NPC behind dispatch desk
-  const npcUniform = std(0x1e3a8a, 0.7);
-  const npcSkin = std(0xe8b896, 0.75);
-  const addNpc = (nx: number, nz: number, shirtMat: THREE.Material) => {
-    const ng = new THREE.Group(); ng.position.set(nx, 0.18, nz); ng.userData.blockyNpc = 0.18; g.add(ng); // t1202u: swapped for a real human GLB in scene.ts
-    const nb = (w: number, h: number, d: number, y: number, m: THREE.Material) => { const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); b.position.set(0, y - 0.18 + h / 2, 0); ng.add(b); };
-    nb(0.46, 0.85, 0.3, 0.18, std(0x0f172a, 0.8));
-    nb(0.54, 0.68, 0.32, 1.03, shirtMat);
-    nb(0.32, 0.34, 0.32, 1.73, npcSkin);
+  // HD Police HQ NPCs (Desk Sergeant, Inmate, Captain — animated Quaternius rigs in scene.ts)
+  const addNpc = (nx: number, nz: number, role: 'police' | 'inmate', yaw = 0) => {
+    const ng = new THREE.Group();
+    ng.position.set(nx, 0.18, nz);
+    ng.rotation.y = yaw;
+    ng.userData.blockyNpc = 0.18;
+    ng.userData.npcRole = role;
+    g.add(ng);
   };
-  addNpc(0, -3.5, npcUniform);
+  addNpc(0, -3.5, 'police', 0);
 
   // West Wing: 3 Holding Cells with steel bars & benches
   box(0.24, 3.8, 7.6, -4.6, 0.18, -3.4, interiorWall); // divider wall
@@ -338,7 +337,7 @@ export function buildEnterablePoliceHQ(
     // Cell bench
     box(1.8, 0.45, 0.55, -11.8, 0.18, cz, steel);
   }
-  addNpc(-10.8, -5.2, std(0xf97316, 0.85)); // orange jumpsuit inmate
+  addNpc(-10.8, -5.2, 'inmate', Math.PI * 0.5); // orange jumpsuit inmate
 
   // East Wing: Police Chase Mission Board & Terminal + Captain NPC
   const boardX = 8.4;
@@ -354,7 +353,7 @@ export function buildEnterablePoliceHQ(
   // Mission console pedestal
   box(1.6, 1.05, 0.9, boardX, 0.18, boardZ, deskWood);
   box(1.2, 0.45, 0.12, boardX, 1.25, boardZ - 0.15, ledCyan, false);
-  addNpc(boardX + 1.8, boardZ - 0.4, npcUniform); // Police Captain NPC
+  addNpc(boardX + 1.8, boardZ - 0.4, 'police', -Math.PI * 0.35); // Police Captain NPC
 
   // Wall Colliders (OBBs leaving central doorway open!)
   const cos = Math.cos(st.rotY);
