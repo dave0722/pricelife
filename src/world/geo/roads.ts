@@ -379,6 +379,41 @@ indexSegments(); buildJunctions();
     JUNCTIONS.length = 0; SEG.clear(); indexSegments(); buildJunctions();
   }
 }
+
+// AYE-157: hillside lanes used to end on the Ridge Tunnel Road inside the bore. Restoring them to the ridge left them ending
+// 35-50 m above the tunnel (a cliff at the lane end, and the lane end's surface dropped to the tunnel floor). Trim those ends
+// back onto the ridge, link them with a ridge road north of the tunnel, carry Laurel Canyon across above the bore to Hawk Hill,
+// and run a winding descent from the end of Hawk Hill down to Union Lane 4 so every hillside lane reaches the network gently.
+function connectRidgeLanes() {
+  const tunnel = ROADS.find((r) => r.tunnelOK); if (!tunnel) return;
+  const trimStart = (name: string, dist: number) => {
+    const r = ROADS.find((q) => q.name === name); if (!r) return null;
+    let i = 0; while (i < r.cum.length - 2 && r.cum[i] < dist) i++;
+    r.pts = r.pts.slice(i); cumOf(r); return r;
+  };
+  const lanes = ['Crown Ridge', 'Mirador Court', 'Golden Oak Lane', 'Laurel Canyon'];
+  for (const n of lanes) trimStart(n, 46);
+  trimStart('Hawk Hill', 40);
+  const mk = (name: string, ctrl: [number, number][]) => {
+    const pts = resample(chaikin(ctrl.map(([x, z]) => ({ x, z })), 2, false), 5);
+    const r: Road = { id: ROADS.length, name, kind: 'lane', w: KIND.lane.w, walk: KIND.lane.walk, district: 'hills', pts, cum: [], ys: [], deck: [], length: 0 };
+    ROADS.push(r); cumOf(r); profile(r); return r;
+  };
+  const startOf = (name: string): [number, number] | null => { const r = ROADS.find((q) => q.name === name); return r ? [r.pts[0].x, r.pts[0].z] : null; };
+  const endOf = (name: string): [number, number] | null => { const r = ROADS.find((q) => q.name === name); return r ? [r.pts[r.pts.length - 1].x, r.pts[r.pts.length - 1].z] : null; };
+  const cr = startOf('Crown Ridge'), mi = startOf('Mirador Court'), go = startOf('Golden Oak Lane'), la = startOf('Laurel Canyon'), hk = startOf('Hawk Hill'), he = endOf('Hawk Hill');
+  if (!cr || !mi || !go || !la || !hk || !he) return;
+  mk('Ridge Crest Road', [cr, [-1060, -380], [-1105, -400], [-1150, -410], [-1204, -400], go, [-1230, -375], [-1255, -385], [-1270, -400], [-1280, -425], [-1286, -418], [-1295, -400], [-1305, -380], la]);
+  mk('Laurel Hawk Crossing', [la, [-1310, -350], [-1300, -330], [-1285, -315], [-1265, -305], hk]);
+  // snap the descent end onto Union Lane 4
+  const ul = ROADS.find((q) => q.name === 'Union Lane 4');
+  let goal: [number, number] = [-1000, 246];
+  if (ul) { let bd = 1e9; for (const p of ul.pts) { const d = Math.hypot(p.x + 1000, p.z - 246); if (d < bd) { bd = d; goal = [p.x, p.z]; } } }
+  mk('Hawk Hill Descent', [he, [-1132, -198], [-1138, -162], [-1150, -126], [-1162, -90], [-1174, -54], [-1174, -18], [-1162, 18], [-1150, 42], [-1126, 66], [-1102, 90], [-1078, 114], [-1054, 126], [-1040, 138], [-1032, 152], [-1022, 168], [-1012, 186], [-1006, 206], [-1004, 226], goal]);
+  for (const n of [...lanes, 'Hawk Hill']) { const r = ROADS.find((q) => q.name === n); if (r) profile(r); }
+  JUNCTIONS.length = 0; SEG.clear(); indexSegments(); buildJunctions();
+}
+connectRidgeLanes();
 buildGraph();
 gradeAllRoads();
 // drop roads that ended up cut off from the network (every road must connect)
