@@ -19,6 +19,7 @@ import {
 import { DISTRICT_BY_ID, type DistrictId } from './districts';
 import { JGEO, ROAD_CUTS, inJunctionFan } from './geo/junctionGeo';
 import { sm } from './geo/math';
+import { TUNNEL_SPANS, tunnelChunk, tunnelHit, tunnelVisualY, splitTerrainAtPortals, carveTunnelMaterial } from './tunnelTerrain';
 import { FOOT } from './layout';
 import type { Collider } from './physics';
 
@@ -98,6 +99,7 @@ export function buildCity(env: CityEnv, openIds: ReadonlySet<string>): City {
     #endif`); }; m.customProgramCacheKey = () => 'antitile' + k1 + k2; return m; };
   const grassM = track(antiTile(new THREE.MeshStandardMaterial({ map: tex('lawn_detail_diff.jpg', true), normalMap: tex('lawn_detail_nor_gl.jpg', false), normalScale: new THREE.Vector2(0.7, 0.7), roughness: 0.97, vertexColors: true }), 0.37, 0.045, 0.55, 0.55));
   applyDetail(grassM, 'ground', 0.55, 1); // gfx upgrade: procedural surface detail
+  if (TUNNEL_SPANS.length) carveTunnelMaterial(grassM);
   const walkM = track(new THREE.MeshStandardMaterial({ map: (() => { const t = texL.load(assetUrl('/textures/pbr/sidewalk_albedo.png')); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; track(t); return t; })(), normalMap: (() => { const t = texL.load(assetUrl('/textures/pbr/sidewalk_normal.png')); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; track(t); return t; })(), normalScale: new THREE.Vector2(0.5, 0.5), roughness: 0.9, color: '#ece8e2', polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
   applyDetail(walkM, 'wall', 0.7, 0.8); // gfx upgrade: procedural surface detail
   /** kerb faces, pavement skirts, driveways' edges: same concrete, no depth offset (vertical faces) */
@@ -157,6 +159,16 @@ export function buildCity(env: CityEnv, openIds: ReadonlySet<string>): City {
       pos[k * 3] = x; pos[k * 3 + 1] = y - sunk[k]; pos[k * 3 + 2] = z; uv[k * 2] = x / 7; uv[k * 2 + 1] = z / 7;
       const yl = ys[j * n + Math.max(0, i - 1)], yr = ys[j * n + Math.min(n - 1, i + 1)], yu = ys[Math.max(0, j - 1) * n + i], yd = ys[Math.min(n - 1, j + 1) * n + i];
       groundColor(cColor, x, z, y, Math.hypot(yr - yl, yd - yu) / (2 * cell)); col[k * 3] = cColor.r; col[k * 3 + 1] = cColor.g; col[k * 3 + 2] = cColor.b; }
+    let cut: Float32Array | null = null;
+    if (tunnelChunk(c.x0, c.z0, CHUNK)) {
+      for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+        const k = j * n + i, x = c.x0 + i * cell, z = c.z0 + j * cell;
+        const h = tunnelHit(x, z); if (!h) continue;
+        const y0 = pos[k * 3 + 1];
+        const y1 = tunnelVisualY(x, z, y0, h);
+        if (Math.abs(y1 - y0) > 0.001) { pos[k * 3 + 1] = y1; groundColor(cColor, x, z, y1, 0.35); col[k * 3] = cColor.r; col[k * 3 + 1] = cColor.g; col[k * 3 + 2] = cColor.b; }
+      }
+    }
     const idx: number[] = [];
     for (let j = 0; j < n - 1; j++) for (let i = 0; i < n - 1; i++) { const a = j * n + i, b = a + 1, d = a + n, e = d + 1; idx.push(a, d, b, b, d, e); }
     // skirts: a 4 m curtain under each edge hides cracks between chunks of different LOD
@@ -164,7 +176,17 @@ export function buildCity(env: CityEnv, openIds: ReadonlySet<string>): City {
       for (let q = 0; q < ks.length - 1; q++) { const a = ks[q], b = ks[q + 1], c2 = s0 + q, d = s0 + q + 1; idx.push(a, b, c2, b, d, c2, a, c2, b, b, c2, d); } };
     const row = (j: number) => Array.from({ length: n }, (_, i) => j * n + i), colm = (i: number) => Array.from({ length: n }, (_, j) => j * n + i);
     edge(row(0)); edge(row(n - 1)); edge(colm(0)); edge(colm(n - 1));
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.setIndex(idx); g.computeVertexNormals(); g.computeBoundingSphere();
+    if (tunnelChunk(c.x0, c.z0, CHUNK)) {
+      cut = new Float32Array(nv * 4);
+      for (let k = 0; k < nv; k++) {
+        const h = tunnelHit(pos[k * 3], pos[k * 3 + 2]);
+        if (h) { cut[k * 4] = h.lat; cut[k * 4 + 1] = h.floor; cut[k * 4 + 2] = h.inside; cut[k * 4 + 3] = h.t.W; }
+        else { cut[k * 4] = 1000; cut[k * 4 + 2] = -1000; }
+      }
+    }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.setIndex(idx);
+    if (cut) { g.setAttribute('tunnelCut', new THREE.BufferAttribute(cut, 4)); splitTerrainAtPortals(g); }
+    g.computeVertexNormals(); g.computeBoundingSphere();
     return g;
   };
   let tStats = { built: 0, ms: 0 }; let nearDetail = 0;
@@ -677,7 +699,7 @@ export function buildCity(env: CityEnv, openIds: ReadonlySet<string>): City {
     for (const r of ROADS) {
       const edge = r.w / 2 + r.walk;
       for (let i = 0; i < r.pts.length - 1; i++) {
-        if ((r.deck[i] !== DECK_NONE && r.deck[i] !== DECK_TUNNEL) || (r.deck[i + 1] !== DECK_NONE && r.deck[i + 1] !== DECK_TUNNEL)) continue;
+        if (r.deck[i] !== DECK_NONE || r.deck[i + 1] !== DECK_NONE) continue;
         const a = r.pts[i], b = r.pts[i + 1]; const L = Math.hypot(b.x - a.x, b.z - a.z) || 1; const nx = -(b.z - a.z) / L, nz = (b.x - a.x) / L;
         for (const sd of [-1, 1]) {
           let drop = 0;
@@ -703,26 +725,115 @@ export function buildCity(env: CityEnv, openIds: ReadonlySet<string>): City {
     tx.fillStyle = '#b7b1a6'; tx.fillRect(0, 0, 256, 256);
     for (let yy = 0; yy < 256; yy += 32) for (let xx = 0; xx < 256; xx += 64) { const ox = (yy / 32) % 2 ? 32 : 0; tx.fillStyle = ((xx + yy) % 96 === 0) ? '#c4beb3' : '#aea89d'; tx.fillRect(xx + ox + 2, yy + 2, 60, 28); tx.strokeStyle = '#8d877c'; tx.strokeRect(xx + ox + 2, yy + 2, 60, 28); }
     const tileT = new THREE.CanvasTexture(tileC); tileT.colorSpace = THREE.SRGBColorSpace; tileT.wrapS = tileT.wrapT = THREE.RepeatWrapping; track(tileT);
-    const mat = track(new THREE.MeshStandardMaterial({ map: tileT, color: '#d8d2c8', roughness: 0.82, side: THREE.DoubleSide })); const g = new GB(); const H = 6.4; const lampPos: THREE.Vector3[] = [];
-    const portals: { x: number; y: number; z: number; h: number; name: string }[] = [];
-    for (const r of ROADS) { if (!r.deck.includes(DECK_TUNNEL)) continue; const P = r.pts, n = P.length; const W = r.w / 2 + r.walk + 0.4;
+    const mat = track(new THREE.MeshStandardMaterial({ map: tileT, color: '#e6dfd3', vertexColors: true, emissive: '#b9ad98', emissiveMap: tileT, emissiveIntensity: 0.85, roughness: 0.82, side: THREE.DoubleSide })); const g = new GB(); const H = 6.4; const lampPos: THREE.Vector3[] = []; const lampYaw: number[] = [];
+    const shell = new GB(); const facade = new GB(); const trim = new GB();
+    const anchors: { x: number; y: number; z: number; tx: number; tz: number }[] = [];
+    lampPos.length = 0; void anchors;
+    for (const t of TUNNEL_SPANS) {
+      const r = t.r, P = r.pts, n = P.length, W = t.W;
       const N = P.map((_, i) => { const a = P[Math.max(0, i - 1)], b = P[Math.min(n - 1, i + 1)]; const L = Math.hypot(b.x - a.x, b.z - a.z) || 1; return [-(b.z - a.z) / L, (b.x - a.x) / L] as [number, number]; });
       const at = (i: number, lat: number, dy: number): V3 => [P[i].x + N[i][0] * lat, r.ys[i] + dy, P[i].z + N[i][1] * lat];
-      for (let i = 0; i < n - 1; i++) { const inT = r.deck[i] === DECK_TUNNEL || r.deck[i + 1] === DECK_TUNNEL; if (!inT) continue;
-        for (const sd of [-1, 1]) g.quad(at(i, sd * W, -1.6), at(i, sd * W, H), at(i + 1, sd * W, H), at(i + 1, sd * W, -1.6), [-N[i][0] * sd, 0, -N[i][1] * sd], [[0, 0], [0, 1], [1, 1], [1, 0]]);
-        g.quad(at(i, -W, H), at(i, W, H), at(i + 1, W, H), at(i + 1, -W, H), [0, -1, 0], [[0, 0], [1, 0], [1, 1], [0, 1]]);
-        if (i % 2 === 0) for (const sx of [-2.4, 2.4]) { const p = at(i, sx, H - 0.1); lampPos.push(new THREE.Vector3(p[0], p[1], p[2])); }
-        if (r.deck[i] !== DECK_TUNNEL || r.deck[i + 1] !== DECK_TUNNEL) { const k = r.deck[i] === DECK_TUNNEL ? i : i + 1; portals.push({ x: P[k].x, y: r.ys[k], z: P[k].z, h: Math.atan2(N[k][0], N[k][1]) + Math.PI / 2, name: r.name.toUpperCase() }); } } }
-    if (!g.empty) addMesh(g.build(), mat);
-    const lampM = track(new THREE.MeshBasicMaterial({ color: new THREE.Color(2.2, 1.9, 1.3), toneMapped: false })); const lg = new THREE.BoxGeometry(0.5, 0.12, 1.6); track(lg);
-    const lim = new THREE.InstancedMesh(lg, lampM, Math.max(1, lampPos.length)); const M = new THREE.Matrix4(); lampPos.forEach((p, i) => { M.makeTranslation(p.x, p.y, p.z); lim.setMatrixAt(i, M); }); lim.count = lampPos.length; statics.add(lim);
-    // t1198u: drop duplicate portals that sit close together (double-arch look on the Ridge Tunnel bridge) and the overhead name signs
-    const uniqPortals = portals.filter((p, i) => !portals.slice(0, i).some((q) => Math.hypot(q.x - p.x, q.z - p.z) < 45));
-    for (const pt of uniqPortals) { const grp = new THREE.Group(); grp.position.set(pt.x, pt.y, pt.z); grp.rotation.y = pt.h; statics.add(grp); const W = 7.5;
-      const mk = (w: number, h: number, d: number, x: number, y: number, m: THREE.Material) => { const gg = new THREE.BoxGeometry(w, h, d); gg.translate(x, y, 0); track(gg); const me = new THREE.Mesh(gg, m); me.castShadow = true; grp.add(me); };
-      mk(2.4, H + 3.4, 2.2, -W - 1.2, (H + 3.4) / 2, stoneM); mk(2.4, H + 3.4, 2.2, W + 1.2, (H + 3.4) / 2, stoneM); mk(W * 2 + 4.8, 3.0, 2.2, 0, H + 1.9, stoneM);
-      const c = document.createElement('canvas'); c.width = 512; c.height = 80; const x = c.getContext('2d')!; x.fillStyle = '#10182a'; x.fillRect(0, 0, 512, 80); x.fillStyle = '#ffd23f'; x.font = '900 40px Arial'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(pt.name, 256, 42);
-      const tt = new THREE.CanvasTexture(c); tt.colorSpace = THREE.SRGBColorSpace; track(tt); const sm2 = track(new THREE.MeshStandardMaterial({ map: tt, emissiveMap: tt, emissive: '#ffffff', emissiveIntensity: 0.7, side: THREE.DoubleSide })); const sg = new THREE.PlaneGeometry(10, 1.6); track(sg); const me = new THREE.Mesh(sg, sm2); me.position.set(0, H + 1.9, 1.15); /* t1198u: overhead tunnel name signs removed */ } }
+      for (let i = t.a; i < t.b; i++) {
+        const tone = (q: V3): [number, number, number] => {
+          const h = tunnelHit(q[0], q[2]);
+          const d = h ? Math.max(0, h.inside) : 0;
+          // bright near each mouth, fading toward the deep bore
+          const v = 0.30 + 0.70 * Math.exp(-d / 75);
+          return [v, v * 0.98, v * 0.94];
+        };
+        const u0 = r.cum[i] / 4, u1 = r.cum[i + 1] / 4;
+        for (const sd of [-1, 1]) {
+          g.quad(at(i, sd * W, -1.6), at(i, sd * W, H), at(i + 1, sd * W, H), at(i + 1, sd * W, -1.6), [-N[i][0] * sd, 0, -N[i][1] * sd], [[u0, -0.4], [u0, H / 4], [u1, H / 4], [u1, -0.4]], tone);
+          shell.quad(at(i, sd * (W + 0.8), -3), at(i, sd * (W + 0.8), H + 0.8), at(i + 1, sd * (W + 0.8), H + 0.8), at(i + 1, sd * (W + 0.8), -3), [N[i][0] * sd, 0, N[i][1] * sd], [[0, 0], [0, 1], [1, 1], [1, 0]]);
+        }
+        g.quad(at(i, -W, H), at(i, W, H), at(i + 1, W, H), at(i + 1, -W, H), [0, -1, 0], [[u0, 0], [u0, W / 2], [u1, W / 2], [u1, 0]], tone);
+        shell.quad(at(i, -W - 0.8, H + 0.8), at(i, W + 0.8, H + 0.8), at(i + 1, W + 0.8, H + 0.8), at(i + 1, -W - 0.8, H + 0.8), UP, [[0, 0], [1, 0], [1, 1], [0, 1]]);
+        // structural ribs keep the interior readable as a deep lined bore
+        if ((i - t.a) % 3 === 0) {
+          const a = roadPoint(r, r.cum[i]);
+          for (const sd of [-1, 1]) {
+            const rib = (k: number, dy: number) => at(k, sd * (W - 0.12), dy);
+            g.quad(rib(i, 0), rib(i, H), [rib(i, H)[0] + a.tx * 0.45, rib(i, H)[1], rib(i, H)[2] + a.tz * 0.45], [rib(i, 0)[0] + a.tx * 0.45, rib(i, 0)[1], rib(i, 0)[2] + a.tz * 0.45], [-N[i][0] * sd, 0, -N[i][1] * sd], [[0, 0], [0, 1.6], [0.12, 1.6], [0.12, 0]], (q) => { const c = tone(q); return [c[0] * 0.72, c[1] * 0.72, c[2] * 0.72]; });
+          }
+        }
+        if (i % 2 === 0) for (const sx of [-3.2, 3.2]) {
+          const pnt = at(i, sx, H - 0.08); const a = roadPoint(r, r.cum[i]);
+          lampPos.push(new THREE.Vector3(pnt[0], pnt[1] - 0.06, pnt[2]));
+          lampYaw.push(Math.atan2(a.tx, a.tz));
+          // mounting bracket from the lamp up to the ceiling
+          const bx: V3 = [pnt[0], pnt[1] + 0.08, pnt[2]];
+          shell.quad([bx[0] - 0.2, bx[1], bx[2]], [bx[0] - 0.2, r.ys[i] + H + 0.01, bx[2]], [bx[0] + 0.2, r.ys[i] + H + 0.01, bx[2]], [bx[0] + 0.2, bx[1], bx[2]], [0, 0, 1], [[0, 0], [0, 1], [1, 1], [1, 0]]);
+        }
+      }
+
+      for (const end of [0, 1]) {
+        const k = end === 0 ? t.a : t.b;
+        const q = roadPoint(r, r.cum[k]);
+        const dir = end === 0 ? 1 : -1;
+        const ix = q.tx * dir, iz = q.tz * dir;
+        const nx = -q.tz, nz = q.tx;
+        const pt = (lat: number, inward: number, dy: number): V3 => [q.x + nx * lat + ix * inward, q.y + dy, q.z + nz * lat + iz * inward];
+        const UV: [number, number, number, number, number, number, number, number] extends never ? never : [number, number][] = [[0, 0], [0, 1], [1, 1], [1, 0]];
+        void UV;
+        // a thick wall between two plan points, each with its own bottom and top
+        const wall = (b: GB, l0: number, d0: number, l1: number, d1: number, bot0: number, top0: number, bot1: number, top1: number, thick: number) => {
+          const A = pt(l0, d0, 0), B = pt(l1, d1, 0);
+          const dx = B[0] - A[0], dz = B[2] - A[2], L = Math.hypot(dx, dz) || 1;
+          const ox = -dz / L, oz = dx / L;
+          const v = (C: V3, side: number, y: number): V3 => [C[0] + ox * side * thick / 2, q.y + y, C[2] + oz * side * thick / 2];
+          for (const side of [-1, 1]) {
+            b.quad(v(A, side, bot0), v(A, side, top0), v(B, side, top1), v(B, side, bot1), [ox * side, 0, oz * side],
+              [[0, bot0 / 3], [0, top0 / 3], [L / 3, top1 / 3], [L / 3, bot1 / 3]]);
+          }
+          b.quad(v(A, -1, top0), v(A, 1, top0), v(B, 1, top1), v(B, -1, top1), UP, [[0, 0], [0, thick / 3], [L / 3, thick / 3], [L / 3, 0]]);
+          b.quad(v(A, -1, bot0), v(A, 1, bot0), v(A, 1, top0), v(A, -1, top0), [-dx / L, 0, -dz / L], [[0, bot0 / 3], [thick / 3, bot0 / 3], [thick / 3, top0 / 3], [0, top0 / 3]]);
+          b.quad(v(B, -1, bot1), v(B, 1, bot1), v(B, 1, top1), v(B, -1, top1), [dx / L, 0, dz / L], [[0, bot1 / 3], [thick / 3, bot1 / 3], [thick / 3, top1 / 3], [0, top1 / 3]]);
+        };
+        const bottomAt = (lat: number) => { const c = pt(lat, -1, 0); return Math.min(-2.5, terrainY(c[0], c[2]) - q.y - 1.5); };
+        // headwall across the top
+        wall(facade, -W, 0, W, 0, H, 8.9, H, 8.9, 2.4);
+        wall(trim, -W - 2, 0, W + 2, 0, 8.9, 9.35, 8.9, 9.35, 2.9);
+        for (const sd of [-1, 1]) {
+          // main piers
+          wall(trim, sd * W, 0, sd * (W + 2), 0, bottomAt(sd * W), 8.9, bottomAt(sd * (W + 2)), 8.9, 2.8);
+          // broad retaining headwalls stepping down into the hillside
+          const lats = [W + 2, W + 5, W + 8, W + 11];
+          const tops = [8.9, 7.2, 5.0, 2.8];
+          for (let j = 0; j < lats.length - 1; j++) {
+            const a = sd * lats[j], b = sd * lats[j + 1];
+            wall(facade, a, 0.2, b, 0.2, bottomAt(a), tops[j], bottomAt(b), tops[j + 1], 2.0);
+            wall(trim, a, 0.2, b, 0.2, tops[j], tops[j] + 0.3, tops[j + 1], tops[j + 1] + 0.3, 2.3);
+          }
+          // splayed wing walls along the approach
+          const wing: [number, number, number][] = [[W, -0.6, 6.8], [W + 1.2, -5, 4.6], [W + 3.2, -9, 2.6], [W + 5.8, -12, 0.8]];
+          for (let j = 0; j < wing.length - 1; j++) {
+            const [l0, d0, h0] = wing[j], [l1, d1, h1] = wing[j + 1];
+            const slope0 = q.y; void slope0;
+            const ra = roadPoint(r, r.cum[k] + dir * d0), rb = roadPoint(r, r.cum[k] + dir * d1);
+            const ya = ra.y - q.y, yb = rb.y - q.y;
+            // walls are centred; shift their centre outward by half the thickness so the carriageway stays clear
+            wall(facade, sd * (l0 + 0.45), d0, sd * (l1 + 0.45), d1, ya - 2.5, ya + h0, yb - 2.5, yb + h1, 0.9);
+            wall(trim, sd * (l0 + 0.45), d0, sd * (l1 + 0.45), d1, ya + h0, ya + h0 + 0.25, ya + h1, ya + h1 + 0.25, 1.15);
+          }
+        }
+      }
+    }
+    // the lining carries its own warm light, strongest near the entrances, so the tiled bore reads from the approach
+    mat.onBeforeCompile = (sh) => {
+      sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n#if defined( USE_COLOR ) || defined( USE_COLOR_ALPHA )\ntotalEmissiveRadiance *= vColor.rgb;\n#endif');
+    };
+    mat.customProgramCacheKey = () => 'tunnel-lining-1';
+    if (!g.empty) { const m = addMesh(g.build(), mat); m.name = 'tunnel-lining'; }
+    const shellM = track(new THREE.MeshStandardMaterial({ color: '#8e8980', roughness: 0.92, side: THREE.DoubleSide }));
+    if (!shell.empty) { const m = addMesh(shell.build(), shellM); m.name = 'tunnel-shell'; m.castShadow = true; }
+    const facadeM = track(new THREE.MeshStandardMaterial({ map: walkM.map, normalMap: walkM.normalMap, normalScale: new THREE.Vector2(0.55, 0.55), color: '#c2b8aa', roughness: 0.86, side: THREE.DoubleSide }));
+    const trimM = track(new THREE.MeshStandardMaterial({ map: walkM.map, color: '#ded6c9', roughness: 0.78, side: THREE.DoubleSide }));
+    if (!facade.empty) { const m = addMesh(facade.build(), facadeM); m.name = 'tunnel-portals'; m.castShadow = true; }
+    if (!trim.empty) { const m = addMesh(trim.build(), trimM); m.name = 'tunnel-portal-trim'; m.castShadow = true; }
+    const lampM = track(new THREE.MeshBasicMaterial({ color: new THREE.Color(2.2, 1.9, 1.3), toneMapped: false })); const lg = new THREE.BoxGeometry(0.65, 0.14, 2.2); track(lg);
+    const lim = new THREE.InstancedMesh(lg, lampM, Math.max(1, lampPos.length)); const M = new THREE.Matrix4(); const LQ = new THREE.Quaternion(), LS = new THREE.Vector3(1, 1, 1), AY2 = new THREE.Vector3(0, 1, 0);
+    lampPos.forEach((p, i) => { LQ.setFromAxisAngle(AY2, lampYaw[i] ?? 0); M.compose(p, LQ, LS); lim.setMatrixAt(i, M); }); lim.count = lampPos.length; lim.name = 'tunnel-lights'; statics.add(lim);
+  }
 
   // ---- Crown suspension bridge (Billionaire Island strait): towers, main cables, suspenders, anchorages
   { const B = CROWN_BRIDGE; const deckAt = (z: number) => { const r = ROADS.find((q) => q.name === 'Crown Bridge'); if (!r) return WATER_Y + B.deck; const s = Math.abs(z - r.pts[0].z); return roadPoint(r, s).y; };
