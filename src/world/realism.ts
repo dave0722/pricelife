@@ -147,6 +147,7 @@ export function createHdriSkyDome(): HdriSkyDome {
   const mat = new THREE.ShaderMaterial({
     side: THREE.BackSide,
     depthWrite: false,
+    depthFunc: THREE.LessEqualDepth,
     fog: false,
     transparent: true,
     uniforms,
@@ -154,7 +155,8 @@ export function createHdriSkyDome(): HdriSkyDome {
       varying vec3 vDir;
       void main() {
         vDir = normalize(position);
-        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        vec4 p = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        gl_Position = p.xyww;
       }
     `,
     fragmentShader: `
