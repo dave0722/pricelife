@@ -88,7 +88,7 @@ export function tunnelVisualY(x: number, z: number, y: number, h: TunnelHit | nu
 }
 
 /** Split terrain triangles exactly on each portal plane so the restored hillside ends behind the facade. */
-export function splitTerrainAtPortals(g: THREE.BufferGeometry): THREE.BufferGeometry {
+export function splitTerrainAtPortals(g: THREE.BufferGeometry, surfaceCount = Infinity): THREE.BufferGeometry {
   const cut = g.getAttribute('tunnelCut') as THREE.BufferAttribute | undefined;
   if (!cut || !g.index) return g;
   const names = ['position', 'uv', 'color', 'tunnelCut'];
@@ -99,19 +99,49 @@ export function splitTerrainAtPortals(g: THREE.BufferGeometry): THREE.BufferGeom
   const out: number[] = [];
   let count = attrs[0].count;
   const C = data[3];
+  const drops: number[] = Array.from({ length: count }, (_, i) => i >= surfaceCount ? 4 : 0);
+  const closure = { p: [] as number[], n: [] as number[], u: [] as number[] };
   const lerpV = (a: number, b: number, f: number, inside: boolean) => {
     for (let k = 0; k < data.length; k++) {
       const n = sizes[k];
       for (let j = 0; j < n; j++) data[k].push(data[k][a * n + j] * (1 - f) + data[k][b * n + j] * f);
     }
     const id = count++;
+    const drop = drops[a] * (1 - f) + drops[b] * f; drops.push(drop);
     const x = data[0][id * 3], z = data[0][id * 3 + 2];
     const h = tunnelHit(x, z);
     if (h) {
-      data[0][id * 3 + 1] = tunnelVisualY(x, z, terrainY(x, z), h, inside);
+      data[0][id * 3 + 1] = tunnelVisualY(x, z, terrainY(x, z), h, inside) - drop;
       C[id * 4] = h.lat; C[id * 4 + 1] = h.floor; C[id * 4 + 2] = inside ? 0.01 : -0.01; C[id * 4 + 3] = h.t.W;
     }
     return id;
+  };
+  const cache = new Map<string, [number, number]>();
+  const addClosure = (pairs: [number, number][]) => {
+    if (pairs.length !== 2) return;
+    const P = data[0];
+    const pos = (i: number) => new THREE.Vector3(P[i * 3], P[i * 3 + 1], P[i * 3 + 2]);
+    const ai = pos(pairs[0][0]), ao = pos(pairs[0][1]), bi = pos(pairs[1][0]), bo = pos(pairs[1][1]);
+    if (Math.abs(ai.y - ao.y) < 0.05 && Math.abs(bi.y - bo.y) < 0.05) return;
+    const h = tunnelHit((ai.x + bi.x) / 2, (ai.z + bi.z) / 2); if (!h) return;
+    const t = h.t, end = h.s - t.s0 > t.s1 - h.s;
+    const i = end ? t.b - 1 : t.a, p = t.r.pts[i], q = t.r.pts[i + 1];
+    const dir = end ? 1 : -1, L = Math.hypot(q.x - p.x, q.z - p.z) || 1;
+    const normal = new THREE.Vector3((q.x - p.x) / L * dir, 0, (q.z - p.z) / L * dir);
+    const width = Math.hypot(ai.x - bi.x, ai.z - bi.z);
+    const pts = [ao, ai, bi, bo];
+    const uvs = [[0, ao.y / 3], [0, ai.y / 3], [width / 3, bi.y / 3], [width / 3, bo.y / 3]];
+    // both windings cover the cut even where the two terrain surfaces cross
+    for (const tri of [[0, 1, 2], [0, 2, 3]]) {
+      const e1 = pts[tri[1]].clone().sub(pts[tri[0]]), e2 = pts[tri[2]].clone().sub(pts[tri[0]]);
+      const cr = e1.cross(e2);
+      const order = cr.dot(normal) < 0 ? [tri[0], tri[2], tri[1]] : tri;
+      for (const k of order) {
+        closure.p.push(pts[k].x, pts[k].y, pts[k].z);
+        closure.n.push(normal.x, normal.y, normal.z);
+        closure.u.push(uvs[k][0], uvs[k][1]);
+      }
+    }
   };
   let changed = false;
   for (let q = 0; q < src.length; q += 3) {
@@ -122,21 +152,51 @@ export function splitTerrainAtPortals(g: THREE.BufferGeometry): THREE.BufferGeom
     const crosses = valid && near && ins.some((v) => v >= 0) && ins.some((v) => v < 0);
     if (!crosses) { out.push(tri[0], tri[1], tri[2]); continue; }
     changed = true;
+    const edges = new Map<number, [number, number]>();
+    for (let e = 0; e < 3; e++) {
+      const a = tri[e], b = tri[(e + 1) % 3];
+      const va = C[a * 4 + 2], vb = C[b * 4 + 2];
+      if ((va >= 0) === (vb >= 0)) continue;
+      // canonical edge order gives neighbouring triangles identical positions
+      const lo = Math.min(a, b), hi = Math.max(a, b);
+      const key = lo + ':' + hi;
+      let pair = cache.get(key);
+      if (!pair) {
+        const f = C[lo * 4 + 2] / (C[lo * 4 + 2] - C[hi * 4 + 2]);
+        pair = [lerpV(lo, hi, f, true), lerpV(lo, hi, f, false)];
+        cache.set(key, pair);
+      }
+      edges.set(e, pair);
+    }
     for (const side of [true, false]) {
       const poly: number[] = [];
       for (let e = 0; e < 3; e++) {
-        const a = tri[e], b = tri[(e + 1) % 3];
-        const va = C[a * 4 + 2], vb = C[b * 4 + 2];
-        const ia = side ? va >= 0 : va < 0, ib = side ? vb >= 0 : vb < 0;
-        if (ia) poly.push(a);
-        if (ia !== ib) poly.push(lerpV(a, b, va / (va - vb), side));
+        const a = tri[e], va = C[a * 4 + 2];
+        if (side ? va >= 0 : va < 0) poly.push(a);
+        const pair = edges.get(e);
+        if (pair) poly.push(pair[side ? 0 : 1]);
       }
       for (let k = 1; k + 1 < poly.length; k++) out.push(poly[0], poly[k], poly[k + 1]);
     }
+    if (tri.every((v) => v < surfaceCount)) addClosure([...edges.values()]);
   }
   if (!changed) return g;
   for (let k = 0; k < names.length; k++) g.setAttribute(names[k], new THREE.Float32BufferAttribute(data[k], sizes[k]));
   g.setIndex(out);
+  if (closure.p.length) {
+    const cg = new THREE.BufferGeometry();
+    cg.setAttribute('position', new THREE.Float32BufferAttribute(closure.p, 3));
+    cg.setAttribute('normal', new THREE.Float32BufferAttribute(closure.n, 3));
+    cg.setAttribute('uv', new THREE.Float32BufferAttribute(closure.u, 2));
+    const cc = new Float32Array(closure.p.length / 3 * 4);
+    for (let i = 0; i < closure.p.length / 3; i++) {
+      const h = tunnelHit(closure.p[i * 3], closure.p[i * 3 + 2]);
+      if (h) { cc[i * 4] = h.lat; cc[i * 4 + 1] = h.floor; cc[i * 4 + 2] = 0.01; cc[i * 4 + 3] = h.t.W; }
+    }
+    cg.setAttribute('tunnelCut', new THREE.Float32BufferAttribute(cc, 4));
+    cg.computeBoundingSphere();
+    g.userData.tunnelClosure = cg;
+  }
   return g;
 }
 

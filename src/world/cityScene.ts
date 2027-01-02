@@ -99,7 +99,13 @@ export function buildCity(env: CityEnv, openIds: ReadonlySet<string>): City {
     #endif`); }; m.customProgramCacheKey = () => 'antitile' + k1 + k2; return m; };
   const grassM = track(antiTile(new THREE.MeshStandardMaterial({ map: tex('lawn_detail_diff.jpg', true), normalMap: tex('lawn_detail_nor_gl.jpg', false), normalScale: new THREE.Vector2(0.7, 0.7), roughness: 0.97, vertexColors: true }), 0.37, 0.045, 0.55, 0.55));
   applyDetail(grassM, 'ground', 0.55, 1); // gfx upgrade: procedural surface detail
-  if (TUNNEL_SPANS.length) carveTunnelMaterial(grassM);
+  let tunnelGrassM = grassM; let portalClosureM: THREE.Material | null = null;
+  if (TUNNEL_SPANS.length) {
+    tunnelGrassM = track(grassM.clone());
+    tunnelGrassM.onBeforeCompile = grassM.onBeforeCompile;
+    tunnelGrassM.customProgramCacheKey = grassM.customProgramCacheKey;
+    carveTunnelMaterial(tunnelGrassM);
+  }
   const walkM = track(new THREE.MeshStandardMaterial({ map: (() => { const t = texL.load(assetUrl('/textures/pbr/sidewalk_albedo.png')); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; track(t); return t; })(), normalMap: (() => { const t = texL.load(assetUrl('/textures/pbr/sidewalk_normal.png')); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; track(t); return t; })(), normalScale: new THREE.Vector2(0.5, 0.5), roughness: 0.9, color: '#ece8e2', polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
   applyDetail(walkM, 'wall', 0.7, 0.8); // gfx upgrade: procedural surface detail
   /** kerb faces, pavement skirts, driveways' edges: same concrete, no depth offset (vertical faces) */
@@ -185,17 +191,26 @@ export function buildCity(env: CityEnv, openIds: ReadonlySet<string>): City {
       }
     }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.setIndex(idx);
-    if (cut) { g.setAttribute('tunnelCut', new THREE.BufferAttribute(cut, 4)); splitTerrainAtPortals(g); }
+    if (cut) { g.setAttribute('tunnelCut', new THREE.BufferAttribute(cut, 4)); splitTerrainAtPortals(g, n * n); }
     g.computeVertexNormals(); g.computeBoundingSphere();
     return g;
   };
   let tStats = { built: 0, ms: 0 }; let nearDetail = 0;
-  const setLod = (c: Chunk, lod: number) => { const t0 = performance.now(); const g = buildChunkGeo(c, lod); if (c.mesh) { c.mesh.geometry.dispose(); c.mesh.geometry = g; } else { c.mesh = new THREE.Mesh(g, grassM); c.mesh.receiveShadow = true; c.mesh.name = 'terrain-chunk'; c.mesh.userData.keep = true; terrainGroup.add(c.mesh); } c.lod = lod; tStats.built++; tStats.ms += performance.now() - t0; };
+  const setLod = (c: Chunk, lod: number) => { const t0 = performance.now(); const g = buildChunkGeo(c, lod); if (c.mesh) {
+      c.mesh.geometry.dispose(); (c.mesh.geometry.userData.tunnelClosure as THREE.BufferGeometry | undefined)?.dispose(); c.mesh.clear(); c.mesh.geometry = g;
+    } else {
+      c.mesh = new THREE.Mesh(g, g.getAttribute('tunnelCut') ? tunnelGrassM : grassM); c.mesh.receiveShadow = true; c.mesh.name = 'terrain-chunk'; c.mesh.userData.keep = true; terrainGroup.add(c.mesh);
+    }
+    const closure = g.userData.tunnelClosure as THREE.BufferGeometry | undefined;
+    if (closure) {
+      if (!portalClosureM) portalClosureM = track(carveTunnelMaterial(new THREE.MeshStandardMaterial({ color: '#a69e90', emissive: '#302c26', roughness: 0.94, side: THREE.DoubleSide })));
+      const wall = new THREE.Mesh(closure, portalClosureM); wall.name = 'tunnel-portal-retaining'; wall.receiveShadow = true; wall.userData.keep = true; c.mesh.add(wall);
+    } c.lod = lod; tStats.built++; tStats.ms += performance.now() - t0; };
   for (let j = 0; j < NCZ; j++) for (let i = 0; i < NCX; i++) { const c: Chunk = { i, j, x0: INNER.x0 + i * CHUNK, z0: INNER.z0 + j * CHUNK, lod: -1, mesh: null, wet: false, want: 2 };
     let mx = -1e9; for (let b = 0; b <= 8; b++) for (let a = 0; a <= 8; a++) mx = Math.max(mx, terrainY(c.x0 + a * 32, c.z0 + b * 32)); c.wet = mx < WATER_Y - 0.6; chunks.push(c); }
   // stage 1: the whole land at the coarsest LOD (cheap), so the first frame already shows every district
   for (const c of chunks) if (!c.wet) setLod(c, 2);
-  disposables.push({ dispose: () => { for (const c of chunks) c.mesh?.geometry.dispose(); } });
+  disposables.push({ dispose: () => { for (const c of chunks) { c.mesh?.geometry.dispose(); (c.mesh?.geometry.userData.tunnelClosure as THREE.BufferGeometry | undefined)?.dispose(); } } });
   const streamTerrain = (cx: number, cz: number) => { // one chunk per frame, nearest first
     let best: Chunk | null = null, bd = 1e18;
     for (const c of chunks) { if (c.wet) continue; const dx = Math.max(c.x0 - cx, 0, cx - (c.x0 + CHUNK)), dz = Math.max(c.z0 - cz, 0, cz - (c.z0 + CHUNK)); const d = Math.hypot(dx, dz);
@@ -727,8 +742,6 @@ export function buildCity(env: CityEnv, openIds: ReadonlySet<string>): City {
     const tileT = new THREE.CanvasTexture(tileC); tileT.colorSpace = THREE.SRGBColorSpace; tileT.wrapS = tileT.wrapT = THREE.RepeatWrapping; track(tileT);
     const mat = track(new THREE.MeshStandardMaterial({ map: tileT, color: '#e6dfd3', vertexColors: true, emissive: '#b9ad98', emissiveMap: tileT, emissiveIntensity: 0.85, roughness: 0.82, side: THREE.DoubleSide })); const g = new GB(); const H = 6.4; const lampPos: THREE.Vector3[] = []; const lampYaw: number[] = [];
     const shell = new GB(); const facade = new GB(); const trim = new GB();
-    const anchors: { x: number; y: number; z: number; tx: number; tz: number }[] = [];
-    lampPos.length = 0; void anchors;
     for (const t of TUNNEL_SPANS) {
       const r = t.r, P = r.pts, n = P.length, W = t.W;
       const N = P.map((_, i) => { const a = P[Math.max(0, i - 1)], b = P[Math.min(n - 1, i + 1)]; const L = Math.hypot(b.x - a.x, b.z - a.z) || 1; return [-(b.z - a.z) / L, (b.x - a.x) / L] as [number, number]; });
@@ -738,7 +751,7 @@ export function buildCity(env: CityEnv, openIds: ReadonlySet<string>): City {
           const h = tunnelHit(q[0], q[2]);
           const d = h ? Math.max(0, h.inside) : 0;
           // bright near each mouth, fading toward the deep bore
-          const v = 0.30 + 0.70 * Math.exp(-d / 75);
+          const v = 0.08 + 0.92 * Math.exp(-d / 48);
           return [v, v * 0.98, v * 0.94];
         };
         const u0 = r.cum[i] / 4, u1 = r.cum[i + 1] / 4;
@@ -760,9 +773,6 @@ export function buildCity(env: CityEnv, openIds: ReadonlySet<string>): City {
           const pnt = at(i, sx, H - 0.08); const a = roadPoint(r, r.cum[i]);
           lampPos.push(new THREE.Vector3(pnt[0], pnt[1] - 0.06, pnt[2]));
           lampYaw.push(Math.atan2(a.tx, a.tz));
-          // mounting bracket from the lamp up to the ceiling
-          const bx: V3 = [pnt[0], pnt[1] + 0.08, pnt[2]];
-          shell.quad([bx[0] - 0.2, bx[1], bx[2]], [bx[0] - 0.2, r.ys[i] + H + 0.01, bx[2]], [bx[0] + 0.2, r.ys[i] + H + 0.01, bx[2]], [bx[0] + 0.2, bx[1], bx[2]], [0, 0, 1], [[0, 0], [0, 1], [1, 1], [1, 0]]);
         }
       }
 
@@ -770,11 +780,12 @@ export function buildCity(env: CityEnv, openIds: ReadonlySet<string>): City {
         const k = end === 0 ? t.a : t.b;
         const q = roadPoint(r, r.cum[k]);
         const dir = end === 0 ? 1 : -1;
-        const ix = q.tx * dir, iz = q.tz * dir;
-        const nx = -q.tz, nz = q.tx;
+        const pi = end === 0 ? t.a : t.b - 1;
+        const pa = P[pi], pb = P[pi + 1], pl = Math.hypot(pb.x - pa.x, pb.z - pa.z) || 1;
+        const tx = (pb.x - pa.x) / pl, tz = (pb.z - pa.z) / pl;
+        const ix = tx * dir, iz = tz * dir;
+        const nx = -tz, nz = tx;
         const pt = (lat: number, inward: number, dy: number): V3 => [q.x + nx * lat + ix * inward, q.y + dy, q.z + nz * lat + iz * inward];
-        const UV: [number, number, number, number, number, number, number, number] extends never ? never : [number, number][] = [[0, 0], [0, 1], [1, 1], [1, 0]];
-        void UV;
         // a thick wall between two plan points, each with its own bottom and top
         const wall = (b: GB, l0: number, d0: number, l1: number, d1: number, bot0: number, top0: number, bot1: number, top1: number, thick: number) => {
           const A = pt(l0, d0, 0), B = pt(l1, d1, 0);
@@ -808,7 +819,6 @@ export function buildCity(env: CityEnv, openIds: ReadonlySet<string>): City {
           const wing: [number, number, number][] = [[W, -0.6, 6.8], [W + 1.2, -5, 4.6], [W + 3.2, -9, 2.6], [W + 5.8, -12, 0.8]];
           for (let j = 0; j < wing.length - 1; j++) {
             const [l0, d0, h0] = wing[j], [l1, d1, h1] = wing[j + 1];
-            const slope0 = q.y; void slope0;
             const ra = roadPoint(r, r.cum[k] + dir * d0), rb = roadPoint(r, r.cum[k] + dir * d1);
             const ya = ra.y - q.y, yb = rb.y - q.y;
             // walls are centred; shift their centre outward by half the thickness so the carriageway stays clear
@@ -826,8 +836,17 @@ export function buildCity(env: CityEnv, openIds: ReadonlySet<string>): City {
     if (!g.empty) { const m = addMesh(g.build(), mat); m.name = 'tunnel-lining'; }
     const shellM = track(new THREE.MeshStandardMaterial({ color: '#8e8980', roughness: 0.92, side: THREE.DoubleSide }));
     if (!shell.empty) { const m = addMesh(shell.build(), shellM); m.name = 'tunnel-shell'; m.castShadow = true; }
-    const facadeM = track(new THREE.MeshStandardMaterial({ map: walkM.map, normalMap: walkM.normalMap, normalScale: new THREE.Vector2(0.55, 0.55), color: '#c2b8aa', roughness: 0.86, side: THREE.DoubleSide }));
-    const trimM = track(new THREE.MeshStandardMaterial({ map: walkM.map, color: '#ded6c9', roughness: 0.78, side: THREE.DoubleSide }));
+    const panelC = document.createElement('canvas'); panelC.width = 256; panelC.height = 256;
+    const pc = panelC.getContext('2d')!;
+    pc.fillStyle = '#d2cbbf'; pc.fillRect(0, 0, 256, 256);
+    for (let y = 0; y < 256; y += 4) for (let x = 0; x < 256; x += 4) {
+      const noise = ((x * 73 + y * 151 + x * y * 7) % 17) / 17;
+      pc.fillStyle = noise > 0.5 ? 'rgba(255,255,255,0.08)' : 'rgba(60,52,42,0.06)'; pc.fillRect(x, y, 4, 4);
+    }
+    pc.fillStyle = 'rgba(85,78,68,0.32)'; pc.fillRect(0, 0, 256, 3); pc.fillRect(0, 128, 256, 2); pc.fillRect(0, 0, 3, 256);
+    const panelT = new THREE.CanvasTexture(panelC); panelT.colorSpace = THREE.SRGBColorSpace; panelT.wrapS = panelT.wrapT = THREE.RepeatWrapping; track(panelT);
+    const facadeM = track(new THREE.MeshStandardMaterial({ map: panelT, color: '#e4ddd1', emissive: '#6f675b', emissiveMap: panelT, emissiveIntensity: 0.65, roughness: 0.86, side: THREE.DoubleSide }));
+    const trimM = track(new THREE.MeshStandardMaterial({ color: '#e0d8ca', emissive: '#514b42', roughness: 0.78, side: THREE.DoubleSide }));
     if (!facade.empty) { const m = addMesh(facade.build(), facadeM); m.name = 'tunnel-portals'; m.castShadow = true; }
     if (!trim.empty) { const m = addMesh(trim.build(), trimM); m.name = 'tunnel-portal-trim'; m.castShadow = true; }
     const lampM = track(new THREE.MeshBasicMaterial({ color: new THREE.Color(2.2, 1.9, 1.3), toneMapped: false })); const lg = new THREE.BoxGeometry(0.65, 0.14, 2.2); track(lg);
