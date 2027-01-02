@@ -1765,8 +1765,9 @@ export async function createWorldScene(o: WorldSceneOpts): Promise<WorldScene> {
         else if (!driving) { runner.root.visible = true; runner.setPose('foot'); runner.root.position.set(draw.x, draw.y, draw.z);
           let dh = draw.heading - charYaw; dh = Math.atan2(Math.sin(dh), Math.cos(dh)); charYaw += dh * Math.min(1, dt * 14);
           runner.root.rotation.order = 'YXZ';
-          const swimPitch = swimState.posture === 'dive' ? -1.18 : (swimState.posture === 'swim' || swimState.posture === 'fast-swim') ? -1.05 : swimState.posture === 'tread' ? -0.18 : 0;
-          const swimRoll = (swimState.posture === 'swim' || swimState.posture === 'fast-swim') ? Math.sin(t * (swimState.posture === 'fast-swim' ? 8.5 : 5.5)) * 0.22 : 0;
+          const swimStroke = swimState.posture === 'swim' || swimState.posture === 'fast-swim';
+          const swimPitch = swimState.posture === 'dive' ? -1.5 : swimStroke ? (Math.abs(draw.speed) > 0.35 ? -1.44 : -0.22) : swimState.posture === 'tread' ? -0.12 : swimState.posture === 'climb' ? -0.35 : 0;
+          const swimRoll = swimState.posture === 'fast-swim' ? Math.sin(t * 8.5) * 0.2 : swimStroke ? Math.sin(t * 3.2) * 0.06 : swimState.posture === 'tread' ? Math.sin(t * 1.8) * 0.05 : 0;
           runner.root.rotation.set(swimPitch, charYaw, swimRoll);
           if (crouchK > 0.01 && !swimState.swimming) { runner.root.scale.set(1, 1 - 0.48 * crouchK, 1); runner.root.rotateX(-0.5 * crouchK); }
           const gy = groundAt(draw.x, draw.z, draw.y);
@@ -2223,7 +2224,7 @@ export async function createWorldScene(o: WorldSceneOpts): Promise<WorldScene> {
         underwater: swimState.underwater,
         depth: swimState.depth,
         surfaceY: swimState.surfaceY,
-        oxygen: swimState.oxygen,
+        oxygen: swimState.oxygen, submergeDepth: swimState.submergeDepth, shore: swimState.shore, vySwim: swimState.vySwim,
         canDive: swimState.canDive,
         canClimbOut: swimState.canClimbOut,
         inBoat: mode === 'drive' && isBoatId(veh.id),

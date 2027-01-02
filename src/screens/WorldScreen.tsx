@@ -764,10 +764,10 @@ export function WorldScreen() {
       ) : null}
 
             {/* Phase B: Underwater teal caustic vignette + O2 breath indicator */}
-      {hud?.underwater ? (
-        <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(6, 78, 108, 0.28)', borderWidth: 6, borderColor: 'rgba(34, 211, 238, 0.22)' }]}>
+      {(hud?.underwater || hud?.swimming) ? (
+        <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: hud?.underwater ? 'rgba(6, 78, 108, 0.28)' : 'transparent', borderWidth: 6, borderColor: 'rgba(34, 211, 238, 0.22)' }]}>
           <View style={{ position: 'absolute', top: top + 88, alignSelf: 'center', paddingHorizontal: 12, paddingVertical: 5, borderRadius: 12, backgroundColor: 'rgba(6,24,42,0.82)', borderWidth: 1, borderColor: (hud.oxygen ?? 1) < 0.28 ? '#ff5566' : '#38e8ff', flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-            <Text style={{ fontFamily: F.black, fontSize: 11, color: '#8ef7ff' }}>🫧 O₂ {Math.round((hud.oxygen ?? 1) * 100)}%</Text>
+            <Text style={{ fontFamily: F.black, fontSize: 11, color: '#8ef7ff' }}>🫧 {tx('BREATH')} {Math.round((hud.oxygen ?? 1) * 100)}%</Text>
             <View style={{ width: 72, height: 6, borderRadius: 3, backgroundColor: 'rgba(255,255,255,0.16)', overflow: 'hidden' }}>
               <View style={{ width: `${Math.round((hud.oxygen ?? 1) * 100)}%` as any, height: 6, backgroundColor: (hud.oxygen ?? 1) < 0.28 ? '#ff5566' : '#38e8ff' }} />
             </View>

@@ -10,6 +10,8 @@
  */
 import type { CarState, DriveInput } from './physics';
 import { sampleWaterAt, type WaterSample } from './waterSystem';
+import { terrainY } from './geo/world';
+
 
 export type WaterPosture = 'dry' | 'ankle' | 'knee' | 'waist' | 'tread' | 'swim' | 'fast-swim' | 'dive' | 'climb';
 
@@ -39,6 +41,12 @@ export interface SwimState {
   climbEndY: number;
   climbEndZ: number;
   sample: WaterSample;
+  /** AYE-155: vertical swim velocity (m/s, + up) while diving */
+  vySwim: number;
+  /** AYE-155: true while out of breath (forced to the surface until breath recovers) */
+  winded: boolean;
+  /** AYE-155: shore / beach climb-out target found by probing the banks */
+  shore: { deckY: number; dirX: number; dirZ: number; dist: number } | null;
 }
 
 export function createSwimState(): SwimState {
@@ -55,7 +63,7 @@ export function createSwimState(): SwimState {
     canDive: false,
     climbTimer: 0,
     climbStartX: 0, climbStartY: 0, climbStartZ: 0,
-    climbEndX: 0, climbEndY: 0, climbEndZ: 0,
+    climbEndX: 0, climbEndY: 0, climbEndZ: 0, vySwim: 0, winded: false, shore: null,
     sample: { inWater: false, surfaceY: -1.2, floorY: 0, depth: 0, kind: 'ocean' },
   };
 }
@@ -77,17 +85,20 @@ export function wadingSpeedMul(posture: WaterPosture): number {
 /** Initiate a clean climb-out onto a nearby pool deck or marina pier */
 export function triggerClimbOut(cur: CarState, st: SwimState): boolean {
   const s = st.sample;
-  if (!st.inWater || s.deckY === undefined || s.exitDirX === undefined || s.exitDirZ === undefined) return false;
-  const dist = (s.edgeDist ?? 99);
-  if (dist > 2.4) return false;
+  if (!st.inWater) return false;
+  let deckY = s.deckY, ex = s.exitDirX, ez = s.exitDirZ, dist = (s.edgeDist ?? 99);
+  if ((deckY === undefined || dist > 2.4) && st.shore) { deckY = st.shore.deckY; ex = st.shore.dirX; ez = st.shore.dirZ; dist = st.shore.dist; }
+  if (deckY === undefined || ex === undefined || ez === undefined) return false;
+  if (dist > 2.6) return false;
   st.climbTimer = 0.36;
   st.climbStartX = cur.x;
   st.climbStartY = cur.y;
   st.climbStartZ = cur.z;
   const push = Math.max(0.85, dist + 0.75);
-  st.climbEndX = cur.x + s.exitDirX * push;
-  st.climbEndY = s.deckY + 0.04;
-  st.climbEndZ = cur.z + s.exitDirZ * push;
+  st.climbEndX = cur.x + ex * push;
+  st.climbEndY = deckY + 0.04;
+  st.climbEndZ = cur.z + ez * push;
+  st.vySwim = 0;
   st.swimming = false;
   st.underwater = false;
   st.submergeDepth = 0;
@@ -95,6 +106,26 @@ export function triggerClimbOut(cur: CarState, st: SwimState): boolean {
   cur.speed = 0;
   cur.vy = 0;
   return true;
+}
+
+/**
+ * AYE-155: find a bank / beach / dock edge the swimmer can climb onto: scan outward for dry ground that is not a tall wall.
+ */
+export function findShoreExit(x: number, z: number, surfaceY: number): { deckY: number; dirX: number; dirZ: number; dist: number } | null {
+  let best: { deckY: number; dirX: number; dirZ: number; dist: number } | null = null;
+  for (let i = 0; i < 16; i++) {
+    const a = (i / 16) * Math.PI * 2; const dx = Math.cos(a), dz = Math.sin(a);
+    for (let d = 0.8; d <= 3.4; d += 0.45) {
+      const px = x + dx * d, pz = z + dz * d;
+      const g = terrainY(px, pz);
+      if (g >= surfaceY - 0.25) {
+        if (g > surfaceY + 1.7) break; // cliff / quay wall too tall to climb here
+        if (!best || d < best.dist) best = { deckY: Math.max(g, surfaceY + 0.02), dirX: dx, dirZ: dz, dist: d };
+        break;
+      }
+    }
+  }
+  return best;
 }
 
 /**
@@ -147,7 +178,8 @@ export function stepSwim(
   const swimExit = 1.06;
   const shouldSwim = st.swimming ? sample.depth > swimExit : sample.depth > swimEnter;
 
-  st.canClimbOut = sample.deckY !== undefined && (sample.edgeDist ?? 99) < 2.2;
+  st.shore = shouldSwim && sample.kind !== 'pool' ? findShoreExit(cur.x, cur.z, sample.surfaceY) : null;
+  st.canClimbOut = (sample.deckY !== undefined && (sample.edgeDist ?? 99) < 2.2) || (!!st.shore && st.shore.dist < 2.6 && !st.underwater);
   st.canDive = shouldSwim && sample.depth >= 1.6;
 
   // Explicit climb-out trigger
@@ -179,38 +211,35 @@ export function stepSwim(
     }
   }
 
-  // Diving & surfacing vertical control
-  const maxSubmerge = Math.max(0, Math.min(sample.depth - 0.65, 7.5));
-  if (swimInp.dive && st.canDive && st.oxygen > 0.08) {
-    st.underwater = true;
-    st.submergeDepth = Math.min(maxSubmerge, st.submergeDepth + 2.35 * dt);
-  } else if (swimInp.surface || inp.jump) {
-    st.submergeDepth = Math.max(0, st.submergeDepth - 3.1 * dt);
-    if (st.submergeDepth <= 0.15) {
-      st.submergeDepth = 0;
-      st.underwater = false;
-    }
-  } else if (st.underwater) {
-    // Hold depth gently while underwater; clamp to seabed
-    if (st.submergeDepth > maxSubmerge) st.submergeDepth = maxSubmerge;
-    if (maxSubmerge < 0.55) {
-      st.underwater = false;
-      st.submergeDepth = 0;
-    }
+  // AYE-155 diving: hold DIVE to swim down; release and gentle buoyancy carries you back up to the surface.
+  // SURFACE (or JUMP while underwater) kicks upward faster. Out of breath forces a steady rise and blocks diving.
+  const maxSubmerge = Math.max(0, Math.min(sample.depth - 0.55, 12));
+  if (st.oxygen <= 0.001) st.winded = true;
+  if (st.winded && !st.underwater && st.oxygen > 0.35) st.winded = false;
+  const wantDown = swimInp.dive && st.canDive && !st.winded;
+  const wantUp = (swimInp.surface || inp.jump) && !st.winded;
+  let vyT = 0;
+  if (wantDown) vyT = -1.9;
+  else if (wantUp) vyT = 2.6;
+  else if (st.underwater || st.submergeDepth > 0.01) vyT = st.winded ? 1.7 : 0.6; // buoyancy
+  st.vySwim += (vyT - st.vySwim) * Math.min(1, dt * 3.2);
+  if (st.underwater || wantDown || st.submergeDepth > 0) {
+    st.submergeDepth -= st.vySwim * dt;
+    if (st.submergeDepth > maxSubmerge) { st.submergeDepth = maxSubmerge; if (st.vySwim < 0) st.vySwim = 0; }
+    if (st.submergeDepth <= 0.02) { st.submergeDepth = 0; if (st.vySwim > 0) st.vySwim = 0; }
   }
+  if (st.submergeDepth > 0.3) st.underwater = true;
+  else if (st.submergeDepth < 0.12) st.underwater = false;
+  if (maxSubmerge < 0.45 && st.underwater) { st.underwater = false; st.submergeDepth = 0; }
 
-  // Oxygen / breath management (gentle auto-surface at 0% so player can never die/get trapped)
-  if (st.underwater) {
-    st.oxygen = Math.max(0, st.oxygen - dt / 36);
-    if (st.oxygen <= 0.01) {
-      st.submergeDepth = Math.max(0, st.submergeDepth - 3.4 * dt);
-      if (st.submergeDepth <= 0.12) {
-        st.submergeDepth = 0;
-        st.underwater = false;
-      }
-    }
-  } else {
-    st.oxygen = Math.min(1, st.oxygen + dt * 0.42);
+  // Breath: ~40 s underwater, refills quickly at the surface. Running out never kills: it forces a buoyant rise.
+  if (st.underwater) st.oxygen = Math.max(0, st.oxygen - dt / 40);
+  else st.oxygen = Math.min(1, st.oxygen + dt * 0.5);
+
+  // AYE-155: swim into a bank / beach and you climb out onto it (no button needed)
+  if (!st.underwater && st.shore && st.shore.dist < 1.5 && mag > 0.35) {
+    const dot = (inp.mx * st.shore.dirX + inp.mz * st.shore.dirZ) / mag;
+    if (dot > 0.5) return triggerClimbOut(cur, st);
   }
 
   // Horizontal swimming movement (camera-relative mx, mz)
@@ -253,13 +282,14 @@ export function stepSwim(
   // Underwater: descend smoothly by submergeDepth, never clipping below floorY + 0.15m.
   const bob = st.underwater ? 0 : Math.sin(t * 2.45) * 0.055;
   const isStroke = !st.underwater && cur.speed > 0.65;
-  const waterlineOffset = st.underwater ? 1.15 + st.submergeDepth : isStroke ? 0.62 : 1.22;
+  // AYE-155: surface strokes are prone (body pitched flat), so the root (feet) rides near the waterline, not 0.6 m under it.
+  const waterlineOffset = st.underwater ? 0.42 + st.submergeDepth : isStroke ? 0.2 : 1.2;
   const targetY = Math.max(sample.floorY + 0.15, sample.surfaceY - waterlineOffset + bob);
   cur.y += (targetY - cur.y) * Math.min(1, dt * 8.5);
   cur.vy = 0;
 
   if (st.underwater) st.posture = 'dive';
-  else if (cur.speed > 0.65) st.posture = 'swim';
+  else if (cur.speed > 0.65) st.posture = inp.boosting ? 'fast-swim' : 'swim';
   else st.posture = 'tread';
 
   return true;
