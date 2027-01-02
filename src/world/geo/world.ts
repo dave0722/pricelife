@@ -106,11 +106,20 @@ export function streetNameAt(x: number, z: number): string | null { const h = ro
  * The surface a wheel rolls on: terrain, or a road deck (bridge, elevated expressway, tunnel floor). For the elevated
  * expressway over streets a `hint` y at/above the deck midpoint selects the deck, else the street below.
  */
+/** a ground-level road passes over this point, well above the tunnel floor */
+function overTunnelRoad(x: number, z: number, floor: number) {
+  for (const q of CG.at(x, z)) { const r = q.r, i = q.i; if (Math.max(r.deck[i], r.deck[i + 1]) !== DECK_NONE) continue; const a = r.pts[i], b = r.pts[i + 1]; const sd = segDist(x, z, a.x, a.z, b.x, b.z); if (sd.d > r.w / 2 + r.walk + 0.6) continue; const y = r.ys[i] + (r.ys[i + 1] - r.ys[i]) * sd.t; if (y > floor + 4.5) return true; }
+  return false;
+}
 export function surfaceY(x: number, z: number, hint?: number): number {
   let ground = terrainY(x, z); let deckY = -1e9;
   for (const q of CG.at(x, z)) { const r = q.r, i = q.i; const dk = Math.max(r.deck[i], r.deck[i + 1]); if (dk === DECK_NONE) continue; const a = r.pts[i], b = r.pts[i + 1]; const sd = segDist(x, z, a.x, a.z, b.x, b.z); if (sd.d > r.w / 2 + r.walk + 0.6) continue;
     const y = r.ys[i] + (r.ys[i + 1] - r.ys[i]) * sd.t;
-    if (dk === DECK_TUNNEL) return y; // inside the tunnel the floor is the road
+    if (dk === DECK_TUNNEL) {
+      // AYE-157: a ground road crossing above the bore (hillside lane over the tunnel) keeps its own surface
+      if (ground > y + 4.5 && hint !== undefined && hint > y + 4.5 && overTunnelRoad(x, z, y)) continue;
+      return y; // inside the tunnel the floor is the road
+    }
     if (dk === DECK_ELEVATED) { if (hint === undefined || hint < (ground + y) / 2) continue; }
     if (dk === DECK_BRIDGE && hint !== undefined && hint < y - 1.2 && (ground < WATER_Y + 0.25 || (y - ground > 5 && hint < (ground + y) / 2))) continue; // under a bridge on water or viaduct on land
     if (y > deckY) deckY = y; }

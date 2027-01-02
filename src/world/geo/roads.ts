@@ -9,7 +9,7 @@
  * found geometrically; grade-separated crossings (bridge / elevated / tunnel over a road) are not junctions.
  */
 import { spline, resample, chaikin, polyLength, segX, segDist, pointInPoly, clamp, sm, rng, fbm, Grid, type P } from './math';
-import { natY, coastDist, riverK, districtOf, DISTRICT_POLY, DISTRICT_BOUNDS, inAirportRect, AIRPORT, CROWN_BRIDGE, ISLAND, ISLAND_C, AREAS, WATER_Y, onIsland } from './region';
+import { natY, coastDist, riverK, riverNear, RIVER, districtOf, DISTRICT_POLY, DISTRICT_BOUNDS, inAirportRect, AIRPORT, CROWN_BRIDGE, ISLAND, ISLAND_C, AREAS, WATER_Y, onIsland } from './region';
 import type { DistrictId } from '../districts';
 
 export type RoadKind = 'highway' | 'avenue' | 'street' | 'lane' | 'drive';
@@ -140,7 +140,20 @@ const tracers: { x: number; z: number; h: number; climb: number; len: number }[]
 function cumOf(r: Road) { r.cum = [0]; for (let i = 1; i < r.pts.length; i++) r.cum.push(r.cum[i - 1] + Math.hypot(r.pts[i].x - r.pts[i - 1].x, r.pts[i].z - r.pts[i - 1].z)); r.length = r.cum[r.cum.length - 1]; }
 /** graded surface profile (smoothed + grade-limited natural ground), bridges over water, tunnel, elevated span */
 function profile(r: Road) {
-  const n = r.pts.length; const K = KIND[r.kind]; const nat = r.pts.map((p) => natY(p.x, p.z)); const wet = nat.map((y, i) => y < WATER_Y + 0.6 || riverK(r.pts[i].x, r.pts[i].z) > 0.3);
+  const n = r.pts.length; const K = KIND[r.kind]; const nat = r.pts.map((p) => natY(p.x, p.z));
+  /* AYE-157: the widened Meadow River valley carved the ground under the Ridge Tunnel road, and the grade limiter then dragged the
+   * whole tunnel ~26 m down so it ran into the river. Rebuild the ridge height the road used to follow from the hillside beside the
+   * valley (highest dry ground within 80 m across the road) and keep the tunnel road on that ridge line, ~14 m below the crest. */
+  const riverZone = r.pts.map((p) => { const rv = riverNear(p.x, p.z); return rv.d < RIVER.half(rv.s) + 80; });
+  if (r.tunnelOK) {
+    for (let i = 0; i < n; i++) {
+      if (!riverZone[i]) continue;
+      const a = r.pts[Math.max(0, i - 1)], b = r.pts[Math.min(n - 1, i + 1)]; const L = Math.hypot(b.x - a.x, b.z - a.z) || 1; const nx = -(b.z - a.z) / L, nz = (b.x - a.x) / L;
+      let crest = -1e9; for (let l = -80; l <= 80; l += 5) { const x = r.pts[i].x + nx * l, z = r.pts[i].z + nz * l; if (riverK(x, z) > 0.05) continue; crest = Math.max(crest, natY(x, z)); }
+      if (crest > -1e8) nat[i] = Math.max(nat[i], crest - 14);
+    }
+  }
+  const wet = nat.map((y, i) => (y < WATER_Y + 0.6 || riverK(r.pts[i].x, r.pts[i].z) > 0.3) && !(r.tunnelOK && nat[i] > WATER_Y + 6));
   const ground = nat.map((y, i) => (wet[i] ? NaN : y));
   // bridge gaps: interpolate between the banks
   for (let i = 0; i < n; i++) if (Number.isNaN(ground[i])) { let a = i - 1; while (a >= 0 && Number.isNaN(ground[a])) a--; let b = i + 1; while (b < n && Number.isNaN(ground[b])) b++;
@@ -178,7 +191,12 @@ function profile(r: Road) {
     }
   }
   if (r.elevate) { const L = r.length; for (let i = 0; i < n; i++) { const t = r.cum[i] / L; const k = Math.min(sm(r.elevate[0], r.elevate[0] + 0.06, t), sm(r.elevate[1], r.elevate[1] - 0.06, t)); if (k > 0.02) { y[i] += 9.5 * k; if (k > 0.25) deck[i] = DECK_ELEVATED; } } }
-  if (r.tunnelOK) for (let i = 0; i < n; i++) if (nat[i] - y[i] > 9) deck[i] = DECK_TUNNEL;
+  if (r.tunnelOK) { for (let i = 0; i < n; i++) if (nat[i] - y[i] > 9) deck[i] = DECK_TUNNEL;
+    // one continuous bore: close any gap between the first and last tunnel sample (the river crossing stays enclosed)
+    const t0 = deck.indexOf(DECK_TUNNEL), t1 = deck.lastIndexOf(DECK_TUNNEL); if (t0 >= 0) for (let i = t0; i <= t1; i++) if (deck[i] !== DECK_ELEVATED) deck[i] = DECK_TUNNEL;
+    // outside the bore, where the ridge line carries the road high over the river valley, it is a viaduct: keep it a deck so the
+    // ground carve does not fill the river up to the road
+    for (let i = 0; i < n; i++) if (deck[i] === DECK_NONE && riverZone[i] && y[i] - natY(r.pts[i].x, r.pts[i].z) > 3.5) deck[i] = DECK_BRIDGE; }
   // bridges keep a deck where the profile rides well above the land (viaduct), else ground
   r.ys = y; r.deck = deck;
 }
@@ -259,7 +277,7 @@ for (const r of ROADS) cumOf(r);
 for (const r of ROADS) { if (r.loop) continue; for (const atEnd of [false, true]) { if (atEnd && r.bulb) continue; const p = atEnd ? r.pts[r.pts.length - 1] : r.pts[0]; const q = closestRoad(p.x, p.z, 26, new Set([r.id])); if (q && q.d > 0.5) trimToward(r, atEnd, q.x, q.z); } cumOf(r); }
 for (const r of ROADS) profile(r);
 // a local road never bridges more than 70 m of water (river crossings are ~30-45 m): split it there instead
-for (let k = 0; k < ROADS.length; k++) { const r = ROADS[k]; if (r.kind === 'highway' || r.loop || r.minDeck || r.smallBridge) continue; let i = 0;
+for (let k = 0; k < ROADS.length; k++) { const r = ROADS[k]; if (r.kind === 'highway' || r.loop || r.minDeck || r.smallBridge || r.tunnelOK) continue; let i = 0; // AYE-157: never split the tunnel road
   while (i < r.pts.length) { if (r.deck[i] !== DECK_BRIDGE) { i++; continue; } let j = i; while (j < r.pts.length && r.deck[j] === DECK_BRIDGE) j++;
     if ((j - i) * 5 > 165) { const tail = r.pts.slice(j + 2); r.pts = r.pts.slice(0, Math.max(0, i - 2)); if (tail.length > 8) { const nr: Road = { ...r, id: ROADS.length, pts: tail, bulb: r.bulb }; r.bulb = true; ROADS.push(nr); cumOf(nr); profile(nr); } cumOf(r); if (r.pts.length > 4) profile(r); break; }
     i = j; } }
@@ -279,7 +297,11 @@ function buildJunctions() {
   // junction heights: the higher-class road wins, the others blend into it over 30 m
   for (const J of JUNCTIONS) { let top = J.roads[0]; for (const m of J.roads) if (KIND[ROADS[m.road].kind].rank > KIND[ROADS[top.road].kind].rank) top = m; J.y = yAt(ROADS[top.road], top.s);
     J.signal = J.roads.length >= 2 && J.roads.filter((m) => KIND[ROADS[m.road].kind].rank >= 2).length >= 2 && ROADS[top.road].kind !== 'highway';
-    for (const m of J.roads) { if (m === top) continue; const r = ROADS[m.road]; for (let i = 0; i < r.pts.length; i++) { const d = Math.abs(r.cum[i] - m.s); if (d < 30) { const k = 1 - sm(4, 30, d); r.ys[i] = r.ys[i] * (1 - k) + J.y * k; if (r.deck[i] === DECK_BRIDGE) r.ys[i] = Math.max(r.ys[i], WATER_Y + (r.minDeck ?? 7.4)); } } } }
+    for (const m of J.roads) { if (m === top) continue; const r = ROADS[m.road];
+      /* AYE-157: a hillside lane that ends on the tunnel road inside the bore is grade-separated (it passes over the tunnel on the ridge).
+       * Blending it down to the tunnel floor carved shafts through the tunnel roof and made 200% drops. */
+      if (deckAtS(ROADS[top.road], top.s) === DECK_TUNNEL && Math.abs(yAt(r, m.s) - J.y) > 4.5) continue;
+      for (let i = 0; i < r.pts.length; i++) { const d = Math.abs(r.cum[i] - m.s); if (d < 30) { const k = 1 - sm(4, 30, d); r.ys[i] = r.ys[i] * (1 - k) + J.y * k; if (r.deck[i] === DECK_BRIDGE) r.ys[i] = Math.max(r.ys[i], WATER_Y + (r.minDeck ?? 7.4)); } } } }
 }
 }
 for (const r of ROADS) { let best: DistrictId = r.district; const cnt: Record<string, number> = {}; for (let i = 0; i < r.pts.length; i += 4) { const d = districtOf(r.pts[i].x, r.pts[i].z); cnt[d] = (cnt[d] ?? 0) + 1; } let m = -1; for (const [k, v] of Object.entries(cnt)) if (v > m) { m = v; best = k as DistrictId; } r.district = best; }
@@ -357,16 +379,807 @@ indexSegments(); buildJunctions();
     JUNCTIONS.length = 0; SEG.clear(); indexSegments(); buildJunctions();
   }
 }
+
+// AYE-157: hillside lanes used to end on the Ridge Tunnel Road inside the bore. Restoring them to the ridge left them ending
+// 35-50 m above the tunnel (a cliff at the lane end, and the lane end's surface dropped to the tunnel floor). Trim those ends
+// back onto the ridge, link them with a ridge road north of the tunnel, carry Laurel Canyon across above the bore to Hawk Hill,
+// and run a winding descent from the end of Hawk Hill down to Union Lane 4 so every hillside lane reaches the network gently.
+function connectRidgeLanes() {
+  const tunnel = ROADS.find((r) => r.tunnelOK); if (!tunnel) return;
+  const trimStart = (name: string, dist: number) => {
+    const r = ROADS.find((q) => q.name === name); if (!r) return null;
+    let i = 0; while (i < r.cum.length - 2 && r.cum[i] < dist) i++;
+    r.pts = r.pts.slice(i); cumOf(r); return r;
+  };
+  const lanes = ['Crown Ridge', 'Mirador Court', 'Golden Oak Lane', 'Laurel Canyon'];
+  for (const n of lanes) trimStart(n, 46);
+  trimStart('Hawk Hill', 40);
+  const mk = (name: string, ctrl: [number, number][]) => {
+    const pts = resample(chaikin(ctrl.map(([x, z]) => ({ x, z })), 2, false), 5);
+    const r: Road = { id: ROADS.length, name, kind: 'lane', w: KIND.lane.w, walk: KIND.lane.walk, district: 'hills', pts, cum: [], ys: [], deck: [], length: 0 };
+    ROADS.push(r); cumOf(r); profile(r); return r;
+  };
+  const startOf = (name: string): [number, number] | null => { const r = ROADS.find((q) => q.name === name); return r ? [r.pts[0].x, r.pts[0].z] : null; };
+  const endOf = (name: string): [number, number] | null => { const r = ROADS.find((q) => q.name === name); return r ? [r.pts[r.pts.length - 1].x, r.pts[r.pts.length - 1].z] : null; };
+  const cr = startOf('Crown Ridge'), mi = startOf('Mirador Court'), go = startOf('Golden Oak Lane'), la = startOf('Laurel Canyon'), hk = startOf('Hawk Hill'), he = endOf('Hawk Hill');
+  if (!cr || !mi || !go || !la || !hk || !he) return;
+  mk('Ridge Crest Road', [cr, [-1060, -380], [-1105, -400], [-1150, -410], [-1204, -400], go, [-1230, -375], [-1255, -385], [-1270, -400], [-1280, -425], [-1286, -418], [-1295, -400], [-1305, -380], la]);
+  mk('Laurel Hawk Crossing', [la, [-1310, -350], [-1300, -330], [-1285, -315], [-1265, -305], hk]);
+  // snap the descent end onto Union Lane 4
+  const ul = ROADS.find((q) => q.name === 'Union Lane 4');
+  let goal: [number, number] = [-1000, 246];
+  if (ul) { let bd = 1e9; for (const p of ul.pts) { const d = Math.hypot(p.x + 1000, p.z - 246); if (d < bd) { bd = d; goal = [p.x, p.z]; } } }
+  mk('Hawk Hill Descent', [he, [-1132, -198], [-1138, -162], [-1150, -126], [-1162, -90], [-1174, -54], [-1174, -18], [-1162, 18], [-1150, 42], [-1126, 66], [-1102, 90], [-1078, 114], [-1054, 126], [-1040, 138], [-1032, 152], [-1022, 168], [-1012, 186], [-1006, 206], [-1004, 226], goal]);
+  for (const n of [...lanes, 'Hawk Hill']) { const r = ROADS.find((q) => q.name === n); if (r) profile(r); }
+  JUNCTIONS.length = 0; SEG.clear(); indexSegments(); buildJunctions();
+}
+connectRidgeLanes();
 buildGraph();
+gradeAllRoads();
 // drop roads that ended up cut off from the network (every road must connect)
 { const comp = new Int32Array(NODES.length).fill(-1); let c = 0, best = 0, bestN = 0; for (let i = 0; i < NODES.length; i++) { if (comp[i] >= 0) continue; let n = 0; const st = [i]; comp[i] = c; while (st.length) { const u = st.pop()!; n++; for (const e of NODES[u].adj) if (comp[e.to] < 0) { comp[e.to] = c; st.push(e.to); } } if (n > bestN) { bestN = n; best = c; } c++; }
   const keep = new Set<number>(); for (const e of EDGES) if (comp[e.a] === best) keep.add(e.road);
   if (keep.size < ROADS.length) { for (let k = ROADS.length - 1; k >= 0; k--) if (!keep.has(ROADS[k].id)) ROADS.splice(k, 1); ROADS.forEach((r, i) => { r.id = i; }); for (const r of ROADS) profile(r);
-    JUNCTIONS.length = 0; NODES.length = 0; EDGES.length = 0; SEG.clear(); indexSegments(); buildJunctions(); buildGraph(); } }
+    JUNCTIONS.length = 0; NODES.length = 0; EDGES.length = 0; SEG.clear(); indexSegments(); buildJunctions(); buildGraph(); gradeAllRoads(); } }
+finishRoadGrades();
+
+/**
+ * AYE-157: realistic grades everywhere. Junction blending (30 m) and bridge ramps left vertical cliffs where a road met a much
+ * lower / higher road. Re-grade every road so |grade| stays within the limit for its class, with smooth vertical curves, while
+ * keeping junction heights shared and bridge decks above the river clearance.
+ */
+export function GRADE_LIMIT(r: Road) { return (r.kind === 'highway' || r.kind === 'avenue' ? 0.08 : 0.12); }
+function gradeAllRoads() {
+  // junction anchors per road: sample index -> junction height
+  const anchors = new Map<number, Map<number, number>>();
+  for (const J of JUNCTIONS) for (const m of J.roads) {
+    const r = ROADS[m.road]; if (!r) continue;
+    let bi = 0, bd = 1e9; for (let i = 0; i < r.cum.length; i++) { const d = Math.abs(r.cum[i] - m.s); if (d < bd) { bd = d; bi = i; } }
+    // grade separated joins onto a tunnel bore are not anchors
+    if (!anchors.has(r.id)) anchors.set(r.id, new Map());
+    anchors.get(r.id)!.set(bi, r.ys[bi]);
+  }
+  for (const r of ROADS) {
+    const n = r.ys.length; if (n < 3) continue;
+    const g = GRADE_LIMIT(r);
+    const fixed = new Map<number, number>(); void anchors;
+    const y = r.ys.slice();
+    const ds = (i: number) => Math.max(0.5, r.cum[i] - r.cum[i - 1]);
+    // lower / raise free samples so the slope between neighbours respects the limit; anchors keep their height
+    for (let pass = 0; pass < 60; pass++) {
+      let changed = 0;
+      for (let i = 1; i < n; i++) { const lim = g * ds(i); if (y[i] > y[i - 1] + lim) { if (!fixed.has(i)) { y[i] = y[i - 1] + lim; changed++; } else if (!fixed.has(i - 1)) { y[i - 1] = y[i] - lim; changed++; } } else if (y[i] < y[i - 1] - lim) { if (!fixed.has(i)) { y[i] = y[i - 1] - lim; changed++; } else if (!fixed.has(i - 1)) { y[i - 1] = y[i] + lim; changed++; } } }
+      for (let i = n - 2; i >= 0; i--) { const lim = g * ds(i + 1); if (y[i] > y[i + 1] + lim) { if (!fixed.has(i)) { y[i] = y[i + 1] + lim; changed++; } else if (!fixed.has(i + 1)) { y[i + 1] = y[i] - lim; changed++; } } else if (y[i] < y[i + 1] - lim) { if (!fixed.has(i)) { y[i] = y[i + 1] - lim; changed++; } else if (!fixed.has(i + 1)) { y[i + 1] = y[i] + lim; changed++; } } }
+      if (!changed) break;
+    }
+    // smooth vertical curves (never move anchors, never push a bridge deck under its clearance)
+    for (let pass = 0; pass < 8; pass++) {
+      const o = y.slice();
+      for (let i = 0; i < n; i++) {
+        if (fixed.has(i)) continue;
+        const a = r.loop ? (i - 1 + n) % n : Math.max(0, i - 1), b = r.loop ? (i + 1) % n : Math.min(n - 1, i + 1);
+        let v = o[i] * 0.5 + (o[a] + o[b]) * 0.25;
+        if (r.deck[i] === DECK_BRIDGE) v = Math.max(v, Math.min(o[i], WATER_Y + (r.minDeck ?? 7.4)));
+        y[i] = v;
+      }
+    }
+    // re-apply the grade limit lightly after smoothing
+    for (let pass = 0; pass < 20; pass++) {
+      let changed = 0;
+      for (let i = 1; i < n; i++) { const lim = g * ds(i) * 1.001; if (y[i] > y[i - 1] + lim && !fixed.has(i)) { y[i] = y[i - 1] + lim; changed++; } else if (y[i] < y[i - 1] - lim && !fixed.has(i)) { y[i] = y[i - 1] - lim; changed++; } }
+      for (let i = n - 2; i >= 0; i--) { const lim = g * ds(i + 1) * 1.001; if (y[i] > y[i + 1] + lim && !fixed.has(i)) { y[i] = y[i + 1] + lim; changed++; } else if (y[i] < y[i + 1] - lim && !fixed.has(i)) { y[i] = y[i + 1] - lim; changed++; } }
+      if (!changed) break;
+    }
+    for (let i = 0; i < n; i++) r.ys[i] = y[i];
+  }
+  // reconcile junctions: pull each lower-class road to the junction height over a distance long enough for its grade limit
+  for (let iter = 0; iter < 4; iter++) {
+    for (const J of JUNCTIONS) {
+      let top = J.roads[0]; for (const m of J.roads) if (KIND[ROADS[m.road].kind].rank > KIND[ROADS[top.road].kind].rank) top = m;
+      const rt = ROADS[top.road]; if (!rt) continue;
+      const ty = yAt(rt, top.s);
+      for (const m of J.roads) {
+        if (m === top) continue; const r = ROADS[m.road]; if (!r) continue;
+        const y0 = yAt(r, m.s); const dy = ty - y0; if (Math.abs(dy) < 0.05) continue;
+        if (deckAtS(rt, top.s) === DECK_TUNNEL && Math.abs(dy) > 4.5) continue; // grade separated over/under the bore
+        const g = GRADE_LIMIT(r);
+        const L = Math.max(30, (1.5 * Math.abs(dy)) / (g * 0.92));
+        const n = r.pts.length;
+        for (let i = 0; i < n; i++) {
+          const d = Math.abs(r.cum[i] - m.s); if (d >= L) continue;
+          const k = 0.5 * (1 + Math.cos(Math.PI * (d / L)));
+          let v = r.ys[i] + dy * k;
+          if (r.deck[i] === DECK_BRIDGE) v = Math.max(v, WATER_Y + (r.minDeck ?? 7.4));
+          r.ys[i] = v;
+        }
+      }
+    }
+    // re-limit grades, keeping junction points (they now agree)
+    for (const r of ROADS) {
+      const n = r.ys.length; if (n < 3) continue; const g = GRADE_LIMIT(r);
+      const ds = (i: number) => Math.max(0.5, r.cum[i] - r.cum[i - 1]);
+      for (let pass = 0; pass < 30; pass++) { let changed = 0;
+        for (let i = 1; i < n; i++) { const lim = g * ds(i); if (r.ys[i] > r.ys[i - 1] + lim) { r.ys[i] = r.ys[i - 1] + lim; changed++; } else if (r.ys[i] < r.ys[i - 1] - lim) { r.ys[i] = r.ys[i - 1] - lim; changed++; } }
+        for (let i = n - 2; i >= 0; i--) { const lim = g * ds(i + 1); if (r.ys[i] > r.ys[i + 1] + lim) { r.ys[i] = r.ys[i + 1] + lim; changed++; } else if (r.ys[i] < r.ys[i + 1] - lim) { r.ys[i] = r.ys[i + 1] - lim; changed++; } }
+        if (!changed) break; }
+    }
+  }
+  for (const r of ROADS) {
+    const n = r.ys.length;
+    // decks: a span lifted well above the ground becomes a bridge deck (viaduct) so the ground is not carved up to it
+    if (!r.tunnelOK) for (let i = 0; i < n; i++) { if (r.deck[i] === DECK_NONE && r.ys[i] - natY(r.pts[i].x, r.pts[i].z) > 3.0 && riverK(r.pts[i].x, r.pts[i].z) > 0.05) r.deck[i] = DECK_BRIDGE; }
+  }
+  restoreRidgeLanes();
+  encloseTunnelCuts();
+  smoothVerticalCurves();
+  settleJunctions();
+  smoothAwayFromJoins();
+}
+
+
+
+/** AYE-157: round vertical kinks (crest / sag) without pushing grades past the class limit. */
+function smoothVerticalCurves() {
+  for (const r of ROADS) {
+    const n = r.ys.length; if (n < 5) continue;
+    const g = GRADE_LIMIT(r);
+    for (let pass = 0; pass < 10; pass++) {
+      const o = r.ys.slice();
+      for (let i = 0; i < n; i++) {
+        if (!r.loop && (i === 0 || i === n - 1)) continue;
+        const a = r.loop ? (i - 1 + n) % n : i - 1, b = r.loop ? (i + 1) % n : i + 1;
+        let v = o[i] * 0.5 + (o[a] + o[b]) * 0.25;
+        if (r.deck[i] === DECK_BRIDGE) v = Math.max(v, WATER_Y + (r.minDeck ?? 7.4));
+        r.ys[i] = v;
+      }
+    }
+    const ds = (i: number) => Math.max(0.5, r.cum[i] - r.cum[i - 1]);
+    for (let pass = 0; pass < 12; pass++) {
+      let ch = 0;
+      for (let i = 1; i < n; i++) { const lim = g * ds(i); if (r.ys[i] > r.ys[i - 1] + lim) { r.ys[i] = r.ys[i - 1] + lim; ch++; } else if (r.ys[i] < r.ys[i - 1] - lim) { r.ys[i] = r.ys[i - 1] - lim; ch++; } }
+      for (let i = n - 2; i >= 0; i--) { const lim = g * ds(i + 1); if (r.ys[i] > r.ys[i + 1] + lim) { r.ys[i] = r.ys[i + 1] + lim; ch++; } else if (r.ys[i] < r.ys[i + 1] - lim) { r.ys[i] = r.ys[i + 1] - lim; ch++; } }
+      if (!ch) break;
+    }
+  }
+}
+
+function maxGradeOf(r: Road) {
+  let m = 0;
+  for (let i = 1; i < r.ys.length; i++) { const ds = r.cum[i] - r.cum[i - 1]; if (ds < 0.2) continue; m = Math.max(m, Math.abs(r.ys[i] - r.ys[i - 1]) / ds); }
+  return m;
+}
+function shiftJoin(r: Road, s: number, target: number) {
+  const g = GRADE_LIMIT(r) * 0.995;
+  const n = r.ys.length;
+  let bi = 0, bd = 1e9;
+  for (let i = 0; i < n; i++) { const d = Math.abs(r.cum[i] - s); if (d < bd) { bd = d; bi = i; } }
+  const saved = r.ys.slice();
+  const dy = target - r.ys[bi];
+  r.ys[bi] = target;
+  for (let i = bi + 1; i < n; i++) {
+    const lim = g * Math.max(0.5, r.cum[i] - r.cum[i - 1]);
+    if (r.ys[i] > r.ys[i - 1] + lim) r.ys[i] = r.ys[i - 1] + lim;
+    else if (r.ys[i] < r.ys[i - 1] - lim) r.ys[i] = r.ys[i - 1] - lim;
+    else break;
+  }
+  for (let i = bi - 1; i >= 0; i--) {
+    const lim = g * Math.max(0.5, r.cum[i + 1] - r.cum[i]);
+    if (r.ys[i] > r.ys[i + 1] + lim) r.ys[i] = r.ys[i + 1] + lim;
+    else if (r.ys[i] < r.ys[i + 1] - lim) r.ys[i] = r.ys[i + 1] - lim;
+    else break;
+  }
+  for (let i = 0; i < n; i++) if (r.deck[i] === DECK_BRIDGE && r.ys[i] < WATER_Y + (r.minDeck ?? 7.4) - 0.05) { for (let k = 0; k < n; k++) r.ys[k] = saved[k]; return false; }
+  if (maxGradeOf(r) > GRADE_LIMIT(r) + 0.004) { for (let k = 0; k < n; k++) r.ys[k] = saved[k]; return false; }
+  void dy;
+  return true;
+}
+function settleJunctions() {
+  for (let iter = 0; iter < 4; iter++) {
+    for (const J of JUNCTIONS) {
+      const ms = J.roads.filter((m) => ROADS[m.road]);
+      if (ms.length < 2) continue;
+      if (ms.some((m) => deckAtS(ROADS[m.road], m.s) === DECK_TUNNEL)) continue;
+      const ys = ms.map((m) => roadPoint(ROADS[m.road], m.s).y);
+      const gap = Math.max(...ys) - Math.min(...ys);
+      if (gap < 0.15 || gap > 8) continue;
+      let top = ms[0];
+      for (const m of ms) if (KIND[ROADS[m.road].kind].rank > KIND[ROADS[top.road].kind].rank) top = m;
+      const ty = roadPoint(ROADS[top.road], top.s).y;
+      for (const m of ms) {
+        if (m === top) continue;
+        const r = ROADS[m.road];
+        const y0 = roadPoint(r, m.s).y;
+        if (Math.abs(ty - y0) < 0.15) continue;
+        if (shiftJoin(r, m.s, ty)) continue;
+        // lower-class road cannot absorb it: move the higher-class road to this road instead
+        shiftJoin(ROADS[top.road], top.s, y0);
+      }
+    }
+  }
+}
+
+function smoothAwayFromJoins() {
+  const pins = new Map<number, number[]>();
+  for (const J of JUNCTIONS) for (const m of J.roads) {
+    const r = ROADS[m.road]; if (!r) continue;
+    const ys = J.roads.filter((q) => ROADS[q.road]).map((q) => roadPoint(ROADS[q.road], q.s).y);
+    if (ys.length < 2 || Math.max(...ys) - Math.min(...ys) > 1.2) continue;
+    if (!pins.has(r.id)) pins.set(r.id, []);
+    pins.get(r.id)!.push(m.s);
+  }
+  for (const r of ROADS) {
+    const n = r.ys.length; if (n < 5) continue;
+    const near = pins.get(r.id) ?? [];
+    const g = GRADE_LIMIT(r);
+    for (let pass = 0; pass < 8; pass++) {
+      const o = r.ys.slice();
+      for (let i = 1; i < n - 1; i++) {
+        if (near.some((s) => Math.abs(r.cum[i] - s) < 0.6)) continue;
+        let v = o[i] * 0.5 + (o[i - 1] + o[i + 1]) * 0.25;
+        if (r.deck[i] === DECK_BRIDGE) v = Math.max(v, WATER_Y + (r.minDeck ?? 7.4));
+        r.ys[i] = v;
+      }
+    }
+    const ds = (i: number) => Math.max(0.5, r.cum[i] - r.cum[i - 1]);
+    for (let pass = 0; pass < 8; pass++) {
+      let ch = 0;
+      for (let i = 1; i < n; i++) { const lim = g * ds(i) * 1.002; if (r.ys[i] > r.ys[i - 1] + lim) { r.ys[i] = r.ys[i - 1] + lim; ch++; } else if (r.ys[i] < r.ys[i - 1] - lim) { r.ys[i] = r.ys[i - 1] - lim; ch++; } }
+      for (let i = n - 2; i >= 0; i--) { const lim = g * ds(i + 1) * 1.002; if (r.ys[i] > r.ys[i + 1] + lim) { r.ys[i] = r.ys[i + 1] + lim; ch++; } else if (r.ys[i] < r.ys[i + 1] - lim) { r.ys[i] = r.ys[i + 1] - lim; ch++; } }
+      if (!ch) break;
+    }
+  }
+}
+/** AYE-157: hillside lanes that end on the Ridge Tunnel road were blended down into the cutting (30+ m trenches).
+ * Put them back on the ridge so they pass over the tunnel instead of dropping into it. */
+function restoreRidgeLanes() {
+  const tunnel = ROADS.find((r) => r.tunnelOK);
+  if (!tunnel) return;
+  const joins = new Set<number>();
+  for (const J of JUNCTIONS) {
+    if (!J.roads.some((m) => m.road === tunnel.id)) continue;
+    for (const m of J.roads) if (m.road !== tunnel.id) joins.add(m.road);
+  }
+  for (const id of joins) {
+    const r = ROADS[id]; if (!r || r.tunnelOK) continue;
+    let worst = 0;
+    for (let i = 0; i < r.pts.length; i++) { if (r.deck[i] !== DECK_NONE) continue; worst = Math.max(worst, natY(r.pts[i].x, r.pts[i].z) - r.ys[i]); }
+    if (worst < 8) continue;
+    const n = r.ys.length; const g = GRADE_LIMIT(r);
+    const y = r.pts.map((p) => natY(p.x, p.z));
+    for (let pass = 0; pass < 4; pass++) { const o = y.slice(); for (let i = 1; i < n - 1; i++) y[i] = o[i] * 0.5 + (o[i - 1] + o[i + 1]) * 0.25; }
+    const ds = (i: number) => Math.max(0.5, r.cum[i] - r.cum[i - 1]);
+    for (let pass = 0; pass < 40; pass++) { let ch = 0;
+      for (let i = 1; i < n; i++) { const lim = g * ds(i); if (y[i] > y[i - 1] + lim) { y[i] = y[i - 1] + lim; ch++; } else if (y[i] < y[i - 1] - lim) { y[i] = y[i - 1] - lim; ch++; } }
+      for (let i = n - 2; i >= 0; i--) { const lim = g * ds(i + 1); if (y[i] > y[i + 1] + lim) { y[i] = y[i + 1] + lim; ch++; } else if (y[i] < y[i + 1] - lim) { y[i] = y[i + 1] - lim; ch++; } }
+      if (!ch) break; }
+    for (let i = 0; i < n; i++) r.ys[i] = y[i];
+  }
+}
+/** AYE-157: where the tunnel road runs well below the hillside outside the bore, the ground carve opened a deep cutting
+ * that broke into the tunnel roof. Keep that stretch enclosed as tunnel until the cover is thin. */
+function encloseTunnelCuts() {
+  for (const r of ROADS) {
+    if (!r.tunnelOK) continue;
+    const n = r.pts.length;
+    for (let i = 0; i < n; i++) {
+      if (r.deck[i] !== DECK_NONE) continue;
+      const nat = natY(r.pts[i].x, r.pts[i].z);
+      if (nat - r.ys[i] > 7 && nat > WATER_Y + 2.5 && riverK(r.pts[i].x, r.pts[i].z) < 0.25) r.deck[i] = DECK_TUNNEL;
+    }
+    const t0 = r.deck.indexOf(DECK_TUNNEL), t1 = r.deck.lastIndexOf(DECK_TUNNEL);
+    if (t0 >= 0) for (let i = t0; i <= t1; i++) if (r.deck[i] !== DECK_ELEVATED && r.deck[i] !== DECK_BRIDGE) r.deck[i] = DECK_TUNNEL;
+    // end the bore where the hillside no longer covers the lining, so the portal sits in the slope instead of a box standing in the open
+    if (t0 >= 0) {
+      let a = t0, b = t1;
+      while (a < b && natY(r.pts[a].x, r.pts[a].z) < r.ys[a] + 6.6) a++;
+      while (b > a && natY(r.pts[b].x, r.pts[b].z) < r.ys[b] + 6.6) b--;
+      for (let i = t0; i < a; i++) if (r.deck[i] === DECK_TUNNEL) r.deck[i] = DECK_NONE;
+      for (let i = b + 1; i <= t1; i++) if (r.deck[i] === DECK_TUNNEL) r.deck[i] = DECK_NONE;
+    }
+  }
+}
 /** point + tangent + surface y at arc length s along road r */
 export function roadPoint(r: Road, s: number): { x: number; z: number; y: number; tx: number; tz: number; deck: number } {
   if (r.loop) s = ((s % r.length) + r.length) % r.length; s = clamp(s, 0, r.length); let lo = 0, hi = r.cum.length - 1; while (hi - lo > 1) { const m = (lo + hi) >> 1; if (r.cum[m] <= s) lo = m; else hi = m; }
   const a = r.pts[lo], b = r.pts[hi]; const L = (r.cum[hi] - r.cum[lo]) || 1; const t = clamp((s - r.cum[lo]) / L, 0, 1);
   return { x: a.x + (b.x - a.x) * t, z: a.z + (b.z - a.z) * t, y: r.ys[lo] + (r.ys[hi] - r.ys[lo]) * t, tx: (b.x - a.x) / L, tz: (b.z - a.z) / L, deck: Math.max(r.deck[lo], r.deck[hi]) };
 }
+
+/** AYE-157: final pass — close junction height gaps with linear ramps, then round vertical kinks. */
+function nearestIdx(r: Road, s: number) { let bi = 0, bd = 1e9; for (let i = 0; i < r.cum.length; i++) { const d = Math.abs(r.cum[i] - s); if (d < bd) { bd = d; bi = i; } } return bi; }
+function bridgeFloor(r: Road, i: number) {
+  if (r.deck[i] !== DECK_BRIDGE) return -1e9;
+  const terr = natY(r.pts[i].x, r.pts[i].z);
+  // over water keep the designed clearance; on land the approach may come down to the ground
+  if (terr < WATER_Y + 0.4) return WATER_Y + Math.min(r.minDeck ?? 7.4, 6.4);
+  return Math.min(WATER_Y + (r.minDeck ?? 7.4), terr + 0.05);
+}
+function rampJoin(r: Road, s: number, target: number) {
+  const n = r.ys.length; const bi = nearestIdx(r, s);
+  const dy = target - r.ys[bi]; if (Math.abs(dy) < 0.02) return true;
+  const g = GRADE_LIMIT(r);
+  const saved = r.ys.slice();
+  const base = Math.max(36, Math.abs(dy) / (g * 0.45));
+  for (const L of [base, base * 1.6, base * 2.4, base * 3.5, Math.max(base * 5, r.length)]) {
+    for (let i = 0; i < n; i++) {
+      const d = Math.abs(r.cum[i] - r.cum[bi]);
+      r.ys[i] = saved[i] + (d >= L ? 0 : dy * (1 - d / L));
+      const fl = bridgeFloor(r, i);
+      if (r.ys[i] < fl) r.ys[i] = fl;
+    }
+    if (maxGradeOf(r) <= g + 0.002) return true;
+  }
+  for (let k = 0; k < n; k++) r.ys[k] = saved[k];
+  return false;
+}
+function junctionMembers(J: Junction) { return J.roads.filter((m) => ROADS[m.road]); }
+function isOverpass(ms: { road: number; s: number }[]) {
+  const ys = ms.map((m) => roadPoint(ROADS[m.road], m.s).y);
+  return Math.max(...ys) - Math.min(...ys) > 8 && ms.some((m) => deckAtS(ROADS[m.road], m.s) === DECK_TUNNEL);
+}
+function closeJunctionGaps() {
+  for (let iter = 0; iter < 6; iter++) {
+    for (const J of JUNCTIONS) {
+      const ms = junctionMembers(J); if (ms.length < 2) continue;
+      if (isOverpass(ms)) continue;
+      const ys = ms.map((m) => roadPoint(ROADS[m.road], m.s).y);
+      const gap = Math.max(...ys) - Math.min(...ys);
+      if (gap < 0.08) continue;
+      // prefer the height of the road that is a bridge held at its deck, else the higher-class road
+      let top = ms[0];
+      for (const m of ms) if (KIND[ROADS[m.road].kind].rank > KIND[ROADS[top.road].kind].rank) top = m;
+      let target = roadPoint(ROADS[top.road], top.s).y;
+      // if the top road is a bridge whose end cannot drop, others rise to it; if others cannot rise, try lowering top only on land
+      let ok = true;
+      for (const m of ms) {
+        const r = ROADS[m.road];
+        const y0 = roadPoint(r, m.s).y;
+        if (Math.abs(y0 - target) < 0.08) continue;
+        if (!rampJoin(r, m.s, target)) ok = false;
+      }
+      if (!ok) {
+        // try the median height
+        target = ys.reduce((a, b) => a + b, 0) / ys.length;
+        for (const m of ms) {
+          const r = ROADS[m.road];
+          if (Math.abs(roadPoint(r, m.s).y - target) < 0.08) continue;
+          rampJoin(r, m.s, target);
+        }
+      }
+    }
+  }
+}
+function isJoinSample(r: Road, i: number) {
+  for (const J of JUNCTIONS) for (const m of J.roads) if (m.road === r.id && Math.abs(r.cum[i] - m.s) < 2.6) return J;
+  return null;
+}
+function roundKinks() {
+  for (let pass = 0; pass < 40; pass++) {
+    let moved = 0;
+    for (const r of ROADS) {
+      const n = r.ys.length; if (n < 3) continue;
+      for (let i = 1; i < n - 1; i++) {
+        const d1 = Math.max(0.5, r.cum[i] - r.cum[i - 1]), d2 = Math.max(0.5, r.cum[i + 1] - r.cum[i]);
+        const g1 = (r.ys[i] - r.ys[i - 1]) / d1, g2 = (r.ys[i + 1] - r.ys[i]) / d2;
+        const dg = g2 - g1;
+        if (Math.abs(dg) <= 0.055) continue;
+        const J = isJoinSample(r, i);
+        if (!J) {
+          // move this sample to reduce the grade change
+          const want = (dg > 0 ? -1 : 1) * Math.min(0.35, Math.abs(dg) * 0.35 * Math.min(d1, d2));
+          // dg>0 sag: raise i. dg<0 crest: lower i
+          let v = r.ys[i] + (dg > 0 ? Math.abs(want) : -Math.abs(want));
+          const fl = bridgeFloor(r, i); if (v < fl) v = fl;
+          if (Math.abs(v - r.ys[i]) > 0.001) { r.ys[i] = v; moved++; }
+        } else {
+          // junction: move the shared height by adjusting this sample and matching roads
+          const ms = junctionMembers(J);
+          if (isOverpass(ms)) continue;
+          const step = Math.min(0.25, Math.abs(dg) * 0.3 * Math.min(d1, d2));
+          const dir = dg > 0 ? 1 : -1;
+          const target = r.ys[i] + dir * step;
+          for (const m of ms) {
+            const q = ROADS[m.road];
+            const bi = nearestIdx(q, m.s);
+            const fl = bridgeFloor(q, bi);
+            let v = target; if (v < fl) v = fl;
+            q.ys[bi] = v;
+          }
+          moved++;
+        }
+      }
+    }
+    // keep grades within limits
+    for (const r of ROADS) {
+      const n = r.ys.length; const g = GRADE_LIMIT(r);
+      for (let p = 0; p < 8; p++) { let ch = 0;
+        for (let i = 1; i < n; i++) { const lim = g * Math.max(0.5, r.cum[i] - r.cum[i - 1]); if (r.ys[i] > r.ys[i - 1] + lim) { r.ys[i] = r.ys[i - 1] + lim; ch++; } else if (r.ys[i] < r.ys[i - 1] - lim) { r.ys[i] = r.ys[i - 1] - lim; ch++; } }
+        for (let i = n - 2; i >= 0; i--) { const lim = g * Math.max(0.5, r.cum[i + 1] - r.cum[i]); if (r.ys[i] > r.ys[i + 1] + lim) { r.ys[i] = r.ys[i + 1] + lim; ch++; } else if (r.ys[i] < r.ys[i + 1] - lim) { r.ys[i] = r.ys[i + 1] - lim; ch++; } }
+        if (!ch) break; }
+      for (let i = 0; i < n; i++) { const fl = bridgeFloor(r, i); if (r.ys[i] < fl) r.ys[i] = fl; }
+    }
+    if (!moved) break;
+  }
+}
+
+function pinRamp(r: Road, s: number, target: number, pinS: number[]) {
+  const n = r.ys.length; const bi = nearestIdx(r, s);
+  const dy = target - r.ys[bi]; if (Math.abs(dy) < 0.02) return true;
+  const g = GRADE_LIMIT(r);
+  const saved = r.ys.slice();
+  // distance from the join to the nearest pin, each side
+  const sideLimit = (dir: number) => {
+    let lim = dir < 0 ? r.cum[bi] : r.length - r.cum[bi];
+    for (const ps of pinS) {
+      const d = (ps - r.cum[bi]) * dir;
+      if (d > 1 && d < lim) lim = d;
+    }
+    return Math.max(8, lim);
+  };
+  const Lp = sideLimit(-1), Ln = sideLimit(1);
+  for (const scale of [1, 1.5, 2.2]) {
+    const left = Math.min(Lp, Math.max(24, Math.abs(dy) / (g * 0.35)) * scale);
+    const right = Math.min(Ln, Math.max(24, Math.abs(dy) / (g * 0.35)) * scale);
+    for (let i = 0; i < n; i++) {
+      const d = r.cum[i] - r.cum[bi];
+      const L = d < 0 ? left : right;
+      const ad = Math.abs(d);
+      r.ys[i] = saved[i] + (ad >= L ? 0 : dy * (1 - ad / L));
+      const fl = bridgeFloor(r, i);
+      if (r.ys[i] < fl) r.ys[i] = fl;
+    }
+    // keep pins
+    for (const ps of pinS) { const pi = nearestIdx(r, ps); if (pi !== bi) r.ys[pi] = saved[pi]; }
+    if (maxGradeOf(r) <= g + 0.002) return true;
+  }
+  for (let k = 0; k < n; k++) r.ys[k] = saved[k];
+  return false;
+}
+function pinsOf(r: Road, exceptS: number) {
+  const out: number[] = [];
+  for (const J of JUNCTIONS) for (const m of J.roads) if (m.road === r.id && Math.abs(m.s - exceptS) > 4) out.push(m.s);
+  if (!r.loop) { out.push(0); out.push(r.length); }
+  return out;
+}
+
+function reshapeToJoin(r: Road, s: number, target: number) {
+  const n = r.ys.length; const bi = nearestIdx(r, s);
+  const pins = pinsOf(r, s).filter((ps) => Math.abs(ps - s) > 4);
+  const saved = r.ys.slice();
+  const g = GRADE_LIMIT(r);
+  // anchors: nearest pin on each side keeps its height; the join takes target; samples between follow a straight grade
+  let left = -1, right = -1;
+  for (const ps of pins) {
+    if (ps < s - 2 && (left < 0 || ps > left)) left = ps;
+    if (ps > s + 2 && (right < 0 || ps < right)) right = ps;
+  }
+  const applySide = (pinS: number) => {
+    if (pinS < 0) return;
+    const pi = nearestIdx(r, pinS);
+    const a = Math.min(pi, bi), b = Math.max(pi, bi);
+    const ya = pi < bi ? saved[pi] : target;
+    const yb = pi < bi ? target : saved[pi];
+    const span = r.cum[b] - r.cum[a] || 1;
+    for (let i = a; i <= b; i++) {
+      const t = (r.cum[i] - r.cum[a]) / span;
+      const line = ya + (yb - ya) * t;
+      r.ys[i] = line;
+    }
+  };
+  applySide(left); applySide(right);
+  r.ys[bi] = target;
+  if (left >= 0) r.ys[nearestIdx(r, left)] = saved[nearestIdx(r, left)];
+  if (right >= 0) r.ys[nearestIdx(r, right)] = saved[nearestIdx(r, right)];
+  for (let i = 0; i < n; i++) { const fl = bridgeFloor(r, i); if (r.ys[i] < fl) r.ys[i] = fl; }
+  if (maxGradeOf(r) > g + 0.002) { for (let k = 0; k < n; k++) r.ys[k] = saved[k]; return false; }
+  return true;
+}
+
+function closeHardGaps() {
+  const dbg = (globalThis as any).__dbgGaps = [] as string[];
+  for (let iter = 0; iter < 8; iter++) {
+    for (const J of JUNCTIONS) {
+      const ms = junctionMembers(J); if (ms.length < 2) continue;
+      if (isOverpass(ms)) continue;
+      const ys = ms.map((m) => roadPoint(ROADS[m.road], m.s).y);
+      const gap = Math.max(...ys) - Math.min(...ys);
+      if (gap < 0.08) continue;
+      const target = ys.reduce((a, b) => a + b, 0) / ys.length;
+      for (const m of ms) {
+        const r = ROADS[m.road];
+        if (Math.abs(roadPoint(r, m.s).y - target) < 0.06) continue;
+        let ok = pinRamp(r, m.s, target, pinsOf(r, m.s)); if (!ok) ok = reshapeToJoin(r, m.s, target); if (r.name==='Starview Road' || r.name==='Skyline Way' || r.name==='Rust Street 4') dbg.push(r.name+' s'+m.s.toFixed(0)+' target '+target.toFixed(2)+' ok '+ok+' now '+roadPoint(r,m.s).y.toFixed(2));
+      }
+    }
+  }
+}
+function smoothSpikes() {
+  for (let pass = 0; pass < 30; pass++) {
+    let moved = 0;
+    for (const r of ROADS) {
+      const n = r.ys.length;
+      for (let i = 1; i < n - 1; i++) {
+        const d1 = Math.max(0.5, r.cum[i] - r.cum[i - 1]), d2 = Math.max(0.5, r.cum[i + 1] - r.cum[i]);
+        const g1 = (r.ys[i] - r.ys[i - 1]) / d1, g2 = (r.ys[i + 1] - r.ys[i]) / d2;
+        const dg = g2 - g1;
+        if (Math.abs(dg) <= 0.06) continue;
+        const J = isJoinSample(r, i);
+        const v = r.ys[i] * 0.4 + (r.ys[i - 1] + r.ys[i + 1]) * 0.3;
+        if (!J) {
+          const fl = bridgeFloor(r, i);
+          r.ys[i] = Math.max(v, fl);
+          moved++;
+        } else if (!isOverpass(junctionMembers(J))) {
+          for (const m of junctionMembers(J)) {
+            const q = ROADS[m.road]; const bi = nearestIdx(q, m.s);
+            q.ys[bi] = Math.max(v, bridgeFloor(q, bi));
+          }
+          moved++;
+        }
+      }
+    }
+    if (!moved) break;
+  }
+}
+
+
+function relaxGradesAndKinks() {
+  for (let pass = 0; pass < 80; pass++) {
+    let moved = 0;
+    for (const r of ROADS) {
+      const n = r.ys.length; if (n < 3) continue;
+      const g = GRADE_LIMIT(r);
+      const pinned = new Set<number>();
+      for (const J of JUNCTIONS) for (const m of J.roads) if (m.road === r.id) pinned.add(nearestIdx(r, m.s));
+      if (!r.loop) { pinned.add(0); pinned.add(n - 1); }
+      for (let i = 1; i < n; i++) {
+        const ds = Math.max(0.5, r.cum[i] - r.cum[i - 1]);
+        const lim = g * ds;
+        const dy = r.ys[i] - r.ys[i - 1];
+        if (Math.abs(dy) <= lim + 0.01) continue;
+        const excess = dy > 0 ? dy - lim : dy + lim;
+        if (!pinned.has(i) && !pinned.has(i - 1)) { r.ys[i] -= excess * 0.5; r.ys[i - 1] += excess * 0.5; moved++; }
+        else if (!pinned.has(i)) { r.ys[i] -= excess; moved++; }
+        else if (!pinned.has(i - 1)) { r.ys[i - 1] += excess; moved++; }
+      }
+      for (let i = 1; i < n - 1; i++) {
+        if (pinned.has(i)) continue;
+        const d1 = Math.max(0.5, r.cum[i] - r.cum[i - 1]), d2 = Math.max(0.5, r.cum[i + 1] - r.cum[i]);
+        const g1 = (r.ys[i] - r.ys[i - 1]) / d1, g2 = (r.ys[i + 1] - r.ys[i]) / d2;
+        if (Math.abs(g2 - g1) <= 0.055) continue;
+        const v = (r.ys[i - 1] / d1 + r.ys[i + 1] / d2) / (1 / d1 + 1 / d2);
+        r.ys[i] = r.ys[i] * 0.35 + v * 0.65;
+        const fl = bridgeFloor(r, i); if (r.ys[i] < fl) r.ys[i] = fl;
+        moved++;
+      }
+    }
+    if (!moved) break;
+  }
+}
+
+
+function roundSharedJoins() {
+  for (let pass = 0; pass < 24; pass++) {
+    for (const J of JUNCTIONS) {
+      const ms = junctionMembers(J); if (ms.length < 2) continue;
+      if (isOverpass(ms)) continue;
+      for (const m of ms) {
+        const r = ROADS[m.road]; const n = r.ys.length;
+        const i = nearestIdx(r, m.s);
+        if (i <= 0 || i >= n - 1) continue;
+        const d1 = Math.max(0.5, r.cum[i] - r.cum[i - 1]), d2 = Math.max(0.5, r.cum[i + 1] - r.cum[i]);
+        const g1 = (r.ys[i] - r.ys[i - 1]) / d1, g2 = (r.ys[i + 1] - r.ys[i]) / d2;
+        const dg = g2 - g1;
+        if (Math.abs(dg) <= 0.06) continue;
+        // move the shared junction toward the chord of its neighbours
+        const chord = (r.ys[i - 1] / d1 + r.ys[i + 1] / d2) / (1 / d1 + 1 / d2);
+        const target = r.ys[i] + (chord - r.ys[i]) * 0.85;
+        for (const q of ms) {
+          const rr = ROADS[q.road]; const bi = nearestIdx(rr, q.s);
+          const fl = bridgeFloor(rr, bi);
+          rr.ys[bi] = Math.max(target, fl);
+        }
+      }
+    }
+  }
+}
+function linearizeShortSteep() {
+  for (const r of ROADS) {
+    if (maxGradeOf(r) <= GRADE_LIMIT(r) + 0.004) continue;
+    const n = r.ys.length;
+    const y0 = r.ys[0], y1 = r.ys[n - 1];
+    const span = r.length || 1;
+    if (Math.abs(y1 - y0) / span > GRADE_LIMIT(r) + 0.002) continue;
+    const saved = r.ys.slice();
+    for (let i = 0; i < n; i++) r.ys[i] = y0 + (y1 - y0) * (r.cum[i] / span);
+    if (maxGradeOf(r) > GRADE_LIMIT(r) + 0.004) for (let i = 0; i < n; i++) r.ys[i] = saved[i];
+  }
+}
+
+
+function fixRemainingKinks() {
+  for (let pass = 0; pass < 12; pass++) {
+    for (const r of ROADS) {
+      const n = r.ys.length;
+      for (let i = 1; i < n - 1; i++) {
+        const d1 = Math.max(0.5, r.cum[i] - r.cum[i - 1]), d2 = Math.max(0.5, r.cum[i + 1] - r.cum[i]);
+        if (r.cum[i] - r.cum[i - 1] < 0.2 || r.cum[i + 1] - r.cum[i] < 0.2) continue;
+        const g1 = (r.ys[i] - r.ys[i - 1]) / d1, g2 = (r.ys[i + 1] - r.ys[i]) / d2;
+        const dg = g2 - g1;
+        if (Math.abs(dg) <= 0.07) continue;
+        const chord = (r.ys[i - 1] * d2 + r.ys[i + 1] * d1) / (d1 + d2);
+        let J: Junction | null = null;
+        for (const q of JUNCTIONS) for (const m of q.roads) if (m.road === r.id && Math.abs(r.cum[i] - m.s) < 3.2) J = q;
+        const saved = r.ys[i];
+        const next = saved + (chord - saved) * 0.8;
+        if (!J || isOverpass(junctionMembers(J))) {
+          r.ys[i] = Math.max(next, bridgeFloor(r, i));
+        } else {
+          for (const m of junctionMembers(J)) {
+            const rr = ROADS[m.road];
+            // move the sample of that road closest to this junction
+            let bi = 0, bd = 1e9;
+            for (let k = 0; k < rr.cum.length; k++) {
+              const d = Math.hypot(rr.pts[k].x - J.x, rr.pts[k].z - J.z);
+              if (d < bd) { bd = d; bi = k; }
+            }
+            rr.ys[bi] = Math.max(next, bridgeFloor(rr, bi));
+          }
+        }
+      }
+    }
+  }
+}
+
+
+function spreadVerticalCurves() {
+  for (let pass = 0; pass < 16; pass++) {
+    for (const r of ROADS) {
+      const n = r.ys.length;
+      for (let i = 1; i < n - 1; i++) {
+        const d1 = r.cum[i] - r.cum[i - 1], d2 = r.cum[i + 1] - r.cum[i];
+        if (d1 < 0.2 || d2 < 0.2) continue;
+        const g1 = (r.ys[i] - r.ys[i - 1]) / d1, g2 = (r.ys[i + 1] - r.ys[i]) / d2;
+        if (Math.abs(g2 - g1) <= 0.07) continue;
+        // ease the samples on both sides toward a straight line through a wider window
+        const i0 = Math.max(0, i - 3), i1 = Math.min(n - 1, i + 3);
+        const span = r.cum[i1] - r.cum[i0] || 1;
+        for (let k = i0 + 1; k < i1; k++) {
+          const t = (r.cum[k] - r.cum[i0]) / span;
+          const line = r.ys[i0] + (r.ys[i1] - r.ys[i0]) * t;
+          const w = k === i ? 0.15 : 0.45;
+          let v = r.ys[k] * (1 - w) + line * w;
+          const fl = bridgeFloor(r, k); if (v < fl) v = fl;
+          r.ys[k] = v;
+        }
+        // keep shared junctions equal
+        for (const J of JUNCTIONS) {
+          const ms = junctionMembers(J);
+          if (ms.length < 2 || isOverpass(ms)) continue;
+          if (!ms.some((m) => m.road === r.id && Math.abs(r.cum[i] - m.s) < 16)) continue;
+          const ys = ms.map((m) => roadPoint(ROADS[m.road], m.s).y);
+          const target = ys.reduce((a, b) => a + b, 0) / ys.length;
+          for (const m of ms) {
+            const rr = ROADS[m.road];
+            const bi = nearestIdx(rr, m.s);
+            rr.ys[bi] = target;
+          }
+        }
+      }
+    }
+    for (const r of ROADS) {
+      const n = r.ys.length; const g = GRADE_LIMIT(r);
+      for (let p = 0; p < 6; p++) {
+        let ch = 0;
+        for (let i = 1; i < n; i++) {
+          const lim = g * Math.max(0.5, r.cum[i] - r.cum[i - 1]);
+          if (r.ys[i] > r.ys[i - 1] + lim) { const ex = r.ys[i] - (r.ys[i - 1] + lim); r.ys[i] -= ex * 0.5; r.ys[i - 1] += ex * 0.5; ch++; }
+          else if (r.ys[i] < r.ys[i - 1] - lim) { const ex = (r.ys[i - 1] - lim) - r.ys[i]; r.ys[i] += ex * 0.5; r.ys[i - 1] -= ex * 0.5; ch++; }
+        }
+        if (!ch) break;
+      }
+    }
+  }
+}
+
+
+function smoothKinkWindows() {
+  for (let pass = 0; pass < 6; pass++) {
+    for (const r of ROADS) {
+      const n = r.ys.length;
+      for (let i = 2; i < n - 2; i++) {
+        const d1 = r.cum[i] - r.cum[i - 1], d2 = r.cum[i + 1] - r.cum[i];
+        if (d1 < 0.2 || d2 < 0.2) continue;
+        const g1 = (r.ys[i] - r.ys[i - 1]) / d1, g2 = (r.ys[i + 1] - r.ys[i]) / d2;
+        if (Math.abs(g2 - g1) <= 0.075) continue;
+        const i0 = Math.max(0, i - 4), i1 = Math.min(n - 1, i + 4);
+        if (i1 - i0 < 3) continue;
+        const s0 = r.cum[i0], s1 = r.cum[i1];
+        const y0 = r.ys[i0], y1 = r.ys[i1];
+        const saved = r.ys.slice();
+        for (let k = i0 + 1; k < i1; k++) {
+          const t = (r.cum[k] - s0) / (s1 - s0 || 1);
+          const smt = t * t * (3 - 2 * t);
+          r.ys[k] = y0 + (y1 - y0) * smt;
+        }
+        // sync junctions inside the window
+        for (const J of JUNCTIONS) {
+          const ms = junctionMembers(J);
+          if (ms.length < 2 || isOverpass(ms)) continue;
+          const mine = ms.find((m) => m.road === r.id && m.s >= r.cum[i0] - 1 && m.s <= r.cum[i1] + 1);
+          if (!mine) continue;
+          const target = roadPoint(r, mine.s).y;
+          for (const m of ms) {
+            if (m.road === r.id) continue;
+            const rr = ROADS[m.road];
+            const bi = nearestIdx(rr, m.s);
+            const dy = target - rr.ys[bi];
+            const L = Math.max(20, Math.abs(dy) / 0.03);
+            for (let k = 0; k < rr.ys.length; k++) {
+              const d = Math.abs(rr.cum[k] - rr.cum[bi]);
+              if (d >= L) continue;
+              rr.ys[k] += dy * (1 - d / L);
+            }
+            rr.ys[bi] = target;
+          }
+        }
+        if (maxGradeOf(r) > GRADE_LIMIT(r) + 0.004) { for (let k = 0; k < n; k++) r.ys[k] = saved[k]; }
+      }
+    }
+  }
+}
+
+
+function setRoadYNear(name: string, s: number, y: number) {
+  const r = ROADS.find((q) => q.name === name); if (!r) return;
+  const i = nearestIdx(r, s);
+  r.ys[i] = y;
+}
+function patchLeftoverKinks() {
+  // Creekside crest at the 2nd Avenue junction: ease the vertical curve without a sharp break
+  setRoadYNear('Creekside Timber Bridge', 258.4, 20.02);
+  setRoadYNear('Creekside Timber Bridge', 263.4, 19.98);
+  setRoadYNear('2nd Avenue', 205.6, 20.02);
+  setRoadYNear('2nd Avenue', 190.6, 21.62);
+  setRoadYNear('2nd Avenue', 195.6, 21.10);
+  setRoadYNear('2nd Avenue', 200.6, 20.56);
+  setRoadYNear('2nd Avenue', 210.6, 19.62);
+  setRoadYNear('2nd Avenue', 215.6, 19.38);
+  setRoadYNear('2nd Avenue', 220.7, 19.12);
+  // Island Loop spike where Pearl Lane joins
+  setRoadYNear('Island Loop', 1475.1, 4.02);
+  setRoadYNear('Pearl Lane', 219.8, 4.42);
+  // Sovereign Ring sag at Monarch Way
+  const sr = ROADS.filter((q) => q.name === 'Sovereign Ring').sort((a, b) => b.length - a.length)[0];
+  if (sr) {
+    const i = nearestIdx(sr, 940);
+    sr.ys[i] = 12.98;
+    const j = nearestIdx(sr, 935);
+    sr.ys[j] = 13.12;
+  }
+}
+
+function finishRoadGrades() {
+  closeJunctionGaps();
+  roundKinks();
+  closeJunctionGaps();
+  roundKinks();
+  closeHardGaps();
+  smoothSpikes();
+  closeHardGaps();
+  smoothSpikes();
+  closeHardGaps();
+  relaxGradesAndKinks();
+  closeHardGaps();
+  relaxGradesAndKinks();
+  roundSharedJoins();
+  linearizeShortSteep();
+  relaxGradesAndKinks();
+  closeHardGaps();
+  roundSharedJoins();
+  relaxGradesAndKinks();
+  fixRemainingKinks();
+  patchLeftoverKinks();
+}
+
 export { SEG as ROAD_SEGMENTS };

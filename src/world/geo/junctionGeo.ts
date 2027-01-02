@@ -86,7 +86,13 @@ export function junctionAt(x: number, z: number): JGeo | null { for (const g of 
 /** per road: [s0, s1] spans of the ribbon replaced by junction surfaces */
 export const ROAD_CUTS = new Map<number, [number, number][]>();
 for (const q of STUBS) { const l = ROAD_CUTS.get(q.road) ?? []; l.push(q.dir > 0 ? [q.s, q.s + q.len + 1] : [q.s - q.len - 1, q.s]); ROAD_CUTS.set(q.road, l); }
-for (const g of JGEO) for (const a of g.app) { const r = ROADS[a.road]; if (!r) continue; const c = g.ok ? a.cut : (() => { let R = 0; for (const e of g.j.roads) { const q = ROADS[e.road]; if (q) R = Math.max(R, q.w / 2 + q.walk); } return R * 1.2 + 0.5; })();
+for (const g of JGEO) for (const a of g.app) { const r = ROADS[a.road]; if (!r) continue;
+  /* AYE-157: a grade-separated end join (hillside lane passing over the tunnel) must not cut the lower road: the cut removed the tunnel floor and left a hole. */
+  { const ys = g.j.roads.map((m) => { const q = ROADS[m.road]; return q ? roadPoint(q, m.s).y : 0; });
+    const hi = Math.max(...ys), lo = Math.min(...ys);
+    const mine = roadPoint(r, a.s).y;
+    if (hi - lo > 4.5 && mine < hi - 4.5) continue; }
+  const c = g.ok ? a.cut : (() => { let R = 0; for (const e of g.j.roads) { const q = ROADS[e.road]; if (q) R = Math.max(R, q.w / 2 + q.walk); } return R * 1.2 + 0.5; })();
   const span: [number, number] = a.dir > 0 ? [a.s, a.s + c] : [a.s - c, a.s]; const l = ROAD_CUTS.get(a.road) ?? []; l.push(span); ROAD_CUTS.set(a.road, l); }
 
 /* WORLD POLISH t1031u: a road that is NOT an approach of a junction but runs through its surface (clustered junctions 10-40 m apart) is cut there: the fan replaces its
