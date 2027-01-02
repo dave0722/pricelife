@@ -22,6 +22,7 @@ import { buildChinook } from './chinook';
 import { createPerfMon, modelStats, type PerfMon } from './perfmon';
 import { IS_PREVIEW } from '../config/preview';
 import * as THREE from 'three';
+import { chaseCameraOffsets, chaseBaseFov } from '../gfx/chaseCamera';
 import { createDustPool, applyDetail } from '../gfx/procSurface';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { KTX2Loader } from './vendor/KTX2Loader.js';
@@ -440,7 +441,7 @@ export async function createRoadScene(o: RoadSceneOpts) {
   // rr-gfx: the Downtown street (real CC0 assets, lazy, only in Downtown zones; ?dt=1 forces it on for QA)
   const dtForce = (typeof location !== 'undefined' && /[?&]dt=1/.test(location.search)) || !!(globalThis as any).__dtForce;
   const downtown = ((typeof location !== 'undefined' && /[?&]gfx=0/.test(location.search)) || (globalThis as any).__gfxOff) ? null : createDowntown(world, (u) => gltfLoader.loadAsync(u), base, new THREE.TextureLoader(), { maxAniso: renderer.capabilities.getMaxAnisotropy(), lowTier: !!lowTier, hd: tier === 'high' || tier === 'ultra' });
-  if (!thumb) (globalThis as any).__downtown = downtown; if (!thumb) (globalThis as any).__roadDbg = () => ({ renderer, scene, runRim, runFill, snapCam: () => { camEaseT = 1; camBaseP.copy(camToP); camBaseR.copy(camToR); } }); /* QA: lighting hot-swap (qa/_rr-asphalt.mjs) */
+  if (!thumb) (globalThis as any).__downtown = downtown; if (!thumb) (globalThis as any).__roadDbg = () => ({ renderer, scene, runRim, runFill, snapCam: () => { camEaseT = 1; camBaseP.copy(camToP); camBaseR.copy(camToR); airCamActive = false; airBlend = 1; }, camera: () => camera }); /* QA: lighting hot-swap (qa/_rr-asphalt.mjs) */
   // 3D mile markers (David, Nov 25 6:43 PM): roadside posts on the ground, floating signs for aircraft
   const markers = createMarkers(world.bendMat); world.group.add(markers.group);
   let trip: { end: number; k: number; acc: number; done: () => void; stops: MarkerStop[]; dTo?: number; pass?: boolean } | null = null;
@@ -663,7 +664,7 @@ export async function createRoadScene(o: RoadSceneOpts) {
   let coinPunch = 0; let lastDist = 0;
   // LOW-ALTITUDE FLIGHT (David, Nov 28 7:08 PM): aircraft hold a height above the ground under them (flyAgl, eased by the
   // shared altitude hold in coins.ts), follow the terrain / fly over the neon gantries, and climb / skim with the controls
-  let runAirCamY: number | null = null; const RUN_AIR_LAT = 0.95; const RUN_AIR_FOLLOW = 0.94, RUN_AIR_REF = 11; /* t1171u: camera stays cleanly with flying vehicles */
+  const RUN_AIR_LAT = 1; /* t1171u: camera stays cleanly with flying vehicles */
   let aglSm = -1, climbC = 0, flyAgl: number = AIR_AGL.def, flyV = 0, floorSm = 0, aglNow: number = AIR_AGL.def, flyY: number = AIR_AGL.def, camAlt = -1, flyBase: number = AIR_AGL.def, gantryW = 30;
   const lowAir = () => !!def.air && view !== 'garage' && worldOn && !groundWorld;
   /** the floor (m) an aircraft holding `h` m AGL must clear at road-space (x, z): the terrain, or a gantry's beam unless it fits under */
@@ -1644,7 +1645,7 @@ if (uHasLogo > 0.5 && natural > 0.5 && goldBody < 0.5 && jk > 0.5 && vBind.z < -
   // way across and stands far enough back that the whole carriageway (+-12.5 m) fits a portrait phone a short way ahead of the ride
   const RUN_CAM = { follow: 0.92, edge: 12.5, aheadAir: 22, thH: 0.42, foot: { dd: 5.6, h: 2.52, pitch: 0.09, fov: 58 } as { dd: number; h: number; pitch: number; fov?: number }, car: { dd: 9.2, h: 4.15, pitch: 0.175, fov: 62 } as { dd: number; h: number; pitch: number; fov?: number } /* v5 cinematic: modern close third-person chase camera — player vehicle prominently framed in lower-middle with clear road & lane sightlines */, ...((globalThis as any).__runCam || {}) };
   // portrait phones: widen the runner's vertical FOV so the horizontal half-angle reaches tan = RUN_CAM.thH (the 25 m road fits near the ride)
-  const runFov = () => { if ((def as any)?.rider || mode === 'walk') return RUN_CAM.foot.fov ?? 58; if ((def as any)?.air) return camera.aspect < 0.75 ? 68 : 58; if (RUN_CAM.car.fov) return RUN_CAM.car.fov; return Math.min(72, Math.max(50, (2 * Math.atan(RUN_CAM.thH / Math.max(0.35, camera.aspect)) * 180) / Math.PI)); };
+  const runFov = () => { if ((def as any)?.rider || mode === 'walk') return RUN_CAM.foot.fov ?? 58; if ((def as any)?.air) return chaseBaseFov(camera.aspect); if (RUN_CAM.car.fov) return RUN_CAM.car.fov; return Math.min(72, Math.max(50, (2 * Math.atan(RUN_CAM.thH / Math.max(0.35, camera.aspect)) * 180) / Math.PI)); };
   // t1094u ride swap: one ease-in-out over SWAP_S. walk -> ride: the ride rolls in under the runner from behind while the runner
   // shrinks into it; ride -> walk: the runner grows out of it while a car accelerates away ahead / a heli lifts off and away;
   // ride -> ride: the old one peels off ahead and up, the new one rolls in. Pure transforms: no material or shader change mid-blend.
@@ -1660,8 +1661,30 @@ if (uHasLogo > 0.5 && natural > 0.5 && goldBody < 0.5 && jk > 0.5 && vBind.z < -
     if (swapT >= 1) swapEnd(); }
   const CAM_EASE_S = 0.65; let camEaseT = 1, camInit = false, rootXT = 0, carYawV = Number.NaN;
   const camFromP = new THREE.Vector3(), camToP = new THREE.Vector3(), camFromR = new THREE.Euler(0, 0, 0, 'YXZ'), camToR = new THREE.Euler(0, 0, 0, 'YXZ');
+  const airFollow = new THREE.Vector3(), airLook = new THREE.Vector3(), airCamP = new THREE.Vector3(), airCamL = new THREE.Vector3();
+  const airTmpP = new THREE.Vector3(), airTmpL = new THREE.Vector3(), airFromP = new THREE.Vector3();
+  const airFromQ = new THREE.Quaternion(), airToQ = new THREE.Quaternion();
+  let airCamActive = false, airBlend = 1;
+  function runnerAirOffsets() {
+    const w = Math.max(1, dim.w), len = Math.max(1, dim.len), h = Math.max(1, dim.h);
+    // Match Open World's steady low-speed framing; the runner's constant high speed must not pull the camera away.
+    return chaseCameraOffsets(w, len, h, Math.max(0.5, Math.min(w, len) * 0.5, 1.4), 0);
+  }
   function frameCamera(hard = false) {
-    const rx = root.position.x; frameCamera0(); centerRide(); rootXT = root.position.x;
+    const wasAir = airCamActive;
+    const previousP = camera.position.clone(), previousQ = camera.quaternion.clone();
+    const rx = root.position.x; frameCamera0();
+    const nowAir = runOn && view === 'chase' && !!def.air && !!FLY[mode];
+    if (wasAir && !nowAir) {
+      airCamActive = false;
+      camBaseP.copy(previousP); camBaseR.setFromQuaternion(previousQ, 'YXZ');
+    }
+    if (nowAir && (!wasAir || hard)) {
+      airBlend = hard || !camInit ? 1 : 0;
+      airFromP.copy(previousP); airFromQ.copy(previousQ);
+      if (hard) airCamActive = false;
+    }
+    centerRide(); rootXT = root.position.x;
     if (hard || !camInit) { camInit = true; camEaseT = 1; camBaseP.copy(camera.position); camBaseR.copy(camera.rotation); carYawV = carYaw; return; }
     camFromP.copy(camBaseP); camFromR.copy(camBaseR); camToP.copy(camera.position); camToR.copy(camera.rotation); camEaseT = 0;
     camera.position.copy(camBaseP); camera.rotation.copy(camBaseR); root.position.x = rx;
@@ -1711,21 +1734,11 @@ if (uHasLogo > 0.5 && natural > 0.5 && goldBody < 0.5 && jk > 0.5 && vBind.z < -
       if (worldOn) { fog.near = 60; fog.far = 1500; }
       let pitch: number;
       if (runOn && view === 'chase') {
-        // Match Open World flight chase camera (size-scaled from commit 9fc20fa: higher, further back, looking down at aircraft & ground)
-        const carW = Math.max(1.0, dim.w), carD = Math.max(1.0, dim.len), carH0 = Math.max(1.0, dim.h);
-        const bigV = Math.max(1, Math.max(carW, carD) / 4.2);
-        const isLarge = carD > 5.8 || carW > 2.8 || carH0 > 2.6;
-        const back = isLarge
-          ? Math.min(62, Math.max(6.2 * Math.min(1.85, bigV), carD * 1.28 + 4.5, carW * 1.45 + 4.5))
-          : 6.2 * Math.min(1.85, bigV);
-        const camHOff = isLarge
-          ? Math.min(24, Math.max(2.55 * Math.min(1.65, bigV), carH0 * 1.55 + 2.2, back * 0.34))
-          : 2.55 * Math.min(1.65, bigV);
-        const lookAhead = (isLarge ? Math.max(8, carD * 0.55) : 7.5) + 3.0;
-        const lookYOff = isLarge ? Math.max(1.15, carH0 * 0.48) : 1.15;
-        pitch = Math.atan2(camHOff - lookYOff, back + lookAhead);
-        camera.position.set(0, alt + camHOff, back);
-        camera.rotation.set(-pitch, 0, 0);
+        // Same steady chase framing as Open World. The per-frame camera below anchors this to the rendered aircraft.
+        const c = runnerAirOffsets();
+        pitch = Math.atan2(c.height - c.lookHeight, c.back + c.lookAhead);
+        camera.position.set(root.position.x + runX, root.position.y + runY + c.height, c.back);
+        camera.rotation.set(-pitch, 0, 0, 'YXZ');
         camH = camera.position.y;
       } else {
         const rawD = Math.max(wProj / (2 * thH * wf), hProj / (2 * th * hf), 2, mode === 'rocket' ? dim.len * 1.6 : 0);
@@ -2004,7 +2017,7 @@ if (uHasLogo > 0.5 && natural > 0.5 && goldBody < 0.5 && jk > 0.5 && vBind.z < -
     }
     // BOOST you can see: a field-of-view kick and speed lines while it lasts (plus the ride's own flames / squat)
     coinPunch = Math.max(0, coinPunch - dt * 3.5);
-    { const fov = (runOn && view === 'chase' ? runFov() : 44) + 9 * Math.max(boost, fxB * 0.8) + 8 * rushK + 4 * bdK + 2.2 * coinPunch + (coinPhase && !coinReduced ? 4 : 0); /* a subtle speed push while you drive */ if (Math.abs(camera.fov - fov) > 0.01) { camera.fov += (fov - camera.fov) * (dt > 0 ? 1 - Math.exp(-dt * (coinPunch > 0.01 ? 9 : 4)) : 1); camera.updateProjectionMatrix(); } }
+    { const fov = runOn && view === 'chase' && def.air ? runFov() : (runOn && view === 'chase' ? runFov() : 44) + 9 * Math.max(boost, fxB * 0.8) + 8 * rushK + 4 * bdK + 2.2 * coinPunch + (coinPhase && !coinReduced ? 4 : 0); /* a subtle speed push while you drive */ if (Math.abs(camera.fov - fov) > 0.01) { camera.fov += (fov - camera.fov) * (dt > 0 ? 1 - Math.exp(-dt * (coinPunch > 0.01 ? 9 : 4)) : 1); camera.updateProjectionMatrix(); } }
     // warp lines + boost light pool + boost sparks off the back of the ride (ground and air, never in the garage / menu)
     { const want = view !== 'garage' && view !== 'menu' && !coinReduced ? Math.max(boost, fxB, rushK * 0.8, bdK * 0.75) : 0; boostVis += (want - boostVis) * Math.min(1, dt * 5);
       const wOn = boostVis > 0.02 && fxQ > 0.5; warp.visible = wOn;
@@ -2224,13 +2237,10 @@ if (uHasLogo > 0.5 && natural > 0.5 && goldBody < 0.5 && jk > 0.5 && vBind.z < -
         camera.rotation.y = yaw; camera.rotation.z = -look * 0.35;
         // low flight: the chase camera follows the climb / descent smoothly (a touch behind, so a climb reads as one)
         if (camAlt < 0 || dt <= 0) camAlt = alt; else camAlt += (alt - camAlt) * (1 - Math.exp(-dt * 4.5));
-        if (runOn) { /* t1171u: camera tracks flying vehicle altitude smoothly so aircraft stays framed as you climb/descend */
-          const tgt = (runY - RUN_AIR_REF) * RUN_AIR_FOLLOW; if (runAirCamY === null || dt <= 0) { if (runAirCamY === null) runAirCamY = tgt; } else runAirCamY += (tgt - runAirCamY) * (1 - Math.exp(-dt * 5.2));
-          camera.position.y += runAirCamY; const rel = runY - RUN_AIR_REF - runAirCamY; camera.rotation.x += Math.max(-0.12, Math.min(0.12, rel * 0.015));
-        } else { camera.position.y += camAlt - flyBase; camera.rotation.x += Math.max(-0.08, Math.min(0.08, (camAlt - alt) * 0.02)); }
+        if (!runOn) { camera.position.y += camAlt - flyBase; camera.rotation.x += Math.max(-0.08, Math.min(0.08, (camAlt - alt) * 0.02)); }
         camera.position.x += camSx + Math.tan(yaw) * D; camera.rotation.z -= camBank; // the line of sight passes through the ride (spring-followed)
 
-        if (vehicle) vehicle.rotation.y -= Math.atan(look) * 0.12;
+        if (vehicle) { if (runOn && view === 'chase') vehicle.rotation.y = Math.PI; else vehicle.rotation.y -= Math.atan(look) * 0.12; }
         // no clipping into a hill behind you in low flight: the camera keeps 2 m over the analytic ground under it
         if (lowAir()) { const gc = world.groundAt(camera.position.x, camera.position.z) + 2; if (camera.position.y < gc) camera.position.y = gc; }
       }
@@ -2256,6 +2266,43 @@ if (uHasLogo > 0.5 && natural > 0.5 && goldBody < 0.5 && jk > 0.5 && vBind.z < -
           if (vehicle) vehicle.rotation.y -= Math.atan(look) * 0.12;
         }
       }
+    }
+    if (!dbg && runOn && view === 'chase' && def.air && vehicle && FLY[mode]) {
+      // Anchor every frame to the actual aircraft, never to a fixed reference altitude above the road.
+      const c = runnerAirOffsets();
+      vehicle.updateWorldMatrix(true, false);
+      vehicle.getWorldPosition(airFollow);
+      airTmpP.set(airFollow.x, airFollow.y + c.height, airFollow.z + c.back);
+      airTmpL.set(airFollow.x, airFollow.y + c.lookHeight, airFollow.z - c.lookAhead);
+      if (!airCamActive) {
+        airCamP.copy(airTmpP); airCamL.copy(airTmpL); airCamActive = true;
+      } else if (dt > 0) {
+        // Open World's driving camera damping: position 5/s, look target 8/s.
+        airCamP.lerp(airTmpP, 1 - Math.exp(-dt * 5));
+        airCamL.lerp(airTmpL, 1 - Math.exp(-dt * 8));
+      }
+      camera.position.copy(airCamP);
+      if (lowAir()) camera.position.y = Math.max(camera.position.y, world.groundAt(camera.position.x, camera.position.z) + 1.35);
+      camera.position.y = Math.max(camera.position.y, airFollow.y + c.height * 0.75);
+      airLook.copy(airCamL);
+      const pitch = Math.atan2(camera.position.y - airLook.y, Math.hypot(camera.position.x - airLook.x, camera.position.z - airLook.z));
+      const yaw = Math.atan2(camera.position.x - airLook.x, camera.position.z - airLook.z);
+      camera.rotation.set(-pitch, yaw, 0, 'YXZ');
+      if (airBlend < 1) {
+        if (dt > 0) airBlend = Math.min(1, airBlend + dt / SWAP_S);
+        const k = airBlend * airBlend * (3 - 2 * airBlend);
+        airToQ.copy(camera.quaternion);
+        camera.position.lerpVectors(airFromP, camera.position, k);
+        camera.quaternion.slerpQuaternions(airFromQ, airToQ, k);
+      }
+      if (runOn && runShake > 0 && dt > 0) {
+        runShakeOff = (Math.random() - 0.5) * 0.22 * runShake;
+        camera.position.x += runShakeOff;
+      }
+      camera.position.y = Math.max(camera.position.y, airFollow.y + c.height * 0.75);
+      camera.updateMatrixWorld(true);
+    } else if (!(runOn && view === 'chase' && def.air && vehicle)) {
+      airCamActive = false;
     }
     sky.update(camera, t, flyC.k > 0.5 ? Math.min(0.04, alt / 20000) : 0);
     dimC += ((zonePending ? 0 : dimTarget) - dimC) * Math.min(1, dt > 0 ? dt * (zonePending || dimFast > 0 ? 8 : 4) : 1); dimFast = Math.max(0, dimFast - dt);

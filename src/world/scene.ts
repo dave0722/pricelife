@@ -6,6 +6,7 @@
  * shadow (High+). Low / Medium / High / Ultra quality tiers.
  */
 import * as THREE from 'three';
+import { chaseCameraOffsets, chaseBaseFov } from '../gfx/chaseCamera';
 import { trackPad } from './track';
 import { applyDetail, createDustPool } from '../gfx/procSurface';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
@@ -256,6 +257,7 @@ export interface WorldScene {
   driveOutShowroom(vehicleId: string): void;
   /** preview QA only */
   qaDraw(): Record<string, number | string>;
+  qaCamera?(): Record<string, any> | null;
   /** QA: what the screen centre ray hits (name chain, material, instanced slug) */
   qaPick(nx?: number, ny?: number): unknown;
   /** QA: rasterise the drawn road / pavement tops around every junction and report stacked slabs, road-on-pavement overlaps and narrow gaps */
@@ -1470,7 +1472,7 @@ export async function createWorldScene(o: WorldSceneOpts): Promise<WorldScene> {
   const makePost = () => { post?.dispose(); post = null; if (q.post && gfx.bloom && !noPost) { try { post = createWorldPost(renderer, drawScene, { msaa: gfx.antiAliasing ? (qName === 'ultra' ? 4 : 2) : 0, bloomDiv: qName === 'ultra' ? 2 : 4 }); } catch (e) { console.warn('world post disabled', e); noPost = true; post = null; return; } post.bloom.strength = 0.34; post.bloom.threshold = 0.88; post.bloom.radius = 0.48; post.grade.uniforms.exposure.value = 1.02; post.grade.uniforms.vignette.value = 0.12; } };
   makePost();
   let baseFov = 58; let shake = 0;
-  const resize = () => { const w = o.canvas.clientWidth || 1, h = o.canvas.clientHeight || 1; renderer.setPixelRatio(dpr); renderer.setSize(w, h, false); camera.aspect = w / h; baseFov = w / h < 0.75 ? 68 : 58; camera.fov = baseFov; camera.updateProjectionMatrix(); post?.setSize(w, h, dpr); planarMirror.setSize(w, h, dpr, mobileGpu); };
+  const resize = () => { const w = o.canvas.clientWidth || 1, h = o.canvas.clientHeight || 1; renderer.setPixelRatio(dpr); renderer.setSize(w, h, false); camera.aspect = w / h; baseFov = chaseBaseFov(w / h); camera.fov = baseFov; camera.updateProjectionMatrix(); post?.setSize(w, h, dpr); planarMirror.setSize(w, h, dpr, mobileGpu); };
   resize(); const ro = new ResizeObserver(resize); ro.observe(o.canvas);
 
   // ---- traffic + pedestrians + audio
@@ -1813,8 +1815,9 @@ export async function createWorldScene(o: WorldSceneOpts): Promise<WorldScene> {
         : (driving ? 2.55 * Math.min(1.65, bigV) : 2.25);
       const zf = camMode === 'far' ? (isLarge ? 1.55 : 2.0) : 1;
       const zfH = camMode === 'far' ? (isLarge ? 1.55 : 2.2) : 1;
-      const back = (baseBack + Math.min(2.4, Math.abs(draw.speed) * 0.05)) * zf;
-      const camH = (!driving && swimState.underwater ? 0.15 : (baseCamH + Math.min(0.95, Math.abs(draw.speed) * 0.02))) * zfH;
+      const drivingChase = chaseCameraOffsets(carW, carD, carH0, carR, draw.speed, camMode === 'far');
+      const back = driving ? drivingChase.back : (baseBack + Math.min(2.4, Math.abs(draw.speed) * 0.05)) * zf;
+      const camH = driving ? drivingChase.height : (!driving && swimState.underwater ? 0.15 : (baseCamH + Math.min(0.95, Math.abs(draw.speed) * 0.02))) * zfH;
       // look-drag (right side on touch, mouse drag on desktop): free orbit on foot, a temporary glance while driving
       const lookIdle = now - lastLook > 1600;
       if (!driving) { const tx = tr ? tr.x : draw.x, tz = tr ? tr.z : draw.z, ty = tr ? tr.y : draw.y;
@@ -1830,8 +1833,9 @@ export async function createWorldScene(o: WorldSceneOpts): Promise<WorldScene> {
         const inBoatCam = isBoatId(veh.id);
         const minCamY = (inBoatCam ? Math.max(WATER_Y, terrainY(cxT, czT)) : surfaceY(cxT, czT, draw.y)) + 1.15;
         wantPos.set(cxT, Math.max(minCamY, draw.y + camH), czT);
-        const lookAhead = (isLarge ? Math.max(8, carD * 0.55) : 7.5) + Math.min(5, Math.abs(draw.speed) * 0.14);
-        const lookY = draw.y + (isLarge ? Math.max(1.15, carH0 * 0.48) : 1.15);
+        const chase = chaseCameraOffsets(carW, carD, carH0, carR, draw.speed, camMode === 'far');
+        const lookAhead = chase.lookAhead;
+        const lookY = draw.y + chase.lookHeight;
         wantLook.set(draw.x + fx * lookAhead, lookY, draw.z + fz * lookAhead);
       }
       const inWaterCam = (driving && isBoatId(veh.id)) || (!driving && swimState.inWater);
@@ -2450,6 +2454,7 @@ export async function createWorldScene(o: WorldSceneOpts): Promise<WorldScene> {
       return hits.map((h) => { const o: any = h.object; const chain: string[] = []; for (let t: any = o; t && t !== scene; t = t.parent) chain.push(t.name || t.type); const cell = (o as any).isInstancedMesh ? cells.find((c) => c.mesh === o) : null; return { d: +h.distance.toFixed(1), chain: chain.join('<'), mat: (Array.isArray(o.material) ? o.material[0] : o.material)?.name, slug: cell?.slug, p: [h.point.x, h.point.y, h.point.z].map((v) => +v.toFixed(1)) }; }); },
     qaDraw() { let vis = 0, tot = 0, sh = 0; for (const c of cells) { tot++; if (c.mesh.visible) { vis++; if (c.mesh.castShadow) sh++; } } let other = 0; const byTop: Record<string, number> = {}; scene.traverseVisible((o: any) => { if (o.isMesh && !o.isInstancedMesh) { other++; let t = o; while (t.parent && t.parent !== scene) t = t.parent; const k = (t.name || t.type) + '#' + scene.children.indexOf(t); byTop[k] = (byTop[k] ?? 0) + 1; } }); (globalThis as any).__byTop = byTop; { const fr = new THREE.Frustum().setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)); const bySlug: Record<string, number> = {}; for (const c of cells) { if (!c.mesh.visible || !c.mesh.boundingSphere) continue; const bs = c.mesh.boundingSphere.clone().applyMatrix4(c.mesh.matrixWorld); if (!fr.intersectsSphere(bs)) continue; const g = c.mesh.geometry; const t = (g.index ? g.index.count : g.getAttribute('position').count) / 3 * c.mesh.count; bySlug[c.slug ?? '?'] = (bySlug[c.slug ?? '?'] ?? 0) + t; } scene.traverseVisible((o: any) => { if (!o.isMesh || o.isInstancedMesh || !o.geometry) return; if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere(); const bs = o.geometry.boundingSphere.clone().applyMatrix4(o.matrixWorld); if (!fr.intersectsSphere(bs)) return; let t = o; while (t.parent && t.parent !== scene) t = t.parent; const k = 'plain:' + (o.name || t.name || t.type); const g = o.geometry; bySlug[k] = (bySlug[k] ?? 0) + (g.index ? g.index.count : g.getAttribute('position').count) / 3; }); (globalThis as any).__trisBySlug = Object.entries(bySlug).sort((a, b) => b[1] - a[1]).slice(0, 40).map(([k, v]) => [k, Math.round(v)]); } return { calls: lastCalls, tris: lastTris, cellsVisible: vis, cellsTotal: tot, cellsCasting: sh, plainMeshes: other, staticBefore: staticMerge.before, staticAfter: staticMerge.after, quality: qName }; },
     qaNet(n) { fetcher.setProfile(PROFILES[n]); },
+    qaCamera() { if (!IS_PREVIEW) return null; return { camera, carRoot, car, cur, draw, camPos, camLook, stepCamera(n: number) { const render = renderer.render, postRender = post?.render; const pr = post; renderer.render = () => {}; if (pr) pr.render = () => {}; try { let now = Math.max(performance.now(), lastT); for (let i = 0; i < n; i++) { now += 50; lastDraw = 0; frameBody(now); } } finally { renderer.render = render; if (pr && postRender) pr.render = postRender; lastT = performance.now(); } }, dims: { w: carW, len: carD, h: carH0, r: carR }, mode, camMode, ground: surfaceY(cur.x, cur.z, cur.y) }; },
     qaSpeed(v: number) { if (IS_PREVIEW) { cur.speed = v; bst.lastV = v; } },
     qaEnter() { if (!IS_PREVIEW || mode !== 'foot' || !hasParked || tr) return false; copyCar(cur, parked); copyCar(prev, parked); mode = 'drive'; return true; },
     qaInteract() { return interactTarget(); },

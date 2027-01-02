@@ -34,10 +34,13 @@ export interface AirSpec {
   craftYaw?: number;
 }
 
-/** flight corridor (relative to base flight height): -5 = ~2.6 m above the ground, +30 = ~38 m */
-export const AIR_YMIN = 0, AIR_YMAX = 32;
-/** collectible / drone altitudes across the corridor (low, low-mid, mid, mid-high, high) */
-export const AIR_ALTS = [2, 8, 14, 20, 26];
+/** flight corridor relative to the base flight height; the road is 7.6 m below that base.
+ *  Cruise is 25 m above the road, with manual flight from 17 m to 35 m. */
+export const AIR_CRUISE = 17.4;
+export const AIR_YMIN = 9.4, AIR_YMAX = 27.4;
+/** collectible / drone altitudes across the corridor, centred on the default cruise height */
+export const AIR_ALTS = [-7, -3.5, 0, 4, 8].map((d) => AIR_CRUISE + d);
+const AIR_SHIFT = AIR_CRUISE - 11;
 const EDGE = 12.5;
 
 export function airSpec(kind: AirKind, rnd: () => number, laneXs: number[]): AirSpec {
@@ -120,6 +123,10 @@ export function airSpec(kind: AirKind, rnd: () => number, laneXs: number[]): Air
     parts.push({ x: lx, hw: 3.6, h0: cy - 1.8, h1: cy + 2.0 });
     hl = 4.6;
   }
+
+  // Move the entire flight lane up together, so both the visible obstacles and their collision boxes match the new cruise height.
+  for (const p of parts) { p.h0 += AIR_SHIFT; p.h1 += AIR_SHIFT; }
+  variant += ':h' + AIR_SHIFT.toFixed(1);
 
   const coinSafe = (x: number, y: number) =>
     !parts.some((p) => Math.abs(x - p.x) < p.hw + 1.2 && y > p.h0 - 1.6 && y < p.h1 + 1.6);

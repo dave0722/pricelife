@@ -22,7 +22,7 @@ import * as E from './engine';
 import * as GS from '../game/state';
 import { readRecentItems, rememberRecentItems } from '../game/recentItems';
 const AIR_GROUND = -7.6; const RAMP_T = 1.3, RAMP_H = 4.2; /* car jump: seconds aloft, apex height (m) */ const HELI_GROUND = -6.6; /* the heli skids on the road */ const JOY_RATE = { x: 18, y: 15 }; // m/s at full stick
-import { airSpec, buildAir, animAir, airModel, airModelsReady, AIR_YMIN, AIR_YMAX, AIR_ALTS, type AirKind, type AirPart, type AirSpec } from './airObstacles';
+import { airSpec, buildAir, animAir, airModel, airModelsReady, AIR_YMIN, AIR_YMAX, AIR_ALTS, AIR_CRUISE, type AirKind, type AirPart, type AirSpec } from './airObstacles';
 import { useWindowDimensions } from '../ui/frame';
 import { getStore, actions } from '../store/game';
 import { questionMsFor } from '../game/scoring';
@@ -395,7 +395,7 @@ export function useRoadRunner(o: { scene: RoadScene | null; top: number; bottom:
       if (used) { e.preventDefault(); e.stopImmediatePropagation(); } };
     if (typeof window !== 'undefined') window.addEventListener('keydown', onKey, true);
     const vA = new THREE.Vector3(), vB = new THREE.Vector3(), vT = new THREE.Vector3();
-    const setRide = (ride: RideId) => { if (ride === S.ride) return; (S as any).landing = 0; S.invuln = Math.max(S.invuln, 1.5); /* t1094u: invulnerable through the 1.2 s blend */ for (const L of S.items) if (L.alive) release(L); S.items = []; S.ride = ride; S.band = 0; S.yA = 0; S.airTY = isAirRide(ride) ? 11 : 0; if (isAirRide(ride)) { S.yA = HELI_GROUND; (S as any).takeoff = 1.3; } /* t1094u: the heli takes off from the road */ S.airTX = Math.max(-AIR_X, Math.min(AIR_X, S.x)); S.y = 0; S.vy = 0; S.slideT = 0; S.rideLeft = ride === 'walk' ? 0 : RIDE_S;
+    const setRide = (ride: RideId) => { if (ride === S.ride) return; (S as any).landing = 0; S.invuln = Math.max(S.invuln, 1.5); /* t1094u: invulnerable through the 1.2 s blend */ for (const L of S.items) if (L.alive) release(L); S.items = []; S.ride = ride; S.band = 0; S.yA = 0; S.airTY = isAirRide(ride) ? AIR_CRUISE : 0; (S as any).airIdle = 0; if (isAirRide(ride)) { S.yA = HELI_GROUND; (S as any).takeoff = 1.3; } /* t1094u: the heli takes off from the road */ S.airTX = Math.max(-AIR_X, Math.min(AIR_X, S.x)); S.y = 0; S.vy = 0; S.slideT = 0; S.rideLeft = ride === 'walk' ? 0 : RIDE_S;
       S.lane = Math.max(-halfOf(ride), Math.min(halfOf(ride), Math.round(S.lane))); S.x = S.lane * laneWOf(ride); RS.lanes(laneWOf(ride)); S.invuln = Math.max(S.invuln, 1.3);
       /* t1163u: Spawn the very first vehicle-appropriate obstacle wave right ahead (~1.9 s travel) so there is NEVER a 10-second empty gap! */
       const firstD = S.D + Math.max(45, S.v * 1.9);
@@ -412,6 +412,13 @@ export function useRoadRunner(o: { scene: RoadScene | null; top: number; bottom:
         const l0 = LN0[Math.floor(S.rnd() * LN0.length)];
         add('obstacle', firstD, l0, { ob: 'jump' });
       }
+      if (isAirRide(ride)) {
+        const lane = S.lane;
+        for (let i = 0; i < 3; i++) {
+          const d = S.D + S.v * (0.7 + i * 0.3);
+          if (!S.items.some((it) => it.alive && it.kind === 'obstacle' && Math.abs(it.d - d) < it.hl + 4)) add('coin', d, lane, { y: AIR_CRUISE });
+        }
+      }
       S.nextOb = firstD + Math.max(36, S.v * 1.6); S.nextCoin = S.D + S.v * 1.1; S.nextPow = Math.max(S.nextPow, S.D + S.v * 12); o.onRide?.(ride);
       const rLabel = RUN_VEHICLE_LABELS[ride] ?? String(ride).toUpperCase();
       S.notice = { t: ride === 'walk' ? tx('BACK ON FOOT') : `BORROWED ${rLabel}`, c: isAirRide(ride) ? CYAN : GOLD, left: 1.4 }; sfx('whoosh'); haptic('success'); };
@@ -425,7 +432,21 @@ export function useRoadRunner(o: { scene: RoadScene | null; top: number; bottom:
       const laneX = air ? S.airTX : S.lane * laneWOf(S.ride); const sharp = (car && R.powers.grip != null) || (air && R.powers.stab != null) ? 22 : air ? 7 : 18; S.x += (laneX - S.x) * (1 - Math.exp(-dt * sharp)); if (!air && Math.abs(laneX - S.x) < 0.03) S.x = laneX; /* snap: no sideways sliding after a lane change */
       if (car && (S as any).airborne) { const A = S as any; A.jt += dt; const u = Math.min(1, A.jt / RAMP_T); S.y = 4 * RAMP_H * u * (1 - u); if (u >= 1) { S.y = 0; A.airborne = false; S.land = 0.14; } }
       if (!air && !car && (S.y > 0 || S.vy > 0)) { S.vy -= G * dt; S.y = Math.max(0, S.y + S.vy * dt); if (S.y === 0) { S.vy = 0; S.land = 0.14; } }
-      if (air) { S.lane = Math.max(-halfOf(S.ride), Math.min(halfOf(S.ride), Math.round(S.x / laneWOf(S.ride)))); if ((S as any).takeoff > 0) (S as any).takeoff -= dt; S.yA += (S.airTY - S.yA) * (1 - Math.exp(-dt * ((S as any).takeoff > 0 || (S as any).landing > 0 ? 2.6 : R.powers.stab != null ? 12 : 5))); /* t1094u: take-off climb / landing descent are gentler */ const J = (S as any).joy; if (J && (J.x || J.y)) (S as any).input?.airAim(S.airTX + J.x * JOY_RATE.x * dt, S.airTY - J.y * JOY_RATE.y * dt); /* floating joystick: a rate control (centre = hold / stabilise) */ }
+      if (air) { S.lane = Math.max(-halfOf(S.ride), Math.min(halfOf(S.ride), Math.round(S.x / laneWOf(S.ride)))); if ((S as any).takeoff > 0) (S as any).takeoff -= dt; S.yA += (S.airTY - S.yA) * (1 - Math.exp(-dt * ((S as any).takeoff > 0 || (S as any).landing > 0 ? 2.6 : R.powers.stab != null ? 12 : 5))); /* t1094u: take-off climb / landing descent are gentler */ const J = (S as any).joy; if (J && (J.x || J.y)) (S as any).input?.airAim(S.airTX + J.x * JOY_RATE.x * dt, S.airTY - J.y * JOY_RATE.y * dt); /* floating joystick: a rate control (centre = hold / stabilise) */
+        // Accidental vertical drift while steering sideways must not leave the aircraft at the floor.
+        // After a short grace period, gently return to the default cruise altitude; manual control and landing take priority.
+        if (R.state === 'run' && !((S as any).landing > 0)) {
+          if (J && J.y) (S as any).airIdle = 0;
+          else {
+            (S as any).airIdle = ((S as any).airIdle ?? 0) + dt;
+            if ((S as any).airIdle > 2.5) {
+              S.airTY += (AIR_CRUISE - S.airTY) * (1 - Math.exp(-dt * 1.2));
+              if (Math.abs(S.airTY - AIR_CRUISE) < 0.02) S.airTY = AIR_CRUISE;
+              S.band = Math.max(-2, Math.min(2, Math.round((S.airTY - AIR_CRUISE) / 6)));
+            }
+          }
+        }
+      }
       if (S.slideT > 0) S.slideT -= dt; S.land = Math.max(0, S.land - dt);
       const crouch = Math.max(S.slideT > 0 ? Math.min(1, Math.min(S.slideT, SLIDE_S - S.slideT) * 8) : 0, S.land > 0 ? 0.28 * (S.land / 0.14) : 0);
       const slideK = S.slideT > 0 ? Math.min(1, Math.min(S.slideT, SLIDE_S - S.slideT) * 8) : 0; RS.pose(S.x, air ? S.yA : S.y, crouch, slideK); RS.lean(air ? Math.max(-0.5, Math.min(0.5, -(laneX - S.x) * 0.09)) : Math.max(-0.22, Math.min(0.22, -(laneX - S.x) * 0.09))); RS.pitch(air ? Math.max(-0.3, Math.min(0.3, -0.07 + (S.airTY - S.yA) * 0.035)) : car && (S as any).airborne ? Math.max(-0.28, Math.min(0.28, Math.atan2(4 * RAMP_H * (1 - 2 * Math.min(1, (S as any).jt / RAMP_T)) / RAMP_T, S.v))) * 0.8 : 0); /* t1098u: the jumping car noses up on the way up, down on the way down */ /* heli: banks into the turn, noses down in cruise, up while climbing */
@@ -488,7 +509,7 @@ export function useRoadRunner(o: { scene: RoadScene | null; top: number; bottom:
             i = j + 1; /* loading fix (David 12/15): bfce195 dropped this, so the row loop never advanced = frozen page */
           }
         }
-        if (far > S.nextCoin) { const l = LN[Math.floor(S.rnd() * nL)]; const b = air ? Math.floor(S.rnd() * 5) - 2 : 0; const fr = S.rnd(); const form = car || air ? (fr < 0.3 ? 'zig' : 'line') : fr < 0.55 ? 'line' : fr < 0.8 ? 'zig' : 'arc'; const h = (nL - 1) / 2; const l2 = l <= -h ? l + 1 : l >= h ? l - 1 : l + (S.rnd() < 0.5 ? -1 : 1); /* stage 8: coin formations: line, zigzag (switches lane halfway), jump arc (foot) */
+        if (far > S.nextCoin) { const l = LN[Math.floor(S.rnd() * nL)]; const b = air ? [0, 0, 0, -1, 1][Math.floor(S.rnd() * 5)] : 0; const fr = S.rnd(); const form = car || air ? (fr < 0.3 ? 'zig' : 'line') : fr < 0.55 ? 'line' : fr < 0.8 ? 'zig' : 'arc'; const h = (nL - 1) / 2; const l2 = l <= -h ? l + 1 : l >= h ? l - 1 : l + (S.rnd() < 0.5 ? -1 : 1); /* stage 8: coin formations: line, zigzag (switches lane halfway), jump arc (foot) */
           for (let i = 0; i < 6; i++) { const d = far + i * 0.32 * S.v; /* 0.32 s apart (2.6 m at the old 8.2 m/s) */ const lc = form === 'zig' && i >= 3 ? l2 : l; const ob = S.items.find((it) => it.alive && it.kind === 'obstacle' && Math.abs(it.d - d) < (it.ob === 'car' ? 3 : 1.6) && (it.ob === 'jump' || it.ob === 'slide' || (it.lane === lc && it.band === b)));
             if (S.items.some((it) => it.alive && it.kind === 'qmark' && it.lane === lc && Math.abs(it.d - d) < 4)) continue; if (air && S.items.some((it) => it.alive && it.spec && Math.abs(it.d - d) < it.hl + 4 && !it.spec.coinSafe(lc * laneWOf(S.ride), AIR_ALTS[b + 2]))) continue; /* t1086u: never inside a structure */ /* stage 6: never a coin inside a ? mark */ if (!ob) add('coin', d, lc, form === 'arc' ? { y: 0.9 + 1.25 * Math.sin((Math.PI * i) / 5) } : { band: b }); else if (ob.ob === 'jump') add('coin', d, lc, { y: 1.9 }); }
           S.nextCoin = far + (3.85 + S.rnd() * 2.2) * S.v; }
@@ -544,7 +565,8 @@ export function useRoadRunner(o: { scene: RoadScene | null; top: number; bottom:
       S.hudT -= dt; if (S.hudT <= 0) { S.hudT = 0.12; pushHud(); }
     };
     const pushHud = () => { const R = S.R; setHud({ ride: S.ride, rideLeft: S.rideLeft, lives: R.lives, coins: R.coinValue, distance: R.distance, answered: R.answered, correct: R.correct, zone: S.zone, score: Math.round(R.distance) + R.coinValue * 10 + R.correct * 500, powers: Object.entries(R.powers) as [E.PowerId, number][], flash: S.flash, notice: S.notice ? { t: S.notice.t, c: S.notice.c } : null, ...(isAirRide(S.ride) ? { alt: Math.round(S.yA - AIR_GROUND), spd: Math.round(S.v * 3.6), ax: Math.max(-1, Math.min(1, (S.airTX - S.x) / 6 + ((S as any).joy?.x ?? 0))), ay: Math.max(-1, Math.min(1, (S.airTY - S.yA) / 6 - ((S as any).joy?.y ?? 0))) } : {}) }); };
-    const airAim = (tx: number, ty: number) => { if (!isAirRide(S.ride)) return; S.airTX = Math.max(-AIR_X, Math.min(AIR_X, tx)); S.airTY = Math.max(AIR_YMIN, Math.min(AIR_YMAX, ty)); S.band = Math.max(-2, Math.min(2, Math.round((S.airTY - 11) / 7))); };
+    const airAim = (tx: number, ty: number) => { if (!isAirRide(S.ride)) return; const previousY = S.airTY; S.airTX = Math.max(-AIR_X, Math.min(AIR_X, tx)); S.airTY = Math.max(AIR_YMIN, Math.min(AIR_YMAX, ty)); S.band = Math.max(-2, Math.min(2, Math.round((S.airTY - AIR_CRUISE) / 6)));
+      if (Math.abs(S.airTY - previousY) > 0.01) (S as any).airIdle = 0; };
     const laneTo = (dir: number) => { if (isAirRide(S.ride)) { airAim(S.airTX + dir * laneWOf(S.ride), S.airTY); haptic('tap'); return; } const hh = halfOf(S.ride); const n = Math.max(-hh, Math.min(hh, S.lane + dir)); if (n !== S.lane) { S.lane = n; haptic('tap'); } };
     const jump = () => { if (isAirRide(S.ride)) { airAim(S.airTX, S.airTY + 7); return; } if (S.ride !== 'walk') return; if (S.y <= 0.02 && S.vy <= 0) { S.vy = JUMP_V; S.slideT = 0; sfx('whoosh'); } };
     const slide = () => { if (isAirRide(S.ride)) { airAim(S.airTX, S.airTY - 7); return; } if (S.ride !== 'walk') return; S.slideT = SLIDE_S; if (S.y > 0) S.vy = Math.min(S.vy, -12); };
@@ -573,12 +595,14 @@ export function useRoadRunner(o: { scene: RoadScene | null; top: number; bottom:
   const setCtl = (c: 'drag' | 'stick') => { setCtlS(c); try { (globalThis as any).localStorage?.setItem('rr.flyCtl', c); } catch {} };
   const joyRef = useRef<null | { id: string; bx: number; by: number }>(null); const [joyVis, setJoyVis] = useState<null | { bx: number; by: number; kx: number; ky: number }>(null); const JOY_R = 60;
   const joyOff = () => { if (joyRef.current) { joyRef.current = null; setJoyVis(null); (inp() as any)?.airJoy?.(0, 0); } };
-  const FLY_SENS = { x: 1.0, y: 1.0 }; const pauseMT = useRef(0); /* pause tapped by a 2nd finger while the 1st one flies: the swipe pad holds the responder, so the press comes from the raw touch */ const flyRef = useRef(new Map<string, { x: number; y: number; tx: number; ty: number; live: boolean }>());
+  const FLY_SENS = { x: 1.0, y: 1.0 }; const pauseMT = useRef(0); /* pause tapped by a 2nd finger while the 1st one flies: the swipe pad holds the responder, so the press comes from the raw touch */ const flyRef = useRef(new Map<string, { x: number; y: number; tx: number; ty: number; live: boolean; lastY?: number }>());
   const tStart = (e: any) => { const I: any = inp(); const air = I?.air?.(); for (const t of touchesOf(e)) { if (t.y < o.top + 86 && !flyRef.current.has(t.id) && !sw.current.has(t.id) && joyRef.current?.id !== t.id) continue; /* multitouch: a finger that lands on the HUD rows (pause, pills) never becomes a steering finger */ if (air?.on && ctlRef.current === 'stick') { if (!joyRef.current) { joyRef.current = { id: t.id, bx: t.x, by: t.y }; setJoyVis({ bx: t.x, by: t.y, kx: 0, ky: 0 }); } continue; } if (air?.on) { if (!flyRef.current.has(t.id)) flyRef.current.set(t.id, { x: t.x, y: t.y, tx: air.tx, ty: air.ty, live: false }); continue; } if (!sw.current.has(t.id)) sw.current.set(t.id, { x: t.x, y: t.y, done: false }); } };
   const tMove = (e: any) => { const I: any = inp(); const air = I?.air?.(); for (const t of touchesOf(e)) {
     if (air?.on && ctlRef.current === 'stick') { const j = joyRef.current; if (!j || j.id !== t.id) continue; let dx = t.x - j.bx, dy = t.y - j.by; const m = Math.hypot(dx, dy); if (m > JOY_R) { dx *= JOY_R / m; dy *= JOY_R / m; } const dz = m < 8 ? 0 : 1; I.airJoy((dz * dx) / JOY_R, (dz * dy) / JOY_R); setJoyVis({ bx: j.bx, by: j.by, kx: dx, ky: dy }); continue; }
     if (air?.on) { const f = flyRef.current.get(t.id); if (!f) continue; const dx = t.x - f.x, dy = t.y - f.y; if (!f.live && Math.hypot(dx, dy) < 12) continue; f.live = true;
-      I.airAim(f.tx + dx * FLY_SENS.x * (2 * AIR_X) / Math.max(200, WW * 0.7), f.ty - dy * FLY_SENS.y * (AIR_YMAX - AIR_YMIN) / Math.max(300, HH * 0.5)); continue; }
+      const manualY = Math.abs(dy) > Math.abs(dx) * 0.35 ? dy : (f.lastY ?? 0);
+      const deltaY = manualY - (f.lastY ?? 0); f.lastY = manualY;
+      I.airAim(f.tx + dx * FLY_SENS.x * (2 * AIR_X) / Math.max(200, WW * 0.7), I.air().ty - deltaY * FLY_SENS.y * (AIR_YMAX - AIR_YMIN) / Math.max(300, HH * 0.5)); continue; }
     const s0 = sw.current.get(t.id); if (!s0 || s0.done) continue; const dx = t.x - s0.x, dy = t.y - s0.y; if (Math.max(Math.abs(dx), Math.abs(dy)) < 30) continue; s0.done = true; if (!I) return;
     if (Math.abs(dx) > Math.abs(dy)) I.laneTo(dx > 0 ? 1 : -1); else if (dy < 0) I.jump(); else I.slide(); } };
   const tEnd = (e: any) => { const live = new Set(touchesOf(e).map((t) => t.id)); const n = e.nativeEvent; if (!n.touches || !n.touches.length) { sw.current.clear(); flyRef.current.clear(); joyOff(); } else { if (joyRef.current && !live.has(joyRef.current.id)) joyOff(); for (const k of [...sw.current.keys()]) if (!live.has(k)) sw.current.delete(k); for (const k of [...flyRef.current.keys()]) if (!live.has(k)) flyRef.current.delete(k); } };
