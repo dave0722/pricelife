@@ -66,12 +66,12 @@ add([[100, -700], [60, -760], [AIRPORT.x1 + 2, -760]], 'Airport Road', 'street')
 // Fort Price Military Base fortified causeway (connects Coast Highway directly to Military Main Gate)
 add([[240, -1068], [240, -1140], [240, -1280], [240, -1405]], 'Fort Price Causeway', 'highway', { raw: true, minDeck: 9.5 });
 // Small scenic river bridges across Meadow River (connect both banks without long detours)
-add([[-405, 835], [-290, 835], [-175, 835]], 'Meadow Arch Bridge', 'lane', { smallBridge: 'stone-arch', raw: true });
-add([[-375, 545], [-275, 545], [-175, 545]], 'Willow Timber Bridge', 'lane', { smallBridge: 'timber', raw: true });
-add([[-405, 365], [-295, 365], [-185, 365]], 'Millstone Crossing', 'lane', { smallBridge: 'stone-arch', raw: true });
-add([[-565, 195], [-465, 130], [-365, 65]], 'Canal Truss Bridge', 'lane', { smallBridge: 'steel-truss', raw: true });
-add([[-770, 15], [-680, -60], [-590, -135]], 'Creekside Timber Bridge', 'lane', { smallBridge: 'timber', raw: true });
-add([[-1010, -235], [-915, -315], [-820, -395]], 'Springbrook Stone Bridge', 'lane', { smallBridge: 'stone-arch', raw: true });
+add([[-435, 835], [-290, 835], [-145, 835]], 'Meadow Arch Bridge', 'lane', { smallBridge: 'stone-arch', raw: true });
+add([[-415, 545], [-275, 545], [-135, 545]], 'Willow Timber Bridge', 'lane', { smallBridge: 'timber', raw: true });
+add([[-435, 365], [-295, 365], [-155, 365]], 'Millstone Crossing', 'lane', { smallBridge: 'stone-arch', raw: true });
+add([[-595, 215], [-465, 130], [-335, 45]], 'Canal Truss Bridge', 'lane', { smallBridge: 'steel-truss', raw: true });
+add([[-800, 40], [-680, -60], [-560, -160]], 'Creekside Timber Bridge', 'lane', { smallBridge: 'timber', raw: true });
+add([[-1040, -210], [-915, -315], [-790, -420]], 'Springbrook Stone Bridge', 'lane', { smallBridge: 'stone-arch', raw: true });
 
 // ================================================================ 2. Downtown: rotated avenue grid (grids are fine downtown)
 { const th = 0.21, c = Math.cos(th), s = Math.sin(th), O = { x: -80, z: -60 }; const SA = 124, SB = 96; let ai = 0;
@@ -149,9 +149,34 @@ function profile(r: Road) {
   for (let pass = 0; pass < 3; pass++) { const o = y.slice(); for (let i = 0; i < n; i++) { let s = 0, c = 0; for (let k = -win; k <= win; k++) { const j = r.loop ? (i + k + n) % n : clamp(i + k, 0, n - 1); s += o[j]; c++; } y[i] = s / c; } }
   const g = K.grade * 5; for (let pass = 0; pass < 2; pass++) { for (let i = 1; i < n; i++) y[i] = clamp(y[i], y[i - 1] - g, y[i - 1] + g); for (let i = n - 2; i >= 0; i--) y[i] = clamp(y[i], y[i + 1] - g, y[i + 1] + g); }
   const deck = new Array(n).fill(DECK_NONE);
-  for (let i = 0; i < n; i++) if (wet[i]) { deck[i] = DECK_BRIDGE; y[i] = Math.max(y[i], WATER_Y + (r.minDeck ?? 3.4)); }
-  if (r.minDeck) { // the Crown Bridge: approach ramps up to the deck over the strait
-    const first = deck.indexOf(DECK_BRIDGE), last = deck.lastIndexOf(DECK_BRIDGE); for (let i = 0; i < n; i++) { const d = i < first ? (first - i) * 5 : i > last ? (i - last) * 5 : 0; const top = WATER_Y + r.minDeck; if (d > 0 && d < 120) { y[i] = Math.max(y[i], top - (top - nat[i]) * sm(0, 120, d)); deck[i] = DECK_BRIDGE; } } }
+  const minClear = r.minDeck ?? 7.4; // >= 6.4m clear underside headroom above WATER_Y (1.0m deck girder) for boats & swimmers
+  for (let i = 0; i < n; i++) if (wet[i]) { deck[i] = DECK_BRIDGE; y[i] = Math.max(y[i], WATER_Y + minClear); }
+  if (r.minDeck) { // Crown Bridge & Fort Price Causeway: long approach ramps
+    const first = deck.indexOf(DECK_BRIDGE), last = deck.lastIndexOf(DECK_BRIDGE); for (let i = 0; i < n; i++) { const d = i < first ? (first - i) * 5 : i > last ? (i - last) * 5 : 0; const top = WATER_Y + r.minDeck; if (d > 0 && d < 120) { y[i] = Math.max(y[i], top - (top - nat[i]) * sm(0, 120, d)); deck[i] = DECK_BRIDGE; } }
+  } else { // Smooth approach ramps up to every raised river bridge so cars climb cleanly onto the deck
+    const rampD = 55;
+    let bi = 0;
+    while (bi < n) {
+      if (deck[bi] !== DECK_BRIDGE) { bi++; continue; }
+      let bj = bi; while (bj < n && deck[bj] === DECK_BRIDGE) bj++;
+      const topA = y[bi], topB = y[bj - 1];
+      for (let k = 1; k <= Math.ceil(rampD / 5); k++) {
+        const idxA = r.loop ? (bi - k + n) % n : bi - k;
+        if (idxA >= 0 && deck[idxA] === DECK_NONE) {
+          const d = k * 5; const w = 1 - sm(0, rampD, d);
+          const target = y[idxA] + (topA - y[idxA]) * w;
+          if (target > y[idxA]) y[idxA] = target;
+        }
+        const idxB = r.loop ? (bj - 1 + k) % n : bj - 1 + k;
+        if (idxB < n && deck[idxB] === DECK_NONE) {
+          const d = k * 5; const w = 1 - sm(0, rampD, d);
+          const target = y[idxB] + (topB - y[idxB]) * w;
+          if (target > y[idxB]) y[idxB] = target;
+        }
+      }
+      bi = bj;
+    }
+  }
   if (r.elevate) { const L = r.length; for (let i = 0; i < n; i++) { const t = r.cum[i] / L; const k = Math.min(sm(r.elevate[0], r.elevate[0] + 0.06, t), sm(r.elevate[1], r.elevate[1] - 0.06, t)); if (k > 0.02) { y[i] += 9.5 * k; if (k > 0.25) deck[i] = DECK_ELEVATED; } } }
   if (r.tunnelOK) for (let i = 0; i < n; i++) if (nat[i] - y[i] > 9) deck[i] = DECK_TUNNEL;
   // bridges keep a deck where the profile rides well above the land (viaduct), else ground
@@ -236,7 +261,7 @@ for (const r of ROADS) profile(r);
 // a local road never bridges more than 70 m of water (river crossings are ~30-45 m): split it there instead
 for (let k = 0; k < ROADS.length; k++) { const r = ROADS[k]; if (r.kind === 'highway' || r.loop || r.minDeck || r.smallBridge) continue; let i = 0;
   while (i < r.pts.length) { if (r.deck[i] !== DECK_BRIDGE) { i++; continue; } let j = i; while (j < r.pts.length && r.deck[j] === DECK_BRIDGE) j++;
-    if ((j - i) * 5 > 70) { const tail = r.pts.slice(j + 2); r.pts = r.pts.slice(0, Math.max(0, i - 2)); if (tail.length > 8) { const nr: Road = { ...r, id: ROADS.length, pts: tail, bulb: r.bulb }; r.bulb = true; ROADS.push(nr); cumOf(nr); profile(nr); } cumOf(r); if (r.pts.length > 4) profile(r); break; }
+    if ((j - i) * 5 > 165) { const tail = r.pts.slice(j + 2); r.pts = r.pts.slice(0, Math.max(0, i - 2)); if (tail.length > 8) { const nr: Road = { ...r, id: ROADS.length, pts: tail, bulb: r.bulb }; r.bulb = true; ROADS.push(nr); cumOf(nr); profile(nr); } cumOf(r); if (r.pts.length > 4) profile(r); break; }
     i = j; } }
 for (let k = ROADS.length - 1; k >= 0; k--) if (ROADS[k].pts.length < 6) ROADS.splice(k, 1);
 ROADS.forEach((r, i) => { r.id = i; });
@@ -254,7 +279,7 @@ function buildJunctions() {
   // junction heights: the higher-class road wins, the others blend into it over 30 m
   for (const J of JUNCTIONS) { let top = J.roads[0]; for (const m of J.roads) if (KIND[ROADS[m.road].kind].rank > KIND[ROADS[top.road].kind].rank) top = m; J.y = yAt(ROADS[top.road], top.s);
     J.signal = J.roads.length >= 2 && J.roads.filter((m) => KIND[ROADS[m.road].kind].rank >= 2).length >= 2 && ROADS[top.road].kind !== 'highway';
-    for (const m of J.roads) { if (m === top) continue; const r = ROADS[m.road]; for (let i = 0; i < r.pts.length; i++) { const d = Math.abs(r.cum[i] - m.s); if (d < 30) { const k = 1 - sm(4, 30, d); r.ys[i] = r.ys[i] * (1 - k) + J.y * k; } } } }
+    for (const m of J.roads) { if (m === top) continue; const r = ROADS[m.road]; for (let i = 0; i < r.pts.length; i++) { const d = Math.abs(r.cum[i] - m.s); if (d < 30) { const k = 1 - sm(4, 30, d); r.ys[i] = r.ys[i] * (1 - k) + J.y * k; if (r.deck[i] === DECK_BRIDGE) r.ys[i] = Math.max(r.ys[i], WATER_Y + (r.minDeck ?? 7.4)); } } } }
 }
 }
 for (const r of ROADS) { let best: DistrictId = r.district; const cnt: Record<string, number> = {}; for (let i = 0; i < r.pts.length; i += 4) { const d = districtOf(r.pts[i].x, r.pts[i].z); cnt[d] = (cnt[d] ?? 0) + 1; } let m = -1; for (const [k, v] of Object.entries(cnt)) if (v > m) { m = v; best = k as DistrictId; } r.district = best; }

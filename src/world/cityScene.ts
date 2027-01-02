@@ -13,7 +13,7 @@ import { applyDetail } from '../gfx/procSurface';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import {
-  ROADS, JUNCTIONS, GATES, DECK_NONE, DECK_BRIDGE, DECK_ELEVATED, DECK_TUNNEL, WALK, CURB, WATER_Y, CROWN_BRIDGE, RUNWAYS, APRON, AREAS, SUMMIT, SUMMIT_Y, DEALERS, RIVER_PTS, RIVER, coastDist, roadClear,
+  ROADS, JUNCTIONS, GATES, DECK_NONE, DECK_BRIDGE, DECK_ELEVATED, DECK_TUNNEL, WALK, CURB, WATER_Y, CROWN_BRIDGE, RUNWAYS, APRON, AREAS, SUMMIT, SUMMIT_Y, DEALERS, RIVER_PTS, RIVER, riverNear, coastDist, roadClear,
   terrainY, onGroundRoad, onOtherGroundRoad, roadPoint, gateColliders, wallColliders, wallSegments, expresswayPillars, rng, type Place, type Road,
 } from './layout';
 import { DISTRICT_BY_ID, type DistrictId } from './districts';
@@ -444,7 +444,8 @@ export function buildCity(env: CityEnv, openIds: ReadonlySet<string>): City {
         }
         if (sa >= nextPierS) {
           const ty = terrainY(fm.x, fm.z);
-          if (ty < fm.y - 2.0) {
+          const inCenterChannel = riverNear(fm.x, fm.z).d < 15;
+          if (ty < fm.y - 2.0 && !inCenterChannel) {
             const botY = Math.min(ty, WATER_Y) - 6;
             const topY = fm.y + LIFT - 0.9;
             const h = topY - botY;
@@ -457,7 +458,7 @@ export function buildCity(env: CityEnv, openIds: ReadonlySet<string>): City {
               const cap = new THREE.BoxGeometry(half * 1.85, 0.85, 1.9);
               cap.rotateY(hSeg); cap.translate(fm.x, topY - 0.35, fm.z); pierParts.push(cap);
             }
-            nextPierS = sa + 28;
+            nextPierS = sa + 32;
           }
         }
       }
@@ -528,15 +529,24 @@ export function buildCity(env: CityEnv, openIds: ReadonlySet<string>): City {
               addBox(stoneParts, 0.9, ribH, 1.1, px, f.y - 0.8 - ribH * 0.5, pz, yaw);
             }
           }
-          if (b === Math.floor(bays / 2) && bays >= 4) {
-            addBox(stoneParts, W * 2 + 0.6, 5.2, 1.5, f.x, f.y - 3.3, f.z, yaw);
+          // Side piers near the banks only, leaving the central ~50% of the span wide open for boats & swimmers
+          if ((b === Math.max(1, Math.floor(bays * 0.22)) || b === Math.min(bays - 1, Math.ceil(bays * 0.78))) && bays >= 4) {
+            const botY = Math.min(terrainY(f.x, f.z), WATER_Y) - 4;
+            const pierH = Math.max(4, (f.y - 0.8) - botY);
+            for (const lat of [-W * 0.72, W * 0.72]) {
+              addBox(stoneParts, 1.4, pierH, 1.6, f.x + f.nx * lat, botY + pierH * 0.5, f.z + f.nz * lat, yaw);
+            }
+            addBox(stoneParts, W * 2 + 0.6, 0.9, 1.8, f.x, f.y - 1.1, f.z, yaw);
           }
         } else if (style === 'timber') {
-          if (b > 0 && b < bays && b % 2 === 0) {
-            for (const lat of [-W * 0.72, 0, W * 0.72]) {
-              addBox(timberParts, 0.42, 6.2, 0.42, f.x + f.nx * lat, f.y - 3.4, f.z + f.nz * lat, yaw);
+          // Bankside timber bents only (wide open central navigable channel)
+          if ((b === Math.max(1, Math.floor(bays * 0.22)) || b === Math.min(bays - 1, Math.ceil(bays * 0.78))) && bays >= 4) {
+            const botY = Math.min(terrainY(f.x, f.z), WATER_Y) - 4;
+            const pierH = Math.max(4, (f.y - 0.8) - botY);
+            for (const lat of [-W * 0.74, W * 0.74]) {
+              addBox(timberParts, 0.52, pierH, 0.52, f.x + f.nx * lat, botY + pierH * 0.5, f.z + f.nz * lat, yaw);
             }
-            addBox(timberParts, W * 2 + 0.4, 0.45, 0.48, f.x, f.y - 0.95, f.z, yaw);
+            addBox(timberParts, W * 2 + 0.4, 0.55, 0.65, f.x, f.y - 0.95, f.z, yaw);
           }
           for (const sd of [-1, 1]) {
             const px = f.x + f.nx * sd * (W + 0.18), pz = f.z + f.nz * sd * (W + 0.18);

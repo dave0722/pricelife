@@ -1821,7 +1821,7 @@ export async function createWorldScene(o: WorldSceneOpts): Promise<WorldScene> {
         if (lookIdle && Math.abs(draw.speed) > 0.5 && !isLamborfeetiesFpv(camMode, veh)) { let d = draw.heading - lookYaw; d = Math.atan2(Math.sin(d), Math.cos(d)); if (Math.abs(d) < 1.9) lookYaw += d * Math.min(1, dt * 1.2); } // never swing round when walking toward the camera (pad-down stays pad-down)
         const dist = (camMode === 'far' ? 9.5 : 4.6) + Math.min(1.2, Math.abs(draw.speed) * 0.12), cp = Math.cos(lookPitch), sp = Math.sin(lookPitch);
         const lx = -Math.sin(lookYaw), lz = -Math.cos(lookYaw); const hx = tx, hy = ty + 1.55, hz = tz;
-        let k = 1; for (let i = 1; i <= 8; i++) { const f = i / 8; const sx = hx - lx * dist * cp * f, sy = hy + dist * sp * f, sz = hz - lz * dist * cp * f; if (sy < surfaceY(sx, sz, sy) + 0.4 || blocked(sx, sy, sz)) { k = Math.max(0.18, (i - 1) / 8 - 0.04); break; } }
+        let k = 1; for (let i = 1; i <= 8; i++) { const f = i / 8; const sx = hx - lx * dist * cp * f, sy = hy + dist * sp * f, sz = hz - lz * dist * cp * f; if (sy < (swimState.inWater ? Math.max(WATER_Y, terrainY(sx, sz)) : surfaceY(sx, sz, sy)) + 0.4 || blocked(sx, sy, sz)) { k = Math.max(0.18, (i - 1) / 8 - 0.04); break; } }
         wantPos.set(hx - lx * dist * cp * k + Math.cos(lookYaw) * 0.45, hy + dist * sp * k, hz - lz * dist * cp * k - Math.sin(lookYaw) * 0.45); wantLook.set(hx + lx * 2.5, hy - 0.15, hz + lz * 2.5);
       } else {
         if (lookIdle) glance *= Math.exp(-dt * 2.5); const ang = draw.heading + glance; const fx2 = -Math.sin(ang), fz2 = -Math.cos(ang);
@@ -1834,7 +1834,8 @@ export async function createWorldScene(o: WorldSceneOpts): Promise<WorldScene> {
         const lookY = draw.y + (isLarge ? Math.max(1.15, carH0 * 0.48) : 1.15);
         wantLook.set(draw.x + fx * lookAhead, lookY, draw.z + fz * lookAhead);
       }
-      const gc = (driving && isBoatId(veh.id) ? Math.max(WATER_Y, terrainY(wantPos.x, wantPos.z)) : surfaceY(wantPos.x, wantPos.z, draw.y)) + (driving ? 1.2 : 0.4); if (wantPos.y < gc) wantPos.y = gc;
+      const inWaterCam = (driving && isBoatId(veh.id)) || (!driving && swimState.inWater);
+      const gc = (inWaterCam ? Math.max(WATER_Y, terrainY(wantPos.x, wantPos.z)) : surfaceY(wantPos.x, wantPos.z, draw.y)) + (driving ? 1.2 : 0.4); if (wantPos.y < gc) wantPos.y = gc;
       if (camMode === 'first' && isLamborfeetiesFpv(camMode, veh)) { // t1017u: eye-level look (yaw/pitch), damped; third-person orbit unchanged
         const eye = 1.65, fwd = 0.15;
         if (!wasFP) { lookYaw = draw.heading; lookPitch = 0; smoothLookYaw = lookYaw; smoothLookPitch = 0; fpvStickS = 0; fpvStickT = 0; }
@@ -1852,7 +1853,7 @@ export async function createWorldScene(o: WorldSceneOpts): Promise<WorldScene> {
         if (driving) { carRoot.visible = false; blob.visible = false; } if (runner) runner.root.visible = false;
       } else {
         if (wasFP) { wasFP = false; carRoot.visible = hasParked && !footOnly; blob.visible = carRoot.visible; if (footOnly || veh.foot) { lookYaw = draw.heading; lookPitch = 0.3; smoothLookYaw = lookYaw; smoothLookPitch = 0; } }
-        const follow = driving ? 5 : 5 + Math.min(5, Math.abs(draw.speed) * 0.3); const k = 1 - Math.exp(-dt * follow); camPos.lerp(wantPos, k); const camFloor = (driving && isBoatId(veh.id) ? Math.max(WATER_Y, terrainY(camPos.x, camPos.z)) : surfaceY(camPos.x, camPos.z, draw.y)) + (driving ? 1.35 : 0.55); if (camPos.y < camFloor) camPos.y = camFloor; camLook.lerp(wantLook, 1 - Math.exp(-dt * 8)); // t1057u: on foot, keep lag ~the old 7.2 m/s feel
+        const follow = driving ? 5 : 5 + Math.min(5, Math.abs(draw.speed) * 0.3); const k = 1 - Math.exp(-dt * follow); camPos.lerp(wantPos, k); const camFloor = (inWaterCam ? Math.max(WATER_Y, terrainY(camPos.x, camPos.z)) : surfaceY(camPos.x, camPos.z, draw.y)) + (driving ? 1.35 : 0.55); if (camPos.y < camFloor) camPos.y = camFloor; camLook.lerp(wantLook, 1 - Math.exp(-dt * 8)); // t1057u: on foot, keep lag ~the old 7.2 m/s feel
       }
       camera.position.copy(camPos); camera.lookAt(camLook);
       if (shakeAdd > 0) { shake = Math.max(shake, shakeAdd); shakeAdd = 0; }
