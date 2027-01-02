@@ -3,7 +3,7 @@
  * Single authoritative query: sampleWaterAt(x, z, hintY?, t?) covering oceans, beaches,
  * Meadow River, marinas/docks, and every luxury mansion / Billionaire Island / resort pool.
  */
-import { WATER_Y, coastDist, riverNear, RIVER } from './geo/region';
+import { WATER_Y, coastDist, riverNear, RIVER, RIVER_PTS } from './geo/region';
 import { terrainY } from './geo/world';
 import { MARINA_SLIPS } from './geo/places';
 
@@ -297,6 +297,102 @@ function makeConnectedDock(
   };
 }
 
+
+function makeRiverDock(
+  id: string,
+  name: string,
+  roadX: number,
+  roadZ: number,
+  roadName: string,
+  pierLength: number,
+  pierWidth: number,
+  boatTypes: BoatTypeId[],
+): MarinaDock {
+  // Find nearest point on Meadow River centreline to point the pier straight into the channel
+  let bestP = RIVER_PTS[0], bestD = 1e9;
+  for (let i = 0; i < RIVER_PTS.length; i++) {
+    const p = RIVER_PTS[i];
+    const d = Math.hypot(p.x - roadX, p.z - roadZ);
+    if (d < bestD) { bestD = d; bestP = p; }
+  }
+  const toLen = Math.hypot(bestP.x - roadX, bestP.z - roadZ) || 1;
+  const dirX = (bestP.x - roadX) / toLen;
+  const dirZ = (bestP.z - roadZ) / toLen;
+
+  // Walk from road toward river centreline to find exact waterline crossing (terrainY === WATER_Y)
+  let edgeDist = 20;
+  for (let d = 2; d <= bestD; d += 1) {
+    if (terrainY(roadX + dirX * d, roadZ + dirZ * d) <= WATER_Y) {
+      edgeDist = d;
+      break;
+    }
+  }
+  let lo = Math.max(0, edgeDist - 2), hi = edgeDist + 1;
+  for (let k = 0; k < 10; k++) {
+    const mid = (lo + hi) * 0.5;
+    if (terrainY(roadX + dirX * mid, roadZ + dirZ * mid) > WATER_Y) lo = mid;
+    else hi = mid;
+  }
+  const tEdge = (lo + hi) * 0.5;
+  const ex = roadX + dirX * tEdge;
+  const ez = roadZ + dirZ * tEdge;
+
+  // Walk back inland from waterline to dry bank (terrainY >= WATER_Y + 0.45) for the parking pad
+  let dryIn = 4;
+  for (let d = 1; d <= 16; d += 1) {
+    if (terrainY(ex - dirX * d, ez - dirZ * d) >= WATER_Y + 0.45) { dryIn = d; break; }
+  }
+  const landX = ex - dirX * dryIn;
+  const landZ = ez - dirZ * dryIn;
+  const waterReach = Math.max(15, pierLength - dryIn);
+  const seaX = ex + dirX * waterReach;
+  const seaZ = ez + dirZ * waterReach;
+  const cx = (landX + seaX) * 0.5;
+  const cz = (landZ + seaZ) * 0.5;
+  const rotY = Math.atan2(dirX, dirZ);
+  const rx = -dirZ;
+  const rz = dirX;
+  const deckY = WATER_Y + 0.92;
+
+  const ladders = [
+    { x: ex + dirX * 6 + rx * (pierWidth * 0.5 + 0.35), z: ez + dirZ * 6 + rz * (pierWidth * 0.5 + 0.35), nx: -rx, nz: -rz },
+    { x: ex + dirX * Math.max(10, waterReach - 4) - rx * (pierWidth * 0.5 + 0.35), z: ez + dirZ * Math.max(10, waterReach - 4) - rz * (pierWidth * 0.5 + 0.35), nx: rx, nz: rz },
+  ];
+
+  // Moored boats neatly lined in deep river water alongside the pier
+  const boats: DockSlipBoat[] = boatTypes.map((bt, idx) => {
+    const side = idx % 2 === 0 ? 1 : -1;
+    const along = Math.min(waterReach - 3, 8 + Math.floor(idx / 2) * 8 + (bt === 'luxury-yacht' ? 2 : 0));
+    const latOff = pierWidth * 0.5 + (bt === 'luxury-yacht' ? 5.2 : bt === 'jet-ski' ? 3.0 : 4.0);
+    const bx = ex + dirX * along + rx * side * latOff;
+    const bz = ez + dirZ * along + rz * side * latOff;
+    const heading = Math.atan2(-dirX, -dirZ);
+    return { id: `${id}-boat-${idx}`, boatType: bt, x: bx, z: bz, heading, marinaName: name };
+  });
+
+  return {
+    id,
+    name,
+    x: cx,
+    z: cz,
+    hw: pierWidth * 0.5,
+    hl: pierLength * 0.5,
+    dirX,
+    dirZ,
+    rotY,
+    deckY,
+    roadX,
+    roadZ,
+    roadName,
+    landX,
+    landZ,
+    seaX,
+    seaZ,
+    ladders,
+    boats,
+  };
+}
+
 let _marinas: MarinaDock[] | null = null;
 export function getMarinaDocks(): readonly MarinaDock[] {
   if (_marinas) return _marinas;
@@ -322,6 +418,14 @@ export function getMarinaDocks(): readonly MarinaDock[] {
     makeConnectedDock('island-marina', 'Billionaire Island Pearl Marina', -1047, -1791, 'Pearl Lane', 48, 4.6, ['luxury-yacht', 'speedboat', 'jet-ski']),
     // 10. Billionaire Island South — Island Loop Pier (connected to Island Loop)
     makeConnectedDock('island-south-pier', 'Billionaire Island South Pier', -486, -1451, 'Island Loop', 46, 4.6, ['luxury-yacht', 'jet-ski', 'speedboat']),
+    // 11. Meadow River South (Starter Neighborhood West Bank) — Starter Riverfront Dock (connected to Tin Street 2)
+    makeRiverDock('river-starter-dock', 'Starter Riverfront Dock', -358, 895, 'Tin Street 2', 24, 4.2, ['fishing-boat', 'speedboat', 'jet-ski']),
+    // 12. Meadow River Mid (Downtown / Suburban East Bank) — Downtown Riverwalk Marina (connected to 10th 2 Street)
+    makeRiverDock('river-downtown-marina', 'Downtown Riverwalk Marina', -263, 273, '10th 2 Street', 24, 4.4, ['speedboat', 'luxury-yacht', 'jet-ski']),
+    // 13. Meadow River Upper-Mid (Downtown / Foothills East Bank) — Foothills River Pier (connected to 3rd 2 Street)
+    makeRiverDock('river-foothills-pier', 'Foothills River Pier', -510, 32, '3rd 2 Street', 22, 4.2, ['speedboat', 'fishing-boat', 'jet-ski']),
+    // 14. Meadow River North Valley (Luxury Hills / Crown Strait Mouth) — Crown Strait River Dock (connected to Skyline Way)
+    makeRiverDock('river-north-dock', 'Crown Strait River Dock', -953, -938, 'Skyline Way', 24, 4.4, ['luxury-yacht', 'speedboat', 'jet-ski']),
   ];
   return _marinas;
 }
