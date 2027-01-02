@@ -8,11 +8,12 @@
  */
 import { assetUrl } from './netProfile';
 import { INNER, CHUNK, buildOcean, outerY, groundColor } from './landscape';
+import { getMarinaDocks } from './waterSystem';
 import { applyDetail } from '../gfx/procSurface';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import {
-  ROADS, JUNCTIONS, GATES, DECK_NONE, DECK_BRIDGE, DECK_ELEVATED, DECK_TUNNEL, WALK, CURB, WATER_Y, CROWN_BRIDGE, RUNWAYS, APRON, AREAS, SUMMIT, SUMMIT_Y, DEALERS,
+  ROADS, JUNCTIONS, GATES, DECK_NONE, DECK_BRIDGE, DECK_ELEVATED, DECK_TUNNEL, WALK, CURB, WATER_Y, CROWN_BRIDGE, RUNWAYS, APRON, AREAS, SUMMIT, SUMMIT_Y, DEALERS, RIVER_PTS, RIVER, coastDist, roadClear,
   terrainY, onGroundRoad, onOtherGroundRoad, roadPoint, gateColliders, wallColliders, wallSegments, expresswayPillars, rng, type Place, type Road,
 } from './layout';
 import { DISTRICT_BY_ID, type DistrictId } from './districts';
@@ -570,6 +571,87 @@ export function buildCity(env: CityEnv, openIds: ReadonlySet<string>): City {
     emitMerged(timberParts, timberM, true, 'small-bridges-timber');
     emitMerged(trussParts, trussM, true, 'small-bridges-truss');
     emitMerged(glowParts, lanternGlowM, false, 'small-bridges-lanterns');
+  }
+
+  // ---- Meadow River natural bank scenery (instanced reeds, river boulders, and bankside trees — 4 draw calls total)
+  {
+    const rbRng = rng(15401);
+    const docks = getMarinaDocks();
+    const nearDock = (x: number, z: number, pad: number) => docks.some((d) => Math.hypot(x - d.landX, z - d.landZ) < pad || Math.hypot(x - d.x, z - d.z) < pad);
+    const rockMat = track(new THREE.MeshStandardMaterial({ color: '#7a776f', roughness: 0.92, metalness: 0.04 }));
+    const reedMat = track(new THREE.MeshStandardMaterial({ color: '#4f7a3a', roughness: 0.86, metalness: 0.02 }));
+    const trunkMat = track(new THREE.MeshStandardMaterial({ color: '#5c4632', roughness: 0.9, metalness: 0.02 }));
+    const leafMat = track(new THREE.MeshStandardMaterial({ color: '#4c803b', roughness: 0.82, metalness: 0.02 }));
+
+    const rockGeo = track(new THREE.DodecahedronGeometry(1, 0));
+    const reedGeo = track(new THREE.ConeGeometry(0.18, 1.55, 5));
+    reedGeo.translate(0, 0.72, 0);
+    const trunkGeo = track(new THREE.CylinderGeometry(0.18, 0.34, 3.6, 6));
+    trunkGeo.translate(0, 1.8, 0);
+    const leafGeo = track(new THREE.DodecahedronGeometry(2.3, 1));
+    leafGeo.translate(0, 4.4, 0);
+
+    const rocks: { x: number; y: number; z: number; sx: number; sy: number; sz: number; ry: number }[] = [];
+    const reeds: { x: number; y: number; z: number; sx: number; sy: number; sz: number; ry: number }[] = [];
+    const trees: { x: number; y: number; z: number; sc: number; ry: number }[] = [];
+
+    const nPts = RIVER_PTS.length;
+    for (let i = 3; i < nPts - 3; i += 2) {
+      const a = RIVER_PTS[i - 1], b = RIVER_PTS[i + 1], p = RIVER_PTS[i];
+      if (coastDist(p.x, p.z) < 8) continue;
+      const dx = b.x - a.x, dz = b.z - a.z, L = Math.hypot(dx, dz) || 1;
+      const nx = -dz / L, nz = dx / L;
+      const s = i / (nPts - 1);
+      const h = RIVER.half(s);
+      for (const sd of [-1, 1]) {
+        // Reeds cluster right along the wet bank edge
+        if (rbRng() < 0.78) {
+          const dist = h + 1.5 + rbRng() * 5.5;
+          const bx = p.x + nx * sd * dist, bz = p.z + nz * sd * dist;
+          const by = terrainY(bx, bz);
+          if (by >= WATER_Y - 0.25 && by <= WATER_Y + 0.95 && roadClear(bx, bz) > 6 && !nearDock(bx, bz, 22)) {
+            const clump = 2 + Math.floor(rbRng() * 3);
+            for (let c = 0; c < clump; c++) {
+              const rx = bx + (rbRng() - 0.5) * 2.4, rz = bz + (rbRng() - 0.5) * 2.4;
+              const ry0 = terrainY(rx, rz);
+              if (ry0 < WATER_Y - 0.35 || ry0 > WATER_Y + 1.1) continue;
+              reeds.push({ x: rx, y: ry0 - 0.05, z: rz, sx: 0.8 + rbRng() * 0.7, sy: 0.75 + rbRng() * 0.75, sz: 0.8 + rbRng() * 0.7, ry: rbRng() * Math.PI * 2 });
+            }
+          }
+        }
+        // River boulders along bank
+        if (rbRng() < 0.52) {
+          const dist = h + 2.5 + rbRng() * 8.5;
+          const bx = p.x + nx * sd * dist, bz = p.z + nz * sd * dist;
+          const by = terrainY(bx, bz);
+          if (by >= WATER_Y - 0.15 && by <= WATER_Y + 2.6 && roadClear(bx, bz) > 7 && !nearDock(bx, bz, 24)) {
+            const sc = 0.55 + rbRng() * 1.15;
+            rocks.push({ x: bx, y: by + sc * 0.25, z: bz, sx: sc * (0.9 + rbRng() * 0.5), sy: sc * (0.55 + rbRng() * 0.35), sz: sc * (0.9 + rbRng() * 0.5), ry: rbRng() * Math.PI * 2 });
+          }
+        }
+        // Riverbank willow/alder trees set back on dry sloped banks
+        if (i % 4 === 1 && rbRng() < 0.62) {
+          const dist = h + 11 + rbRng() * 10;
+          const bx = p.x + nx * sd * dist, bz = p.z + nz * sd * dist;
+          const by = terrainY(bx, bz);
+          if (by >= WATER_Y + 0.7 && by <= WATER_Y + 6.5 && roadClear(bx, bz) > 13 && !nearDock(bx, bz, 28)) {
+            trees.push({ x: bx, y: by - 0.15, z: bz, sc: 0.85 + rbRng() * 0.55, ry: rbRng() * Math.PI * 2 });
+          }
+        }
+      }
+    }
+
+    const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), P = new THREE.Vector3(), S = new THREE.Vector3(), AY = new THREE.Vector3(0, 1, 0);
+    const emitInst = (geo: THREE.BufferGeometry, mat: THREE.Material, items: { x: number; y: number; z: number; sx: number; sy: number; sz: number; ry: number }[], cast: boolean, name: string) => {
+      if (!items.length) return;
+      const im = new THREE.InstancedMesh(geo, mat, items.length);
+      items.forEach((it, idx) => { M.compose(P.set(it.x, it.y, it.z), Q.setFromAxisAngle(AY, it.ry), S.set(it.sx, it.sy, it.sz)); im.setMatrixAt(idx, M); });
+      im.count = items.length; im.castShadow = cast; im.receiveShadow = true; im.name = name; im.userData.keep = true; statics.add(im);
+    };
+    emitInst(rockGeo, rockMat, rocks, false, 'river-bank-rocks');
+    emitInst(reedGeo, reedMat, reeds, false, 'river-bank-reeds');
+    emitInst(trunkGeo, trunkMat, trees.map((t) => ({ x: t.x, y: t.y, z: t.z, sx: t.sc, sy: t.sc, sz: t.sc, ry: t.ry })), true, 'river-bank-trunks');
+    emitInst(leafGeo, leafMat, trees.map((t) => ({ x: t.x, y: t.y, z: t.z, sx: t.sc, sy: t.sc * 0.88, sz: t.sc, ry: t.ry })), true, 'river-bank-canopy');
   }
 
   // ---- pillars under the expressway + viaducts

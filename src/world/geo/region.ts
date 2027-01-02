@@ -92,22 +92,37 @@ export function coastDist(x: number, z: number): number {
 }
 export const onIsland = (x: number, z: number) => pointInPoly(x, z, ISLAND);
 
-// ---------------------------------------------------------------- Meadow River (hills spring -> downtown -> Starter | Suburban border -> south coast)
-const RIVER_CTRL: P[] = [{ x: -1000, z: -420 }, { x: -820, z: -200 }, { x: -600, z: 20 }, { x: -420, z: 170 }, { x: -330, z: 260 }, { x: -270, z: 470 }, { x: -320, z: 720 }, { x: -250, z: 960 }, { x: -300, z: 1230 }];
+// ---------------------------------------------------------------- Meadow River (Crown Strait north mouth -> Luxury Hills -> Downtown -> Starter | Suburban border -> south coast)
+const RIVER_CTRL: P[] = [
+  { x: -1050, z: -1240 }, // North mouth into Crown Strait (west of Crown Bridge)
+  { x: -1025, z: -1040 }, // North Coast Highway crossing
+  { x: -975,  z: -830  }, // Luxury Hills north valley (east edge of Pinecrest Forest)
+  { x: -945,  z: -620  }, // Upper hills meander
+  { x: -935,  z: -420  }, // Mid hills meander
+  { x: -820,  z: -200  }, // Ridge Tunnel valley crossing
+  { x: -600,  z: 20    }, // Foothills -> Downtown
+  { x: -420,  z: 170   }, // Downtown / Bay Blvd crossing
+  { x: -330,  z: 260   }, // Starter | Downtown | Suburban junction
+  { x: -270,  z: 470   }, // Starter | Suburban meander
+  { x: -320,  z: 720   }, // Lower meander
+  { x: -250,  z: 960   }, // South Coast Highway approach
+  { x: -300,  z: 1260  }, // South mouth into open ocean
+];
 export const RIVER_PTS: P[] = resample(chaikin(RIVER_CTRL, 3, false), 6);
-export const RIVER = { name: 'Meadow River', half: (s: number) => 9 + 7 * sm(0.3, 1, s) };
+/** 3x widened navigable Meadow River: 54-96m wide (27-48m half-width), with natural estuarine flare at both ocean mouths */
+export const RIVER = { name: 'Meadow River', half: (s: number) => 27 + 21 * sm(0.35, 1, s) + 11 * (1 - sm(0, 0.14, s)) };
 let _riverLen: number[] | null = null;
 const riverCum = () => { if (_riverLen) return _riverLen; const a = [0]; for (let i = 1; i < RIVER_PTS.length; i++) a.push(a[i - 1] + Math.hypot(RIVER_PTS[i].x - RIVER_PTS[i - 1].x, RIVER_PTS[i].z - RIVER_PTS[i - 1].z)); return (_riverLen = a); };
-const RGRID = new Grid<number>(48); let _rg = false;
+const RGRID = new Grid<number>(96); let _rg = false;
 /** distance to the river centre line and the 0..1 position along it */
 export function riverNear(x: number, z: number): { d: number; s: number } {
-  const c = riverCum(); const L = c[c.length - 1]; if (!_rg) { _rg = true; for (let i = 1; i < RIVER_PTS.length; i++) { const a = RIVER_PTS[i - 1], b = RIVER_PTS[i]; RGRID.add(i, Math.min(a.x, b.x) - 40, Math.min(a.z, b.z) - 40, Math.max(a.x, b.x) + 40, Math.max(a.z, b.z) + 40); } }
+  const c = riverCum(); const L = c[c.length - 1]; if (!_rg) { _rg = true; for (let i = 1; i < RIVER_PTS.length; i++) { const a = RIVER_PTS[i - 1], b = RIVER_PTS[i]; RGRID.add(i, Math.min(a.x, b.x) - 125, Math.min(a.z, b.z) - 125, Math.max(a.x, b.x) + 125, Math.max(a.z, b.z) + 125); } }
   let best = 1e9, bs = 0;
   for (const i of RGRID.at(x, z)) { const a = RIVER_PTS[i - 1], b = RIVER_PTS[i];
     const vx = b.x - a.x, vz = b.z - a.z, L2 = vx * vx + vz * vz || 1; const t = clamp(((x - a.x) * vx + (z - a.z) * vz) / L2, 0, 1); const d = Math.hypot(a.x + vx * t - x, a.z + vz * t - z); if (d < best) { best = d; bs = (c[i - 1] + t * Math.sqrt(L2)) / L; } }
   return { d: best, s: bs };
 }
-export const riverK = (x: number, z: number) => { const r = riverNear(x, z); if (r.d > 40) return 0; const h = RIVER.half(r.s); return 1 - sm(h - 3, h + 9, r.d); };
+export const riverK = (x: number, z: number) => { const r = riverNear(x, z); if (r.d > 110) return 0; const h = RIVER.half(r.s); return 1 - sm(h - 4, h + 18, r.d); };
 
 // ---------------------------------------------------------------- named areas (all in world coordinates)
 /** Private Airport (Luxury Hills north plateau): two N-S runways, apron, terminal, hangars, cargo; $20B security gate on the east side */
@@ -172,8 +187,23 @@ export function natY(x: number, z: number): number {
   { const dx = Math.max(AIRPORT.x0 - x, 0, x - AIRPORT.x1), dz = Math.max(AIRPORT.z1 - z, 0, z - AIRPORT.z0); const w = 1 - sm(0, 140, Math.hypot(dx, dz)); if (w > 0 && s > 0) y = y * (1 - w) + AIRPORT.level * w; }
   // Fort Price Military Base plateau (graded level)
   { const dx = Math.max(MILITARY_BASE.x0 - x, 0, x - MILITARY_BASE.x1), dz = Math.max(MILITARY_BASE.z1 - z, 0, z - MILITARY_BASE.z0); const w = 1 - sm(0, 75, Math.hypot(dx, dz)); if (w > 0 && s > 0) y = y * (1 - w) + MILITARY_BASE.level * w; }
-  // river ravine (water surface is the sea level everywhere)
-  if (s > -20) { const k = riverK(x, z); if (k > 0) y = Math.min(y, y * (1 - k) + (WATER_Y - 3.2) * k); }
+  // Meadow River channel + sloped valley banks (continuous ocean-to-ocean at sea level WATER_Y)
+  if (s > -70) {
+    const rv = riverNear(x, z);
+    if (rv.d < 120) {
+      const h = RIVER.half(rv.s);
+      // Gently slope high hillside terrain into a natural river valley (no sheer walls)
+      if (y > WATER_Y + 6) {
+        const vk = 1 - sm(h + 8, h + 62, rv.d);
+        if (vk > 0) y = y * (1 - vk * 0.68) + (WATER_Y + 4.5) * (vk * 0.68);
+      }
+      const k = 1 - sm(h - 4, h + 18, rv.d);
+      if (k > 0) {
+        const bedY = WATER_Y - 4.2; // 4.2m deep navigable channel for all boats & swimmers
+        y = Math.min(y, y * (1 - k) + bedY * k);
+      }
+    }
+  }
   return y;
 }
 
