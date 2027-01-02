@@ -26,6 +26,21 @@ export function frontAt(r: Road, s: number, side: number, w: number, d: number, 
   return { road: r, s, side, x, z, rotY, y: terrainY(x, z), kx: p.x + nx * (r.w / 2 + r.walk), kz: p.z + nz * (r.w / 2 + r.walk), tx: p.tx, tz: p.tz, nx, nz, obb: { x, z, hx: w / 2, hz: d / 2, h: rotY } };
 }
 export const corners = (o: OBB2, k = 1): P[] => { const c = Math.cos(o.h), sn = Math.sin(o.h); return [[-1, -1], [1, -1], [1, 1], [-1, 1], [0, 0]].map(([a, b]) => ({ x: o.x + (a * o.hx * k) * c + (b * o.hz * k) * sn, z: o.z - (a * o.hx * k) * sn + (b * o.hz * k) * c })); };
+/** Dense grid of sample points covering an OBB (edges + interior every <= step m) so roads cannot slip between corners. */
+export const obbSamples = (o: OBB2, step = 3): P[] => {
+  const c = Math.cos(o.h), sn = Math.sin(o.h);
+  const nx = Math.max(2, Math.ceil((o.hx * 2) / step));
+  const nz = Math.max(2, Math.ceil((o.hz * 2) / step));
+  const out: P[] = [];
+  for (let ix = 0; ix <= nx; ix++) {
+    const lx = -o.hx + (2 * o.hx * ix) / nx;
+    for (let iz = 0; iz <= nz; iz++) {
+      const lz = -o.hz + (2 * o.hz * iz) / nz;
+      out.push({ x: o.x + lx * c + lz * sn, z: o.z - lx * sn + lz * c });
+    }
+  }
+  return out;
+};
 export interface SiteOpts { district?: DistrictId | null; near: P; w: number; d: number; extra?: number; maxSlope?: number; kinds?: string[]; maxDist?: number; allowAreas?: string[]; airport?: boolean; minRoadLen?: number }
 /** the valid frontage nearest `near` (or null) */
 const BBS = new Map<Road, number[]>(); const BB = (r: Road) => { let b = BBS.get(r); if (!b) { b = [1e9, 1e9, -1e9, -1e9]; for (const p of r.pts) { b[0] = Math.min(b[0], p.x); b[1] = Math.min(b[1], p.z); b[2] = Math.max(b[2], p.x); b[3] = Math.max(b[3], p.z); } BBS.set(r, b); } return b; };
@@ -39,7 +54,7 @@ export function findSite(o: SiteOpts): Front | null {
       if (JUNCTIONS.some((j) => Math.abs(j.x - p.x) < 40 && Math.abs(j.z - p.z) < 40 && Math.hypot(j.x - p.x, j.z - p.z) < o.w / 2 + 16)) continue;
       for (const side of [-1, 1]) { const f = frontAt(r, s, side, o.w, o.d, extra); const dc = Math.hypot(f.x - o.near.x, f.z - o.near.z); if (dc >= bd) continue;
         if (o.district && districtOf(f.x, f.z) !== o.district) { why('d'); continue; } if (!o.airport && inAirportRect(f.x, f.z, 30)) continue;
-        const cs = corners({ ...f.obb, hx: f.obb.hx - 1, hz: f.obb.hz - 1 }); const bad = cs.map((c) => coastDist(c.x, c.z) < 8 ? 'cw' : riverK(c.x, c.z) > 0.01 ? 'cr' : roadClear(c.x, c.z) < 0.2 ? 'cc' : inAreas(c.x, c.z, ['park', 'golf', 'forest', 'beach', 'plaza', 'marina', 'port', 'industrial', 'reserved'].filter((k) => !(o.allowAreas ?? []).includes(k))) ? 'ca' : '').find((q) => q); if (bad) { why(bad); continue; }
+        const cs = corners({ ...f.obb, hx: f.obb.hx - 1, hz: f.obb.hz - 1 }); const pts = obbSamples({ ...f.obb, hx: Math.max(0.5, f.obb.hx - 1), hz: Math.max(0.5, f.obb.hz - 1) }, 3); const bad = pts.map((c) => coastDist(c.x, c.z) < 8 ? 'cw' : riverK(c.x, c.z) > 0.01 ? 'cr' : roadClear(c.x, c.z) < 0.2 ? 'cc' : inAreas(c.x, c.z, ['park', 'golf', 'forest', 'beach', 'plaza', 'marina', 'port', 'industrial', 'reserved'].filter((k) => !(o.allowAreas ?? []).includes(k))) ? 'ca' : '').find((q) => q); if (bad) { why(bad); continue; }
         const ys = cs.map((c) => natY(c.x, c.z)); if (Math.max(...ys) - Math.min(...ys) > (o.maxSlope ?? 6) || Math.min(...ys) < WATER_Y + 1.5) { why('s'); continue; }
         if (reservedHit(f.obb, 4)) { why('r'); continue; } best = f; bd = dc; } } }
   return best;
@@ -69,7 +84,7 @@ for (let i = 0; i < 6; i++) land('corner-shop-block', 1.05, { district: 'downtow
 land('billboard-tower', 1.2, { district: 'downtown', near: { x: 40, z: -60 } });
 // Luxury Hills: water tower + chapel; lighthouse at the end of Lighthouse Road (Starter's west cape)
 land('water-tower', 1.4, { district: 'hills', near: { x: -980, z: -250 }, maxSlope: 9 }); land('village-church', 0.9, { district: 'hills', near: { x: -860, z: -120 }, maxSlope: 9 });
-{ const lr = ROADS.find((r) => r.name === 'Lighthouse Road'); if (lr) { const cand = [[0, 12], [lr.length, lr.length - 12]].map(([a, b]) => { const p = roadPoint(lr, a), q = roadPoint(lr, b); return { x: p.x + (p.x - q.x) * 1.6, z: p.z + (p.z - q.z) * 1.6 }; }); const { x, z } = cand.map((c) => ({ ...c, k: roadClear(c.x, c.z) })).sort((a, b) => b.k - a.k)[0]; /* the dead end (the cape), not the junction end */ const lh = { model: 'lighthouse', x, z, rotY: 0, scale: 1, y: terrainY(x, z) }; LANDMARKS.push(lh); reserve({ x, z, hx: 6, hz: 6, h: 0 }); } }
+{ const lr = ROADS.find((r) => r.name === 'Lighthouse Road'); if (lr) { const cand = [[0, 12], [lr.length, lr.length - 12]].map(([a, b]) => { const p = roadPoint(lr, a), q = roadPoint(lr, b); return { x: p.x + (p.x - q.x) * 2.1, z: p.z + (p.z - q.z) * 2.1 }; }); const { x, z } = cand.map((c) => ({ ...c, k: roadClear(c.x, c.z) })).sort((a, b) => b.k - a.k)[0]; /* the dead end (the cape), not the junction end */ const lh = { model: 'lighthouse', x, z, rotY: 0, scale: 1, y: terrainY(x, z) }; LANDMARKS.push(lh); reserve({ x, z, hx: 6, hz: 6, h: 0 }); } }
 
 // ---------------------------------------------------------------- dealerships (2 per district, same ids / names / tiers)
 export interface Dealer { id: string; district: DistrictId; name: string; x: number; z: number; rotY: number; tiers: number[]; scale: number }

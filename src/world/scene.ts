@@ -967,7 +967,7 @@ export async function createWorldScene(o: WorldSceneOpts): Promise<WorldScene> {
   const runnerBlob = new THREE.Mesh(blobG, runnerBlobM); runnerBlob.scale.set(1.05, 1, 1.05); runnerBlob.renderOrder = 2; runnerBlob.visible = false; scene.add(runnerBlob); disposables.push(runnerBlobM);
   const head = new THREE.SpotLight(0xfff0d0, 0, 55, 0.44, 0.85, 1.6); head.position.set(0, 0.72, -2.05); head.target.position.set(0, -0.9, -18); carRoot.add(head, head.target);
   let car: THREE.Object3D | null = null; let veh: WorldVehicle = WORLD_VEHICLE_BY_ID[o.vehicle] ?? WORLD_VEHICLE_BY_ID[DEFAULT_WORLD_VEHICLE];
-  let wheels: { o: THREE.Object3D; front: boolean; r: number; axle: THREE.Vector3; up: THREE.Vector3; fwd: THREE.Vector3; idx: number }[] = []; let spins: { o: THREE.Object3D; axis: 'x' | 'y' | 'z'; rate: number }[] = []; let carR = 1.6; let carHalfW = 0.9, carLen = 4.2; let wheelSpin = 0; let thrusters: THREE.Object3D[] = [];
+  let wheels: { o: THREE.Object3D; front: boolean; r: number; axle: THREE.Vector3; up: THREE.Vector3; fwd: THREE.Vector3; idx: number }[] = []; let spins: { o: THREE.Object3D; axis: 'x' | 'y' | 'z'; rate: number }[] = []; let carR = 1.6; let carHalfW = 0.9, carLen = 4.2, carW = 1.8, carD = 4.2; let wheelSpin = 0; let thrusters: THREE.Object3D[] = [];
   let vehToken = 0;
   /** driver hip point in the car frame (x right, y up from the wheels' ground, z toward the rear): per-vehicle where measured, else from the body's box (left-hand drive) */
   const DRIVER: Record<string, { x: number; y: number; z: number }> = { 'golf-cart': { x: -0.3, y: 0.72, z: 0.25 }, 'kei-van': { x: -0.38, y: 0.78, z: -0.55 }, 'pickup-truck': { x: -0.42, y: 0.95, z: -0.1 }, 'city-bus': { x: -0.8, y: 1.3, z: -4.2 } };
@@ -1194,7 +1194,7 @@ export async function createWorldScene(o: WorldSceneOpts): Promise<WorldScene> {
       holder.updateMatrixWorld(true); const inv = new THREE.Matrix4().copy(holder.matrixWorld).invert(); const rel = new THREE.Matrix4(); const tb = new THREE.Box3();
       holder.traverse((o: any) => { if (!o.isMesh || !o.geometry) return; for (let q: any = o; q && q !== holder; q = q.parent) if (q.userData?.attachedFixture) return; if (!o.geometry.boundingBox) o.geometry.computeBoundingBox(); if (!o.geometry.boundingBox) return; rel.multiplyMatrices(inv, o.matrixWorld); tb.copy(o.geometry.boundingBox).applyMatrix4(rel); bb.union(tb); });
       if (bb.isEmpty()) bb.setFromObject(holder); }
-    const sz = bb.getSize(TMP_S); carR = Math.max(0.5, Math.min(sz.x, sz.z) * 0.5, v.fly ? 1.4 : 0.5); carHalfW = Math.max(0.5, Math.min(sz.x, sz.z) / 2); carLen = Math.max(sz.x, sz.z); blob.scale.set(Math.min(sz.x * 1.5, 6), 1, Math.min(sz.z * 1.25, 16));
+    const sz = bb.getSize(TMP_S); carR = Math.max(0.5, Math.min(sz.x, sz.z) * 0.5, v.fly ? 1.4 : 0.5); carHalfW = Math.max(0.5, Math.min(sz.x, sz.z) / 2); carLen = Math.max(sz.x, sz.z); carW = Math.max(1.0, sz.x); carD = Math.max(1.0, sz.z); blob.scale.set(Math.min(sz.x * 1.5, 6), 1, Math.min(sz.z * 1.25, 16));
     dmgVis = v.fly ? null : createDamageVisual(holder, carRoot); placeDecals(); // replays saved dents / parts / glass before the brake-light module clones the lamp materials
     brakeL = v.fly ? null : buildBrakeLights(holder, (v.file || '').split('/').pop()!.replace(/\.glb$/, '')); brakeK = 0;
     if (v.emergency) lightBar = buildLightBar(holder, v.emergency); // after the size probes (its glow cards would inflate the bbox)
@@ -1804,8 +1804,17 @@ export async function createWorldScene(o: WorldSceneOpts): Promise<WorldScene> {
       } }
     else {
       const fx = -Math.sin(draw.heading), fz = -Math.cos(draw.heading); const bigV = driving ? Math.max(1, carR / 1.2) : 1;
-      const zf = camMode === 'far' ? 2.0 : 1; const back = ((driving ? 6.2 * Math.min(1.85, bigV) : 4.3) + Math.min(2.4, Math.abs(draw.speed) * 0.05)) * zf;
-      const camH = (!driving && swimState.underwater ? 0.15 : ((driving ? 2.55 * Math.min(1.65, bigV) : 2.25) + Math.min(0.95, Math.abs(draw.speed) * 0.02))) * (camMode === 'far' ? 2.2 : 1);
+      const isLarge = driving && (carD > 5.8 || carW > 2.8 || carH0 > 2.6);
+      const baseBack = isLarge
+        ? Math.min(62, Math.max(6.2 * Math.min(1.85, bigV), carD * 1.28 + 4.5, carW * 1.45 + 4.5))
+        : (driving ? 6.2 * Math.min(1.85, bigV) : 4.3);
+      const baseCamH = isLarge
+        ? Math.min(24, Math.max(2.55 * Math.min(1.65, bigV), carH0 * 1.55 + 2.2, baseBack * 0.34))
+        : (driving ? 2.55 * Math.min(1.65, bigV) : 2.25);
+      const zf = camMode === 'far' ? (isLarge ? 1.55 : 2.0) : 1;
+      const zfH = camMode === 'far' ? (isLarge ? 1.55 : 2.2) : 1;
+      const back = (baseBack + Math.min(2.4, Math.abs(draw.speed) * 0.05)) * zf;
+      const camH = (!driving && swimState.underwater ? 0.15 : (baseCamH + Math.min(0.95, Math.abs(draw.speed) * 0.02))) * zfH;
       // look-drag (right side on touch, mouse drag on desktop): free orbit on foot, a temporary glance while driving
       const lookIdle = now - lastLook > 1600;
       if (!driving) { const tx = tr ? tr.x : draw.x, tz = tr ? tr.z : draw.z, ty = tr ? tr.y : draw.y;
@@ -1819,7 +1828,9 @@ export async function createWorldScene(o: WorldSceneOpts): Promise<WorldScene> {
         const accK = THREE.MathUtils.clamp(-cur.accel * 0.06, -0.8, 0.8); // subtle push-back on acceleration
         const minCamY = surfaceY(draw.x - fx2 * (back + accK), draw.z - fz2 * (back + accK)) + 1.15;
         wantPos.set(draw.x - fx2 * (back + accK), Math.max(minCamY, draw.y + camH), draw.z - fz2 * (back + accK));
-        wantLook.set(draw.x + fx * (7.5 + Math.min(5, Math.abs(draw.speed) * 0.14)), draw.y + 1.15, draw.z + fz * (7.5 + Math.min(5, Math.abs(draw.speed) * 0.14)));
+        const lookAhead = (isLarge ? Math.max(8, carD * 0.55) : 7.5) + Math.min(5, Math.abs(draw.speed) * 0.14);
+        const lookY = draw.y + (isLarge ? Math.max(1.15, carH0 * 0.48) : 1.15);
+        wantLook.set(draw.x + fx * lookAhead, lookY, draw.z + fz * lookAhead);
       }
       const gc = surfaceY(wantPos.x, wantPos.z, draw.y) + (driving ? 1.2 : 0.4); if (wantPos.y < gc) wantPos.y = gc;
       if (camMode === 'first' && isLamborfeetiesFpv(camMode, veh)) { // t1017u: eye-level look (yaw/pitch), damped; third-person orbit unchanged

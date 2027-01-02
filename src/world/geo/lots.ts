@@ -8,7 +8,7 @@ import type { DistrictId } from '../districts';
 import { PROC, roofFittings } from '../archSpec';
 import { obbOverlap, rng, Grid, pointInPoly, type OBB2 } from './math';
 import { ROADS, DECK_NONE, roadPoint, terrainY, roadClear, districtOf, coastDist, riverK, inAirportRect, AREAS, JUNCTIONS, setLotGrades, type Road, type LotGrade } from './world';
-import { FOOT, frontAt, corners, reservedHit, type Place } from './places';
+import { FOOT, frontAt, corners, obbSamples, reservedHit, type Place } from './places';
 import { glbRoofPieces, lotObb, deckOf, obbCol, type Deck } from './roofs';
 import { DIMS } from '../footprints';
 
@@ -59,7 +59,8 @@ export function buildLots(): Lot[] {
       if (districtOf(o.x, o.z) !== dz && st !== INDUSTRIAL_STYLE) { W_(dz + ':dist'); continue; }
       if (inAirportRect(o.x, o.z, Math.max(w, depth) / 2 + 10)) continue;
       const cs = corners({ ...o, hx: o.hx + 0.5, hz: o.hz + 0.5 });
-      if (cs.some((c) => coastDist(c.x, c.z) < 3)) { W_(dz + ':coast'); continue; } if (cs.some((c) => NO_BUILD.includes(areaKind(c.x, c.z) ?? ''))) { W_(dz + ':area'); continue; } if (cs.some((c) => riverK(c.x, c.z) > 0.01 || roadClear(c.x, c.z) < 0.4)) { W_(dz + ':road'); continue; }
+      const pts = obbSamples({ ...o, hx: o.hx + 0.5, hz: o.hz + 0.5 }, 3);
+      if (pts.some((c) => coastDist(c.x, c.z) < 3)) { W_(dz + ':coast'); continue; } if (pts.some((c) => NO_BUILD.includes(areaKind(c.x, c.z) ?? ''))) { W_(dz + ':area'); continue; } if (pts.some((c) => riverK(c.x, c.z) > 0.01 || roadClear(c.x, c.z) < 0.4)) { W_(dz + ':road'); continue; }
       if (reservedHit(o, 2) || hitLots(o, 1.5)) { W_(dz + ':lot'); continue; }
       const ys = cs.map((c) => terrainY(c.x, c.z)); const yMin = Math.min(...ys), yMax = Math.max(...ys);
       if (yMin < 0.6 || yMax - yMin > st.maxSlope) { W_(dz + ':slope'); continue; }
