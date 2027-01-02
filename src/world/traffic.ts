@@ -9,6 +9,7 @@
 import * as THREE from 'three';
 import { createContactShadowMat } from './realism';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { assetUrl } from './netProfile';
 import { ROADS, JUNCTIONS, CURB, districtAt, rng, roadPoint, DECK_TUNNEL, type Road, type Junction } from './layout';
@@ -94,7 +95,8 @@ export async function createTraffic(d: Deps): Promise<Traffic> {
   const carB: Bucket[] = []; const seats: THREE.Vector3[] = []; const tailSpots: THREE.Vector3[][] = []; const QT = new THREE.Quaternion(), PT = new THREE.Vector3();
   const M = new THREE.Matrix4(), M2 = new THREE.Matrix4(), Q = new THREE.Quaternion(), QP = new THREE.Quaternion(), QF = new THREE.Quaternion(), P = new THREE.Vector3(), S1 = new THREE.Vector3(1, 1, 1), AX = new THREE.Vector3(1, 0, 0), AY = new THREE.Vector3(0, 1, 0);
   QF.setFromAxisAngle(AY, Math.PI);
-  const blenderLoader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+  const dracoLoader = new DRACOLoader().setDecoderPath('/libs/draco/');
+const blenderLoader = new GLTFLoader().setDRACOLoader(dracoLoader).setMeshoptDecoder(MeshoptDecoder);
   const loadTrafficModel = async (slug: string): Promise<THREE.Group> => {
     // HD street fleet: every traffic slug resolves (scene.ts HD_MODEL_URL) to a real HD GLB with KTX2 textures,
     // police / emergency slugs come back with their livery + roof light bar. Never the blocky palette models.

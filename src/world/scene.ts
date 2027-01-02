@@ -15,7 +15,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { HDRLoader } from 'three/examples/jsm/loaders/HDRLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { Sky } from 'three/examples/jsm/objects/Sky.js';
-import { KTX2Loader } from '../road/vendor/KTX2Loader.js';
+import { createConfiguredLoaders } from '../gfx/assetLoaders';
 import { createWorldPost } from './post';
 import { buildStaticContactShadows, createContactShadowMat, createHdriSkyDome, createPlanarWaterMirror } from './realism';
 import { buildChinook } from '../road/chinook';
@@ -496,10 +496,14 @@ export async function createWorldScene(o: WorldSceneOpts): Promise<WorldScene> {
     }
   };
 
-  // ---- loaders
-  const ktx2 = new KTX2Loader().setTranscoderPath(assetUrl(`${roadBase}libs/`).replace(/\?v=.*$/, '')).detectSupport(renderer);
-  const gltf = new GLTFLoader().setKTX2Loader(ktx2 as any).setMeshoptDecoder(MeshoptDecoder);
-  const cache = new Map<string, Promise<THREE.Group>>(); const disposables: { dispose(): void }[] = [];
+  // ---- loaders (local KTX2/Basis + Draco + Meshopt, zero CDN)
+  const loaders = createConfiguredLoaders(renderer, {
+    basisPath: assetUrl('/libs/basis/'),
+    dracoPath: assetUrl('/libs/draco/'),
+  });
+  const ktx2 = loaders.ktx2;
+  const gltf = loaders.gltf;
+  const cache = new Map<string, Promise<THREE.Group>>(); const disposables: { dispose(): void }[] = [loaders];
   // every GLB / glTF goes through the retrying, prioritised fetcher; a .gltf's external buffers + images are fetched the same way
   async function fetchGltf(url: string, prio: number) {
     const buf = await fetcher.get(assetUrl(url), prio); const dir = url.slice(0, url.lastIndexOf('/') + 1);
