@@ -59,32 +59,53 @@ export function tunnelHit(x: number, z: number): TunnelHit | null {
   return best;
 }
 
+function hillsideY(x: number, z: number, y: number, h: TunnelHit): number {
+  const al = Math.abs(h.lat), W = h.t.W;
+  if (al >= 44) return y;
+  if (al > W + 3 && onGroundRoad(x, z, 1)) return y;
+  const natural = natY(x, z);
+  const depth = Math.max(0, h.inside);
+  const cover = h.floor + 9.2 + Math.min(depth, 18) * 0.12 - Math.max(0, al - (W + 4)) * 0.65;
+  const restore = 1 - sm(W + 15, W + 27, al);
+  let target = Math.max(y, y + (Math.max(y, natural) - y) * restore);
+  const mound = 1 - sm(W + 16, 44, al);
+  if (cover > target) target += (cover - target) * mound;
+
+  // Bring the grass down to the top of the facade at the mouth, then let the hill rise behind it.
+  // Where the existing ground is already high (the cross slope at the east portal), keep that ground.
+  const mouth = 1 - sm(0, 16, depth);
+  const central = 1 - sm(W + 4, W + 18, al);
+  const cap = Math.max(y, h.floor + 9.25 - Math.max(0, al - W - 2) * 0.55);
+  const safeCap = al < W + 2 ? Math.max(cap, h.floor + 8.8) : cap;
+  if (target > safeCap) target += (safeCap - target) * mouth * central;
+  return target;
+}
+
 /** Visual terrain only: restore the hillside over the bore and clear short approach cuttings. Physics and road grades are unchanged. */
 export function tunnelVisualY(x: number, z: number, y: number, h: TunnelHit | null = tunnelHit(x, z), insideSide?: boolean): number {
   if (!h) return y;
   const al = Math.abs(h.lat), W = h.t.W;
   const inside = insideSide ?? h.inside >= 0;
-  if (inside) {
-    if (al >= 44) return y;
-    if (al > W + 3 && onGroundRoad(x, z, 1)) return y;
-    const natural = natY(x, z);
-    const depth = Math.max(0, h.inside);
-    const cover = h.floor + 9.2 + Math.min(depth, 18) * 0.12 - Math.max(0, al - (W + 4)) * 0.65;
-    const restore = 1 - sm(W + 15, W + 27, al);
-    let target = Math.max(y, y + (Math.max(y, natural) - y) * restore);
-    const mound = 1 - sm(W + 16, 44, al);
-    if (cover > target) target += (cover - target) * mound;
-    return target;
-  }
+  if (inside) return hillsideY(x, z, y, h);
   const out = Math.max(0, -h.inside);
+  let result = y;
   if (out < 22) {
     const across = 1 - sm(W + 0.2, W + 2.2, al);
     const along = 1 - sm(12, 22, out);
-    const k = across * along;
     const low = h.floor - 0.35;
-    if (y > low) return y + (low - y) * k;
+    if (result > low) result += (low - result) * across * along;
   }
-  return y;
+  // Embankments behind the splayed wing walls join the hillside to both sides of the portal.
+  if (out < 20 && al > W && al < 44 && !onGroundRoad(x, z, 2)) {
+    const wing = W + Math.min(out, 12) * 0.46 + Math.max(0, out - 12) * 0.3;
+    const side = sm(wing + 0.2, wing + 1.8, al);
+    const along = 1 - sm(0, 20, out);
+    const far = 1 - sm(32, 44, al);
+    const atPortal = { ...h, inside: 0 };
+    const hill = hillsideY(x, z, y, atPortal);
+    if (hill > result) result += (hill - result) * side * along * far;
+  }
+  return result;
 }
 
 /** Split terrain triangles exactly on each portal plane so the restored hillside ends behind the facade. */
