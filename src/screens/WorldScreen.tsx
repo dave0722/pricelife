@@ -33,7 +33,7 @@ import { POLICE_MISSIONS, type PoliceMission } from '../world/policeSystem';
 import { loadGarageSlots, saveGarageSlot, clearGarageSlot, type GarageSlotEntry } from '../world/garageStorage';
 import type { ShowroomCar } from '../world/exoticDealership';
 import { FOUNTAIN } from '../world/fountainSpec';
-import { loadGraphicsSettings, saveGraphicsSettings, GFX_PRESETS, presetToWorldQuality, type GraphicsSettings, type GfxPreset, type TextureQuality } from '../world/graphicsSettings';
+import { loadGraphicsSettings, saveGraphicsSettings, GFX_PRESETS, GFX_PROFILE_SPECS, presetToWorldQuality, resolveGfxTier, type GraphicsSettings, type GfxPreset, type TextureQuality } from '../world/graphicsSettings';
 import { DEALERS, SPAWN, GARAGE_APRON, SUMMIT, BRIDGE_POI, TUNNEL_POI, PARK, RUNWAY_POI, MARINA, districtAt } from '../world/layout';
 import { route as roadRoute } from '../world/route';
 import { fmtDist, type MapState, type Poi } from '../world/mapDraw';
@@ -171,8 +171,10 @@ export function WorldScreen() {
   const updateGfx = (next: GraphicsSettings) => {
     setGfx(next);
     saveGraphicsSettings(next);
-    setQ(presetToWorldQuality(next.preset));
-    saveLocalPrefs({ quality: presetToWorldQuality(next.preset), qualityManual: true });
+    const resolved = scene?.getResolvedTier?.() ?? 'medium';
+    const wq = presetToWorldQuality(next.preset, resolved);
+    setQ(wq);
+    saveLocalPrefs({ quality: wq, qualityManual: next.preset !== 'auto' });
     scene?.setGraphics(next);
   };
   const [atShop, setAtShop] = useState(false); const [, setRepTick] = useState(0); const [dealerOpen, setDealerOpen] = useState<string | null>(null);
@@ -308,7 +310,7 @@ export function WorldScreen() {
     claimPlace('airport', AIRPORT_GATE.required, nw.netWorth).then((r) => { if (!r.ok) { apAsk.current = false; return; } const u = new Set(unlocked); u.add('airport'); setUnlocked(u); scene.setAirportOpen(true, true); sfx('fanfare');
       setBanner(r.preview ? tx('Private airport cleared (preview: not saved to your account)') : tx('Private airport cleared for good!')); setTimeout(() => setBanner(null), 4200); }); }, [scene, nw.netWorth, unlocked]);
   const todClicked = useRef(false); useEffect(() => { if (todClicked.current) scene?.setTimeOfDay(tod); }, [tod, scene]);
-  useEffect(() => { scene?.setQuality(q); saveLocalPrefs({ quality: q }); }, [q, scene]);
+  useEffect(() => { saveLocalPrefs({ quality: q }); }, [q]);
   useEffect(() => { saveLocalPrefs({ vehicle }); }, [vehicle]);
   const pickVehicle = (id: string) => { setVehicle(id); saveLocalPrefs({ vehicle: id }); void scene?.setVehicle(id); sfx('tap'); };
   useEffect(() => { scene?.setPaused(sheet === 'pause'); }, [sheet, scene]);
@@ -953,20 +955,30 @@ export function WorldScreen() {
               <View>
                 <Text style={{ fontFamily: F.hud, fontSize: 11, color: '#9BD6F2', marginBottom: 6 }}>{tx('PRESET')}</Text>
                 <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
-                  {(['low', 'medium', 'high', 'ultra'] as GfxPreset[]).map((p) => {
+                  {(['auto', 'low', 'medium', 'high', 'ultra'] as GfxPreset[]).map((p) => {
                     const active = gfx.preset === p;
                     return (
                       <Pressable
                         key={p}
                         testID={`gfx-preset-${p}`}
                         onPress={() => updateGfx({ ...GFX_PRESETS[p] })}
-                        style={{ paddingHorizontal: 12, paddingVertical: 8, borderRadius: 10, borderWidth: 1.5, borderColor: active ? CYAN : 'rgba(255,255,255,0.2)', backgroundColor: active ? 'rgba(34,230,255,0.25)' : 'rgba(255,255,255,0.06)' }}
+                        style={{ paddingHorizontal: 11, paddingVertical: 8, borderRadius: 10, borderWidth: 1.5, borderColor: active ? CYAN : 'rgba(255,255,255,0.2)', backgroundColor: active ? 'rgba(34,230,255,0.25)' : 'rgba(255,255,255,0.06)' }}
                       >
-                        <Text style={{ fontFamily: F.black, fontSize: 12, color: active ? '#fff' : '#CFC4F2' }}>{p === 'medium' ? 'MEDIUM' : p === 'high' ? 'HIGH' : p === 'ultra' ? 'ULTRA' : 'LOW'}</Text>
+                        <Text style={{ fontFamily: F.black, fontSize: 12, color: active ? '#fff' : '#CFC4F2' }}>{p.toUpperCase()}</Text>
                       </Pressable>
                     );
                   })}
                 </View>
+                {(() => {
+                  const rt = scene?.getResolvedTier?.() ?? resolveGfxTier(gfx.preset, 'medium');
+                  const sp = GFX_PROFILE_SPECS[rt];
+                  return (
+                    <Text style={{ fontFamily: F.body, fontSize: 10.5, color: '#9BD6F2', marginTop: 6 }}>
+                      {gfx.preset === 'auto' ? `Auto → ${rt.toUpperCase()} · ` : ''}
+                      {`DPR ${sp.dprCap}x · Shadow ${sp.shadowMapSize || 'Off'} · AO ${sp.aoQuality} · AA ${sp.aaMode.toUpperCase()} · Foliage ${Math.round(sp.foliageDensity * 100)}%`}
+                    </Text>
+                  );
+                })()}
               </View>
 
               <View style={{ flexDirection: 'row', gap: 12, flexWrap: 'wrap' }}>
@@ -1052,7 +1064,7 @@ export function WorldScreen() {
         { id: 'wallet', glyph: '💰', label: tx('Wallet & history'), onPress: () => setSheet('wallet') },
         { id: 'camera', glyph: '🎥', label: tx('Camera'), value: cam === 'regular' ? tx('Chase') : cam === 'far' ? tx('Far') : (hud?.mode === 'drive' ? tx('Cockpit') : tx('Close')), onPress: () => { scene?.cycleCamera(); } },
         { id: 'time', glyph: tod === 'day' ? '☀' : tod === 'sunset' ? '🌇' : '🌙', label: tx('Time of day'), value: tx(tod === 'day' ? 'Day' : tod === 'sunset' ? 'Sunset' : 'Night'), onPress: () => { todClicked.current = true; setTod(tod === 'day' ? 'sunset' : tod === 'sunset' ? 'night' : 'day'); } },
-        { id: 'graphics', glyph: '🎨', label: tx('Graphics Settings'), value: gfx.preset.toUpperCase() + ' · ' + gfx.fpsTarget + ' FPS', onPress: () => setSheet('graphics') },
+        { id: 'graphics', glyph: '🎨', label: tx('Graphics Settings'), value: (gfx.preset === 'auto' ? 'AUTO (' + (scene?.getResolvedTier?.() ?? 'MED').toUpperCase() + ')' : gfx.preset.toUpperCase()) + ' · ' + gfx.fpsTarget + ' FPS', onPress: () => setSheet('graphics') },
         { id: 'north', glyph: '🧭', label: tx('Minimap'), value: northUp ? tx('North up') : tx('Heading up'), onPress: () => setNorthUp(!northUp) },
         { id: 'damage', glyph: '🔧', label: tx('Damage'), value: dmgMode === 'performance' ? tx('Affects handling') : tx('Cosmetic'), onPress: () => setDmgMode(dmgMode === 'performance' ? 'cosmetic' : 'performance') },
         ...(race.active ? [] : [{ id: 'race', glyph: '🏁', label: tx('Speedway'), onPress: () => { setSheet('none'); race.openKiosk(false); } }]),

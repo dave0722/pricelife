@@ -274,7 +274,7 @@ export interface PlanarWaterMirror {
     enabled: boolean,
     frameNo: number,
   ): boolean;
-  setSize(w: number, h: number, dpr: number, mobile: boolean): void;
+  setSize(w: number, h: number, dpr: number, mobile: boolean, quality?: 'half' | 'full'): void;
   dispose(): void;
 }
 
@@ -310,10 +310,11 @@ export function createPlanarWaterMirror(waterY = WATER_Y): PlanarWaterMirror {
   return {
     texture: rt.texture,
     textureMatrix,
-    setSize(w: number, h: number, dpr: number, mobile: boolean) {
-      const maxW = mobile ? 360 : 640;
-      const maxH = mobile ? 240 : 360;
-      const scale = Math.min(0.5, maxW / Math.max(1, w * dpr), maxH / Math.max(1, h * dpr));
+    setSize(w: number, h: number, dpr: number, mobile: boolean, quality: 'half' | 'full' = 'half') {
+      const full = quality === 'full';
+      const maxW = mobile ? (full ? 540 : 360) : (full ? 960 : 640);
+      const maxH = mobile ? (full ? 320 : 240) : (full ? 540 : 360);
+      const scale = Math.min(full ? 0.75 : 0.5, maxW / Math.max(1, w * dpr), maxH / Math.max(1, h * dpr));
       const nw = Math.max(128, Math.round(w * dpr * scale));
       const nh = Math.max(96, Math.round(h * dpr * scale));
       if (nw !== curW || nh !== curH) {

@@ -48,7 +48,7 @@ import { buildStations } from './stations';
 import { buildMechanicShop } from './mechanicShop';
 import { createPolicePursuitController, type PoliceMission, type PolicePursuitHud } from './policeSystem';
 import { buildExoticDealership, type ShowroomCar } from './exoticDealership';
-import { loadGraphicsSettings, saveGraphicsSettings, presetToWorldQuality, type GraphicsSettings } from './graphicsSettings';
+import { loadGraphicsSettings, saveGraphicsSettings, presetToWorldQuality, GFX_PROFILE_SPECS, probeGpuTier, resolveGfxTier, type GraphicsSettings, type GfxProfileSpec, type ResolvedGfxTier, type GpuProbeResult } from './graphicsSettings';
 import { createTraffic, signalAt, CAR_LEN, CAR_W, type Traffic } from './traffic';
 import { createWorldAudio } from './audio';
 import { DISTRICTS, type DistrictId } from './districts';
@@ -156,7 +156,7 @@ export interface Racer { group: THREE.Group; hw: number; hl: number; setPose(x: 
 export type InteractKind = 'car' | 'garage' | 'dealer' | 'repair' | 'hunt' | 'board' | 'pickup' | 'drop' | 'race' | 'kiosk';
 /** a World activity point (Price Hunt, job board, cargo pickup / drop-off): a light beam in the city + an interaction */
 export interface WorldPoi { id: string; kind: 'hunt' | 'board' | 'pickup' | 'drop' | 'race' | 'kiosk'; x: number; z: number; y?: number; color: string; label: string; r?: number; beam?: number }
-export interface WorldStats { build?: Record<string, number>; terrain?: { chunks: number; lod: [number, number, number]; built: number; ms: number }; drivers?: { shown: number; meshes: number }; fps: number; frameMsAvg: number; p95: number; calls: number; tris: number; loadMs: number | null; firstFrameMs: number | null; playableMs: number | null; nearMs: number | null; net: NetStats; failedAssets: string[]; geometries: number; textures: number; heapMB: number | null; dpr: number; quality: WorldQuality; cars: number; peds: number; stopped: number }
+export interface WorldStats { build?: Record<string, number>; terrain?: { chunks: number; lod: [number, number, number]; built: number; ms: number }; drivers?: { shown: number; meshes: number }; fps: number; frameMsAvg: number; p95: number; calls: number; tris: number; loadMs: number | null; firstFrameMs: number | null; playableMs: number | null; nearMs: number | null; net: NetStats; failedAssets: string[]; geometries: number; textures: number; heapMB: number | null; dpr: number; quality: WorldQuality; resolvedTier: ResolvedGfxTier; preset: GraphicsSettings['preset']; gpuProbe?: GpuProbeResult; cars: number; peds: number; stopped: number }
 export interface WorldSceneOpts {
   canvas: HTMLCanvasElement; base?: string; roadBase?: string; quality: WorldQuality; vehicle: string; unlocked: ReadonlySet<string>;
   onHud?: (h: WorldHud) => void; onLoad?: (p: number, label: string, stage?: 'boot' | 'playable' | 'ready') => void; /** unrecoverable (context lost, blank output): the screen shows an explanation + Retry */ onFatal?: (reason: string) => void; net?: NetProfile; onBump?: () => void;
@@ -182,6 +182,8 @@ export interface WorldScene {
   setQuality(q: WorldQuality): void;
   setGraphics(cfg: GraphicsSettings): void;
   getGraphics(): GraphicsSettings;
+  getResolvedTier(): ResolvedGfxTier;
+  getGpuProbe(): GpuProbeResult;
   /** opens (animated) or shuts a district's gates */
   setDistrictOpen(id: DistrictId, open: boolean, animate: boolean): void;
   setMountainCheckpoint?(cp: { x: number; z: number; r: number; color: string } | null): void;
@@ -299,25 +301,29 @@ export async function createWorldScene(o: WorldSceneOpts): Promise<WorldScene> {
   const t0 = performance.now(); let loadMs: number | null = null, firstFrameMs: number | null = null, playableMs: number | null = null, nearMs: number | null = null;
   const fetcher: Fetcher = createFetcher(o.net ?? detectProfile()); const failedModels: string[] = []; let stage: 'boot' | 'playable' | 'ready' = 'boot'; let noPost = false;
   let gfx: GraphicsSettings = loadGraphicsSettings();
-  let qName: WorldQuality = normalizeWorldQuality(o.quality || presetToWorldQuality(gfx.preset)); let q = QUAL[qName];
-  const renderer = new THREE.WebGLRenderer({ canvas: o.canvas, antialias: !q.post, powerPreference: 'high-performance', alpha: false });
+  const renderer = new THREE.WebGLRenderer({ canvas: o.canvas, antialias: true, powerPreference: 'high-performance', alpha: false });
   o.canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); if (!disposed) o.onFatal?.('The phone paused the 3D graphics (WebGL context lost, usually low memory).'); });
+  let gpuProbe: GpuProbeResult = probeGpuTier(renderer);
+  let resolvedTier: ResolvedGfxTier = resolveGfxTier(gfx.preset, gpuProbe.tier);
+  let spec: GfxProfileSpec = GFX_PROFILE_SPECS[resolvedTier];
+  let qName: WorldQuality = normalizeWorldQuality(presetToWorldQuality(gfx.preset, gpuProbe.tier)); let q = QUAL[qName];
   renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 0.95; renderer.outputColorSpace = THREE.SRGBColorSpace;
-  renderer.shadowMap.enabled = q.shadow > 0; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-  // older phones: never start above 1.5x (fill rate grows with DPR squared); the governor can go lower
+  renderer.shadowMap.enabled = spec.shadowMapSize > 0 && gfx.shadows; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  // older phones: cap DPR on mobile GPUs unless the user explicitly picked Ultra
   const mobileGpu = isMobileGpu();
-  const mobCap = (v: number) => (mobileGpu ? Math.min(v, MOBILE_DPR_CAP) : v);
-  let dpr = mobCap(canvasDpr(q.dpr)); renderer.setPixelRatio(dpr);
+  const mobCap = (v: number) => (mobileGpu && resolvedTier !== 'ultra' ? Math.min(v, MOBILE_DPR_CAP) : v);
+  const texCapFor = () => (gfx.textureQuality === 'low' ? 1.0 : gfx.textureQuality === 'medium' ? 1.45 : spec.dprCap);
+  let dpr = mobCap(canvasDpr(Math.min(spec.dprCap, texCapFor()))); renderer.setPixelRatio(dpr);
   let dprCeil = dpr; // highest DPR this session may restore to (quality / graphics setting decides it)
   renderer.info.autoReset = false; let lastCalls = 0, lastTris = 0;
   const scene = new THREE.Scene();
-  const camera = new THREE.PerspectiveCamera(58, 1, 0.15, Math.max(4800, q.far * 2.5));
+  const camera = new THREE.PerspectiveCamera(58, 1, 0.15, Math.max(3600, spec.drawDistance * 2.2));
   scene.add(camera);
   const cockpit = createCockpitRig();
   camera.add(cockpit.group);
   const weather = createWeatherSystem(false);
   scene.add(weather.group);
-  scene.fog = new THREE.Fog(new THREE.Color('#d9b7b8'), 160, Math.max(3600, q.far * 1.8));
+  scene.fog = new THREE.Fog(new THREE.Color('#d9b7b8'), 160, Math.max(1800, spec.drawDistance * 1.45));
 
   // ---- progress (real: every awaited asset bumps it)
   let doneN = 0, totalN = 6; let label = 'Starting engines';
@@ -421,24 +427,24 @@ export async function createWorldScene(o: WorldSceneOpts): Promise<WorldScene> {
     nightDome.visible = domeOp > 0.01;
     sky.visible = domeOp < 0.99 && !hdriSky.mesh.visible;
     scene.background = null;
-    scene.environmentIntensity = gfx.reflections ? L.env : 0.15;
+    scene.environmentIntensity = (spec.reflectionQuality !== 'off' && gfx.reflections) ? L.env : 0.15;
     renderer.toneMappingExposure = L.exposure; skyBloom = L.bloom * 0.65;
     duskK = THREE.MathUtils.clamp(1.0 - Math.abs(L.elev - 8) / 18, 0, 1) * (1 - L.night * 0.75);
     hdriSky.update({ duskMix: duskK, night: L.night, fogColor: fogCol, weatherDim: lastWeatherDim, exposure: L.exposure }); };
   const lightDir = new THREE.Vector3(); let skyBloom = 0.3; let duskK = 0; let lastWeatherDim = 0;
   const applyTod = (t: TimeOfDay) => applyHour(TOD_HOUR[t]);
   let govShadow512 = false; let govShadowSkip = 0; let govCull = 1; let dustRate = 1; let paceCap30 = false;
-  const shadowSkipNow = () => Math.max(q.shadowSkip, mobileGpu ? 2 : 1, govShadowSkip);
+  const shadowSkipNow = () => Math.max(spec.shadowSkip, mobileGpu ? 2 : 1, govShadowSkip);
   const setShadow = () => {
-    const shOn = q.shadow > 0 && gfx.shadows;
+    const shOn = spec.shadowMapSize > 0 && gfx.shadows;
     sun.castShadow = shOn; renderer.shadowMap.enabled = shOn;
     renderer.shadowMap.autoUpdate = shadowSkipNow() <= 1;
-    if (q.shadow > 0) {
-      const s = sun.shadow, ex = q.shadowExtent;
-      const ms = mobileGpu ? Math.min(q.shadow, govShadow512 ? 512 : 1024) : q.shadow;
+    if (shOn) {
+      const s = sun.shadow, ex = spec.shadowDistance;
+      const ms = mobileGpu && resolvedTier !== 'ultra' ? Math.min(spec.shadowMapSize, govShadow512 ? 512 : 1024) : spec.shadowMapSize;
       s.mapSize.set(ms, ms);
       s.camera.left = -ex; s.camera.right = ex; s.camera.top = ex; s.camera.bottom = -ex;
-      s.camera.near = 1; s.camera.far = 420; s.bias = -0.00035; s.normalBias = 0.035;
+      s.camera.near = 1; s.camera.far = Math.max(420, ex * 4.5); s.bias = -0.00035; s.normalBias = 0.035;
       s.map?.dispose(); (s as any).map = null; s.camera.updateProjectionMatrix();
       renderer.shadowMap.needsUpdate = true;
     }
@@ -864,8 +870,14 @@ export async function createWorldScene(o: WorldSceneOpts): Promise<WorldScene> {
     lampPL.forEach((l, k) => { const b = best[k]; l.userData.on = !!b && b.d < 90 * 90; if (b) l.position.set(lampPts[b.i], lampPts[b.i + 1] - 0.18, lampPts[b.i + 2]); l.intensity = 16 * nightK * (l.userData.on ? 1 : 0); }); };
 
   // ---- instancing, chunked into 140 m cells, culled by distance (small props sooner than towers)
-  const cullMulBySlug = new Map<string, number>(); const CELL = 360; /* WORLD REBUILD: 3.7 km world -> bigger instancing cells (fewer instanced draws) */ interface Cell { slug?: string; lowMul?: number; mesh: THREE.InstancedMesh; tall: boolean; small: boolean; caster: boolean; heavy: boolean }
+  const cullMulBySlug = new Map<string, number>(); const CELL = 360; /* WORLD REBUILD: 3.7 km world -> bigger instancing cells (fewer instanced draws) */ interface Cell { slug?: string; lowMul?: number; mesh: THREE.InstancedMesh; fullCount: number; isVeg: boolean; tall: boolean; small: boolean; caster: boolean; heavy: boolean }
   const cells: Cell[] = [];
+  const applyFoliageDensity = (density: number) => {
+    const d = Math.max(0.2, Math.min(1, density));
+    for (const c of cells) {
+      if (c.isVeg) c.mesh.count = Math.max(1, Math.round(c.fullCount * d));
+    }
+  };
   totalN = 6 + places.size + 2 + 6;
   /** a mesh's geometry as float attributes in world space (meshopt-quantised attributes are de-normalised first) */
   function bakeGeo(x: THREE.Mesh) { const g = new THREE.BufferGeometry(); const src = x.geometry as THREE.BufferGeometry;
@@ -919,7 +931,10 @@ export async function createWorldScene(o: WorldSceneOpts): Promise<WorldScene> {
       const tintCol = new THREE.Color();
       cp.forEach((p, i) => { if ((p as any).inst) (p as any).inst.push([im, i]); TMP_M.compose(TMP_P.set(p.x, p.y ?? 0, p.z), TMP_Q.setFromAxisAngle(UP, p.rotY), TMP_S.setScalar(p.scale)); TMP_M2.multiplyMatrices(TMP_M, part.local); im.setMatrixAt(i, TMP_M2); if (canTint) { tintCol.setHex((p as any).tint ?? 0xffffff); im.setColorAt(i, tintCol); } });
       if (canTint && im.instanceColor) im.instanceColor.needsUpdate = true;
-      im.computeBoundingSphere(); const caster = bigCaster || slug === 'street-lamp'; im.castShadow = caster; im.receiveShadow = true; statics.add(im); cells.push({ slug, mesh: im, tall, small, caster, heavy, lowMul: /tree|pine|hedge/.test(slug) ? 0.6 : /sedan|dumpster|van|taxi|truck|minivan|hatchback|estate-car|police-car|supercar/.test(slug) ? 0.6 : 1 });
+      im.computeBoundingSphere(); const caster = bigCaster || slug === 'street-lamp'; im.castShadow = caster; im.receiveShadow = true; statics.add(im); const isVeg = /tree|pine|palm|bush|hedge|shrub/.test(slug);
+      const fullCount = im.count;
+      if (isVeg && spec.foliageDensity < 0.999) im.count = Math.max(1, Math.round(fullCount * spec.foliageDensity));
+      cells.push({ slug, mesh: im, fullCount, isVeg, tall, small, caster, heavy, lowMul: /tree|pine|hedge/.test(slug) ? 0.6 : /sedan|dumpster|van|taxi|truck|minivan|hatchback|estate-car|police-car|supercar/.test(slug) ? 0.6 : 1 });
     }
     const mul = tall ? 2.2 : small ? 0.45 : heavy ? 0.65 : 1; cullMulBySlug.set(slug, mul); if (slug === 'street-lamp') { pools.setCullMul(mul); const ga = ((city as any).lampGlow as THREE.Points | undefined)?.geometry.getAttribute('aCullMul') as THREE.BufferAttribute | undefined; if (ga) { (ga.array as Float32Array).fill(mul); ga.needsUpdate = true; } } // t969u: lights cull with their host
   };
@@ -1463,16 +1478,31 @@ export async function createWorldScene(o: WorldSceneOpts): Promise<WorldScene> {
   // Phase 1: Half-res planar mirror water reflection (High/Ultra tier only, governor-scalable)
   const planarMirror = createPlanarWaterMirror(WATER_Y);
   disposables.push(planarMirror);
-  const isHighTier = () => qName === 'high' || qName === 'ultra';
+  const isHighTier = () => resolvedTier === 'high' || resolvedTier === 'ultra';
   let govNoMirror = false, govNoSsao = false, govNoShafts = false;
   const sunProjV = new THREE.Vector3(), camFwdV = new THREE.Vector3();
 
-  // ---- post (Open World: filmic grade + subtle LUT S-curve, bloom, High/Ultra half-res SSAO & sun shafts)
+  // ---- post (Open World: decoupled bloom, FXAA/SMAA, High/Ultra depth SSAO & sun shafts, filmic grade)
   let post: ReturnType<typeof createWorldPost> | null = null; const drawScene = () => renderer.render(scene, camera);
-  const makePost = () => { post?.dispose(); post = null; if (q.post && gfx.bloom && !noPost) { try { post = createWorldPost(renderer, drawScene, { msaa: gfx.antiAliasing ? (qName === 'ultra' ? 4 : 2) : 0, bloomDiv: qName === 'ultra' ? 2 : 4 }); } catch (e) { console.warn('world post disabled', e); noPost = true; post = null; return; } post.bloom.strength = 0.34; post.bloom.threshold = 0.88; post.bloom.radius = 0.48; post.grade.uniforms.exposure.value = 1.02; post.grade.uniforms.vignette.value = 0.12; } };
+  const makePost = () => {
+    post?.dispose(); post = null;
+    if (spec.postEffects && !noPost) {
+      try {
+        post = createWorldPost(renderer, drawScene, {
+          msaa: gfx.antiAliasing ? spec.msaaSamples : 0,
+          bloomEnabled: spec.bloom && gfx.bloom,
+          bloomDiv: spec.bloomDiv,
+          aaMode: gfx.antiAliasing ? spec.aaMode : 'off',
+          aoScale: spec.aoQuality === 'high' ? 0.75 : 0.5,
+        });
+      } catch (e) { console.warn('world post disabled', e); noPost = true; post = null; return; }
+      post.bloom.strength = 0.34; post.bloom.threshold = 0.88; post.bloom.radius = 0.48;
+      post.grade.uniforms.exposure.value = 1.02; post.grade.uniforms.vignette.value = 0.12;
+    }
+  };
   makePost();
   let baseFov = 58; let shake = 0;
-  const resize = () => { const w = o.canvas.clientWidth || 1, h = o.canvas.clientHeight || 1; renderer.setPixelRatio(dpr); renderer.setSize(w, h, false); camera.aspect = w / h; baseFov = chaseBaseFov(w / h); camera.fov = baseFov; camera.updateProjectionMatrix(); post?.setSize(w, h, dpr); planarMirror.setSize(w, h, dpr, mobileGpu); };
+  const resize = () => { const w = o.canvas.clientWidth || 1, h = o.canvas.clientHeight || 1; renderer.setPixelRatio(dpr); renderer.setSize(w, h, false); camera.aspect = w / h; baseFov = chaseBaseFov(w / h); camera.fov = baseFov; camera.updateProjectionMatrix(); post?.setSize(w, h, dpr); planarMirror.setSize(w, h, dpr, mobileGpu, spec.reflectionQuality === 'planar-full' ? 'full' : 'half'); };
   resize(); const ro = new ResizeObserver(resize); ro.observe(o.canvas);
 
   // ---- traffic + pedestrians + audio
@@ -1500,18 +1530,38 @@ export async function createWorldScene(o: WorldSceneOpts): Promise<WorldScene> {
   // at a time: pixel ratio (down to 0.85 on phones), 60 -> steady 30 fps pacing, cheaper shadow updates (then a 512 map on
   // phones), fewer dust puffs, shorter decor draw distance. After several smooth seconds one notch is restored, never above
   // the chosen quality. Resolution changes are spaced out because a resize reallocates the drawing buffers.
+  let autoSampleDone = false; const autoSamples: number[] = [];
   let govLevel = 0; const govStack: number[] = []; const govDprPrev: number[] = []; let govSlowT = 0, govFastT = 0, govLastChange = -1e9, govAvgMs = 16, govWarm = 0;
-  const govDprFloor = mobileGpu ? 0.85 : 1.0;
+  function applyProfileState() {
+    resolvedTier = resolveGfxTier(gfx.preset, gpuProbe.tier);
+    spec = GFX_PROFILE_SPECS[resolvedTier];
+    const norm = normalizeWorldQuality(presetToWorldQuality(gfx.preset, gpuProbe.tier));
+    qName = norm; q = QUAL[norm];
+    dpr = dprCeil = mobCap(canvasDpr(Math.min(spec.dprCap, texCapFor())));
+    govReset();
+    fountain.setQuality(fountainQ(norm));
+    setShadow();
+    camera.far = Math.max(3600, spec.drawDistance * 2.2);
+    (scene.fog as THREE.Fog).far = Math.max(1800, spec.drawDistance * 1.45);
+    applyHour(hour);
+    makePost();
+    resize();
+    applyFoliageDensity(spec.foliageDensity);
+    traffic?.setLevel(spec.cars, spec.peds);
+    scene.traverse((m: any) => { if (m.material?.needsUpdate !== undefined && m.isMesh) { const ms = Array.isArray(m.material) ? m.material : [m.material]; ms.forEach((x: any) => (x.needsUpdate = true)); } });
+  }
+  const govDprFloor = () => Math.min(dprCeil, mobileGpu ? Math.min(spec.dprFloor, 0.85) : spec.dprFloor);
   function govReset() { govLevel = 0; govStack.length = 0; govDprPrev.length = 0; govSlowT = govFastT = 0; paceCap30 = false; govShadowSkip = 0; govCull = 1; dustRate = 1; govNoMirror = false; govNoSsao = false; govNoShafts = false; if (govShadow512) { govShadow512 = false; } }
   function govApplyShadow() { setShadow(); }
   function govDown(): boolean {
-    if (isHighTier() && gfx.reflections && !govNoMirror) { govStack.push(10); govNoMirror = true; return true; }
-    if (isHighTier() && gfx.ambientOcclusion && !govNoSsao) { govStack.push(11); govNoSsao = true; return true; }
-    if (isHighTier() && gfx.bloom && !govNoShafts) { govStack.push(12); govNoShafts = true; return true; }
-    if (dpr > govDprFloor + 0.01) { govStack.push(1); govDprPrev.push(dpr); dpr = Math.max(govDprFloor, dpr - (dpr > 1.2 ? 0.25 : 0.15)); resize(); return true; }
-    if (!paceCap30 && Math.min(q.fps, gfx.fpsTarget) > 30) { govStack.push(2); paceCap30 = true; return true; } // steady 30 beats 40-55 fps judder
-    if (q.shadow > 0 && gfx.shadows && govShadowSkip < 3) { govStack.push(3); govShadowSkip = 3; govApplyShadow(); return true; }
-    if (mobileGpu && q.shadow > 0 && gfx.shadows && !govShadow512) { govStack.push(4); govShadow512 = true; govApplyShadow(); return true; }
+    if ((spec.reflectionQuality === 'planar-half' || spec.reflectionQuality === 'planar-full') && gfx.reflections && !govNoMirror) { govStack.push(10); govNoMirror = true; return true; }
+    if (spec.aoQuality !== 'off' && gfx.ambientOcclusion && !govNoSsao) { govStack.push(11); govNoSsao = true; return true; }
+    if (spec.sunShafts && gfx.bloom && !govNoShafts) { govStack.push(12); govNoShafts = true; return true; }
+    const fl = govDprFloor();
+    if (dpr > fl + 0.01) { govStack.push(1); govDprPrev.push(dpr); dpr = Math.max(fl, dpr - (dpr > 1.2 ? 0.25 : 0.15)); resize(); return true; }
+    if (!paceCap30 && Math.min(spec.fpsTarget, gfx.fpsTarget) > 30) { govStack.push(2); paceCap30 = true; return true; } // steady 30 beats 40-55 fps judder
+    if (spec.shadowMapSize > 0 && gfx.shadows && govShadowSkip < 3) { govStack.push(3); govShadowSkip = 3; govApplyShadow(); return true; }
+    if (mobileGpu && spec.shadowMapSize > 0 && gfx.shadows && !govShadow512) { govStack.push(4); govShadow512 = true; govApplyShadow(); return true; }
     if (dustRate > 0.4) { govStack.push(5); dustRate = 0.4; return true; }
     if (govCull > 0.75) { govStack.push(6); govCull = 0.75; return true; }
     return false;
@@ -1552,6 +1602,17 @@ export async function createWorldScene(o: WorldSceneOpts): Promise<WorldScene> {
     const dt = lastT ? (clampedDt * 0.65 + (ft[(fi + RING - 1) % RING] ? Math.min(0.05, ft[(fi + RING - 1) % RING] / 1000) : clampedDt) * 0.35) : 1 / 60;
     lastT = now; lastDraw = now; frameNo++;
     ft[fi] = dt * 1000; fi = (fi + 1) % RING; fn = Math.min(RING, fn + 1);
+    if (gfx.preset === 'auto' && !autoSampleDone && frameNo >= 10 && frameNo <= 22) {
+      autoSamples.push(rawDt * 1000);
+      if (autoSamples.length >= 12) {
+        autoSampleDone = true;
+        const sorted = autoSamples.slice().sort((a, b) => a - b);
+        const median = sorted[Math.floor(sorted.length / 2)];
+        const refined = probeGpuTier(renderer, median);
+        gpuProbe = refined;
+        if (refined.tier !== resolvedTier) applyProfileState();
+      }
+    }
     governWorld(rawDt, now);
     if (boostMode !== mode) { boostLeft = 0; coolLeft = 0; boostHeld = false; boostMode = mode; } // t1057u: foot meter is not a vehicle burst
     { const st = { boostLeft, coolLeft, boostHeld }; input.boosting = tickWorldBoost(mode, input.boost, st, dt); boostLeft = st.boostLeft; coolLeft = st.coolLeft; boostHeld = st.boostHeld; }
@@ -1981,16 +2042,16 @@ export async function createWorldScene(o: WorldSceneOpts): Promise<WorldScene> {
       groundDust.tick(dt);
     } if (siren === 1 && !driving) { siren = 2; audio.siren(null); }
     // distance culling of instanced cells (a few per frame)
-    CULL_U.uCullCam.value.copy(camera.position); CULL_U.uCullBase.value = q.cull;
-    if (frameNo % 6 === 0) { const cx = camera.position.x, cz = camera.position.z; for (const c of cells) { const bs = c.mesh.boundingSphere; if (!bs) continue; const d = Math.hypot(bs.center.x - cx, bs.center.z - cz) - bs.radius; c.mesh.visible = d < q.cull * govCull * (c.tall ? 2.4 : c.small ? 0.42 : c.heavy ? 0.68 : 1); if (c.caster) c.mesh.castShadow = d < shadowR(); } }
+    CULL_U.uCullCam.value.copy(camera.position); CULL_U.uCullBase.value = spec.lodCullDistance;
+    if (frameNo % 6 === 0) { const cx = camera.position.x, cz = camera.position.z; for (const c of cells) { const bs = c.mesh.boundingSphere; if (!bs) continue; const d = Math.hypot(bs.center.x - cx, bs.center.z - cz) - bs.radius; c.mesh.visible = d < spec.lodCullDistance * govCull * (c.tall ? 2.4 : c.small ? 0.42 : c.heavy ? 0.68 : 1); if (c.caster) c.mesh.castShadow = d < shadowR(); } }
     audio.update({ speed: draw.speed, top: veh.top, mode, fly, boat: driving && isBoatId(veh.id), underwater: mode === 'foot' && swimState.underwater, boosting: input.boosting, city: Math.min(1, (traffic?.stats().cars ?? 0) / 20) });
     lastWeatherDim = gfx.weather ? Math.min(1, wSt.rainK * 0.9 + (wSt.id === 'fog' ? 0.55 : 0)) : 0;
-    const mirrorOn = isHighTier() && gfx.reflections && !govNoMirror;
+    const mirrorOn = (spec.reflectionQuality === 'planar-half' || spec.reflectionQuality === 'planar-full') && gfx.reflections && !govNoMirror;
     const mirrorActive = planarMirror.render(renderer, scene, camera, city.oceanMesh ?? null, mirrorOn, frameNo);
     city.setWaterPlanar?.(mirrorActive ? planarMirror.texture : null, planarMirror.textureMatrix, mirrorActive ? 0.78 : 0);
     if (post) {
       post.setColorGrade(nightK, duskK);
-      const shaftsOn = isHighTier() && gfx.bloom && !govNoShafts && sunDir.y > -0.02 && nightK < 0.65;
+      const shaftsOn = spec.sunShafts && gfx.bloom && !govNoShafts && sunDir.y > -0.02 && nightK < 0.65;
       if (shaftsOn) {
         camera.getWorldDirection(camFwdV);
         const lookSun = Math.max(0, camFwdV.dot(sunDir));
@@ -2003,9 +2064,9 @@ export async function createWorldScene(o: WorldSceneOpts): Promise<WorldScene> {
         post.setSunShafts(0.5, 0.5, 0);
       }
     }
-    const ssaoOn = isHighTier() && gfx.ambientOcclusion && !govNoSsao;
+    const ssaoOn = spec.aoQuality !== 'off' && gfx.ambientOcclusion && !govNoSsao;
     renderer.info.reset();
-    if (post) post.render({ scene, camera, enabled: ssaoOn }); else renderer.render(scene, camera);
+    if (post) post.render({ scene, camera, enabled: ssaoOn, intensity: spec.aoQuality === 'high' ? 0.48 : 0.40 }); else renderer.render(scene, camera);
     lastCalls = renderer.info.render.calls; lastTris = renderer.info.render.triangles;
     if (firstFrameMs === null) { firstFrameMs = performance.now() - t0; (globalThis as any).__worldFirstFrame = true; }
     if (frameNo === 20 || frameNo === 70) blankGuard();
@@ -2251,20 +2312,11 @@ export async function createWorldScene(o: WorldSceneOpts): Promise<WorldScene> {
     setGraphics(cfg: GraphicsSettings) {
       gfx = { ...cfg };
       saveGraphicsSettings(gfx);
-      const norm = normalizeWorldQuality(presetToWorldQuality(gfx.preset));
-      qName = norm; q = QUAL[norm];
-      const texCap = gfx.textureQuality === 'low' ? 1.0 : gfx.textureQuality === 'medium' ? 1.5 : q.dpr;
-      dpr = dprCeil = mobCap(canvasDpr(Math.min(q.dpr, texCap))); govReset();
-      fountain.setQuality(fountainQ(norm));
-      setShadow();
-      camera.far = q.far * 2; (scene.fog as THREE.Fog).far = q.far;
-      applyHour(hour);
-      makePost();
-      resize();
-      traffic?.setLevel(gfx.preset === 'low' ? 10 : q.cars, gfx.preset === 'low' ? 14 : q.peds);
-      scene.traverse((m: any) => { if (m.material?.needsUpdate !== undefined && m.isMesh) { const ms = Array.isArray(m.material) ? m.material : [m.material]; ms.forEach((x: any) => (x.needsUpdate = true)); } });
+      applyProfileState();
     },
     getGraphics() { return { ...gfx }; },
+    getResolvedTier() { return resolvedTier; },
+    getGpuProbe() { return { ...gpuProbe }; },
     setDistrictOpen(id, open, animate) { city.setDistrictOpen(id, open, animate); refreshIndex(); if (open && animate) city.celebrate(id); },
     setMountainCheckpoint(cp) { mountain.setActiveCheckpoint(cp); },
     setMountainCollected(ids) { mountain.setCollected(ids); },
@@ -2276,7 +2328,7 @@ export async function createWorldScene(o: WorldSceneOpts): Promise<WorldScene> {
     applyCustom(c: VehicleCustom) { if (car) applyVehicleCustomization(car, c); },
     qaCustom() { return car ? { id: veh.id, paintedCount: Number(car.userData._customPaintedCount ?? 0), sampleHex: (car.userData._customSampleHex ?? null) as string | null } : null; },
     stats() { const a = Array.from(ft.subarray(0, fn)).sort((x, y) => x - y); const avg = a.reduce((s, v) => s + v, 0) / Math.max(1, a.length); const ts = traffic?.stats() ?? { cars: 0, peds: 0, stopped: 0 };
-      return { build: { ...TB, places: places.size, instances: [...places.values()].reduce((n, a) => n + a.length, 0), cells: cells.length }, terrain: city.terrainStats(), drivers: traffic?.driverStats(), fps: avg ? 1000 / avg : 0, frameMsAvg: avg, p95: a[Math.floor(0.95 * (a.length - 1))] ?? 0, calls: lastCalls, tris: lastTris, loadMs, firstFrameMs, playableMs, nearMs, net: fetcher.stats(), failedAssets: [...failedModels, ...fetcher.stats().failed], geometries: renderer.info.memory.geometries, textures: renderer.info.memory.textures, heapMB: (performance as any).memory ? Math.round((performance as any).memory.usedJSHeapSize / 1048576) : null, dpr, quality: qName, cars: ts.cars, peds: ts.peds, stopped: ts.stopped }; },
+      return { build: { ...TB, places: places.size, instances: [...places.values()].reduce((n, a) => n + a.length, 0), cells: cells.length }, terrain: city.terrainStats(), drivers: traffic?.driverStats(), fps: avg ? 1000 / avg : 0, frameMsAvg: avg, p95: a[Math.floor(0.95 * (a.length - 1))] ?? 0, calls: lastCalls, tris: lastTris, loadMs, firstFrameMs, playableMs, nearMs, net: fetcher.stats(), failedAssets: [...failedModels, ...fetcher.stats().failed], geometries: renderer.info.memory.geometries, textures: renderer.info.memory.textures, heapMB: (performance as any).memory ? Math.round((performance as any).memory.usedJSHeapSize / 1048576) : null, dpr, quality: qName, resolvedTier, preset: gfx.preset, gpuProbe, cars: ts.cars, peds: ts.peds, stopped: ts.stopped }; },
     advance(sec) {
       const tNow = performance.now() / 1000;
       for (let i = 0; i < Math.round(sec / STEP); i++) {

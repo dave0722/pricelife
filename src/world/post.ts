@@ -1,16 +1,19 @@
 /**
- * Open World post-processing (Phase 1 realism pass):
- * - Same proven HalfFloat + optional MSAA + UnrealBloomPass pipeline as Road to Riches (blankGuard-safe on mobile).
- * - Optional half-res Screen-Space AO (High/Ultra tier only, depth-only pass + 8-tap horizon AO in composite).
- * - Optional fake volumetric sun shafts / light glow (High/Ultra tier only, 8-tap radial sun-ray gather in composite).
- * - Light filmic color grade + subtle LUT-style S-curve (all post tiers).
- * Every high-tier effect toggles cleanly at runtime for the dynamic quality governor.
+ * Open World post-processing:
+ * - HalfFloat + optional WebGL2 MSAA + optional UnrealBloomPass (decoupled from post enable).
+ * - Optional depth-pass Screen-Space AO (High = half-res, Ultra = 0.75x high-quality).
+ * - Optional fake volumetric sun shafts / light glow (High/Ultra).
+ * - Filmic color grade + subtle LUT-style S-curve.
+ * - Optional FXAA (Medium/High) or SMAA (Ultra) anti-aliasing pass.
  */
 import * as THREE from 'three';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { Pass } from 'three/examples/jsm/postprocessing/Pass.js';
 import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
+import { FXAAShader } from 'three/examples/jsm/shaders/FXAAShader.js';
+import { SMAAPass } from 'three/examples/jsm/postprocessing/SMAAPass.js';
+import type { AaMode } from './graphicsSettings';
 
 class DrawPass extends Pass {
   constructor(private draw: () => void) { super(); this.needsSwap = false; }
@@ -78,11 +81,9 @@ const WorldGradeShader = {
     float computeSsao(vec2 uv) {
       float centerZ = linDepth(uv);
       if (centerZ > 160.0) return 1.0;
-      // Interleaved gradient noise angle per pixel so 8 taps look smooth without banding
       float ang = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) * 6.2831853;
       float s = sin(ang), cs = cos(ang);
       mat2 rot = mat2(cs, -s, s, cs);
-      // Perspective-scaled radius in UV space, clamped so distant silhouettes never halo
       float radPx = clamp(24.0 / max(centerZ, 3.0), 2.5, 11.0);
       vec2 rad = uTexel * radPx;
       float occ = 0.0;
@@ -99,87 +100,66 @@ const WorldGradeShader = {
         vec2 off = (rot * dirs[i]) * rad;
         float sz = linDepth(uv + off);
         float dz = centerZ - sz;
-        // Count only nearby occluders (0.12 m .. 2.8 m in front of center)
-        float rangeCheck = smoothstep(3.2, 0.4, abs(dz));
-        occ += step(0.10, dz) * rangeCheck;
+        float range = smoothstep(0.0, 1.0, 1.0 - abs(dz) / max(1.8, centerZ * 0.12));
+        occ += smoothstep(0.10, 0.95, dz) * range;
       }
-      float distFade = 1.0 - smoothstep(65.0, 155.0, centerZ);
+      float distFade = 1.0 - smoothstep(75.0, 155.0, centerZ);
       float ao = 1.0 - (occ / 8.0) * uAoIntensity * distFade;
       return clamp(ao, 0.52, 1.0);
     }
 
     vec3 computeSunShafts(vec2 uv) {
-      vec2 delta = (uSunScreen - uv) * 0.095;
-      // Limit max step so off-screen sun never stretches streaks excessively
-      float len = length(delta);
-      if (len > 0.045) delta *= (0.045 / len);
+      if (uSunShaft <= 0.002) return vec3(0.0);
+      vec2 delta = (uSunScreen - uv);
+      float distToSun = length(vec2(delta.x * aspect, delta.y));
+      float radialMask = smoothstep(1.25, 0.05, distToSun);
+      if (radialMask <= 0.001) return vec3(0.0);
+      vec2 stepUv = delta * (0.48 / 8.0);
       vec2 p = uv;
       float decay = 1.0;
       float accum = 0.0;
       for (int i = 0; i < 8; i++) {
-        p += delta;
+        p += stepUv;
         vec3 sc = texture2D(tDiffuse, clamp(p, vec2(0.002), vec2(0.998))).rgb;
-        float lum = dot(sc, vec3(0.2126, 0.7152, 0.0722));
-        // Only bright sky / horizon pixels cast volumetric shafts
-        accum += smoothstep(0.66, 1.08, lum) * decay;
+        float l = dot(sc, vec3(0.299, 0.587, 0.114));
+        accum += smoothstep(0.68, 1.05, l) * decay;
         decay *= 0.84;
       }
-      float distToSun = length((uv - uSunScreen) * vec2(aspect, 1.0));
-      float radialFalloff = exp(-distToSun * 1.45);
-      return uSunCol * (accum * 0.085) * radialFalloff * uSunShaft;
+      return uSunCol * (accum / 8.0) * uSunShaft * radialMask * 0.55;
     }
 
     void main() {
-      vec3 c = max(texture2D(tDiffuse, vUv).rgb, vec3(0.0));
-      c = mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(0.04045, c)) * exposure;
+      vec4 base = texture2D(tDiffuse, vUv);
+      vec3 c = base.rgb;
 
-      // High-tier half-res Screen-Space AO
       if (uAoEnabled > 0.5) {
         c *= computeSsao(vUv);
       }
 
-      // High-tier fake volumetric sun shafts / light glow
-      if (uSunShaft > 0.005) {
-        c += computeSunShafts(vUv);
-      }
+      c += computeSunShafts(vUv);
 
-      // Khronos PBR Neutral highlight shoulder (smooth filmic roll-off)
-      {
-        float pk = max(c.r, max(c.g, c.b));
-        const float ks = 0.90;
-        if (pk > ks) {
-          float np = 1.0 - (1.0 - ks) * (1.0 - ks) / (pk + 1.0 - 2.0 * ks);
-          c *= np / pk;
-          float gw = 1.0 - 1.0 / (0.15 * (pk - np) + 1.0);
-          c = mix(c, vec3(np), gw);
-        }
-      }
+      c *= exposure;
+      c = clamp((c - 0.5) * contrast + 0.5, 0.0, 1.25);
+      vec3 sc = c * c * (3.0 - 2.0 * clamp(c, 0.0, 1.0));
+      c = mix(c, sc, 0.14);
 
-      // Subtle LUT-style filmic S-curve + split toning (cool shadows, warm highlights)
-      float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
-      c = mix(vec3(l), c, saturation);
-      c = mix(c * shadowTint, c * hiTint, smoothstep(0.06, 0.62, l));
-      vec3 g = pow(clamp(c, 0.0, 1.0), vec3(1.0 / 2.2));
-      // Gentle S-curve LUT blend (preserves shadow detail while adding crisp midtone pop)
-      vec3 scurve = g * g * (3.0 - 2.0 * g);
-      g = mix(g, scurve, 0.14);
-      g = clamp((g - 0.48) * contrast + 0.48, 0.0, 1.0);
-      c = pow(g, vec3(2.2));
+      float luma = dot(c, vec3(0.2126, 0.7152, 0.0722));
+      c = mix(vec3(luma), c, saturation);
+      c *= mix(shadowTint, hiTint, smoothstep(0.18, 0.84, luma));
 
-      // Soft oval vignette
-      vec2 d = (vUv - 0.5) * vec2(aspect * 1.6, 1.0);
-      c *= 1.0 - vignette * smoothstep(0.28, 0.88, dot(d, d) * 1.55);
-
-      gl_FragColor = vec4(c, 1.0);
-      #include <colorspace_fragment>
+      vec2 p = (vUv - 0.5) * vec2(aspect, 1.0);
+      c *= 1.0 - smoothstep(0.42, 1.20, length(p)) * vignette;
+      gl_FragColor = vec4(clamp(c, 0.0, 1.0), base.a);
     }
   `,
 };
 
 export interface WorldPostOpts {
   msaa?: number;
+  bloomEnabled?: boolean;
   bloomDiv?: number;
-  enableDepthAo?: boolean;
+  aaMode?: AaMode;
+  aoScale?: number;
 }
 
 export function createWorldPost(
@@ -209,20 +189,42 @@ export function createWorldPost(
     const bs = bloom.setSize.bind(bloom);
     bloom.setSize = (w: number, h: number) => bs((w * 2) / bd, (h * 2) / bd);
   }
+  bloom.enabled = opts.bloomEnabled !== false;
   composer.addPass(bloom);
+
   const grade = new ShaderPass(WorldGradeShader);
   composer.addPass(grade);
   grade.material.toneMapped = false;
   const u = grade.material.uniforms;
 
-  // Half-res depth target for High/Ultra Screen-Space AO (created lazily only if requested)
+  // Optional FXAA or SMAA pass after grading
+  let fxaaPass: ShaderPass | null = null;
+  let smaaPass: SMAAPass | null = null;
+  const aaMode: AaMode = opts.aaMode ?? 'off';
+  if (aaMode === 'smaa') {
+    try {
+      smaaPass = new SMAAPass();
+      composer.addPass(smaaPass);
+    } catch {
+      fxaaPass = new ShaderPass(FXAAShader);
+      composer.addPass(fxaaPass);
+    }
+  } else if (aaMode === 'fxaa') {
+    fxaaPass = new ShaderPass(FXAAShader);
+    composer.addPass(fxaaPass);
+  }
+
+  const aoScale = opts.aoScale ?? 0.5;
+  const aoMaxW = aoScale > 0.6 ? 960 : 640;
+  const aoMaxH = aoScale > 0.6 ? 720 : 480;
+
   let depthRT: THREE.WebGLRenderTarget | null = null;
   let depthMat: THREE.MeshDepthMaterial | null = null;
   let depthW = 0, depthH = 0;
 
   function ensureDepthRT(w: number, h: number, dpr: number) {
-    const nw = Math.max(128, Math.min(640, Math.round(w * dpr * 0.5)));
-    const nh = Math.max(96, Math.min(480, Math.round(h * dpr * 0.5)));
+    const nw = Math.max(128, Math.min(aoMaxW, Math.round(w * dpr * aoScale)));
+    const nh = Math.max(96, Math.min(aoMaxH, Math.round(h * dpr * aoScale)));
     if (!depthRT) {
       const dt = new THREE.DepthTexture(nw, nh);
       dt.type = THREE.UnsignedIntType;
@@ -251,7 +253,8 @@ export function createWorldPost(
   return {
     bloom,
     grade,
-    render(aoCtx?: { scene: THREE.Scene; camera: THREE.PerspectiveCamera; enabled: boolean }) {
+    aaMode,
+    render(aoCtx?: { scene: THREE.Scene; camera: THREE.PerspectiveCamera; enabled: boolean; intensity?: number }) {
       if (aoCtx && aoCtx.enabled) {
         ensureDepthRT(curW, curH, curDpr);
         if (depthRT && depthMat) {
@@ -265,6 +268,7 @@ export function createWorldPost(
             renderer.clear();
             renderer.render(aoCtx.scene, aoCtx.camera);
             u.uAoEnabled.value = 1.0;
+            u.uAoIntensity.value = aoCtx.intensity ?? 0.42;
             u.uCamNear.value = aoCtx.camera.near;
             u.uCamFar.value = aoCtx.camera.far;
           } catch {
@@ -286,7 +290,6 @@ export function createWorldPost(
       if (col) u.uSunCol.value.set(col.r, col.g, col.b);
     },
     setColorGrade(nightK: number, duskMix: number) {
-      // Subtle time-of-day LUT shift: warm golden highlights at dusk, crisp cool shadows at night
       const warm = 0.03 + 0.05 * duskMix * (1 - nightK);
       u.hiTint.value.set(1.0 + warm, 1.0 + warm * 0.25, 1.0 - warm * 0.85);
       u.shadowTint.value.set(0.97 - 0.03 * nightK, 0.99 - 0.01 * nightK, 1.03 + 0.05 * nightK);
@@ -299,6 +302,10 @@ export function createWorldPost(
       composer.setPixelRatio(dpr);
       composer.setSize(w, h);
       u.aspect.value = w / Math.max(1, h);
+      if (fxaaPass) {
+        const res = fxaaPass.material.uniforms['resolution'];
+        if (res) res.value.set(1 / Math.max(1, w * dpr), 1 / Math.max(1, h * dpr));
+      }
       if (depthRT) ensureDepthRT(w, h, dpr);
     },
     dispose() {
@@ -306,6 +313,8 @@ export function createWorldPost(
       rt.dispose();
       bloom.dispose();
       grade.dispose();
+      fxaaPass?.dispose();
+      smaaPass?.dispose();
       depthRT?.depthTexture?.dispose();
       depthRT?.dispose();
       depthMat?.dispose();
