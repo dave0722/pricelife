@@ -5,6 +5,7 @@
  */
 import * as THREE from 'three';
 import { getMarinaDocks, getSunkenTreasures, getWaterPools, type SunkenTreasure } from './waterSystem';
+import { terrainY } from './geo/world';
 import { WATER_Y } from './geo/region';
 
 function softDotTex(): THREE.CanvasTexture {
@@ -274,6 +275,11 @@ export function buildMarinaMeshes(scene: THREE.Scene): { group: THREE.Group; dis
   const chromeMat = new THREE.MeshStandardMaterial({ color: 0xd9e4ec, roughness: 0.22, metalness: 0.88 });
   const lanternMat = new THREE.MeshStandardMaterial({ color: 0xfff0c2, emissive: 0xffc864, emissiveIntensity: 1.4, roughness: 0.3 });
   const policeMat = new THREE.MeshStandardMaterial({ color: 0x1e40af, roughness: 0.45, metalness: 0.25 });
+  const asphaltMat = new THREE.MeshStandardMaterial({ color: 0x3b3f47, roughness: 0.88, metalness: 0.04 });
+  const curbMat = new THREE.MeshStandardMaterial({ color: 0xb9b6ae, roughness: 0.82, metalness: 0.04 });
+  const stripeMat = new THREE.MeshStandardMaterial({ color: 0xf0ead8, roughness: 0.65, metalness: 0.02 });
+  const lampPoleMat = new THREE.MeshStandardMaterial({ color: 0x2c323b, roughness: 0.45, metalness: 0.65 });
+
 
   const geos: THREE.BufferGeometry[] = [];
   const mkBox = (w: number, h: number, d: number) => { const g = new THREE.BoxGeometry(w, h, d); geos.push(g); return g; };
@@ -285,6 +291,8 @@ export function buildMarinaMeshes(scene: THREE.Scene): { group: THREE.Group; dis
   const lampGeo = mkCyl(0.14, 0.12, 0.26, 8);
   const railGeo = mkCyl(0.035, 0.035, 2.3, 6);
   const rungGeo = mkCyl(0.025, 0.025, 0.55, 6);
+  const streetPoleGeo = mkCyl(0.08, 0.11, 4.2, 8);
+  const streetLampGeo = mkBox(0.32, 0.16, 0.55);
 
   for (const d of docks) {
     const dg = new THREE.Group();
@@ -353,6 +361,77 @@ export function buildMarinaMeshes(scene: THREE.Scene): { group: THREE.Group; dis
     }
 
     group.add(dg);
+
+    // Connecting paved walkway/access road from street (d.roadX, d.roadZ) to waterfront landing (d.landX, d.landZ)
+    const wdx = d.landX - d.roadX;
+    const wdz = d.landZ - d.roadZ;
+    const wLen = Math.hypot(wdx, wdz);
+    if (wLen > 2) {
+      const ux = wdx / wLen, uz = wdz / wLen;
+      const px = -uz, pz = ux;
+      const yaw = Math.atan2(ux, uz);
+      const segs = Math.max(2, Math.ceil(wLen / 4.5));
+      const segLen = wLen / segs;
+      for (let si = 0; si < segs; si++) {
+        const t0 = si / segs, t1 = (si + 1) / segs;
+        const x0 = d.roadX + wdx * t0, z0 = d.roadZ + wdz * t0;
+        const x1 = d.roadX + wdx * t1, z1 = d.roadZ + wdz * t1;
+        const y0 = Math.max(WATER_Y + 0.55, terrainY(x0, z0) + 0.06);
+        const y1 = Math.max(WATER_Y + 0.55, terrainY(x1, z1) + 0.06);
+        const mx = (x0 + x1) * 0.5, mz = (z0 + z1) * 0.5, my = (y0 + y1) * 0.5;
+        const dy = y1 - y0;
+        const slopeLen = Math.hypot(segLen, dy);
+        const pitch = -Math.atan2(dy, segLen);
+        const segG = new THREE.Group();
+        segG.position.set(mx, my, mz);
+        segG.rotation.order = 'YXZ';
+        segG.rotation.set(pitch, yaw, 0);
+        const roadSlab = new THREE.Mesh(mkBox(5.2, 0.22, slopeLen + 0.25), asphaltMat);
+        roadSlab.position.y = -0.09;
+        roadSlab.receiveShadow = true;
+        segG.add(roadSlab);
+        for (const sd of [-1, 1]) {
+          const curb = new THREE.Mesh(mkBox(0.32, 0.24, slopeLen + 0.25), curbMat);
+          curb.position.set(sd * 2.75, -0.02, 0);
+          segG.add(curb);
+        }
+        group.add(segG);
+        if (si % 3 === 1) {
+          for (const sd of [-1, 1]) {
+            const lx = mx + px * sd * 3.1, lz = mz + pz * sd * 3.1;
+            const ly = Math.max(WATER_Y + 0.55, terrainY(lx, lz));
+            const pole = new THREE.Mesh(streetPoleGeo, lampPoleMat);
+            pole.position.set(lx, ly + 2.1, lz);
+            group.add(pole);
+            const head = new THREE.Mesh(streetLampGeo, lanternMat);
+            head.position.set(lx, ly + 4.2, lz);
+            head.rotation.y = yaw;
+            group.add(head);
+          }
+        }
+      }
+      const padY = Math.max(WATER_Y + 0.65, terrainY(d.landX, d.landZ) + 0.08);
+      const padG = new THREE.Group();
+      padG.position.set(d.landX, padY, d.landZ);
+      padG.rotation.y = d.rotY;
+      const apron = new THREE.Mesh(mkBox(11.0, 0.28, 7.5), asphaltMat);
+      apron.position.set(0, -0.12, -2.5);
+      apron.receiveShadow = true;
+      padG.add(apron);
+      for (const sx of [-3.6, -1.2, 1.2, 3.6]) {
+        const st = new THREE.Mesh(mkBox(0.14, 0.04, 3.8), stripeMat);
+        st.position.set(sx, 0.03, -3.2);
+        padG.add(st);
+      }
+      const rdy = d.deckY - padY;
+      const rLen = Math.hypot(4.2, rdy);
+      const ramp = new THREE.Mesh(mkBox(d.hw * 2, 0.22, rLen), woodMat);
+      ramp.position.set(0, rdy * 0.5 - 0.1, 1.8);
+      ramp.rotation.x = -Math.atan2(rdy, 4.2);
+      ramp.receiveShadow = true;
+      padG.add(ramp);
+      group.add(padG);
+    }
   }
 
   scene.add(group);
@@ -362,7 +441,7 @@ export function buildMarinaMeshes(scene: THREE.Scene): { group: THREE.Group; dis
       scene.remove(group);
       geos.forEach((g) => g.dispose());
       woodMat.dispose(); trimMat.dispose(); pilingMat.dispose();
-      chromeMat.dispose(); lanternMat.dispose(); policeMat.dispose();
+      chromeMat.dispose(); lanternMat.dispose(); policeMat.dispose(); asphaltMat.dispose(); curbMat.dispose(); stripeMat.dispose(); lampPoleMat.dispose();
     },
   };
 }

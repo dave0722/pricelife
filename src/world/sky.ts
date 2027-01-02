@@ -46,7 +46,7 @@ export function lightingAt(h: number): Light {
   const exposure = mixN(0.92, 0.76, day) + golden * 0.05;
   const fog = mixC(mixC(hex('#0b1733'), hex('#d29a86'), golden * 0.9 + (1 - high) * day * 0.1), hex('#86a9cf'), high); // t1208u: clearer azure daytime haze instead of a washed-out white horizon
   return { elev, az, night, day, sun, sunI, moonI, hemiSky, hemiGround, hemiI, env, exposure, fog, fogNear: mixN(140, 260, day), // gfx upgrade: earlier atmospheric depth fade toward the horizon
-    turbidity: mixN(2.2, 5.5, golden), rayleigh: mixN(0.9, 2.6, golden) * (night > 0.9 ? 0.4 : 1), mie: 0.004 + golden * 0.004, stars: smooth(0.55, 1, night), bloom: 0.12 + 0.16 * night };
+    turbidity: mixN(1.6, 4.4, golden), rayleigh: mixN(2.2, 3.2, golden) * (night > 0.9 ? 0.4 : 1), mie: 0.002 + golden * 0.003, stars: smooth(0.55, 1, night), bloom: 0.12 + 0.16 * night };
 }
 /** the old 3-step toggle maps onto clock hours */
 export const TOD_HOUR = { day: 13, sunset: 18.4, night: 22.5 } as const;

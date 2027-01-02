@@ -167,6 +167,10 @@ export interface MarinaDock {
   dirZ: number;
   rotY: number;
   deckY: number;
+  /** Connecting street point where the dock access road/walkway meets the street network */
+  roadX: number;
+  roadZ: number;
+  roadName: string;
   /** Landward start point for spawning/teleporting onto the dock */
   landX: number;
   landZ: number;
@@ -209,44 +213,63 @@ function findCoastEdge(x0: number, z0: number, dx: number, dz: number): { x: num
   return { x: cx, z: cz, seaX: -gx / gl, seaZ: -gz / gl };
 }
 
-function makeMarinaDock(
+function makeConnectedDock(
   id: string,
   name: string,
-  anchorX: number,
-  anchorZ: number,
-  searchDx: number,
-  searchDz: number,
+  roadX: number,
+  roadZ: number,
+  roadName: string,
   pierLength: number,
   pierWidth: number,
   boatTypes: BoatTypeId[],
 ): MarinaDock {
-  const edge = findCoastEdge(anchorX, anchorZ, searchDx, searchDz);
-  // Start 10m inland so pier connects seamlessly to dry beach/ground
-  const landX = edge.x - edge.seaX * 10;
-  const landZ = edge.z - edge.seaZ * 10;
-  const seaX = edge.x + edge.seaX * (pierLength - 10);
-  const seaZ = edge.z + edge.seaZ * (pierLength - 10);
+  // Compute outward sea direction from road point using coastDist gradient
+  const gx0 = coastDist(roadX + 5, roadZ) - coastDist(roadX - 5, roadZ);
+  const gz0 = coastDist(roadX, roadZ + 5) - coastDist(roadX, roadZ - 5);
+  const gl0 = Math.hypot(gx0, gz0) || 1;
+  const searchDx = -gx0 / gl0;
+  const searchDz = -gz0 / gl0;
+
+  // Walk seaward from the road to find the exact coastline crossing (coastDist === 0)
+  let edgeDist = 30;
+  for (let d = 4; d <= 140; d += 2) {
+    if (coastDist(roadX + searchDx * d, roadZ + searchDz * d) <= 0) {
+      edgeDist = d;
+      break;
+    }
+  }
+  const ex = roadX + searchDx * edgeDist;
+  const ez = roadZ + searchDz * edgeDist;
+  const edge = findCoastEdge(ex, ez, searchDx, searchDz);
+
+  // Walk inland from coast edge to dry ground (terrainY >= WATER_Y + 0.35) so parking pad sits cleanly on shore
+  let dryIn = 5;
+  for (let d = 2; d <= 22; d += 1) {
+    if (terrainY(edge.x - edge.seaX * d, edge.z - edge.seaZ * d) >= WATER_Y + 0.35) { dryIn = d; break; }
+  }
+  const landX = edge.x - edge.seaX * dryIn;
+  const landZ = edge.z - edge.seaZ * dryIn;
+  const seaX = edge.x + edge.seaX * Math.max(30, pierLength - dryIn);
+  const seaZ = edge.z + edge.seaZ * Math.max(30, pierLength - dryIn);
   const cx = (landX + seaX) * 0.5;
   const cz = (landZ + seaZ) * 0.5;
   const rotY = Math.atan2(edge.seaX, edge.seaZ);
-  // Perpendicular vector (right side of pier when facing seaward)
   const rx = -edge.seaZ;
   const rz = edge.seaX;
   const deckY = WATER_Y + 0.92;
 
   const ladders = [
     { x: edge.x + edge.seaX * 14 + rx * (pierWidth * 0.5 + 0.35), z: edge.z + edge.seaZ * 14 + rz * (pierWidth * 0.5 + 0.35), nx: -rx, nz: -rz },
-    { x: edge.x + edge.seaX * (pierLength - 16) - rx * (pierWidth * 0.5 + 0.35), z: edge.z + edge.seaZ * (pierLength - 16) - rz * (pierWidth * 0.5 + 0.35), nx: rx, nz: rz },
+    { x: edge.x + edge.seaX * (pierLength - 14) - rx * (pierWidth * 0.5 + 0.35), z: edge.z + edge.seaZ * (pierLength - 14) - rz * (pierWidth * 0.5 + 0.35), nx: rx, nz: rz },
   ];
 
-  // Moored boats neatly lined on alternating sides of the pier in deep water
+  // Moored boats neatly lined on alternating sides of the pier in deep water (never clipping into the deck)
   const boats: DockSlipBoat[] = boatTypes.map((bt, idx) => {
     const side = idx % 2 === 0 ? 1 : -1;
-    const along = 18 + Math.floor(idx / 2) * 14 + (bt === 'luxury-yacht' ? 4 : 0);
-    const latOff = pierWidth * 0.5 + (bt === 'luxury-yacht' ? 5.6 : bt === 'jet-ski' ? 3.2 : 4.2);
-    const bx = edge.x + edge.seaX * Math.min(pierLength - 14, along) + rx * side * latOff;
-    const bz = edge.z + edge.seaZ * Math.min(pierLength - 14, along) + rz * side * latOff;
-    // Boat forward in scene convention is (-sin(heading), -cos(heading)), so face seaward:
+    const along = 16 + Math.floor(idx / 2) * 14 + (bt === 'luxury-yacht' ? 4 : 0);
+    const latOff = pierWidth * 0.5 + (bt === 'luxury-yacht' ? 5.8 : bt === 'jet-ski' ? 3.2 : 4.3);
+    const bx = edge.x + edge.seaX * Math.min(pierLength - 12, along) + rx * side * latOff;
+    const bz = edge.z + edge.seaZ * Math.min(pierLength - 12, along) + rz * side * latOff;
     const heading = Math.atan2(-edge.seaX, -edge.seaZ);
     return { id: `${id}-boat-${idx}`, boatType: bt, x: bx, z: bz, heading, marinaName: name };
   });
@@ -262,6 +285,9 @@ function makeMarinaDock(
     dirZ: edge.seaZ,
     rotY,
     deckY,
+    roadX,
+    roadZ,
+    roadName,
     landX,
     landZ,
     seaX,
@@ -274,16 +300,28 @@ function makeMarinaDock(
 let _marinas: MarinaDock[] | null = null;
 export function getMarinaDocks(): readonly MarinaDock[] {
   if (_marinas) return _marinas;
-  const islSlip = MARINA_SLIPS[1] ?? { coast: -1240, z: -1650 };
+  void MARINA_SLIPS;
   _marinas = [
-    // 1. Billionaire Island Private Marina (West Island)
-    makeMarinaDock('island-marina', 'Billionaire Island Marina', islSlip.coast + 20, islSlip.z, -1, 0, 48, 4.6, ['luxury-yacht', 'speedboat', 'jet-ski']),
-    // 2. Sunset Beach Marina (South Coast — easy access from Starter/Suburban)
-    makeMarinaDock('sunset-marina', 'Sunset Beach Marina', 380, 960, 0, 1, 46, 4.4, ['speedboat', 'fishing-boat', 'jet-ski']),
-    // 3. Old Port Police & Harbor Dock (West Coast — Starter/Downtown)
-    makeMarinaDock('police-dock', 'Harbor Patrol Police Dock', -1160, 380, -1, 0, 44, 4.6, ['police-boat', 'fishing-boat', 'jet-ski']),
-    // 4. Downtown East Bay Marina (East Waterfront)
-    makeMarinaDock('eastbay-marina', 'East Bay Yacht Club', 2920, 60, 1, 0, 48, 4.6, ['luxury-yacht', 'police-boat', 'speedboat', 'jet-ski']),
+    // 1. Starter Neighborhood — South Harbor Dock (connected to Tanner Street 3)
+    makeConnectedDock('starter-south-dock', 'Starter Harbor Dock', -378, 1062, 'Tanner Street 3', 44, 4.4, ['fishing-boat', 'jet-ski', 'speedboat']),
+    // 2. Starter / Old Port — Harbor Patrol Police Dock (connected to Union Lane)
+    makeConnectedDock('police-dock', 'Harbor Patrol Police Dock', -1363, 617, 'Union Lane', 44, 4.6, ['police-boat', 'fishing-boat', 'jet-ski']),
+    // 3. Suburban Heights — Sunset Beach Marina (connected to Alder 6 Circle)
+    makeConnectedDock('sunset-marina', 'Sunset Beach Marina', -33, 1086, 'Alder 6 Circle', 46, 4.4, ['speedboat', 'fishing-boat', 'jet-ski']),
+    // 4. Suburban Heights East — Bayside Yacht Pier (connected to Poplar 5 Close)
+    makeConnectedDock('bayside-pier', 'Bayside Yacht Pier', 1199, 784, 'Poplar 5 Close', 46, 4.6, ['speedboat', 'luxury-yacht', 'jet-ski']),
+    // 5. Luxury Hills / Downtown North Bay — North Cove Marina (connected to Coast Highway)
+    makeConnectedDock('hills-north-marina', 'North Cove Marina', -78, -1095, 'Coast Highway', 48, 4.6, ['luxury-yacht', 'speedboat', 'jet-ski']),
+    // 6. Luxury Hills West — Cliffside Cove Pier (connected to Coast Highway)
+    makeConnectedDock('hills-west-pier', 'Cliffside Cove Pier', -1231, -864, 'Coast Highway', 44, 4.4, ['luxury-yacht', 'fishing-boat', 'jet-ski']),
+    // 7. Fort Price Causeway Area — Fort Price Bay Marina (connected to Coast Highway)
+    makeConnectedDock('causeway-marina', 'Fort Price Bay Marina', 375, -1090, 'Coast Highway', 46, 4.6, ['police-boat', 'speedboat', 'jet-ski']),
+    // 8. Elite District — Sovereign Bay Yacht Club (connected to Coast Highway)
+    makeConnectedDock('elite-marina', 'Sovereign Bay Yacht Club', 1104, -1126, 'Coast Highway', 48, 4.6, ['luxury-yacht', 'speedboat', 'jet-ski']),
+    // 9. Billionaire Island — Pearl Marina (connected to Pearl Lane)
+    makeConnectedDock('island-marina', 'Billionaire Island Pearl Marina', -1047, -1791, 'Pearl Lane', 48, 4.6, ['luxury-yacht', 'speedboat', 'jet-ski']),
+    // 10. Billionaire Island South — Island Loop Pier (connected to Island Loop)
+    makeConnectedDock('island-south-pier', 'Billionaire Island South Pier', -486, -1451, 'Island Loop', 46, 4.6, ['luxury-yacht', 'jet-ski', 'speedboat']),
   ];
   return _marinas;
 }

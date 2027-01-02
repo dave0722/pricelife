@@ -323,7 +323,7 @@ export async function createWorldScene(o: WorldSceneOpts): Promise<WorldScene> {
 
   // ---- sky + sun + hemisphere + IBL (time of day)
   const sky = new Sky(); sky.scale.setScalar(9000); sky.frustumCulled = false; scene.add(sky);
-  const su = (sky.material as THREE.ShaderMaterial).uniforms; su.mieCoefficient.value = 0.006; su.mieDirectionalG.value = 0.86;
+  const su = (sky.material as THREE.ShaderMaterial).uniforms; su.mieCoefficient.value = 0.0025; su.mieDirectionalG.value = 0.74;
   const sunDir = new THREE.Vector3();
   const hemi = new THREE.HemisphereLight(0x9fb4ff, 0x5a4630, 0.55); scene.add(hemi);
   // gfx upgrade: distant atmospheric mountain silhouettes ringing the horizon (two hazy ranges, tinted by the fog colour), one draw call
@@ -417,7 +417,7 @@ export async function createWorldScene(o: WorldSceneOpts): Promise<WorldScene> {
     const domeOp = THREE.MathUtils.smoothstep(L.night, 0.25, 0.68);
     nightDomeMat.uniforms.uOpacity.value = domeOp;
     nightDome.visible = domeOp > 0.01;
-    sky.visible = domeOp < 0.99;
+    sky.visible = domeOp < 0.99 && !hdriSky.mesh.visible;
     scene.background = null;
     scene.environmentIntensity = gfx.reflections ? L.env : 0.15;
     renderer.toneMappingExposure = L.exposure; skyBloom = L.bloom * 0.65;
@@ -767,8 +767,7 @@ export async function createWorldScene(o: WorldSceneOpts): Promise<WorldScene> {
     for (const a of jg.prim) { const rd = ROADS[a.road]; if (!rd || rd.kind === 'highway' || rd.kind === 'drive' || rd.kind === 'avenue') continue; const sE = a.s + a.dir * (a.cut + 1.2); if (sE < 0 || sE > rd.length) continue; const p = roadPoint(rd, sE);
       const inSide = a.dir > 0 ? -1 : 1; const off = inSide * (rd.w / 2 + (rd.walk > 0 ? Math.min(0.7, rd.walk - 0.3) : 0.9)); const x = p.x - p.tz * off, z = p.z + p.tx * off; put({ model: 'stop-sign', x, z, rotY: Math.atan2(p.tx * a.dir, p.tz * a.dir), scale: 1, y: p.y + LIFT + (rd.walk > 0 ? CURB : 0) }); colliders.push({ kind: 'circle', x, z, r: 0.15, id: 'sign' }); } }
   { const p = roadPoint(ROADS.find((q) => q.district === 'starter' && q.kind === 'avenue') ?? ROADS[0], 60); const off = 7; put({ model: 'bus-stop', x: p.x - p.tz * off, z: p.z + p.tx * off, rotY: Math.atan2(p.tz, -p.tx), scale: 1 }); }
-  // Billionaire Island marina: jetties out from every slip + yachts; boats in the strait and the harbour
-  for (const m of MARINA_SLIPS) { for (let k = 0; k < 3; k++) put({ model: 'wooden-jetty', x: m.coast + 1 - 4.95 - k * 9.9, z: m.z + 7, rotY: Math.PI / 2, scale: 1, y: WATER_Y - 0.55 }); put({ model: 'sailing-yacht', x: m.coast - 36 - (m.z % 7), z: m.z, rotY: Math.PI / 2, scale: 0.9, y: WATER_Y - 0.6 }); }
+  // Offshore strait & harbour traffic vessels (walkable road-connected marinas & moored boats are built by buildMarinaMeshes)
   { const seaAt = (x0: number, z0: number) => { for (let k = 0; k < 40; k++) { const x = x0 + (k % 7) * 23, z = z0 + Math.floor(k / 7) * 19; if (terrainY(x, z) < WATER_Y - 3 && !onDeck(x, z, 30)) return { x, z }; } return null; };
     const b1 = seaAt(-620, -1210), b2 = seaAt(-900, -1240), b3 = seaAt(200, -1300); if (b1) put({ model: 'car-ferry', x: b1.x, z: b1.z, rotY: Math.PI / 2, scale: 1, y: WATER_Y - 1.2 }); if (b2) put({ model: 'tugboat', x: b2.x, z: b2.z, rotY: Math.PI / 2 + 0.3, scale: 1, y: WATER_Y - 1.0 }); if (b3) put({ model: 'sailing-yacht', x: b3.x, z: b3.z, rotY: 0.6, scale: 1, y: WATER_Y - 0.6 }); }
   // parks (trees + benches), forests (pines), then scattered trees over the whole land (pines on the hills / island / elite)
@@ -1876,7 +1875,8 @@ export async function createWorldScene(o: WorldSceneOpts): Promise<WorldScene> {
         scene.background = UNDERWATER_BG;
         sky.visible = false;
       } else {
-        if (scene.background !== null) { scene.background = null; const domeOp = nightDomeMat.uniforms.uOpacity.value as number; nightDome.visible = domeOp > 0.01; sky.visible = domeOp < 0.99; }
+        if (scene.background !== null) { scene.background = null; const domeOp = nightDomeMat.uniforms.uOpacity.value as number; nightDome.visible = domeOp > 0.01; sky.visible = domeOp < 0.99 && !hdriSky.mesh.visible; }
+        else if (hdriSky.mesh.visible && sky.visible) { sky.visible = false; }
         const fNearBase = 120 + (1 - nightK) * 100;
         scene.fog.near = Math.max(18, fNearBase * (1 - 0.65 * wSt.fogK - 0.35 * wSt.stormK));
         scene.fog.far = Math.max(115, q.far * (1 - 0.62 * wSt.fogK - 0.30 * wSt.stormK));

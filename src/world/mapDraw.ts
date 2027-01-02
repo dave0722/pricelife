@@ -8,6 +8,7 @@
  * into the map (no pills), lock checkpoints on the gate roads, clustered POIs and collision-free labels.
  * The static layer is rendered once into an offscreen canvas (mobile-friendly); each frame only blits it + overlays.
  */
+import { getMarinaDocks } from './waterSystem';
 import { ROADS, GATES, AREAS, RIVER_PTS, RIVER, BORDERS, DISTRICT_POLY, DISTRICT_LABEL as GEO_LABEL, CROWN_BRIDGE, RUNWAYS, DECK_BRIDGE, DECK_ELEVATED, DECK_TUNNEL, APRON, AIRPORT, AIRPORT_GATE, AIRPORT_GATE_ON, MILITARY_BASE, MILITARY_AIRSPACE, MILITARY_RUNWAY, WORLD_EXTENT, terrainY, WATER_Y, DISTRICT_ORDER,
   LANDMARKS, FOOT, MARINA_SLIPS, SUMMIT, buildLots, districtOf, areaAt, type Road } from './layout';
 import { DISTRICTS, gateInfo, type DistrictId } from './districts';
@@ -100,8 +101,12 @@ function baseLayer(): HTMLCanvasElement {
     g.fillStyle = '#e8e8e8'; for (const zz of [rw.z0 - 6, rw.z1 + 2]) for (let k = -3; k <= 3; k++) if (k) g.fillRect(rw.x + k * (rw.w / 8) - 1, zz, 2, 4); }
   g.fillStyle = '#6c7280'; for (const l of LANDMARKS) if (/hangar|control-tower/.test(l.model)) { const f = FOOT[l.model]; if (f) { g.save(); g.translate(l.x, l.z); g.rotate(-l.rotY); g.fillRect(-f[0] / 2, -f[1] / 2, f[0], f[1]); g.restore(); } }
   g.strokeStyle = 'rgba(200,205,215,0.45)'; g.lineWidth = 1; g.setLineDash([3, 3]); g.strokeRect(AIRPORT.x0, AIRPORT.z1, AIRPORT.x1 - AIRPORT.x0, AIRPORT.z0 - AIRPORT.z1); g.setLineDash([]);
-  // marina piers (out from each slip into the water)
-  g.strokeStyle = '#a89a80'; g.lineWidth = 2; for (const s of MARINA_SLIPS) { g.beginPath(); g.moveTo(s.coast + 2, s.z + 7); g.lineTo(s.coast - 28, s.z + 7); g.stroke(); }
+  // connected marina piers & access walkways across all coastal districts
+  void MARINA_SLIPS;
+  for (const d of getMarinaDocks()) {
+    g.strokeStyle = '#6c727d'; g.lineWidth = 4; g.beginPath(); g.moveTo(d.roadX, d.roadZ); g.lineTo(d.landX, d.landZ); g.stroke();
+    g.strokeStyle = '#b89468'; g.lineWidth = 3.5; g.beginPath(); g.moveTo(d.landX, d.landZ); g.lineTo(d.seaX, d.seaZ); g.stroke();
+  }
   // roads: casings, then fills, by hierarchy (locals under avenues under highways); cul-de-sac bulbs
   const line = (pts: [number, number][], w: number, col: string, dash?: number[]) => { if (pts.length < 2) return; g.beginPath(); pts.forEach(([x, z], i) => (i ? g.lineTo(x, z) : g.moveTo(x, z))); g.lineWidth = w; g.strokeStyle = col; g.setLineDash(dash ?? []); g.stroke(); g.setLineDash([]); };
   const sorted = [...ROADS].sort((a, b) => roadClass(b) - roadClass(a));
