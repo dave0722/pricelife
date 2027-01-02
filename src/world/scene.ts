@@ -1583,7 +1583,7 @@ export async function createWorldScene(o: WorldSceneOpts): Promise<WorldScene> {
       const flyAlt = mode === 'drive' && flies(veh) ? cur.y - surfaceY(cur.x, cur.z, cur.y) : 0;
       const air = flyAlt > 10;
       const flyClear = flyAlt > AIR_PROP_CLEAR; // t1168u: belly above traffic / props: 3D building-only collision with wall sliding
-      const near = query(cur.x, cur.z, Math.max(10, carLen * 0.8 + 4)); const tc = traffic && !air && !flyClear && !(runnerOn && mode === 'foot') ? traffic.colliders(cur.x, cur.z, 8) : null;
+      const near = query(cur.x, cur.z, Math.max(10, carLen * 0.8 + 4)); const tc = traffic && !air && !flyClear && !inBoatNow && !(runnerOn && mode === 'foot') ? traffic.colliders(cur.x, cur.z, 8) : null;
       // t948u: a car collides as its real oriented footprint (mesh bounds, mirrors trimmed), not a padded circle
       const mb = mode === 'drive' && !veh.fly && !air ? (moverBox.hw = carHalfW * 0.9, moverBox.hl = carLen / 2, moverBox) : undefined;
       const inPoolSwim = mode === 'foot' && swimState.inWater && swimState.sample.kind === 'pool';
@@ -1707,12 +1707,13 @@ export async function createWorldScene(o: WorldSceneOpts): Promise<WorldScene> {
         o.onBump?.();
       }
     }
-    const pit = fly ? (driving ? cur.pitch ?? 0 : 0) : (driving && cur.suspPitch !== undefined ? cur.suspPitch : Math.atan2(gF - gB, lf * 2));
-    const rol = fly ? (driving ? cur.roll ?? 0 : 0) : (driving && cur.suspRoll !== undefined ? cur.suspRoll : Math.atan2(gR - gL, carR * 2));
-    const suspOffset = driving && !fly ? (cur.suspY ?? 0) : 0;
+    const isBoatRender = isBoatId(veh.id);
+    const pit = (fly || isBoatRender) ? (fly && driving ? cur.pitch ?? 0 : 0) : (driving && cur.suspPitch !== undefined ? cur.suspPitch : Math.atan2(gF - gB, lf * 2));
+    const rol = (fly || isBoatRender) ? (fly && driving ? cur.roll ?? 0 : 0) : (driving && cur.suspRoll !== undefined ? cur.suspRoll : Math.atan2(gR - gL, carR * 2));
+    const suspOffset = driving && !fly && !isBoatRender ? (cur.suspY ?? 0) : 0;
     const avgWheelY = (gF + gB + gR + gL) * 0.25 + LIFT;
-    const groundedCar = !fly && !cur.airborne && carY <= groundAt(carX, carZ, carY) + 0.18;
-    const renderCarY = (groundedCar ? Math.max(carY, avgWheelY) : carY) + suspOffset;
+    const groundedCar = !fly && !isBoatRender && !cur.airborne && carY <= groundAt(carX, carZ, carY) + 0.18;
+    const renderCarY = isBoatRender ? carY : ((groundedCar ? Math.max(carY, avgWheelY) : carY) + suspOffset);
     carRoot.rotation.order = 'YXZ'; carRoot.position.set(carX, renderCarY, carZ); let pitD = pit, rolD = rol; if (car && !fly) { const d = dmgOf(); const fl = (i: number) => (d.tires[i] >= 0.8 ? 1 : 0); rolD += (fl(1) + fl(3) - fl(0) - fl(2)) * 0.035; pitD += (fl(0) + fl(1) - fl(2) - fl(3)) * -0.025; }
     carRoot.rotation.set(Math.max(-0.5, Math.min(0.5, pitD)), carH, Math.max(-0.4, Math.min(0.4, rolD)));
     // Animated garage doors, enterable Police HQ sliding doors & board, enterable Exotic Showroom, and Police Chase AI
@@ -1826,13 +1827,15 @@ export async function createWorldScene(o: WorldSceneOpts): Promise<WorldScene> {
       } else {
         if (lookIdle) glance *= Math.exp(-dt * 2.5); const ang = draw.heading + glance; const fx2 = -Math.sin(ang), fz2 = -Math.cos(ang);
         const accK = THREE.MathUtils.clamp(-cur.accel * 0.06, -0.8, 0.8); // subtle push-back on acceleration
-        const minCamY = surfaceY(draw.x - fx2 * (back + accK), draw.z - fz2 * (back + accK)) + 1.15;
-        wantPos.set(draw.x - fx2 * (back + accK), Math.max(minCamY, draw.y + camH), draw.z - fz2 * (back + accK));
+        const cxT = draw.x - fx2 * (back + accK), czT = draw.z - fz2 * (back + accK);
+        const inBoatCam = isBoatId(veh.id);
+        const minCamY = (inBoatCam ? Math.max(WATER_Y, terrainY(cxT, czT)) : surfaceY(cxT, czT, draw.y)) + 1.15;
+        wantPos.set(cxT, Math.max(minCamY, draw.y + camH), czT);
         const lookAhead = (isLarge ? Math.max(8, carD * 0.55) : 7.5) + Math.min(5, Math.abs(draw.speed) * 0.14);
         const lookY = draw.y + (isLarge ? Math.max(1.15, carH0 * 0.48) : 1.15);
         wantLook.set(draw.x + fx * lookAhead, lookY, draw.z + fz * lookAhead);
       }
-      const gc = surfaceY(wantPos.x, wantPos.z, draw.y) + (driving ? 1.2 : 0.4); if (wantPos.y < gc) wantPos.y = gc;
+      const gc = (driving && isBoatId(veh.id) ? Math.max(WATER_Y, terrainY(wantPos.x, wantPos.z)) : surfaceY(wantPos.x, wantPos.z, draw.y)) + (driving ? 1.2 : 0.4); if (wantPos.y < gc) wantPos.y = gc;
       if (camMode === 'first' && isLamborfeetiesFpv(camMode, veh)) { // t1017u: eye-level look (yaw/pitch), damped; third-person orbit unchanged
         const eye = 1.65, fwd = 0.15;
         if (!wasFP) { lookYaw = draw.heading; lookPitch = 0; smoothLookYaw = lookYaw; smoothLookPitch = 0; fpvStickS = 0; fpvStickT = 0; }
@@ -1850,7 +1853,7 @@ export async function createWorldScene(o: WorldSceneOpts): Promise<WorldScene> {
         if (driving) { carRoot.visible = false; blob.visible = false; } if (runner) runner.root.visible = false;
       } else {
         if (wasFP) { wasFP = false; carRoot.visible = hasParked && !footOnly; blob.visible = carRoot.visible; if (footOnly || veh.foot) { lookYaw = draw.heading; lookPitch = 0.3; smoothLookYaw = lookYaw; smoothLookPitch = 0; } }
-        const follow = driving ? 5 : 5 + Math.min(5, Math.abs(draw.speed) * 0.3); const k = 1 - Math.exp(-dt * follow); camPos.lerp(wantPos, k); const camFloor = surfaceY(camPos.x, camPos.z, draw.y) + (driving ? 1.35 : 0.55); if (camPos.y < camFloor) camPos.y = camFloor; camLook.lerp(wantLook, 1 - Math.exp(-dt * 8)); // t1057u: on foot, keep lag ~the old 7.2 m/s feel
+        const follow = driving ? 5 : 5 + Math.min(5, Math.abs(draw.speed) * 0.3); const k = 1 - Math.exp(-dt * follow); camPos.lerp(wantPos, k); const camFloor = (driving && isBoatId(veh.id) ? Math.max(WATER_Y, terrainY(camPos.x, camPos.z)) : surfaceY(camPos.x, camPos.z, draw.y)) + (driving ? 1.35 : 0.55); if (camPos.y < camFloor) camPos.y = camFloor; camLook.lerp(wantLook, 1 - Math.exp(-dt * 8)); // t1057u: on foot, keep lag ~the old 7.2 m/s feel
       }
       camera.position.copy(camPos); camera.lookAt(camLook);
       if (shakeAdd > 0) { shake = Math.max(shake, shakeAdd); shakeAdd = 0; }

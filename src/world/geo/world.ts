@@ -112,7 +112,7 @@ export function surfaceY(x: number, z: number, hint?: number): number {
     const y = r.ys[i] + (r.ys[i + 1] - r.ys[i]) * sd.t;
     if (dk === DECK_TUNNEL) return y; // inside the tunnel the floor is the road
     if (dk === DECK_ELEVATED) { if (hint === undefined || hint < (ground + y) / 2) continue; }
-    if (dk === DECK_BRIDGE && hint !== undefined && y - ground > 5 && hint < (ground + y) / 2 && ground > WATER_Y + 0.4) continue; // under a viaduct on land
+    if (dk === DECK_BRIDGE && hint !== undefined && hint < y - 1.2 && (ground < WATER_Y + 0.25 || (y - ground > 5 && hint < (ground + y) / 2))) continue; // under a bridge on water or viaduct on land
     if (y > deckY) deckY = y; }
   return Math.max(ground, deckY);
 }

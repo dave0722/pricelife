@@ -116,7 +116,8 @@ export function buildCity(env: CityEnv, openIds: ReadonlySet<string>): City {
   const markM = track(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.62, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6 }));
   const stoneM = track(new THREE.MeshStandardMaterial({ map: walkM.map, normalMap: walkM.normalMap, color: '#b8aea4', roughness: 0.8 }));
   applyDetail(stoneM, 'wall', 0.7, 0.8); // gfx upgrade: procedural surface detail
-  const concreteM = track(new THREE.MeshStandardMaterial({ color: '#a9a7a4', roughness: 0.85 }));
+  const concreteM = track(new THREE.MeshStandardMaterial({ map: walkM.map, normalMap: walkM.normalMap, normalScale: new THREE.Vector2(0.75, 0.75), color: '#a5a39e', roughness: 0.84 }));
+  const bridgeTrimM = track(new THREE.MeshStandardMaterial({ color: '#3b444e', roughness: 0.48, metalness: 0.55 }));
   applyDetail(concreteM, 'wall', 0.6, 0.9); // gfx upgrade: procedural surface detail
   const goldM = track(new THREE.MeshStandardMaterial({ color: '#ffcf4a', metalness: 1, roughness: 0.25, emissive: new THREE.Color('#5a3a00'), emissiveIntensity: 0.6 }));
   const paintM = track(new THREE.MeshStandardMaterial({ color: '#f2efe6', roughness: 0.6, polygonOffset: true, polygonOffsetFactor: -5, polygonOffsetUnits: -5 }));
@@ -420,6 +421,50 @@ export function buildCity(env: CityEnv, openIds: ReadonlySet<string>): City {
         t.rail.quad(at(fa, w, LIFT + 1.05), at(fa, w2, LIFT + 1.05), at(fb, w2, LIFT + 1.05), at(fb, w, LIFT + 1.05), UP, [[0, 0], [1, 0], [1, 1], [0, 1]]);
         t.rail.quad(at(fa, w2, LIFT - T), at(fa, w2, LIFT + 1.05), at(fb, w2, LIFT + 1.05), at(fb, w2, LIFT - T), [fa.nx * sd, 0, fa.nz * sd], [[0, 0], [0, 1], [1, 1], [1, 0]]); } } }
   for (const t of tiles.values()) { for (const [g, m] of [[t.under, concreteM], [t.rail, concreteM]] as const) { if (g.empty) continue; const me = addMesh(g.build(), m); me.userData.keep = true; roadMeshes.push(me); g.p = []; g.n = []; g.u = []; g.i = []; } }
+  // Bridge architectural finish: steel coping rails along parapets + concrete piers into water on every DECK_BRIDGE span
+  {
+    const pierParts: THREE.BufferGeometry[] = [];
+    const railParts: THREE.BufferGeometry[] = [];
+    for (const r of ROADS) {
+      if (!r.deck.some((d) => d === DECK_BRIDGE)) continue;
+      if (r.name === 'Fort Price Causeway' || r.smallBridge) continue; // Fort Price & small bridges already have custom piers
+      const half = r.w / 2, W = half + r.walk + 0.4;
+      let nextPierS = 18;
+      for (let i = 0; i < r.pts.length - 1; i++) {
+        if (Math.max(r.deck[i], r.deck[i + 1]) !== DECK_BRIDGE) continue;
+        const sa = r.cum[i], sb = r.cum[i + 1], len = sb - sa;
+        if (len < 0.5) continue;
+        const fm = frameAt(r, (sa + sb) * 0.5);
+        const hSeg = Math.atan2(r.pts[i + 1].x - r.pts[i].x, r.pts[i + 1].z - r.pts[i].z);
+        for (const sd of [-1, 1]) {
+          const rx = fm.x + fm.nx * sd * (W + 0.2), rz = fm.z + fm.nz * sd * (W + 0.2);
+          const rg = new THREE.BoxGeometry(0.18, 0.14, len + 0.1);
+          rg.rotateY(hSeg); rg.translate(rx, fm.y + LIFT + 1.14, rz); railParts.push(rg);
+        }
+        if (sa >= nextPierS) {
+          const ty = terrainY(fm.x, fm.z);
+          if (ty < fm.y - 2.0) {
+            const botY = Math.min(ty, WATER_Y) - 6;
+            const topY = fm.y + LIFT - 0.9;
+            const h = topY - botY;
+            if (h > 1.5) {
+              for (const sd of [-1, 1]) {
+                const px = fm.x + fm.nx * sd * (half * 0.72), pz = fm.z + fm.nz * sd * (half * 0.72);
+                const pg = new THREE.CylinderGeometry(0.75, 0.95, h, 8);
+                pg.translate(px, botY + h * 0.5, pz); pierParts.push(pg);
+              }
+              const cap = new THREE.BoxGeometry(half * 1.85, 0.85, 1.9);
+              cap.rotateY(hSeg); cap.translate(fm.x, topY - 0.35, fm.z); pierParts.push(cap);
+            }
+            nextPierS = sa + 28;
+          }
+        }
+      }
+    }
+    const emitB = (list: THREE.BufferGeometry[], m: THREE.Material, sh: boolean, nm: string) => { if (!list.length) return; const g = mergeGeometries(list.map((x) => x.index ? x.toNonIndexed() : x), false); for (const x of list) x.dispose(); if (g) { const me = addMesh(g, m, sh); me.name = nm; me.userData.keep = true; } };
+    emitB(pierParts, concreteM, true, 'bridge-piers');
+    emitB(railParts, bridgeTrimM, false, 'bridge-coping-rails');
+  }
 
   // ---- Small scenic river bridges (stone-arch, timber, steel-truss): architectural piers/arches/trusses/lanterns + side-rail colliders
   {
@@ -453,7 +498,7 @@ export function buildCity(env: CityEnv, openIds: ReadonlySet<string>): City {
         const hSeg = Math.atan2(fm.nz, -fm.nx);
         for (const sd of [-1, 1]) {
           const rx = fm.x + fm.nx * sd * (W + 0.35), rz = fm.z + fm.nz * sd * (W + 0.35);
-          colliders.push({ kind: 'obb', x: rx, z: rz, hx: 0.45, hz: (sb - sa) * 0.52, h: hSeg, id: 'bridge-rail-' + r.id, layer: 'ground', maxY: fm.y + 1.5 });
+          colliders.push({ kind: 'obb', x: rx, z: rz, hx: 0.45, hz: (sb - sa) * 0.52, h: hSeg, id: 'bridge-rail-' + r.id, layer: 'ground', minY: fm.y - 1.2, maxY: fm.y + 1.5 });
         }
       }
       for (const sAb of [sStart + 0.5, sEnd - 0.5]) {

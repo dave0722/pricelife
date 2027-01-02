@@ -183,14 +183,18 @@ export function createHdriSkyDome(): HdriSkyDome {
         vec3 dayC = uHasDay > 0.5 ? texture2D(uDayTex, uv).rgb : texture2D(uDuskTex, uv).rgb;
         vec3 duskC = uHasDusk > 0.5 ? texture2D(uDuskTex, uv).rgb : dayC * vec3(1.12, 0.78, 0.56);
         vec3 col = mix(dayC, duskC, clamp(uDuskMix, 0.0, 1.0));
-        // Exposure balance so HDR sky matches scene lighting without clipping
-        col *= uExposure * 0.82;
-        // Overcast / rain desaturation & softening toward fog
+        // Soft HDR shoulder compression so sky retains azure blue & cloud detail instead of clipping pure white
+        col *= uExposure * 0.58;
+        col = col / (1.0 + col * 0.65);
+        // Overcast / rain / storm darkening toward cool slate-blue (never whiteout)
         float luma = dot(col, vec3(0.2126, 0.7152, 0.0722));
-        col = mix(col, mix(vec3(luma), uFogColor, 0.55), clamp(uWeatherDim * 0.75, 0.0, 0.82));
+        vec3 stormTint = mix(vec3(luma * 0.62), uFogColor * vec3(0.68, 0.75, 0.86), 0.65);
+        col = mix(col, stormTint, clamp(uWeatherDim * 0.82, 0.0, 0.86));
+        col *= (1.0 - clamp(uWeatherDim, 0.0, 1.0) * 0.28);
         // Seamless horizon blend into fog so distant ridges & ocean horizon have zero seam
-        float hBlend = 1.0 - smoothstep(-0.02, 0.14, d.y);
-        col = mix(col, uFogColor, hBlend * 0.88);
+        float hBlend = 1.0 - smoothstep(-0.02, 0.16, d.y);
+        vec3 horizonFog = mix(uFogColor, uFogColor * vec3(0.72, 0.78, 0.86), clamp(uWeatherDim, 0.0, 1.0) * 0.65);
+        col = mix(col, horizonFog, hBlend * 0.85);
         // Fade cleanly out as nightDome fades in (never black)
         float alpha = (1.0 - smoothstep(0.28, 0.72, uNight)) * max(uHasDay, uHasDusk);
         if (alpha <= 0.01) discard;
