@@ -17,7 +17,7 @@ export const SKY_ZONES: Record<string, SkyZone> = {
   backroads: { zenith: 0x071024, mid: 0x162544, haze: 0x3b3d58, sun: 0xffa868, sunEl: 0.02, sunAz: -0.35, clouds: 0.28, mountains: 0.78, mtnCol: 0x0f192c, islands: 0, city: 0.0, stars: 0.72 },
   'road-town': { zenith: 0x09132e, mid: 0x1f305c, haze: 0x64547e, sun: 0xffa870, sunEl: 0.035, sunAz: -0.35, clouds: 0.32, mountains: 0.75, mtnCol: 0x131d38, islands: 0, city: 0.12, stars: 0.35 },
   suburbs: { zenith: 0x0a1430, mid: 0x243462, haze: 0x6e5c86, sun: 0xffb076, sunEl: 0.04, sunAz: 0.45, clouds: 0.34, mountains: 0.65, mtnCol: 0x15203a, islands: 0, city: 0.18, stars: 0.25 },
-  coast: { zenith: 0x0c1838, mid: 0x2a3b6e, haze: 0x9e6a7c, sun: 0xffb46a, sunEl: 0.05, sunAz: 0.55, clouds: 0.38, mountains: 0.55, mtnCol: 0x1a203e, islands: 0.6, city: 0.55, stars: 0.15 },
+  coast: { zenith: 0x162448, mid: 0x3c4b7c, haze: 0xd98668, sun: 0xffc872, sunEl: 0.09, sunAz: 0.35, clouds: 0.45, mountains: 0.45, mtnCol: 0x2c2840, islands: 0.7, city: 0.0, stars: 0.08 },
   uptown: { zenith: 0x060b1c, mid: 0x142042, haze: 0x303b66, sun: 0x90a8d8, sunEl: 0.02, sunAz: -0.5, clouds: 0.18, mountains: 0.35, mtnCol: 0x0d152c, islands: 0, city: 0.95, stars: 0.65 },
   'road-city': { zenith: 0x040710, mid: 0x0a1226, haze: 0x16223c, sun: 0x6078a8, sunEl: -0.04, sunAz: 0.3, clouds: 0.14, mountains: 0.16, mtnCol: 0x091020, islands: 0, city: 1.0, stars: 0.90 },
   checkpoint: { zenith: 0x0a0824, mid: 0x341a58, haze: 0x8a4a80, sun: 0xffb05a, sunEl: 0.01, sunAz: -0.3, clouds: 0.35, mountains: 0.3, mtnCol: 0x1a1234, islands: 0, city: 0.9, stars: 0.0 },

@@ -31,7 +31,7 @@ export const WORLD_ZONES: Record<string, ZoneWorld> = {
   backroads: { river: true, highway: true, life: 'farm', poles: true, fences: true, docks: 0, ground: [0x13110e, 0x191810], water: 'none', town: 0.28, lights: 0.85, olive: 22, pine: 34, palm: 0, houses: 16, mansions: 0, towers: 0, towerH: [0, 0], boats: 0, lamps: true },
   'road-town': { river: true, highway: true, life: 'town', poles: true, fences: false, docks: 0, ground: [0x121417, 0x1a1720], water: 'none', town: 0.62, lights: 0.95, olive: 17, pine: 13, palm: 0, houses: 36, mansions: 0, towers: 6, towerH: [18, 38], boats: 0, lamps: true },
   suburbs: { river: true, highway: true, life: 'suburb', poles: true, fences: false, docks: 0, ground: [0x101611, 0x181c18], water: 'none', town: 0.68, lights: 1.0, olive: 24, pine: 11, palm: 8, houses: 46, mansions: 5, towers: 2, towerH: [18, 34], boats: 0, lamps: true },
-  coast: { highway: true, life: 'beach', poles: false, fences: false, docks: 5, ground: [0x1c1714, 0x2a2219], water: 'coast', town: 0.62, lights: 1.05, olive: 5, pine: 0, palm: 34, houses: 29, mansions: 6, towers: 9, towerH: [24, 58], boats: 12, lamps: true },
+  coast: { highway: false, life: 'beach', poles: false, fences: false, docks: 6, ground: [0x3b2f24, 0x524030], water: 'coast', town: 0.12, lights: 0.85, olive: 4, pine: 0, palm: 48, houses: 6, mansions: 4, towers: 0, towerH: [0, 0], boats: 16, lamps: true },
   uptown: { highway: true, life: 'city', poles: false, fences: false, docks: 0, ground: [0x15131c, 0x1d1a26], water: 'none', town: 0.9, lights: 1.35, olive: 7, pine: 0, palm: 22, houses: 22, mansions: 0, towers: 34, towerH: [42, 140], boats: 0, lamps: true },
   'road-city': { highway: true, life: 'city', poles: false, fences: false, docks: 0, ground: [0x14121c, 0x1c1826], water: 'none', town: 1.0, lights: 1.55, olive: 3, pine: 0, palm: 20, houses: 0, mansions: 0, towers: 60, towerH: [70, 280], boats: 0, lamps: true },
   checkpoint: { highway: true, life: 'city', poles: false, fences: false, docks: 0, ground: [0x17131c, 0x211a26], water: 'none', town: 0.92, lights: 1.45, olive: 5, pine: 0, palm: 22, houses: 0, mansions: 12, towers: 29, towerH: [48, 180], boats: 0, lamps: true },
@@ -68,7 +68,7 @@ float waterAt(vec2 q, float mode){
   if (mode < -0.5) return abs(q.x) < ${ROAD_HALF + 0.5} ? 0.0 : step(riverD(q), 0.0); // river zones (waterMode -1): runs right up to the bridge fascia
   if (abs(q.x) < ${ROAD_HALF + 3}.0) return 0.0; // the road always has land (a causeway over water)
   if (mode < 0.5) return 0.0;
-  if (mode < 1.5) return step(110.0 + 60.0 * sin(q.y * 0.0021), q.x); // coast: sea on the right
+  if (mode < 1.5) return step(16.5 + 3.5 * sin(q.y * 0.008), q.x); // coast: ocean & surf right beside the guardrail
   if (mode < 2.5) return step(0.0, islandD(q));
   float cs = mode < 2.5 ? 520.0 : 640.0; vec2 cell = floor(q / cs);
   float land = 0.0, lake = 0.0;
@@ -91,7 +91,13 @@ float hillsH(vec2 q, float mode){
 }
 float terrainH(vec2 q, float mode){
   if (mode < 0.5) return hillsH(q, mode);
-  if (mode < 1.5 || mode > 2.5) return 0.0;
+  if (mode < 1.5) { // coast: dramatic cliffs rising on the left (-X), flat beach & ocean on the right (+X)
+    float cliffK = smoothstep(-16.0, -44.0, q.x);
+    float strata = 0.65 + 0.35 * sin(q.y * 0.017 + 0.7) * cos(q.x * 0.045);
+    float ridge = 0.7 + 0.3 * sin(q.y * 0.0065 + q.x * 0.02);
+    return cliffK * (22.0 + 18.0 * strata) * ridge;
+  }
+  if (mode > 2.5) return 0.0;
   float d = islandD(q); if (d > 0.0) return 0.0;
   float hill = smoothstep(0.0, 90.0, -d); float bumps = 0.6 + 0.4 * sin(q.x * 0.021 + 1.3) * sin(q.y * 0.017 + 0.4);
   return (1.2 * smoothstep(0.0, 14.0, -d) + 16.0 * hill * hill * bumps) * smoothstep(${ROAD_HALF + 5}.0, ${ROAD_HALF + 30}.0, abs(q.x));
@@ -100,7 +106,7 @@ function waterAtJS(x: number, z: number, mode: number): number {
   if (mode < -0.5) return Math.abs(x) < ROAD_HALF + 0.5 ? 0 : Math.abs(x - RIV_A * Math.sin((z * 2 * Math.PI) / RIV_L)) - RIV_W / 2 <= 0 ? 1 : 0;
   if (Math.abs(x) < ROAD_HALF + 3) return 0;
   if (mode < 0.5) return 0;
-  if (mode < 1.5) return x >= 110 + 60 * Math.sin(z * 0.0021) ? 1 : 0;
+  if (mode < 1.5) return x >= 16.5 + 3.5 * Math.sin(z * 0.008) ? 1 : 0;
   if (mode < 2.5) return islandDJS(x, z) > 0 ? 1 : 0;
   const cs = mode < 2.5 ? 520 : 640; const cx = Math.floor(x / cs), cz = Math.floor(z / cs); let land = 0, lake = 0;
   for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) {
@@ -131,7 +137,8 @@ function hillsHJS(x: number, z: number, mode: number): number {
 }
 function terrainHJS(x: number, z: number, mode: number): number {
   if (mode < 0.5) return hillsHJS(x, z, mode);
-  if (mode < 1.5 || mode > 2.5) return 0;
+  if (mode < 1.5) { const t = Math.max(0, Math.min(1, (-x - 16) / 28)); const cliffK = t * t * (3 - 2 * t); const strata = 0.65 + 0.35 * Math.sin(z * 0.017 + 0.7) * Math.cos(x * 0.045); const ridge = 0.7 + 0.3 * Math.sin(z * 0.0065 + x * 0.02); return cliffK * (22 + 18 * strata) * ridge; }
+  if (mode > 2.5) return 0;
   const d = islandDJS(x, z); if (d > 0) return 0;
   const hill = sstep(0, 90, -d); const bumps = 0.6 + 0.4 * Math.sin(x * 0.021 + 1.3) * Math.sin(z * 0.017 + 0.4);
   return (1.2 * sstep(0, 14, -d) + 16 * hill * hill * bumps) * sstep(ROAD_HALF + 5, ROAD_HALF + 30, Math.abs(x));
@@ -249,8 +256,21 @@ void main(){
   float sand = 0.0; float foam = 0.0;
   if (waterMode > 1.5 && waterMode < 2.5) { float d = islandD(q); sand = (1.0 - smoothstep(10.0, 18.0, -d)) * (1.0 - wtr); foam = (1.0 - smoothstep(0.0, 3.0 + px, abs(d - 1.5 - 1.2 * sin(time * 0.8 + q.x * 0.05)))) * wtr;
     col = mix(col, mix(vec3(0.05, 0.075, 0.035), vec3(0.08, 0.1, 0.045), vnoise(q * 0.05)), smoothstep(14.0, 40.0, -d) * (1.0 - wtr)); }
+  else if (waterMode > 0.5 && waterMode < 1.5) {
+    float shoreX = 16.5 + 3.5 * sin(q.y * 0.008);
+    float dShore = q.x - shoreX;
+    sand = (1.0 - smoothstep(0.0, 12.0, -dShore)) * (1.0 - wtr) * step(13.5, q.x);
+    float wave1 = 1.0 - smoothstep(0.0, 2.2 + px * 0.5, abs(dShore - 1.8 - 1.4 * sin(time * 1.3 + q.y * 0.04)));
+    float wave2 = 0.7 * (1.0 - smoothstep(0.0, 1.8 + px * 0.5, abs(dShore - 6.5 - 1.2 * sin(time * 1.1 + q.y * 0.03 + 2.0))));
+    foam = clamp((wave1 + wave2) * wtr, 0.0, 1.0);
+    // Layered coastal sandstone cliff strata on the left (-X)
+    float cliffMask = smoothstep(-16.0, -28.0, q.x) * (1.0 - wtr);
+    float band = 0.5 + 0.5 * sin(vW.y * 0.75 + vnoise(q * 0.08) * 3.0);
+    vec3 cliffCol = mix(vec3(0.24, 0.17, 0.13), vec3(0.46, 0.33, 0.23), band) * (0.85 + 0.3 * vnoise(q * 0.18));
+    col = mix(col, cliffCol, cliffMask * 0.9);
+  }
   else if (waterMode > 0.5) { for (int k = 0; k < 4; k++) { float a = float(k) * 1.5708; sand += waterAt(q + vec2(cos(a), sin(a)) * 12.0, waterMode); } sand = step(0.5, sand) * (1.0 - wtr); }
-  col = mix(col, vec3(0.34, 0.27, 0.19) * (0.85 + 0.3 * vnoise(q * 0.3)), sand * 0.85);
+  col = mix(col, vec3(0.56, 0.44, 0.30) * (0.88 + 0.24 * vnoise(q * 0.3)), sand * 0.92);
   // land lighting from the terrain slope (hills on the islands catch the low sun)
   col *= 0.75 + 0.5 * max(0.0, dot(nrm, normalize(vec3(sunDir.x, 0.6, sunDir.z)))) * (1.0 - wtr);
   col += sunCol * 0.06 * max(0.0, dot(nrm, sunDir)) * (1.0 - wtr);
@@ -264,13 +284,13 @@ void main(){
     vec3 v = normalize(cameraPosition - vW); vec3 r = reflect(-v, wn); r.y = abs(r.y);
     float fres = 0.04 + 0.96 * pow(1.0 - max(dot(v, wn), 0.0), 5.0);
     vec3 sky = mix(skyHaze, skyMid, smoothstep(0.0, 0.6, r.y)) * 0.85;
-    vec3 deep = vec3(0.01, 0.025, 0.06) + vec3(0.0, 0.04, 0.06) * (1.0 - smoothstep(0.0, 40.0, dist * 0.02));
+    vec3 deep = (waterMode > 0.5 && waterMode < 1.5) ? mix(vec3(0.03, 0.16, 0.24), vec3(0.02, 0.06, 0.14), smoothstep(20.0, 140.0, q.x)) : (vec3(0.01, 0.025, 0.06) + vec3(0.0, 0.04, 0.06) * (1.0 - smoothstep(0.0, 40.0, dist * 0.02)));
     vec3 sea = mix(deep, sky, fres * 0.9) + sky * fres * 0.12; // gfx upgrade: crisper sky reflection at grazing angles
     float sd = max(dot(r, sunDir), 0.0);
     sea += sunCol * (pow(sd, 400.0) * 6.0 + pow(sd, 40.0) * 0.5) * (0.4 + 0.6 * amp);
     // night lights on the water: the town glow reflected
     sea += vec3(1.0, 0.6, 0.35) * 0.05 * town * lights * amp * pow(vnoise(q * vec2(0.3, 0.05)), 4.0);
-    sea += vec3(0.8, 0.85, 0.9) * foam * 0.35;
+    sea += vec3(0.95, 0.96, 0.98) * foam * 0.68;
     col = mix(col, sea, wtr);
   }
   // 3D upgrade: the parallel highway (traffic runs on it): asphalt, shoulders, white dashes, warm sodium glow
@@ -743,6 +763,45 @@ void main(){
     const g = new THREE.ExtrudeGeometry(sh, { depth: CHUNK, steps: 30, bevelEnabled: false }).translate(0, 0, -CHUNK / 2); g.deleteAttribute('uv'); return g.toNonIndexed(); })();
   const jerseyMat = bendMat(new THREE.MeshStandardMaterial({ map: procDet?.alb ?? null, normalMap: procDet?.nor ?? null, normalScale: new THREE.Vector2(0.45, 0.45), color: 0x5c606a, roughness: 0.84, metalness: 0.08 }), undefined, false);
   add('jersey', [[jerseyGeo, jerseyMat]], 2);
+  // Coastal Highway signature props: galvanized W-beam guardrail, sandstone cliff rocks, striped coastal lighthouse with glowing beacon
+  const coastRailGeo = (() => {
+    const parts: THREE.BufferGeometry[] = [
+      new THREE.BoxGeometry(0.14, 0.34, CHUNK, 1, 1, 20).translate(0, 0.68, 0).toNonIndexed(),
+      new THREE.BoxGeometry(0.08, 0.12, CHUNK, 1, 1, 20).translate(0.06, 0.68, 0).toNonIndexed(),
+    ];
+    for (let z = -CHUNK / 2 + 2.5; z < CHUNK / 2; z += 5) {
+      parts.push(new THREE.BoxGeometry(0.12, 0.92, 0.12).translate(-0.08, 0.46, z).toNonIndexed());
+    }
+    return mergeGeometries(parts)!;
+  })();
+  const coastRailMat = bendMat(new THREE.MeshStandardMaterial({ color: 0xbac0c8, roughness: 0.42, metalness: 0.78, envMapIntensity: 1.1 }), undefined, false);
+  const coastReflGeo = (() => {
+    const parts: THREE.BufferGeometry[] = [];
+    for (let z = -CHUNK / 2 + 2.5; z < CHUNK / 2; z += 10) parts.push(new THREE.BoxGeometry(0.06, 0.14, 0.22).translate(-0.12, 0.88, z).toNonIndexed());
+    return mergeGeometries(parts)!;
+  })();
+  const coastReflMat = bendMat(new THREE.MeshBasicMaterial({ color: new THREE.Color(2.6, 1.8, 0.45), toneMapped: false, fog: true }), undefined, false);
+  add('coastRail', [[coastRailGeo, coastRailMat], [coastReflGeo, coastReflMat]], 1);
+  const cliffRockGeo = mergeGeometries([
+    vcol(new THREE.DodecahedronGeometry(1, 0).scale(8.5, 12.0, 9.0).translate(0, 7.5, 0).toNonIndexed(), 0x4b3b30),
+    vcol(new THREE.DodecahedronGeometry(1, 0).scale(6.5, 17.0, 6.5).translate(-3.5, 13.0, 3.0).toNonIndexed(), 0x3b2f27),
+    vcol(new THREE.DodecahedronGeometry(1, 0).scale(7.0, 8.0, 7.5).translate(3.0, 4.5, -3.5).toNonIndexed(), 0x5c4839),
+  ])!;
+  const cliffRockMat = bendMat(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, metalness: 0.03, flatShading: true, envMapIntensity: 0.3 }));
+  add('cliffRock', [[cliffRockGeo, cliffRockMat]], 8);
+  const lhBodyGeo = mergeGeometries([
+    vcol(new THREE.CylinderGeometry(3.8, 4.6, 3.0, 12).translate(0, 1.5, 0).toNonIndexed(), 0x4b4642),
+    vcol(new THREE.CylinderGeometry(2.0, 2.6, 6.0, 12).translate(0, 6.0, 0).toNonIndexed(), 0xeceae4),
+    vcol(new THREE.CylinderGeometry(1.75, 2.0, 5.5, 12).translate(0, 11.75, 0).toNonIndexed(), 0xc42828),
+    vcol(new THREE.CylinderGeometry(1.5, 1.75, 5.5, 12).translate(0, 17.25, 0).toNonIndexed(), 0xeceae4),
+    vcol(new THREE.CylinderGeometry(1.3, 1.5, 4.0, 12).translate(0, 22.0, 0).toNonIndexed(), 0xc42828),
+    vcol(new THREE.CylinderGeometry(1.85, 1.55, 0.7, 12).translate(0, 24.35, 0).toNonIndexed(), 0x22262e),
+    vcol(new THREE.ConeGeometry(1.75, 2.6, 12).translate(0, 28.4, 0).toNonIndexed(), 0xb82222),
+  ])!;
+  const lhBodyMat = bendMat(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.65, metalness: 0.12, envMapIntensity: 0.6 }));
+  const lhLampGeo = new THREE.CylinderGeometry(1.2, 1.2, 2.4, 12).translate(0, 25.9, 0);
+  const lhLampMat = bendMat(new THREE.MeshBasicMaterial({ color: new THREE.Color(3.6, 2.6, 1.1), toneMapped: false, fog: true }));
+  add('lighthouse', [[lhBodyGeo, lhBodyMat], [lhLampGeo, lhLampMat]], 1);
   // holographic billboards: a pylon and frame with a live neon screen (brand + money glyphs: no words to translate)
   const boardTex = (() => {
     if (typeof document === 'undefined') return null;
@@ -1064,7 +1123,7 @@ void main(){
     fill('bridge', zone.river ? 1 : 0, () => { const zc = Math.ceil(modP(z0) / (RIV_L / 2)) * (RIV_L / 2); const dz = zc - modP(z0); return dz < CHUNK ? [0, z0 + dz, 0, 1, 1, 1] : null; });
     // round 2: boulders in the country, an overpass over the road on a cross-street line (clear of the lamps / gantry)
     fill('rock', ({ farm: 18, estate: 12, town: 6, suburb: 5, beach: 4, city: 0 } as Record<string, number>)[life ?? 'town'] ?? 0, () => { const x = xs(22), z = z0 + R() * CHUNK; if (!land(x, z) || (cityK > 0.3 && !isPark(x, z))) return null; const s2 = 0.9 + Math.pow(R(), 2) * 3.8; return [x, z, R() * 6.28, s2 * (0.8 + R() * 0.5), s2 * (0.55 + R() * 0.4), s2]; });
-    fill('overpass', zone.town > 0.3 || zone.highway ? 1 : 0, () => {
+    fill('overpass', life !== 'beach' && (zone.town > 0.3 || zone.highway) ? 1 : 0, () => {
       if (R() > (cityK > 0.3 ? 0.6 : 0.3)) return null; const m0 = modP(z0);
       for (let k = Math.ceil(m0 / BW); k * BW < m0 + CHUNK; k++) { const dz = k * BW - m0; if (Math.abs(dz - CHUNK / 2) < 14 || [0, 1, 2, 3].some((j) => Math.abs(dz - (j + 0.5) * (CHUNK / 4)) < 7) || dz < 8 || dz > CHUNK - 8) continue; return [0, z0 + dz, 0, 1, 1, 1]; }
       return null; });
@@ -1114,11 +1173,14 @@ void main(){
     // holographic billboards wherever there are shops or towers (near chunks only for the billboards)
     const neonCity = life === 'city';
     one('gantry', neonCity ? 1 : 0, () => [0, z0 + CHUNK / 2, 0, 1, 1, 1]);
-    one('jersey', neonCity || life === 'estate' || life === 'beach' ? 2 : 0, (i) => [i ? 14.45 : -14.45, z0 + CHUNK / 2, 0, 1, 1, 1]); // premium road: concrete barriers, not neon rails
+    one('jersey', neonCity || life === 'estate' ? 2 : 0, (i) => [i ? 14.45 : -14.45, z0 + CHUNK / 2, 0, 1, 1, 1]);
+    one('coastRail', life === 'beach' ? 1 : 0, () => [13.75, z0 + CHUNK / 2, 0, 1, 1, 1]);
+    one('cliffRock', life === 'beach' ? 7 : 0, (i) => [-(22 + R() * 16), z0 + (i + 0.5) * (CHUNK / 7) + (R() - 0.5) * 8, R() * 6.28, 0.8 + R() * 0.65, 0.75 + R() * 0.8, 0.8 + R() * 0.65]);
+    { const lk = kinds['lighthouse']; if (lk) { const showLh = life === 'beach' && g % 2 === 0; const lhz = z0 + 75; const lhx = 22 + 3.5 * Math.sin(modP(lhz) * 0.008); if (showLh) put('lighthouse', slot, lhx, lhz, 0, 1, 1, 1, -0.4); else put('lighthouse', slot, 0, 0, 0, 0, 0, 0); } } // premium road: concrete barriers, not neon rails
     one('billboard', near && (neonCity || life === 'town' || life === 'beach') ? 2 : 0, (i) => { const side = i % 2 ? 1 : -1; if (life !== 'city' && R() < 0.5) return null; return [side * (26 + R() * 6), z0 + 25 + i * 70 + R() * 20, face(side), 1, 1, 1]; });
     // town / city: a row of shop fronts behind the sidewalk, a hydrant and parked bikes on the kerb, a bus stop with a bench
     // t1157u: anti-repetition district storefront placement — varied archetypes, setbacks, heights & occasional alley/park gaps
-    const doVariedShops = near && (life === 'town' || life === 'city' || life === 'suburb' || life === 'beach');
+    const doVariedShops = near && (life === 'town' || life === 'city' || life === 'suburb');
     one('shop', 0, () => null);
     one('shopSign', 0, () => null);
     const shopBuckets: Record<ShopArchetype, [number, number, number, number, number, number][]> = {
@@ -1215,7 +1277,7 @@ void main(){
      *  every chunk streamed in from now on is laid in the new zone, so the buildings change continuously along the road; hills, water and
      *  highway stay as they are (they reshape the whole terrain at once: a snap) */
     setZoneSoft(name: string) { const z = WORLD_ZONES[name]; if (!z || name === zoneName) return; const prev = zone; zone = z; zoneName = name; HILL = HILLS[z.life ?? 'town'] ?? 0; zoneU.hillAmp.value = HILL; zoneU.hwy.value = z.highway ? 1 : 0; zoneU.waterMode.value = WATER_MODE[z.water]; zoneU.ground0.value.setHex(z.ground[0]); zoneU.ground1.value.setHex(z.ground[1]); zoneU.town.value = z.town; zoneU.lights.value = z.lights; lampsU.value = z.lamps ? 1 : 0; ridgeVis(); if (prev.water !== z.water || (prev.towers > 20 && z.towers === 0) || prev.life !== z.life) regenAll(); },
-    setWetFloor(v: number) { wetFloorU.value = v; }, zoneU, /** rr-gfx Downtown: hide the procedural city blocks the real buildings replace */ setCity(hide: boolean) { for (const n of ['house', 'tower', 'towerT', 'towerS', 'mid6', 'mid10', 'strip', 'lamp', 'lampGlow', 'walk', 'verge', 'delineator', 'curb', 'crosswalk', 'tactile', 'signal', 'shopSign', 'fronthouse', 'gantry', 'stree', 'streeB', 'streeC', 'palm', 'pine', 'olive', 'pineLo', 'oliveLo', 'bridge', 'overpass', 'mansion', 'dock', 'boat', 'fence', 'pole']) { const kd = kinds[n]; if (kd) for (const m of kd.meshes) m.visible = !hide; } road.visible = !hide; /* the ribbon drifted above Downtown's PBR road at range (pale band) */ }, setRoadside(k: number) { if (k === roadside) return; roadside = k; regenAll(); }, setRunLanes(w: number) { runLaneWU.value = w; }, env: envU, bendMat, travel: () => travel,
+    setWetFloor(v: number) { wetFloorU.value = v; }, zoneU, /** rr-gfx Downtown: hide the procedural city blocks the real buildings replace */ setCity(hide: boolean) { for (const n of ['house', 'tower', 'towerT', 'towerS', 'mid6', 'mid10', 'strip', 'lamp', 'lampGlow', 'walk', 'verge', 'delineator', 'curb', 'crosswalk', 'tactile', 'signal', 'shopSign', 'fronthouse', 'gantry', 'stree', 'streeB', 'streeC', 'palm', 'pine', 'olive', 'pineLo', 'oliveLo', 'bridge', 'overpass', 'mansion', 'dock', 'boat', 'fence', 'pole', 'coastRail', 'cliffRock', 'lighthouse']) { const kd = kinds[n]; if (kd) for (const m of kd.meshes) m.visible = !hide; } road.visible = !hide; /* the ribbon drifted above Downtown's PBR road at range (pale band) */ }, setRoadside(k: number) { if (k === roadside) return; roadside = k; regenAll(); }, setRunLanes(w: number) { runLaneWU.value = w; }, env: envU, bendMat, travel: () => travel,
     /** start the props' downloads (once; later calls do nothing) */
     /** runner preload: hold the beach set until loadLate() (call before loadProps) */ deferLate() { lateDeferred = true; },
     loadLate() { openLate(); },
