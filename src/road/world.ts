@@ -10,6 +10,7 @@
  */
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { detailTextures } from '../gfx/procSurface';
 import { AntiRepeatPicker, SHOP_ARCHETYPES, buildVariedShopGeometries, type ShopArchetype } from './sceneryVariety';
 import { BEND_GLSL, PATH_BEHIND, PATH_N } from './path';
 
@@ -305,11 +306,12 @@ void main(){
 
   // ---- the neon road ribbon (asphalt, magenta / cyan edge lines, dashes, moving headlights + tail lights)
   const runLaneWU = { value: 0 };
-  const roadTexL = new THREE.TextureLoader(); const roadTex = (f: string, srgb: boolean) => { const t = roadTexL.load('road/gfx/tex/' + f); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = Math.min(8, maxAniso); if (srgb) t.colorSpace = THREE.SRGBColorSpace; return t; };
+  const roadTexL = new THREE.TextureLoader(); const roadTex = (f: string, srgb: boolean, rx = 1, ry = 1) => { const t = roadTexL.load(base + 'gfx/tex/' + f); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rx, ry); t.anisotropy = Math.min(4, maxAniso); if (srgb) t.colorSpace = THREE.SRGBColorSpace; return t; };
+  const procDet = typeof document !== 'undefined' ? detailTextures() : null;
   const roadMat = new THREE.ShaderMaterial({
     fog: true, uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, {}]),
     vertexShader: `${FOG_PARS_V}\n${BEND_GLSL}varying vec3 vW; void main(){ vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; w.xyz = bend(w.xyz); vec4 mvPosition = viewMatrix * w; gl_Position = projectionMatrix * mvPosition;\n#include <fog_vertex>\n}`,
-    fragmentShader: `${FOG_PARS_F}\nuniform float travel; uniform float time; uniform float lampsOn; uniform float wetness; uniform float wetFloorU; uniform vec3 off; uniform vec3 skyHaze; uniform float runLaneW; uniform sampler2D asDiff; uniform sampler2D asRough; varying vec3 vW;
+    fragmentShader: `${FOG_PARS_F}\nuniform float travel; uniform float time; uniform float lampsOn; uniform float wetness; uniform float wetFloorU; uniform vec3 off; uniform vec3 skyHaze; uniform float runLaneW; uniform sampler2D asDiff; uniform sampler2D asNor; uniform sampler2D asRough; varying vec3 vW;
 float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); float a = fract(sin(dot(i, vec2(127.1, 311.7))) * 43758.5453), b = fract(sin(dot(i + vec2(1.0, 0.0), vec2(127.1, 311.7))) * 43758.5453), c = fract(sin(dot(i + vec2(0.0, 1.0), vec2(127.1, 311.7))) * 43758.5453), d = fract(sin(dot(i + vec2(1.0, 1.0), vec2(127.1, 311.7))) * 43758.5453); return mix(mix(a, b, f.x), mix(c, d, f.x), f.y); }
 float hash11(float n){ return fract(fract(n * 0.1031) * (fract(n * 0.1031) + 33.33) * 1.7); }
 void main(){
@@ -330,8 +332,24 @@ void main(){
     col *= 1.0 - seam * 0.055 * far;
     float sh = smoothstep(12.75, 12.85, abs(x)); col = mix(col, vec3(0.085, 0.082, 0.08) * (0.9 + 0.2 * vn(vec2(x, z) * 2.0)), sh);
     col *= 1.0 - 0.25 * sh * step(0.5, fract(z / 0.7)) * step(abs(x), 13.6) * far; }
-  // HD PBR asphalt (Poly Haven asphalt_02, CC0, already in the repo): albedo detail + roughness-driven sheen, all districts
-  { vec2 tuv = vec2(x, z) * 0.22; vec3 td = texture2D(asDiff, tuv).rgb; float lum = dot(td, vec3(0.333)); col *= 0.68 + 0.56 * lum; float rg = texture2D(asRough, tuv).g; col *= 0.92 + (0.55 - rg) * 0.16; }
+  // HD PBR asphalt (Poly Haven asphalt_02 + normal-mapped wet sheen matching Downtown Lights across all stages)
+  { vec2 tuv = vec2(x, z) * 0.22;
+    vec3 td = texture2D(asDiff, tuv).rgb;
+    vec3 tn = texture2D(asNor, tuv).rgb * 2.0 - 1.0;
+    float rg = clamp(texture2D(asRough, tuv).g, 0.28, 0.92);
+    float lum = dot(td, vec3(0.333));
+    col = mix(col, td * vec3(0.24, 0.27, 0.34), 0.52) * (0.78 + 0.48 * lum);
+    vec3 N = normalize(vec3(tn.x * 0.42, 1.0, tn.y * 0.42));
+    vec3 V = normalize(cameraPosition - vW);
+    float ndv = clamp(dot(N, V), 0.0, 1.0);
+    float fres = pow(1.0 - ndv, 3.5);
+    vec3 Rdir = reflect(-V, N);
+    float spec = pow(clamp(Rdir.y * 0.5 + 0.5, 0.0, 1.0), mix(18.0, 4.0, rg));
+    vec3 envRefl = mix(skyHaze * 0.65 + vec3(0.08, 0.11, 0.18), vec3(0.38, 0.46, 0.62), fres);
+    col += envRefl * (0.14 + 0.42 * fres) * (1.15 - rg * 0.65) + vec3(0.26, 0.32, 0.44) * spec * (1.0 - rg) * 0.22;
+    // Subtle warm/cool street-edge sheen reflections along curbs
+    float edgeGlow = exp(-pow((abs(x) - 10.6) * 0.38, 2.0)) * lampsOn;
+    col += mix(vec3(0.95, 0.62, 0.32), vec3(0.42, 0.72, 1.0), step(0.0, x) * 0.35) * edgeGlow * (0.08 + 0.16 * fres) * (1.0 - rg * 0.5); }
   float edge = abs(abs(x) - 12.5); vec3 neon = x < 0.0 ? vec3(1.0, 0.9, 0.78) : vec3(0.88, 0.92, 1.0); // 3D upgrade: painted white edge lines, not neon tubes
   col += neon * (1.0 - smoothstep(0.0, 0.22 + px, edge)) * 0.75;
   float dash = (1.0 - smoothstep(0.0, 0.07 + px, abs(abs(x) - 0.2))); // double solid yellow centre line
@@ -375,7 +393,7 @@ void main(){
 }` });
   const lampsU = { value: 1 };
   const wetnessU = { value: 0 }; const wetFloorU = { value: 0 };
-  Object.assign(roadMat.uniforms, { runLaneW: runLaneWU, travel: travelU, time: timeU, bendTex: bendTexU, bendD: bendDU, lampsOn: lampsU, wetness: wetnessU, wetFloorU, asDiff: { value: roadTex('as_wet_diff.webp', true) }, asRough: { value: roadTex('as_wet_rough.webp', false) }, off: offU, skyHaze: envU.skyHaze });
+  Object.assign(roadMat.uniforms, { runLaneW: runLaneWU, travel: travelU, time: timeU, bendTex: bendTexU, bendD: bendDU, lampsOn: lampsU, wetness: wetnessU, wetFloorU, asDiff: { value: roadTex('as_wet_diff.webp', true) }, asNor: { value: roadTex('as_wet_nor.webp', false) }, asRough: { value: roadTex('as_wet_rough.webp', false) }, off: offU, skyHaze: envU.skyHaze });
   const roadGeo = (() => { // rows 1.5 m apart for the first 150 m, growing to ~150 m at the horizon: a curve is smooth where you see it, and fewer rows overall (~330) than the old uniform 600
     const zs: number[] = []; let z = 100; while (z > -12000) { zs.push(z); const a = Math.max(0, -z); z -= Math.max(1.5, Math.min(150, 1.5 + a * 0.045)); } zs.push(-12000);
     const pos: number[] = [], uv: number[] = [], idx: number[] = []; zs.forEach((zz, i) => { pos.push(-14, 0.15, zz, 14, 0.15, zz); uv.push(0, i, 1, i); if (i) { const a = (i - 1) * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); } });
@@ -505,13 +523,13 @@ void main(){
     vcol(new THREE.ConeGeometry(5.0, 8.5, 6, 1).translate(0, 13.2, 0).toNonIndexed(), 0x1b2e1c), vcol(new THREE.ConeGeometry(3.6, 7.5, 6, 1).translate(0, 18.0, 0).toNonIndexed(), 0x203722)]);
   const oliveLoGeo = mergeGeometries([vcol(new THREE.CylinderGeometry(0.2, 0.3, 2.4, 4, 1, true).translate(0, 1.2, 0).toNonIndexed(), 0x3a2e24),
     vcol(new THREE.IcosahedronGeometry(1, 0).scale(3.2, 2.4, 3.2).translate(0, 3.6, 0).toNonIndexed(), 0x2c3a24)]);
-  const loTreeMat = bendMat(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92, flatShading: true }));
+  const loTreeMat = bendMat(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.88, metalness: 0.02, normalMap: procDet?.nor ?? null, normalScale: new THREE.Vector2(0.5, 0.5), envMapIntensity: 0.45 }));
   const palmMat = bendMat(new THREE.MeshStandardMaterial({ color: 0x1f3a1c, roughness: 0.8, emissive: 0x06120a }));
   // utility poles with a cross-arm, split-rail fences and wooden docks (back roads / towns / shores)
   const poleGeo = mergeGeometries([new THREE.CylinderGeometry(0.13, 0.18, 10, 5).translate(0, 5, 0).toNonIndexed(), new THREE.BoxGeometry(2.6, 0.16, 0.16).translate(0, 9.2, 0).toNonIndexed(), new THREE.BoxGeometry(1.6, 0.12, 0.12).translate(0, 8.4, 0).toNonIndexed()]);
   const fenceGeo = mergeGeometries([0, 1, 2, 3].map((i) => new THREE.BoxGeometry(0.14, 1.2, 0.14).translate(0, 0.6, -6 + i * 4).toNonIndexed()).concat([new THREE.BoxGeometry(0.07, 0.1, 12).translate(0, 0.55, 0).toNonIndexed(), new THREE.BoxGeometry(0.07, 0.1, 12).translate(0, 1.0, 0).toNonIndexed()]));
   const dockGeo = mergeGeometries([new THREE.BoxGeometry(34, 0.3, 3.6).translate(15, 0.9, 0).toNonIndexed(), ...[0, 1, 2, 3, 4, 5].flatMap((i) => [new THREE.CylinderGeometry(0.18, 0.18, 2.6, 4).translate(-1 + i * 6.4, 0, 1.6).toNonIndexed(), new THREE.CylinderGeometry(0.18, 0.18, 2.6, 4).translate(-1 + i * 6.4, 0, -1.6).toNonIndexed()]), new THREE.BoxGeometry(6, 0.3, 9).translate(33, 0.9, 0).toNonIndexed()]);
-  const woodMat = bendMat(new THREE.MeshStandardMaterial({ color: 0x3a2a1e, roughness: 0.9, emissive: 0x0a0604 }));
+  const woodMat = bendMat(new THREE.MeshStandardMaterial({ color: 0x4b3728, roughness: 0.86, normalMap: procDet?.nor ?? null, normalScale: new THREE.Vector2(0.45, 0.45), roughnessMap: procDet?.rgh ?? null, emissive: 0x0c0805 }));
   const lampGeo = mergeGeometries([new THREE.CylinderGeometry(0.12, 0.16, 8, 4).translate(0, 4, 0).toNonIndexed(), new THREE.BoxGeometry(1.6, 0.25, 0.4).translate(0.7, 8, 0).toNonIndexed()]);
   const lampHead = new THREE.BoxGeometry(1.1, 0.12, 0.45).translate(1.25, 7.82, 0);
   const add = (name: string, geos: [THREE.BufferGeometry, THREE.Material, THREE.Matrix4?][], per: number) => {
@@ -549,14 +567,14 @@ void main(){
   add('pineLo', [[pineLoGeo, loTreeMat]], 24); add('oliveLo', [[oliveLoGeo, loTreeMat]], 24);
   add('stree', [[oliveLoGeo, loTreeMat]], 24);
   // t1157u: 6 distinct architectural storefront/building archetypes (shared PBR vertex-color mat, anti-repetition pooled)
-  const variedShopMat = bendMat(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.78, metalness: 0.08 })); // rigid bend: town shop rows stay locked to the road edges through curves (were left in flat road space and slid sideways)
+  const variedShopMat = bendMat(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.72, metalness: 0.12, normalMap: procDet?.nor ?? null, normalScale: new THREE.Vector2(0.35, 0.35), roughnessMap: procDet?.rgh ?? null, envMapIntensity: 0.85 })); // rigid bend: town shop rows stay locked to the road edges through curves (were left in flat road space and slid sideways)
   const variedShopGeos = buildVariedShopGeometries();
   for (const sk of SHOP_ARCHETYPES) add(sk, [[variedShopGeos[sk], variedShopMat]], 8);
   const shopPicker = new AntiRepeatPicker<ShopArchetype>(SHOP_ARCHETYPES, 3); // street / park trees in town (Dec 1)
   // two more street-tree types / shades (David, Dec 1 12:20 AM "trees are all in a row"): a tall oval lime / plane tree
   // and a dark columnar cypress, mixed at random with the round one
   const streeBGeo = mergeGeometries([vcol(new THREE.CylinderGeometry(0.18, 0.28, 3.2, 4, 1, true).translate(0, 1.6, 0).toNonIndexed(), 0x40342a),
-    vcol(new THREE.IcosahedronGeometry(1, 0).scale(2.6, 3.4, 2.6).translate(0, 5.2, 0).toNonIndexed(), 0x3f5a2a), vcol(new THREE.IcosahedronGeometry(1, 0).scale(1.9, 2.2, 1.9).translate(0.6, 7.6, 0.3).toNonIndexed(), 0x4a6630)]);
+    vcol(new THREE.IcosahedronGeometry(1, 1).scale(2.5, 3.1, 2.5).translate(0, 5.2, 0).toNonIndexed(), 0x263b1c), vcol(new THREE.IcosahedronGeometry(1, 1).scale(1.9, 2.1, 1.9).translate(0.6, 7.4, 0.3).toNonIndexed(), 0x2e4622), vcol(new THREE.IcosahedronGeometry(1, 1).scale(1.6, 1.8, 1.6).translate(-0.7, 6.4, -0.4).toNonIndexed(), 0x223518)]);
   const streeCGeo = mergeGeometries([vcol(new THREE.CylinderGeometry(0.14, 0.2, 1.4, 4, 1, true).translate(0, 0.7, 0).toNonIndexed(), 0x3a2e24),
     vcol(new THREE.ConeGeometry(1.25, 7.5, 6, 1).translate(0, 4.9, 0).toNonIndexed(), 0x1f3420)]);
   add('streeB', [[streeBGeo, loTreeMat]], 20); add('streeC', [[streeCGeo, loTreeMat]], 14);
@@ -598,12 +616,13 @@ void main(){
     add(name, geos, per);
   };
   // ---- roadside life (David, Nov 25 6:44 PM): grounded, aligned to the road, never in the lane (the road is |x| < 14)
-  const concrete = bendMat(new THREE.MeshStandardMaterial({ color: 0x6d6a72, roughness: 0.92, emissive: 0x0b0a10 }));
-  const concreteV = bendMat(new THREE.MeshStandardMaterial({ color: 0x6d6a72, roughness: 0.92, emissive: 0x0b0a10 }), undefined, false); // kerbs run a whole chunk: bent vertex by vertex
+  const cpDiff = roadTex('cp_diff.webp', true, 1.5, 42); const cpNor = roadTex('cp_nor_gl.webp', false, 1.5, 42);
+  const concrete = bendMat(new THREE.MeshStandardMaterial({ map: cpDiff, normalMap: cpNor, normalScale: new THREE.Vector2(0.6, 0.6), color: 0x7b7884, roughness: 0.85, envMapIntensity: 0.5 }));
+  const concreteV = bendMat(new THREE.MeshStandardMaterial({ map: cpDiff, normalMap: cpNor, normalScale: new THREE.Vector2(0.6, 0.6), color: 0x7b7884, roughness: 0.85, envMapIntensity: 0.5 }), undefined, false); // kerbs run a whole chunk: bent vertex by vertex
   add('walk', [[new THREE.BoxGeometry(4, 0.18, CHUNK, 1, 1, 30).translate(0, 0.09, 0), concreteV]], 2); // sidewalk strip, both sides
   // Raised curb lips separate the sidewalk from the carriageway. Subdivided along Z so they
   // follow the same curved road deformation as the sidewalk instead of cutting through it.
-  const curbMat = bendMat(new THREE.MeshStandardMaterial({ color: 0xaaa6a0, roughness: 0.86, metalness: 0.02, emissive: 0x08090d }));
+  const curbMat = bendMat(new THREE.MeshStandardMaterial({ map: cpDiff, normalMap: cpNor, normalScale: new THREE.Vector2(0.5, 0.5), color: 0x9c98a2, roughness: 0.78, metalness: 0.05, envMapIntensity: 0.45 }));
   const curbGeo = new THREE.BoxGeometry(0.24, 0.24, CHUNK, 1, 1, 30).translate(0, 0.12, 0);
   add('curb', [[curbGeo, concreteV]], 2);
   // High-contrast zebra crossings at both streamed town/city intersections. A single instanced
@@ -649,7 +668,7 @@ void main(){
     ...[-23, 23].map((z) => new THREE.BoxGeometry(1.1, 1.9, 1.1).translate(sd * 14.95, 0.8, z).toNonIndexed()),
     ...[-8, 8].map((z) => new THREE.BoxGeometry(1.6, 4.5, 3.2).translate(sd * 15.1, -2.6, z).toNonIndexed()),
   ]));
-  add('bridge', [[bridgeGeo, bendMat(new THREE.MeshStandardMaterial({ color: 0x7a746c, roughness: 0.88, emissive: 0x0c0a0a }), undefined, false)]], 1);
+  add('bridge', [[bridgeGeo, bendMat(new THREE.MeshStandardMaterial({ color: 0x353944, roughness: 0.86, metalness: 0.12, envMapIntensity: 0.4 }), undefined, false)]], 1);
   // ---- round 2 (Dec 1): overpasses (a cross-street bridge over the road on pillars, 7.8 m clear, ground rides only: the
   // flying rides would clip it) and country rocks (deformed low-poly boulders, vertex-coloured, the far trees' program)
   const glowMatEarly = (c: THREE.Color) => bendMat(new THREE.MeshBasicMaterial({ color: c, toneMapped: false, fog: true }));
@@ -661,7 +680,7 @@ void main(){
     ...[-18, 18, -44, 44].map((x) => new THREE.BoxGeometry(2.2, 0.8, 9.5).translate(x, 7.5, 0).toNonIndexed()),
   ]);
   const ovpLight = mergeGeometries([-6.56, 6.56].map((z) => new THREE.BoxGeometry(OVP_W, 0.14, 0.08).translate(0, 8.05, z).toNonIndexed()));
-  add('overpass', [[ovpGeo, bendMat(new THREE.MeshStandardMaterial({ color: 0x8d8880, roughness: 0.9, emissive: 0x15120e }))], [ovpLight, glowMatEarly(new THREE.Color(2.4, 1.7, 0.9))]], 1);
+  add('overpass', [[ovpGeo, bendMat(new THREE.MeshStandardMaterial({ color: 0x232732, roughness: 0.88, metalness: 0.12, envMapIntensity: 0.4 }))], [ovpLight, glowMatEarly(new THREE.Color(2.4, 1.7, 0.9))]], 1);
   const rockGeo = (() => { const g = new THREE.IcosahedronGeometry(1, 1).toNonIndexed(); const p = g.attributes.position as THREE.BufferAttribute; const key = (x: number, y: number, z: number) => `${x.toFixed(3)},${y.toFixed(3)},${z.toFixed(3)}`; const j = new Map<string, number>();
     for (let i = 0; i < p.count; i++) { const k = key(p.getX(i), p.getY(i), p.getZ(i)); if (!j.has(k)) j.set(k, 0.72 + hash12(i * 0.91, 4.4) * 0.5); const f = j.get(k)!; p.setXYZ(i, p.getX(i) * f, p.getY(i) * f * (p.getY(i) < 0 ? 0.6 : 1), p.getZ(i) * f); }
     g.computeVertexNormals(); return vcol(g, 0x6b665e); })();
@@ -722,7 +741,7 @@ void main(){
   // concrete Jersey barrier along the road edge with a steel W-beam on top (premium road, Dec 1), bent with the road
   const jerseyGeo = (() => { const sh = new THREE.Shape(); sh.moveTo(-0.32, 0); sh.lineTo(0.32, 0); sh.lineTo(0.2, 0.25); sh.lineTo(0.1, 0.85); sh.lineTo(-0.1, 0.85); sh.lineTo(-0.2, 0.25); sh.lineTo(-0.32, 0);
     const g = new THREE.ExtrudeGeometry(sh, { depth: CHUNK, steps: 30, bevelEnabled: false }).translate(0, 0, -CHUNK / 2); g.deleteAttribute('uv'); return g.toNonIndexed(); })();
-  const jerseyMat = bendMat(new THREE.MeshStandardMaterial({ color: 0x8a8682, roughness: 0.9, emissive: 0x0d0c0b }), undefined, false);
+  const jerseyMat = bendMat(new THREE.MeshStandardMaterial({ map: procDet?.alb ?? null, normalMap: procDet?.nor ?? null, normalScale: new THREE.Vector2(0.45, 0.45), color: 0x5c606a, roughness: 0.84, metalness: 0.08 }), undefined, false);
   add('jersey', [[jerseyGeo, jerseyMat]], 2);
   // holographic billboards: a pylon and frame with a live neon screen (brand + money glyphs: no words to translate)
   const boardTex = (() => {
@@ -868,7 +887,7 @@ void main(){
 }` });
   Object.assign(ridgeMat.uniforms, ridgeU, { skyMid: envU.skyMid });
   const ridge = new THREE.Mesh(ridgeGeo, ridgeMat); ridge.frustumCulled = false; ridge.renderOrder = -1; group.add(ridge);
-  const RIDGE_H: Record<Life, number> = { city: 0, town: 0.25, beach: 0.35, suburb: 0.2, estate: 0.5, farm: 0 };
+  const RIDGE_H: Record<Life, number> = { city: 0, town: 0.45, beach: 0.65, suburb: 0.38, estate: 0.55, farm: 0.72 };
   // ---- distant 3D skyline (round 2, Dec 1): ~260 far towers on two rings (1.5-2.4 km) around the camera with lit window
   // speckle and red aviation lights, hazed into the fog; in front of the ridges, so the 3D world (not the painting's
   // scenery) fills the horizon in the city / town zones. One draw call, no textures; height per zone
@@ -913,7 +932,7 @@ void main(){
 }` });
   Object.assign(skyMat.uniforms, skyU, { skyMid: envU.skyMid });
   const skyline = new THREE.Mesh(skyGeo, skyMat); skyline.frustumCulled = false; skyline.renderOrder = -1; group.add(skyline);
-  const SKY_H: Record<Life, number> = { city: 1.25, town: 0.85, beach: 0.65, suburb: 0.75, estate: 0.35, farm: 1.2 };
+  const SKY_H: Record<Life, number> = { city: 1.15, town: 0.18, beach: 0, suburb: 0.22, estate: 0, farm: 0 };
   // the extras (traffic, mountains) wait for loadProps (after the first frame with the ride: no startup cost); lite drops the far ring
   let extrasOn = false, liteNow = lite; const ridgeNearIdx = ridgeGeo.index!.count / 2;
   let bgOnNow = false; const ridgeVis = () => { const h = RIDGE_H[zone.life ?? 'town'] ?? 0.6; ridgeU.hScale.value = h; ridge.visible = extrasOn && h > 0; const sh = SKY_H[zone.life ?? 'town'] ?? 0.3; skyU.sScale.value = sh; skyline.visible = extrasOn && sh > 0; ridgeGeo.setDrawRange(0, liteNow ? ridgeNearIdx : Infinity); };
@@ -1195,7 +1214,7 @@ void main(){
     group, ready, setZone, weatherProfile, /** runner district crossfade (t1089u): switch the zone with no re-lay; chunks already laid keep their props and
      *  every chunk streamed in from now on is laid in the new zone, so the buildings change continuously along the road; hills, water and
      *  highway stay as they are (they reshape the whole terrain at once: a snap) */
-    setZoneSoft(name: string) { const z = WORLD_ZONES[name]; if (!z || name === zoneName) return; zone = z; zoneName = name; zoneU.ground0.value.setHex(z.ground[0]); zoneU.ground1.value.setHex(z.ground[1]); zoneU.town.value = z.town; zoneU.lights.value = z.lights; lampsU.value = z.lamps ? 1 : 0; ridgeVis(); },
+    setZoneSoft(name: string) { const z = WORLD_ZONES[name]; if (!z || name === zoneName) return; const prev = zone; zone = z; zoneName = name; HILL = HILLS[z.life ?? 'town'] ?? 0; zoneU.hillAmp.value = HILL; zoneU.hwy.value = z.highway ? 1 : 0; zoneU.waterMode.value = WATER_MODE[z.water]; zoneU.ground0.value.setHex(z.ground[0]); zoneU.ground1.value.setHex(z.ground[1]); zoneU.town.value = z.town; zoneU.lights.value = z.lights; lampsU.value = z.lamps ? 1 : 0; ridgeVis(); if (prev.water !== z.water || (prev.towers > 20 && z.towers === 0) || prev.life !== z.life) regenAll(); },
     setWetFloor(v: number) { wetFloorU.value = v; }, zoneU, /** rr-gfx Downtown: hide the procedural city blocks the real buildings replace */ setCity(hide: boolean) { for (const n of ['house', 'tower', 'towerT', 'towerS', 'mid6', 'mid10', 'strip', 'lamp', 'lampGlow', 'walk', 'verge', 'delineator', 'curb', 'crosswalk', 'tactile', 'signal', 'shopSign', 'fronthouse', 'gantry', 'stree', 'streeB', 'streeC', 'palm', 'pine', 'olive', 'pineLo', 'oliveLo', 'bridge', 'overpass', 'mansion', 'dock', 'boat', 'fence', 'pole']) { const kd = kinds[n]; if (kd) for (const m of kd.meshes) m.visible = !hide; } road.visible = !hide; /* the ribbon drifted above Downtown's PBR road at range (pale band) */ }, setRoadside(k: number) { if (k === roadside) return; roadside = k; regenAll(); }, setRunLanes(w: number) { runLaneWU.value = w; }, env: envU, bendMat, travel: () => travel,
     /** start the props' downloads (once; later calls do nothing) */
     /** runner preload: hold the beach set until loadLate() (call before loadProps) */ deferLate() { lateDeferred = true; },
