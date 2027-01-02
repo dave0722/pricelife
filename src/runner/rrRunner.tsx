@@ -210,10 +210,28 @@ function kit(glowTex: THREE.Texture) {
   return { g, m, gfx, dispose() { gfx.dispose(); Object.values(g).forEach((x) => x.dispose()); for (const [k, v] of Object.entries(m)) { if (k === 'powGlow' || k === 'icon' || k === 'paint' || k === 'pw') Object.values(v as any).forEach((x: any) => x.dispose()); else (v as any).dispose(); } texs.forEach((t) => t.dispose()); } };
 }
 type Kit = ReturnType<typeof kit>;
-let _bm: THREE.MeshBasicMaterial | null = null;
-/** neon beacon for ground-ride hazards: a tall glowing column + a glowing strip across the hazard's footprint (visual only; collider unchanged) */
-function beaconOf(w: number): THREE.Group { _bm ??= new THREE.MeshBasicMaterial({ color: new THREE.Color(3.2, 1.1, 0.15), toneMapped: false, fog: false }); const g = new THREE.Group(); g.name = 'beacon';
-  const col = new THREE.Mesh(new THREE.BoxGeometry(0.55, 22, 0.55), _bm); col.position.y = 11; const strip = new THREE.Mesh(new THREE.BoxGeometry(w + 1.6, 0.12, 1.1), _bm); strip.position.y = 0.08; g.add(col, strip); return g; }
+let _obShadowMat: THREE.MeshBasicMaterial | null = null;
+let _obShadowGeo: THREE.PlaneGeometry | null = null;
+/** subtle ground contact shadow under ground-ride obstacles (no yellow beams/pillars) */
+function obShadowOf(w: number, len = 2.6): THREE.Mesh {
+  if (!_obShadowMat) {
+    let tx: THREE.Texture | undefined;
+    if (typeof document !== 'undefined') {
+      const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d')!;
+      const gr = g.createRadialGradient(32, 32, 4, 32, 32, 30);
+      gr.addColorStop(0, 'rgba(0,0,0,0.52)'); gr.addColorStop(0.65, 'rgba(0,0,0,0.22)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
+      g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
+      tx = new THREE.CanvasTexture(c);
+    }
+    _obShadowMat = new THREE.MeshBasicMaterial({ map: tx, color: 0x000000, transparent: true, opacity: 0.85, depthWrite: false });
+  }
+  _obShadowGeo ??= new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
+  const m = new THREE.Mesh(_obShadowGeo, _obShadowMat);
+  m.name = 'obShadow';
+  m.scale.set(w + 0.9, 1, len);
+  m.position.y = 0.03;
+  return m;
+}
 /** t1098u: stunt ramp for car rides: a yellow / black striped wedge rising to 1.1 m over 7 m, lane-wide */
 function buildRamp(): THREE.Group {
   // t1158u: Player travels toward -Z; approaching car meets +Z near edge first (y = 0) and launches off -Z far edge (y = H).
@@ -358,7 +376,7 @@ export function useRoadRunner(o: { scene: RoadScene | null; top: number; bottom:
     const key = (kind: Kind, ob?: string, p?: string) => kind + (ob ?? '') + (p ?? '');
     const add = (kind: Kind, d0: number, lane: number, ex: { ob?: Item['ob']; power?: E.PowerId; y?: number; ride?: RideId; band?: number; spec?: AirSpec } = {}) => {
       const d = Math.max(d0, S.D + MIN_AHEAD); // never on top of / right in front of the runner
-      const kk = key(kind, ex.ob, ex.spec?.variant ?? ex.power ?? ex.ride) + (kind === 'obstacle' && !ex.spec && k.gfx.ready() ? ':gfx' + laneWOf(S.ride).toFixed(1) : '') + ((ex.ob === 'air' || ex.spec) && airModelsReady() ? ':m' : '') + (kind === 'obstacle' && isGroundRide(S.ride) ? ':g' : ''); /* rr-gfx: boxes pooled before the models loaded are never reused after */ const obj = S.pool[kk]?.pop() ?? (ex.ob === 'ramp' ? buildRamp() : ex.spec ? buildAir(ex.spec, -7.6) : build(k, coin, kind, ex.ob, ex.power, kind === 'obstacle' ? S.ride : ex.ride)); if (kind === 'obstacle' && ex.ob !== 'ramp' && isGroundRide(S.ride) && !obj.getObjectByName('beacon')) obj.add(beaconOf(ex.ob === 'car' ? 1.9 : 2.1)); /* t1095u: neon beacons so a row reads from far away in the high car camera */ obj.userData.k = kk; obj.visible = true; obj.userData.base = kind === 'qmark' ? (isAirRide(S.ride) ? 2.1 : 1.15) : (kind === 'power' || kind === 'ride') && isAirRide(S.ride) ? 2.0 : obj.userData.s0 ?? 1; /* stage 8: pickups in the air 2x too */ obj.scale.setScalar(obj.userData.base); /* stage 6: a ? mark in the air is drawn 2.1x (seen from the heli's chase it was a dot) */ RS.layer.add(obj);
+      const kk = key(kind, ex.ob, ex.spec?.variant ?? ex.power ?? ex.ride) + (kind === 'obstacle' && !ex.spec && k.gfx.ready() ? ':gfx' + laneWOf(S.ride).toFixed(1) : '') + ((ex.ob === 'air' || ex.spec) && airModelsReady() ? ':m' : '') + (kind === 'obstacle' && isGroundRide(S.ride) ? ':g' : ''); /* rr-gfx: boxes pooled before the models loaded are never reused after */ const obj = S.pool[kk]?.pop() ?? (ex.ob === 'ramp' ? buildRamp() : ex.spec ? buildAir(ex.spec, -7.6) : build(k, coin, kind, ex.ob, ex.power, kind === 'obstacle' ? S.ride : ex.ride)); if (kind === 'obstacle' && ex.ob !== 'ramp' && isGroundRide(S.ride) && !obj.getObjectByName('obShadow')) obj.add(obShadowOf(ex.ob === 'car' ? 2.1 : 2.4, ex.ob === 'car' ? 4.8 : 2.0)); obj.userData.k = kk; obj.visible = true; obj.userData.base = kind === 'qmark' ? (isAirRide(S.ride) ? 2.1 : 1.15) : (kind === 'power' || kind === 'ride') && isAirRide(S.ride) ? 2.0 : obj.userData.s0 ?? 1; /* stage 8: pickups in the air 2x too */ obj.scale.setScalar(obj.userData.base); /* stage 6: a ? mark in the air is drawn 2.1x (seen from the heli's chase it was a dot) */ RS.layer.add(obj);
       const air = isAirRide(S.ride); const band = ex.band ?? 0; const x = lane * laneWOf(S.ride); const ob = ex.ob; let y = 0, h0 = 0, h1 = 0, hl = 0.4, hw = 0.5;
       if (kind === 'obstacle') { [h0, h1] = ob === 'jump' ? [0, 0.78] : ob === 'slide' ? [1.08, 2.5] : ob === 'car' ? [0, 1.45] : [0, 2.2]; hw = ob === 'jump' || ob === 'slide' || ob === 'block' || ob === 'car' ? obstacleWidth(ob, laneWOf(S.ride)) / 2 : 1.2; /* rr-gfx: collider = model width (src/road/gfx/obstacles.ts) */ hl = ob === 'block' ? 0.5 : ob === 'car' ? 2.15 : ob === 'ramp' ? 3.5 : 0.2; if (ob === 'ramp') hw = 3.1; }
       else if (kind === 'coin') { y = ex.y ?? 0.9; h0 = y - 0.45; h1 = y + 0.45; hw = 0.45; hl = 0.45; }
@@ -377,7 +395,7 @@ export function useRoadRunner(o: { scene: RoadScene | null; top: number; bottom:
       if (used) { e.preventDefault(); e.stopImmediatePropagation(); } };
     if (typeof window !== 'undefined') window.addEventListener('keydown', onKey, true);
     const vA = new THREE.Vector3(), vB = new THREE.Vector3(), vT = new THREE.Vector3();
-    const setRide = (ride: RideId) => { if (ride === S.ride) return; (S as any).landing = 0; S.invuln = Math.max(S.invuln, 1.5); /* t1094u: invulnerable through the 1.2 s blend */ for (const L of S.items) if (L.alive) release(L); S.items = []; S.ride = ride; S.band = 0; S.yA = 0; S.airTY = isAirRide(ride) ? 4 : 0; if (isAirRide(ride)) { S.yA = HELI_GROUND; (S as any).takeoff = 1.3; } /* t1094u: the heli takes off from the road */ S.airTX = Math.max(-AIR_X, Math.min(AIR_X, S.x)); S.y = 0; S.vy = 0; S.slideT = 0; S.rideLeft = ride === 'walk' ? 0 : RIDE_S;
+    const setRide = (ride: RideId) => { if (ride === S.ride) return; (S as any).landing = 0; S.invuln = Math.max(S.invuln, 1.5); /* t1094u: invulnerable through the 1.2 s blend */ for (const L of S.items) if (L.alive) release(L); S.items = []; S.ride = ride; S.band = 0; S.yA = 0; S.airTY = isAirRide(ride) ? 11 : 0; if (isAirRide(ride)) { S.yA = HELI_GROUND; (S as any).takeoff = 1.3; } /* t1094u: the heli takes off from the road */ S.airTX = Math.max(-AIR_X, Math.min(AIR_X, S.x)); S.y = 0; S.vy = 0; S.slideT = 0; S.rideLeft = ride === 'walk' ? 0 : RIDE_S;
       S.lane = Math.max(-halfOf(ride), Math.min(halfOf(ride), Math.round(S.lane))); S.x = S.lane * laneWOf(ride); RS.lanes(laneWOf(ride)); S.invuln = Math.max(S.invuln, 1.3);
       /* t1163u: Spawn the very first vehicle-appropriate obstacle wave right ahead (~1.9 s travel) so there is NEVER a 10-second empty gap! */
       const firstD = S.D + Math.max(45, S.v * 1.9);

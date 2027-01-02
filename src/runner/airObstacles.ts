@@ -35,9 +35,9 @@ export interface AirSpec {
 }
 
 /** flight corridor (relative to base flight height): -5 = ~2.6 m above the ground, +30 = ~38 m */
-export const AIR_YMIN = -5, AIR_YMAX = 30;
+export const AIR_YMIN = 0, AIR_YMAX = 32;
 /** collectible / drone altitudes across the corridor (low, low-mid, mid, mid-high, high) */
-export const AIR_ALTS = [-3, 4, 11, 18, 25];
+export const AIR_ALTS = [2, 8, 14, 20, 26];
 const EDGE = 12.5;
 
 export function airSpec(kind: AirKind, rnd: () => number, laneXs: number[]): AirSpec {

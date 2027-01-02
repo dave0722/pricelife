@@ -663,7 +663,7 @@ export async function createRoadScene(o: RoadSceneOpts) {
   let coinPunch = 0; let lastDist = 0;
   // LOW-ALTITUDE FLIGHT (David, Nov 28 7:08 PM): aircraft hold a height above the ground under them (flyAgl, eased by the
   // shared altitude hold in coins.ts), follow the terrain / fly over the neon gantries, and climb / skim with the controls
-  let runAirCamY: number | null = null; const RUN_AIR_LAT = 0.95; const RUN_AIR_FOLLOW = 0.94, RUN_AIR_REF = 9; /* t1171u: camera stays cleanly with flying vehicles */
+  let runAirCamY: number | null = null; const RUN_AIR_LAT = 0.95; const RUN_AIR_FOLLOW = 0.94, RUN_AIR_REF = 11; /* t1171u: camera stays cleanly with flying vehicles */
   let aglSm = -1, climbC = 0, flyAgl: number = AIR_AGL.def, flyV = 0, floorSm = 0, aglNow: number = AIR_AGL.def, flyY: number = AIR_AGL.def, camAlt = -1, flyBase: number = AIR_AGL.def, gantryW = 30;
   const lowAir = () => !!def.air && view !== 'garage' && worldOn && !groundWorld;
   /** the floor (m) an aircraft holding `h` m AGL must clear at road-space (x, z): the terrain, or a gantry's beam unless it fits under */
@@ -1644,7 +1644,7 @@ if (uHasLogo > 0.5 && natural > 0.5 && goldBody < 0.5 && jk > 0.5 && vBind.z < -
   // way across and stands far enough back that the whole carriageway (+-12.5 m) fits a portrait phone a short way ahead of the ride
   const RUN_CAM = { follow: 0.92, edge: 12.5, aheadAir: 22, thH: 0.42, foot: { dd: 5.6, h: 2.52, pitch: 0.09, fov: 58 } as { dd: number; h: number; pitch: number; fov?: number }, car: { dd: 9.2, h: 4.15, pitch: 0.175, fov: 62 } as { dd: number; h: number; pitch: number; fov?: number } /* v5 cinematic: modern close third-person chase camera — player vehicle prominently framed in lower-middle with clear road & lane sightlines */, ...((globalThis as any).__runCam || {}) };
   // portrait phones: widen the runner's vertical FOV so the horizontal half-angle reaches tan = RUN_CAM.thH (the 25 m road fits near the ride)
-  const runFov = () => { if ((def as any)?.rider || mode === 'walk') return RUN_CAM.foot.fov ?? 58; if (!(def as any)?.air && RUN_CAM.car.fov) return RUN_CAM.car.fov; return Math.min(72, Math.max(50, (2 * Math.atan(RUN_CAM.thH / Math.max(0.35, camera.aspect)) * 180) / Math.PI)); };
+  const runFov = () => { if ((def as any)?.rider || mode === 'walk') return RUN_CAM.foot.fov ?? 58; if ((def as any)?.air) return camera.aspect < 0.75 ? 68 : 58; if (RUN_CAM.car.fov) return RUN_CAM.car.fov; return Math.min(72, Math.max(50, (2 * Math.atan(RUN_CAM.thH / Math.max(0.35, camera.aspect)) * 180) / Math.PI)); };
   // t1094u ride swap: one ease-in-out over SWAP_S. walk -> ride: the ride rolls in under the runner from behind while the runner
   // shrinks into it; ride -> walk: the runner grows out of it while a car accelerates away ahead / a heli lifts off and away;
   // ride -> ride: the old one peels off ahead and up, the new one rolls in. Pure transforms: no material or shader change mid-blend.
@@ -1705,15 +1705,35 @@ if (uHasLogo > 0.5 && natural > 0.5 && goldBody < 0.5 && jk > 0.5 && vBind.z < -
       const wProj = dim.w * (1 - side) + dim.len * side;
       const hProj = dim.h * Math.cos(e) + dim.len * Math.sin(e) * (1 - side);
       const wf = view === 'question' ? fc.wf * 0.8 : idleAir ? fc.wf * 0.82 : runOn ? Math.min(fc.wf, 0.68) : fc.wf;
-      const rawD = Math.max(wProj / (2 * thH * wf), hProj / (2 * th * hf), 2, mode === 'rocket' ? dim.len * 1.6 : 0, runOn ? 11.5 : 0);
-      const D = runOn && mode !== 'rocket' ? Math.min(15.5, Math.max(9.8, rawD)) : rawD;
-      const pitch = e - Math.atan((cyA - 0.5) * 2 * th);
       alt = fc.alt ?? FLY_ALT; flyBase = alt; root.position.set(0, alt, 0); worldOn = !!fc.alt;
       // low flight: a ground-like view distance (the camera rides ~10-20 m up, not 560 m)
       camera.near = 0.3; camera.far = worldOn ? 12000 : 1500; camera.updateProjectionMatrix();
       if (worldOn) { fog.near = 60; fog.far = 1500; }
-      const yc = alt + dim.h / 2;
-      camera.position.set(0, yc + D * Math.sin(e), D * Math.cos(e)); camera.rotation.set(-pitch, 0, 0); camH = camera.position.y;
+      let pitch: number;
+      if (runOn && view === 'chase') {
+        // Match Open World flight chase camera (size-scaled from commit 9fc20fa: higher, further back, looking down at aircraft & ground)
+        const carW = Math.max(1.0, dim.w), carD = Math.max(1.0, dim.len), carH0 = Math.max(1.0, dim.h);
+        const bigV = Math.max(1, Math.max(carW, carD) / 4.2);
+        const isLarge = carD > 5.8 || carW > 2.8 || carH0 > 2.6;
+        const back = isLarge
+          ? Math.min(62, Math.max(6.2 * Math.min(1.85, bigV), carD * 1.28 + 4.5, carW * 1.45 + 4.5))
+          : 6.2 * Math.min(1.85, bigV);
+        const camHOff = isLarge
+          ? Math.min(24, Math.max(2.55 * Math.min(1.65, bigV), carH0 * 1.55 + 2.2, back * 0.34))
+          : 2.55 * Math.min(1.65, bigV);
+        const lookAhead = (isLarge ? Math.max(8, carD * 0.55) : 7.5) + 3.0;
+        const lookYOff = isLarge ? Math.max(1.15, carH0 * 0.48) : 1.15;
+        pitch = Math.atan2(camHOff - lookYOff, back + lookAhead);
+        camera.position.set(0, alt + camHOff, back);
+        camera.rotation.set(-pitch, 0, 0);
+        camH = camera.position.y;
+      } else {
+        const rawD = Math.max(wProj / (2 * thH * wf), hProj / (2 * th * hf), 2, mode === 'rocket' ? dim.len * 1.6 : 0);
+        const D = rawD;
+        pitch = e - Math.atan((cyA - 0.5) * 2 * th);
+        const yc = alt + dim.h / 2;
+        camera.position.set(0, yc + D * Math.sin(e), D * Math.cos(e)); camera.rotation.set(-pitch, 0, 0); camH = camera.position.y;
+      }
       Object.assign(flyT, { k: 1, hz: Math.max(fc.hzMin ?? 0, 0.5 - Math.tan(pitch) / (2 * th)), sc: fc.s, hgt: fc.hgt, cloud: fc.cloud, space: fc.space });
       return;
     }
@@ -2309,21 +2329,22 @@ if (uHasLogo > 0.5 && natural > 0.5 && goldBody < 0.5 && jk > 0.5 && vBind.z < -
   // question (a resize is a reallocation), so nothing changes size mid-drive; no notch recompiles a shader.
   let winFrames = 0, winMiss = 0, winMax = 0, okWindows = 0, effCap = cap, pendingDpr = 0, lastUpAt = -1e9, upHold = 30000, sinceUp = 99;
   let worldLite = !!lowTier;
-  const dprFloor = mobileGpu ? Math.min(maxDpr, 0.85) : Math.min(maxDpr, tier === 'low' ? 1.0 : tier === 'medium' ? 1.15 : tier === 'high' ? 1.25 : 1.35);
+  const dprFloor = mobileGpu ? Math.min(maxDpr, 1.15) : Math.min(maxDpr, tier === 'low' ? 1.0 : tier === 'medium' ? 1.15 : tier === 'high' ? 1.25 : 1.35);
   const setCap = (c: number) => { effCap = c; minInterval = 1000 / c - Math.min(4, 250 / c); };
   const curDpr = () => pendingDpr || dpr;
   function stepDown(): boolean {
-    if (curDpr() > dprFloor + 1e-3) { pendingDpr = Math.max(dprFloor, curDpr() - 0.25); return true; }
+    if (effCap > 30) { setCap(30); return true; } // steady 30 beats judder without sacrificing HD visuals
     if (shadowOn) { shadowOn = false; catcher.visible = false; shadow.visible = true; return true; } // castShadow stays: no recompiles
-    if (effCap > 30) { setCap(30); return true; } // a steady 30 reads smoother than a 40-55 fps judder
+    if (curDpr() > dprFloor + 1e-3) { pendingDpr = Math.max(dprFloor, curDpr() - 0.25); return true; }
     if (fxQ > 0.5) { fxQ = 0.5; return true; }
     if (!worldLite) { worldLite = true; world.setLite(true); for (const d of rotorDiscs) d.visible = false; return true; } // last notch: no traffic, one mountain ring, no rotor blur
     return false;
   }
   function stepUp(): boolean {
+    if (worldLite && !lowTier) { worldLite = false; world.setLite(false); for (const d of rotorDiscs) d.visible = true; return true; }
     if (fxQ < 1 && fxQ0 >= 1) { fxQ = 1; return true; }
-    if (effCap < cap) { setCap(cap); return true; }
     if (curDpr() < maxDpr - 1e-3) { pendingDpr = Math.min(maxDpr, curDpr() + 0.25); return true; }
+    if (effCap < cap) { setCap(cap); return true; }
     return false;
   }
   function govern() {
@@ -2331,11 +2352,12 @@ if (uHasLogo > 0.5 && natural > 0.5 && goldBody < 0.5 && jk > 0.5 && vBind.z < -
     if (winFrames < 5 || winMax > 400) { okWindows = 0; return; } // a paused / backgrounded tab or a load stall is not a frame-rate verdict
     sinceUp++;
     const miss = winMiss / winFrames, fps = lastFps;
-    const struggling = miss > 0.1 || fps < effCap * 0.85 || (runOn && frameMsAvg > 22);
+    const budgetMs = (1000 / Math.max(24, effCap)) * 1.35;
+    const struggling = miss > 0.22 || fps < effCap * 0.78 || (runOn && frameMsAvg > budgetMs);
     if (struggling) {
       okWindows = 0;
       if (sinceUp <= 3 && performance.now() - lastUpAt < 6000) { upHold = Math.min(upHold * 2, 8 * 60000); slowWindows = 0; stepDown(); lastUpAt = performance.now(); return; } // the last step up was too much
-      if (++slowWindows >= 1) { slowWindows = 0; stepDown(); }
+      if (++slowWindows >= 3) { slowWindows = 0; stepDown(); }
     } else {
       slowWindows = 0;
       if (miss < 0.02 && ++okWindows >= 16 && performance.now() - lastUpAt > upHold) { okWindows = 0; if (stepUp()) { lastUpAt = performance.now(); sinceUp = 0; } }

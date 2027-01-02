@@ -18,7 +18,7 @@ interface World { setCity?: (hide: boolean) => void; group: THREE.Group; bendMat
 interface Kind { parts: { mesh: THREE.InstancedMesh; m: THREE.Matrix4 }[]; size: THREE.Vector3; min: THREE.Vector3; cap: number; n: number }
 interface Put { k: string; x: number; y: number; z: number; ry: number; s: number }
 
-const L = 150, NEAR = opts_near(), AHEAD = 1300, AHEAD_MAX = 2700, BEHIND = 60, ROAD = 12.5, WALK = 5;
+const L = 150, NEAR = opts_near(), AHEAD = 550, AHEAD_MAX = 650, BEHIND = 45, ROAD = 12.5, WALK = 5;
 function opts_near() { return 480; }
 /** Downtown Lights (road.ts ZONES 'downtown', plate road-city) only, for now */
 export const DOWNTOWN_ZONES = new Set(['road-city']);
@@ -94,8 +94,8 @@ export function createDowntown(world: World, load: Load, base: string, texLoader
   const group = new THREE.Group(); group.name = 'downtown'; group.visible = false; world.group.add(group);
   const kinds: Record<string, Kind> = {};
   let lastT = 0, lastTravel = 0, vEst = 0, lastK1 = -1; let started = false, ready = false, active = false, wantActive = false, ground = true, baseZ = 0, lastK0 = Number.NaN, loadErr: string | null = null;
-  const M = new THREE.Matrix4(), P = new THREE.Vector3(), Q = new THREE.Quaternion(), S = new THREE.Vector3(), Y = new THREE.Vector3(0, 1, 0);
-  const baseU = { value: 0 }; let laneW = 0; const NEAR_M = opts.lowTier ? 200 : opts.hd ? 340 : 250; const AHEAD_T = opts.hd ? 900 : opts.lowTier ? 520 : 680; // t1102u: Balanced / Performance draw less far city (same models)
+  const M = new THREE.Matrix4(), TMP_M = new THREE.Matrix4(), P = new THREE.Vector3(), Q = new THREE.Quaternion(), S = new THREE.Vector3(), Y = new THREE.Vector3(0, 1, 0);
+  const baseU = { value: 0 }; let laneW = 0; const NEAR_M = opts.lowTier ? 150 : opts.hd ? 200 : 175; const AHEAD_T = opts.hd ? 460 : opts.lowTier ? 340 : 400; // t1102u: Balanced / Performance draw less far city (same models)
   const geos: THREE.BufferGeometry[] = []; const mats: THREE.Material[] = []; const texs: THREE.Texture[] = [];
 
   // ---- procedural pieces (own code): PBR sidewalk + curb, neon edge strip, crosswalk stripes, light pools, PriceLife sign
@@ -232,27 +232,57 @@ export function createDowntown(world: World, load: Load, base: string, texLoader
     const signBackM = world.bendMat(new THREE.MeshStandardMaterial({ color: 0x111018, metalness: 0.8, roughness: 0.3 })); mats.push(signBackM);
     addKind('brand', [[signG, signM], [signBackG, signBackM]], 32);
   }
+  const matKey = (m: THREE.MeshStandardMaterial) => [
+    m.name === 'dtwin' ? 'w' : '',
+    m.map?.uuid ?? '', m.normalMap?.uuid ?? '', m.roughnessMap?.uuid ?? '', m.emissiveMap?.uuid ?? '',
+    m.color?.getHexString() ?? '', m.emissive?.getHexString() ?? '',
+    Math.round((m.roughness ?? 0.5) * 20), Math.round((m.metalness ?? 0) * 20),
+    Math.round((m.emissiveIntensity ?? 0) * 10), m.toneMapped ? 1 : 0, m.transparent ? 1 : 0,
+  ].join('|');
   async function loadModels() {
-    const entries = Object.entries(MODELS); if (opts.hd && !opts.lowTier) for (const n of HD_SET) if (MODELS[n]) entries.push([n + '@hd', MODELS[n]]); // t1102u: distance LOD: lod2 everywhere, lod0/lod1 of the same model only for the nearest blocks
+    const entries = Object.entries(MODELS);
+    const idM = new THREE.Matrix4();
     await Promise.all(entries.map(async ([name, cap]) => {
-      const g = await load(base + (name.endsWith('@hd') ? 'gfx-hd/' + name.slice(0, -3) : 'gfx/' + name) + '.glb'); /* t1102u: High/Ultra load the higher LOD (lod0/lod1) of the SAME tevy CC0 model; Balanced/Performance keep lod2 */ g.scene.updateMatrixWorld(true);
-      const parts: [THREE.BufferGeometry, THREE.Material, THREE.Matrix4][] = [];
-      g.scene.traverse((n: any) => { if (!n.isMesh) return; const m = (n.material as THREE.MeshStandardMaterial).clone(); (m as any).fog = true;
+      const g = await load(base + 'gfx/' + name + '.glb'); g.scene.updateMatrixWorld(true);
+      const buckets = new Map<string, { mat: THREE.Material; geos: THREE.BufferGeometry[] }>();
+      g.scene.traverse((n: any) => { if (!n.isMesh || !n.geometry) return; const m = (n.material as THREE.MeshStandardMaterial).clone(); (m as any).fog = true;
         for (const k of ['map', 'normalMap', 'roughnessMap', 'emissiveMap']) { const t = (m as any)[k]; if (t) t.anisotropy = Math.min(4, opts.maxAniso); } if (name === 'concrete-overpass' && (m as any).color) (m as any).color.multiplyScalar(0.32);
         const big = /tower|building|block|garage|skyscraper|storefront|neon-alley|station|izakaya|noodle|store/.test(name); const mn = String(m.name || '').toLowerCase(); const sm = m as THREE.MeshStandardMaterial;
         if (big) {
-          if (!sm.emissiveMap && /skyscraper|glass/.test(mn)) { sm.color.setRGB(0.03, 0.04, 0.07); sm.metalness = 0.9; sm.roughness = 0.12; sm.envMapIntensity = 1.6; } // dark reflective curtain glass
-          else { sm.color.multiplyScalar(0.16); sm.roughness = Math.max(sm.roughness, 0.82); sm.metalness = Math.min(sm.metalness, 0.1); sm.envMapIntensity = 0.45; } /* t1102u: night facades: darker albedo, less daylight-HDRI fill */ // night concrete / cladding: low albedo, matte
+          if (!sm.emissiveMap && /skyscraper|glass/.test(mn)) { sm.color.setRGB(0.03, 0.04, 0.07); sm.metalness = 0.9; sm.roughness = 0.12; sm.envMapIntensity = 1.6; }
+          else { sm.color.multiplyScalar(0.16); sm.roughness = Math.max(sm.roughness, 0.82); sm.metalness = Math.min(sm.metalness, 0.1); sm.envMapIntensity = 0.45; }
           if (sm.emissiveMap) { sm.emissiveIntensity = 1.3; m.name = 'dtwin'; world.bendMat(m, windowsExtra); }
-          else world.bendMat(m);
+          else { m.name = ''; world.bendMat(m); }
         } else {
           const neon = /vertical-sign-tower-tall/.test(name) ? new THREE.Color(3.4, 0.3, 2.6) : /vertical-sign-tower-led/.test(name) ? new THREE.Color(0.3, 2.6, 3.6) : /holo-blade/.test(name) ? new THREE.Color(2.2, 0.8, 3.6) : null;
           if (neon && (sm.emissiveMap || sm.emissive?.getHex())) { sm.emissive.copy(neon); sm.emissiveIntensity = 1; sm.toneMapped = false; sm.emissiveMap = null; sm.color.multiplyScalar(0.5); }
-          else if (sm.emissiveMap || sm.emissive?.getHex()) { const shop = /storefront|neon-alley/.test(name); sm.emissiveIntensity = Math.max(1, sm.emissiveIntensity ?? 1) * (shop ? 3.3 : 2.1); if (shop) sm.toneMapped = false; } // lamps / signals / tail lights reach the bloom
+          else if (sm.emissiveMap || sm.emissive?.getHex()) { const shop = /storefront|neon-alley/.test(name); sm.emissiveIntensity = Math.max(1, sm.emissiveIntensity ?? 1) * (shop ? 3.3 : 2.1); if (shop) sm.toneMapped = false; }
           if (/traffic|bench|planter|bollard|hydrant|kiosk|fence|lamp|signal/.test(name)) { sm.color.multiplyScalar(0.6); }
-          world.bendMat(m);
+          m.name = ''; world.bendMat(m);
         }
-        geos.push(n.geometry); mats.push(m); parts.push([n.geometry, m, n.matrixWorld.clone()]); });
+        const key = matKey(sm);
+        const baked = n.geometry.index ? n.geometry.toNonIndexed() : n.geometry.clone();
+        baked.applyMatrix4(n.matrixWorld);
+        for (const attr of Object.keys(baked.attributes)) {
+          if (attr !== 'position' && attr !== 'normal' && attr !== 'uv') baked.deleteAttribute(attr);
+        }
+        if (!baked.attributes.normal) baked.computeVertexNormals();
+        if (!baked.attributes.uv) baked.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(baked.attributes.position.count * 2), 2));
+        const b = buckets.get(key);
+        if (b) { b.geos.push(baked); m.dispose(); }
+        else { buckets.set(key, { mat: m, geos: [baked] }); }
+      });
+      const parts: [THREE.BufferGeometry, THREE.Material, THREE.Matrix4][] = [];
+      for (const { mat, geos: gs } of buckets.values()) {
+        const merged = gs.length === 1 ? gs[0] : mergeGeometries(gs, false);
+        if (merged) {
+          if (gs.length > 1) for (const gx of gs) gx.dispose();
+          geos.push(merged); mats.push(mat); parts.push([merged, mat, idM]);
+        } else {
+          for (const gx of gs) { geos.push(gx); parts.push([gx, mat, idM]); }
+          mats.push(mat);
+        }
+      }
       addKind(name, parts, cap);
     }));
   }
@@ -277,9 +307,9 @@ export function createDowntown(world: World, load: Load, base: string, texLoader
       // intersection: cross street, signal masts on the corners, parked cars waiting at the light
       out.push({ k: 'xstreet', x: sd * (ROAD + 30), y: 0, z: z0 - 9, ry: 0, s: 1 });
       if (has('traffic-signal-mast')) out.push({ k: 'traffic-signal-mast', x: sd * (ROAD + 0.9), y: 0.2, z: z0 - 18.5, ry, s: 1 });
-      if (has('suv')) for (let c = 0; c < 2; c++) out.push({ k: CARS[Math.floor(R() * CARS.length)], x: sd * (ROAD + 9 + c * 7.5), y: 0.03, z: z0 - 9 + sd * 2.2, ry: sd > 0 ? -Math.PI / 2 : Math.PI / 2, s: 1 });
+      if (has('suv')) out.push({ k: CARS[Math.floor(R() * CARS.length)], x: sd * (ROAD + 9), y: 0.03, z: z0 - 9 + sd * 2.2, ry: sd > 0 ? -Math.PI / 2 : Math.PI / 2, s: 1 });
       // street furniture along the sidewalk (lamps / trees alternate every 12.5 m)
-      for (let z = z0 - 24; z > z0 - L + 4; z -= 25) {
+      for (let z = z0 - 24; z > z0 - L + 4; z -= 30) {
         if (has('city-street-lamp')) out.push({ k: 'city-street-lamp', x: sd * (ROAD + 0.75), y: 0.2, z, ry, s: 1 });
         out.push({ k: 'pool', x: sd * (ROAD - 2.6), y: 0, z, ry: 0, s: 1 });
         out.push({ k: 'palm', x: sd * (ROAD + 3.0), y: 0.2, z: z - 12.5, ry: R() * 6.28, s: 0.85 + R() * 0.25 }); // palm row along both sidewalks
@@ -289,7 +319,7 @@ export function createDowntown(world: World, load: Load, base: string, texLoader
         else if (f < 0.72 && has('newsstand-kiosk')) out.push({ k: 'newsstand-kiosk', x: sd * (ROAD + 3.6), y: 0.2, z: fz, ry, s: 1 });
         else if (f < 0.86 && has('fire-hydrant')) out.push({ k: 'fire-hydrant', x: sd * (ROAD + 0.9), y: 0.2, z: fz, ry, s: 1 });
         else if (has('bus-stop')) out.push({ k: 'bus-stop', x: sd * (ROAD + 1.4), y: 0.2, z: fz, ry, s: 1 });
-        if (has('black-steel-street-bollard')) for (let b = 0; b < 3; b++) out.push({ k: 'black-steel-street-bollard', x: sd * (ROAD + 0.6), y: 0.2, z: z + 4 + b * 1.6, ry: 0, s: 1 });
+        if (has('black-steel-street-bollard')) for (let b = 0; b < 2; b++) out.push({ k: 'black-steel-street-bollard', x: sd * (ROAD + 0.6), y: 0.2, z: z + 4 + b * 2.0, ry: 0, s: 1 });
       }
       // frontage: buildings from the intersection to the block end, front face on the property line
       let z = z0 - 20; let shopDone = false;
@@ -305,7 +335,7 @@ export function createDowntown(world: World, load: Load, base: string, texLoader
           shopDone = true;
         } else if (pick < 0.16 && has('glass-tower-office-floor') && has('glass-tower-lobby-floor') && has('glass-tower-crown')) {
           const lob = kinds['glass-tower-lobby-floor'], fl = kinds['glass-tower-office-floor'], cr = kinds['glass-tower-crown'];
-          const floors = opts.lowTier ? 4 + Math.floor(R() * 5) : 6 + Math.floor(R() * 16); const cx = sd * (line + lob.size.z / 2); w = lob.size.x; const cz = z - w / 2;
+          const floors = opts.lowTier ? 4 + Math.floor(R() * 4) : 5 + Math.floor(R() * 8); const cx = sd * (line + lob.size.z / 2); w = lob.size.x; const cz = z - w / 2;
           out.push({ k: 'glass-tower-lobby-floor', x: cx, y: 0.2 - lob.min.y, z: cz, ry, s: 1 }); let y = 0.2 + lob.size.y;
           for (let i = 0; i < floors; i++) { const fk = i > 1 && R() < 0.12 && has('glass-tower-terrace-floor') ? 'glass-tower-terrace-floor' : i > 1 && R() < 0.1 && has('glass-tower-plant-floor') ? 'glass-tower-plant-floor' : 'glass-tower-office-floor'; const fd = kinds[fk] ?? fl; out.push({ k: fk, x: cx, y: y - fd.min.y, z: cz, ry, s: 1 }); y += fd.size.y; }
           out.push({ k: 'glass-tower-crown', x: cx, y: y - cr.min.y, z: cz, ry, s: 1 });
@@ -360,7 +390,7 @@ export function createDowntown(world: World, load: Load, base: string, texLoader
     baseU.value = baseZ; for (const p of puts) {
       const kd = kinds[p.k]; if (!kd || kd.n >= kd.cap) continue; // over budget: far blocks drop the extras first (near blocks are laid first)
       P.set(p.x, p.y, p.z + baseZ); Q.setFromAxisAngle(Y, p.ry); S.set(p.s, p.s, p.s); M.compose(P, Q, S);
-      for (const part of kd.parts) part.mesh.setMatrixAt(kd.n, M.clone().multiply(part.m));
+      for (const part of kd.parts) { TMP_M.multiplyMatrices(M, part.m); part.mesh.setMatrixAt(kd.n, TMP_M); }
       kd.n++;
     }
     for (const kd of Object.values(kinds)) for (const part of kd.parts) { part.mesh.count = kd.n; part.mesh.instanceMatrix.needsUpdate = true; }
@@ -373,7 +403,7 @@ export function createDowntown(world: World, load: Load, base: string, texLoader
     /** Entering a zone: Downtown replaces the procedural city only if its assets are already in (they stream in the
      *  background from the run's start). Not ready yet -> this visit keeps the procedural district: no half-built street,
      *  no pop-in mid-zone. QA force shows it as it loads. */
-    setZone(name: string, force = false) { const want = force || DOWNTOWN_ZONES.has(name); wantActive = want; if (want) start(); active = want && (force || ready); world.setCity?.(active); lastK0 = Number.NaN; },
+    setZone(name: string, force = false) { const want = force || DOWNTOWN_ZONES.has(name); wantActive = want; if (want) start(); active = want && (force || ready); world.setCity?.(active); if (!active) { group.visible = false; for (const kd of Object.values(kinds)) { kd.n = 0; for (const part of kd.parts) part.mesh.count = 0; } puts.length = 0; } lastK0 = Number.NaN; },
     /** true once every Downtown model is parsed (the background stream finished) */
     isReady: () => ready,
     isActive: () => active,
