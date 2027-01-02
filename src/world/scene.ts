@@ -1354,7 +1354,7 @@ export async function createWorldScene(o: WorldSceneOpts): Promise<WorldScene> {
   const aiBoats = createAiBoatFleet(scene); disposables.push(aiBoats);
   const waterCtrl = (city.oceanMesh?.userData?.waterCtrl as WaterController | undefined) ?? null;
   const waterBoatContacts: WaterBoatContact[] = [];
-  let prevBoatSpeed = 0; let prevBoatWaveY = 0; let carveSplashT = 0;
+  let prevBoatSpeed = 0; let prevBoatWaveY = 0; let carveSplashT = 0; let wStLastStorm = 0;
   waterCtrl?.setQuality(resolvedTier);
   boatWakes.setQuality(resolvedTier);
   aiBoats.setQuality(resolvedTier);
@@ -2021,7 +2021,8 @@ export async function createWorldScene(o: WorldSceneOpts): Promise<WorldScene> {
     }
     aiBoats.tick(dt, t, boatWakes, waterBoatContacts, nightK);
     boatWakes.tick(dt, t, sun.color, nightK, gfx.weather ? wSt.stormK : 0);
-    waterCtrl?.setWeather(gfx.weather ? wSt.rainK : 0, gfx.weather ? wSt.stormK : 0, gfx.weather ? wSt.cloudK : 0);
+    wStLastStorm = gfx.weather ? wSt.stormK : 0;
+    waterCtrl?.setWeather(gfx.weather ? wSt.rainK : 0, wStLastStorm, gfx.weather ? wSt.cloudK : 0);
     waterCtrl?.setNight(nightK);
     waterCtrl?.setBoats(waterBoatContacts);
     waterFx.tick(dt, t, swimState.inWater ? swimState.surfaceY : WATER_Y);
@@ -2391,7 +2392,16 @@ export async function createWorldScene(o: WorldSceneOpts): Promise<WorldScene> {
           const swimTook = stepSwim(cur, input, { dive: !!input.dive, surface: !!input.surface, climb: !!input.climbWater }, swimState, STEP, tNow + i * STEP);
           if (!swimTook) stepFoot(cur, input, STEP, 1, wadingSpeedMul(swimState.posture));
         } else if (isBoatId(veh.id)) {
-          stepBoat(cur, BOAT_SPECS[veh.id as BoatTypeId], input, STEP, tNow + i * STEP);
+          const bsp = BOAT_SPECS[veh.id as BoatTypeId];
+          const prevSp = cur.speed;
+          const tStep = tNow + i * STEP;
+          stepBoat(cur, bsp, input, STEP, tStep);
+          const wyB = WATER_Y + waveHeightAt(cur.x, cur.z, tStep);
+          const bAcc = Math.max(0, (cur.speed - prevSp) / STEP);
+          boatWakes.updateBoat(0, { x: cur.x, z: cur.z, heading: cur.heading, speed: cur.speed, steer: cur.steer, halfBeam: bsp.beam * 0.5, halfLength: bsp.length * 0.5, accel: bAcc * 0.14, active: true }, STEP, tStep);
+          boatWakes.tick(STEP, tStep, sun.color, nightK, gfx.weather ? wStLastStorm : 0);
+          if (i % 3 === 0) waterFx.bowSpray(cur.x, wyB, cur.z, cur.heading, bsp.beam * 0.5, bsp.length * 0.5, cur.speed, cur.steer, bAcc);
+          waterFx.tick(STEP, tStep, WATER_Y);
         } else {
           stepCar(cur, veh, input, STEP);
           if (flies(veh)) holdAirSlide(cur, STEP);
@@ -2440,7 +2450,7 @@ export async function createWorldScene(o: WorldSceneOpts): Promise<WorldScene> {
     teleport(x, z, heading) {
       cur.x = prev.x = x; cur.z = prev.z = z; cur.heading = prev.heading = heading; lookYaw = heading; charYaw = heading; cur.speed = prev.speed = 0;
       const wp = sampleWaterAt(x, z);
-      cur.y = prev.y = wp.inWater && wp.kind === 'pool' ? wp.surfaceY - 0.5 : groundAt(x, z);
+      cur.y = prev.y = wp.inWater ? (wp.kind === 'pool' ? wp.surfaceY - 0.5 : (isBoatId(veh.id) ? wp.surfaceY : Math.max(wp.surfaceY - 0.4, groundAt(x, z)))) : groundAt(x, z);
       input.mx = 0; input.mz = 0;
       const fx = -Math.sin(heading), fz = -Math.cos(heading);
       camPos.set(x - fx * 9, cur.y + 3.8, z - fz * 9); camLook.set(x + fx * 6, cur.y + 1.3, z + fz * 6);

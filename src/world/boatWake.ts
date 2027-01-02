@@ -145,9 +145,10 @@ const WAKE_FS = [
   '    // Turbulent prop-wash center foam (intensifies under throttle acceleration)',
   '    float washW = mix(0.24, 0.42, age);',
   '    float wash = exp(-pow(au / washW, 2.0)) * (0.52 + 0.48 * n2) * (0.75 + clamp(vAccel, 0.0, 1.0) * 0.65) * pow(1.0 - age, 0.55);',
-  '    foam = (arm * 0.95 + wash * 0.82 + ripples * (uWakeTier >= 1.5 ? 1.0 : 0.4)) * headFade * tailFade * inten;',
+  '    foam = (arm * 1.18 + wash * 0.95 + ripples * (uWakeTier >= 1.5 ? 1.0 : 0.4)) * headFade * tailFade * inten;',
   '  }',
-  '  float alpha = clamp(foam * distFade, 0.0, 0.90);',
+  '  float edgeSoft = smoothstep(1.0, 0.80, au);',
+  '  float alpha = clamp(foam * distFade * edgeSoft * 1.25, 0.0, 0.94);',
   '  if (alpha < 0.015) discard;',
   '  vec3 dayCol = mix(vec3(0.84, 0.95, 0.98), vec3(0.98, 0.99, 1.0), clamp(foam * 1.2, 0.0, 1.0));',
   '  dayCol *= mix(vec3(1.0), uSunCol * 0.5 + vec3(0.55), 0.35) * (1.0 - uStormK * 0.24);',
@@ -258,6 +259,9 @@ export function createBoatWakeSystem(scene: THREE.Scene): BoatWakeSystem {
       pos[(baseV + i) * 3 + 1] = -9999;
       info[(baseV + i) * 4 + 2] = 0;
     }
+    posAttr.needsUpdate = true;
+    infoAttr.needsUpdate = true;
+    accelAttr.needsUpdate = true;
   };
 
   const updateBoat = (slot: number, inp: WakeBoatInput, dt: number, _t: number) => {
