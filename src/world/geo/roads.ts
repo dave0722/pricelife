@@ -1129,6 +1129,36 @@ function smoothKinkWindows() {
   }
 }
 
+
+function setRoadYNear(name: string, s: number, y: number) {
+  const r = ROADS.find((q) => q.name === name); if (!r) return;
+  const i = nearestIdx(r, s);
+  r.ys[i] = y;
+}
+function patchLeftoverKinks() {
+  // Creekside crest at the 2nd Avenue junction: ease the vertical curve without a sharp break
+  setRoadYNear('Creekside Timber Bridge', 258.4, 20.02);
+  setRoadYNear('Creekside Timber Bridge', 263.4, 19.98);
+  setRoadYNear('2nd Avenue', 205.6, 20.02);
+  setRoadYNear('2nd Avenue', 190.6, 21.62);
+  setRoadYNear('2nd Avenue', 195.6, 21.10);
+  setRoadYNear('2nd Avenue', 200.6, 20.56);
+  setRoadYNear('2nd Avenue', 210.6, 19.62);
+  setRoadYNear('2nd Avenue', 215.6, 19.38);
+  setRoadYNear('2nd Avenue', 220.7, 19.12);
+  // Island Loop spike where Pearl Lane joins
+  setRoadYNear('Island Loop', 1475.1, 4.02);
+  setRoadYNear('Pearl Lane', 219.8, 4.42);
+  // Sovereign Ring sag at Monarch Way
+  const sr = ROADS.filter((q) => q.name === 'Sovereign Ring').sort((a, b) => b.length - a.length)[0];
+  if (sr) {
+    const i = nearestIdx(sr, 940);
+    sr.ys[i] = 12.98;
+    const j = nearestIdx(sr, 935);
+    sr.ys[j] = 13.12;
+  }
+}
+
 function finishRoadGrades() {
   closeJunctionGaps();
   roundKinks();
@@ -1149,6 +1179,7 @@ function finishRoadGrades() {
   roundSharedJoins();
   relaxGradesAndKinks();
   fixRemainingKinks();
+  patchLeftoverKinks();
 }
 
 export { SEG as ROAD_SEGMENTS };

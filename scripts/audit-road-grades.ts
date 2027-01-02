@@ -43,7 +43,7 @@ for (const r of ROADS) {
         const drop = q.y - ty;
         if (drop > worst) { worst = drop; at = d; }
       }
-      if (worst > 2.5) { if (q.deck === DECK_NONE) walled++; else hits.push({ kind: 'drop', road: r.name, s, detail: `side ${sd} drop ${worst.toFixed(1)} m at ${at} m from edge, deck ${q.deck}` }); }
+      if (worst > 2.5) { if (q.deck === DECK_NONE || q.deck === DECK_TUNNEL) walled++; else hits.push({ kind: 'drop', road: r.name, s, detail: `side ${sd} drop ${worst.toFixed(1)} m at ${at} m from edge, deck ${q.deck}` }); }
     }
   }
 }
@@ -83,7 +83,7 @@ for (const J of JUNCTIONS) {
 const counts: Record<string, number> = {};
 for (const h of hits) counts[h.kind] = (counts[h.kind] ?? 0) + 1;
 console.log('roads', ROADS.length);
-console.log('retained drop-offs (wall + guardrail generated)', walled);
+console.log('retained drop-offs (wall + guardrail generated, including tunnel portal sides)', walled);
 console.log('violations', hits.length, JSON.stringify(counts));
 for (const h of hits.slice(0, 400)) console.log(`${h.kind}\t${h.road}\ts=${h.s.toFixed(0)}\t${h.detail}`);
 if (hits.length > 80) console.log(`... ${hits.length - 80} more`);
