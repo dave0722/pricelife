@@ -36,6 +36,8 @@ import { validateSceneLights, attachVehicleLightRig, type VehicleLightRig } from
 import { loadVehicleCustom, applyVehicleCustomization, type VehicleCustom } from './customization';
 import { clearWaterPools, registerLotPools, getWaterPools, getMarinaDocks, dockDeckAt, sampleWaterAt, waveHeightAt, getBeachAccessPoint, type BoatTypeId, type DockSlipBoat } from './waterSystem';
 import { createWaterFx, buildMarinaMeshes, buildTreasureMeshes, buildPoolWaterMeshes } from './waterFx';
+import { createBoatWakeSystem, createAiBoatFleet } from './boatWake';
+import type { WaterBoatContact, WaterController } from './waterShader';
 import { BOAT_SPECS, BOAT_IDS, isBoatId, stepBoat, createBoatMesh, type BoatVisualRig } from './boats';
 import { createSwimState, stepSwim, wadingSpeedMul, triggerClimbOut, type WaterPosture } from './swimPhysics';
 import { resolveSeatConfig } from './seatConfig';
@@ -1348,6 +1350,15 @@ export async function createWorldScene(o: WorldSceneOpts): Promise<WorldScene> {
   // gfx upgrade: soft sun-lit billboard dust behind the tires (driving) and small foot puffs (on foot)
   const groundDust = createDustPool(scene, 110, 'ground-dust'); disposables.push(groundDust); let dustAccW = 0;
   const waterFx = createWaterFx(scene); disposables.push(waterFx);
+  const boatWakes = createBoatWakeSystem(scene); disposables.push(boatWakes);
+  const aiBoats = createAiBoatFleet(scene); disposables.push(aiBoats);
+  const waterCtrl = (city.oceanMesh?.userData?.waterCtrl as WaterController | undefined) ?? null;
+  const waterBoatContacts: WaterBoatContact[] = [];
+  let prevBoatSpeed = 0; let prevBoatWaveY = 0; let carveSplashT = 0;
+  waterCtrl?.setQuality(resolvedTier);
+  boatWakes.setQuality(resolvedTier);
+  aiBoats.setQuality(resolvedTier);
+  waterFx.setQuality(resolvedTier);
   const marinaVis = buildMarinaMeshes(scene); disposables.push(marinaVis);
   const treasureVis = buildTreasureMeshes(scene); disposables.push(treasureVis);
   const poolWaterVis = buildPoolWaterMeshes(scene); disposables.push(poolWaterVis);
@@ -1552,6 +1563,10 @@ export async function createWorldScene(o: WorldSceneOpts): Promise<WorldScene> {
     resize();
     applyFoliageDensity(spec.foliageDensity);
     traffic?.setLevel(spec.cars, spec.peds);
+    waterCtrl?.setQuality(resolvedTier);
+    boatWakes.setQuality(resolvedTier);
+    aiBoats.setQuality(resolvedTier);
+    waterFx.setQuality(resolvedTier);
     scene.traverse((m: any) => { if (m.material?.needsUpdate !== undefined && m.isMesh) { const ms = Array.isArray(m.material) ? m.material : [m.material]; ms.forEach((x: any) => (x.needsUpdate = true)); } });
   }
   const govDprFloor = () => Math.min(dprCeil, mobileGpu ? Math.min(spec.dprFloor, 0.85) : spec.dprFloor);
@@ -1974,9 +1989,41 @@ export async function createWorldScene(o: WorldSceneOpts): Promise<WorldScene> {
         }
       } else if (driving && isBoatId(veh.id)) {
         const bsp = BOAT_SPECS[veh.id as BoatTypeId];
-        waterFx.wake(draw.x, WATER_Y + waveHeightAt(draw.x, draw.z, t), draw.z, draw.heading, bsp.beam * 0.5, draw.speed);
+        const wyB = WATER_Y + waveHeightAt(draw.x, draw.z, t);
+        const bAccel = Math.max(0, (draw.speed - prevBoatSpeed) / Math.max(0.08, dt));
+        waterFx.wake(draw.x, wyB, draw.z, draw.heading, bsp.beam * 0.5, draw.speed);
+        waterFx.bowSpray(draw.x, wyB, draw.z, draw.heading, bsp.beam * 0.5, bsp.length * 0.5, draw.speed, cur.steer, bAccel);
       }
     }
+    // Phase 2: Dynamic curved V-wakes, hard-turn carve splashes, wave-hit splashes & AI cruising boats
+    waterBoatContacts.length = 0;
+    carveSplashT += dt;
+    if (driving && isBoatId(veh.id)) {
+      const bsp = BOAT_SPECS[veh.id as BoatTypeId];
+      const wyB = WATER_Y + waveHeightAt(draw.x, draw.z, t);
+      const bAccel = (draw.speed - prevBoatSpeed) / Math.max(0.016, dt);
+      prevBoatSpeed = draw.speed;
+      boatWakes.updateBoat(0, {
+        x: draw.x, z: draw.z, heading: draw.heading, speed: draw.speed, steer: cur.steer,
+        halfBeam: bsp.beam * 0.5, halfLength: bsp.length * 0.5, accel: Math.max(0, bAccel * 0.14), active: true,
+      }, dt, t);
+      waterBoatContacts.push({ x: draw.x, z: draw.z, heading: draw.heading, halfBeam: bsp.beam * 0.5, halfLength: bsp.length * 0.5, speed: draw.speed });
+      // Hard-turn carving splash or wave-crest slam splash
+      const waveDrop = prevBoatWaveY - wyB;
+      prevBoatWaveY = wyB;
+      if (carveSplashT > 0.24 && Math.abs(draw.speed) > 9 && (Math.abs(cur.steer) > 0.52 || waveDrop > 0.085)) {
+        carveSplashT = 0;
+        waterFx.carveSplash(draw.x, wyB, draw.z, draw.heading, bsp.beam * 0.5, draw.speed, cur.steer);
+      }
+    } else {
+      prevBoatSpeed = 0;
+      boatWakes.updateBoat(0, { x: draw.x, z: draw.z, heading: draw.heading, speed: 0, steer: 0, halfBeam: 1, halfLength: 2, accel: 0, active: false }, dt, t);
+    }
+    aiBoats.tick(dt, t, boatWakes, waterBoatContacts, nightK);
+    boatWakes.tick(dt, t, sun.color, nightK, gfx.weather ? wSt.stormK : 0);
+    waterCtrl?.setWeather(gfx.weather ? wSt.rainK : 0, gfx.weather ? wSt.stormK : 0, gfx.weather ? wSt.cloudK : 0);
+    waterCtrl?.setNight(nightK);
+    waterCtrl?.setBoats(waterBoatContacts);
     waterFx.tick(dt, t, swimState.inWater ? swimState.surfaceY : WATER_Y);
     if (activeBoatRig?.updateLights) activeBoatRig.updateLights(t, siren > 0);
     for (const mb of mooredBoats) {
@@ -2052,7 +2099,7 @@ export async function createWorldScene(o: WorldSceneOpts): Promise<WorldScene> {
     lastWeatherDim = gfx.weather ? Math.min(1, wSt.rainK * 0.9 + (wSt.id === 'fog' ? 0.55 : 0)) : 0;
     const mirrorOn = (spec.reflectionQuality === 'planar-half' || spec.reflectionQuality === 'planar-full') && gfx.reflections && !govNoMirror;
     const mirrorActive = planarMirror.render(renderer, scene, camera, city.oceanMesh ?? null, mirrorOn, frameNo);
-    city.setWaterPlanar?.(mirrorActive ? planarMirror.texture : null, planarMirror.textureMatrix, mirrorActive ? 0.78 : 0);
+    city.setWaterPlanar?.(mirrorActive ? planarMirror.texture : null, planarMirror.textureMatrix, mirrorActive ? (resolvedTier === 'ultra' ? 0.68 : 0.56) : 0);
     if (post) {
       post.setColorGrade(nightK, duskK);
       const shaftsOn = spec.sunShafts && gfx.bloom && !govNoShafts && sunDir.y > -0.02 && nightK < 0.65;

@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import { getMarinaDocks, getSunkenTreasures, getWaterPools, type SunkenTreasure } from './waterSystem';
 import { terrainY } from './geo/world';
 import { WATER_Y } from './geo/region';
+import type { ResolvedGfxTier } from './graphicsSettings';
 
 function softDotTex(): THREE.CanvasTexture {
   const c = document.createElement('canvas');
@@ -42,6 +43,9 @@ export interface WaterFx {
   splash(x: number, y: number, z: number, count: number, speed: number, spread?: number): void;
   ripple(x: number, y: number, z: number, startScale: number, endScale: number, life?: number): void;
   wake(x: number, y: number, z: number, heading: number, halfBeam: number, speed: number): void;
+  bowSpray(x: number, y: number, z: number, heading: number, halfBeam: number, halfLength: number, speed: number, steer: number, accel: number): void;
+  carveSplash(x: number, y: number, z: number, heading: number, halfBeam: number, speed: number, steer: number): void;
+  setQuality(tier: ResolvedGfxTier): void;
   bubble(x: number, y: number, z: number, count?: number): void;
   tick(dt: number, t: number, waterSurfaceY: number): void;
   dispose(): void;
@@ -52,7 +56,8 @@ export function createWaterFx(scene: THREE.Scene): WaterFx {
   const rTex = ringTex();
 
   // ---- 1. Pooled Splash & Bow Spray Particles (256)
-  const SN = 256;
+  const SN = 384;
+  let sprayScale = 1.0;
   const sPos = new Float32Array(SN * 3);
   const sVel = new Float32Array(SN * 3);
   const sLife = new Float32Array(SN);
@@ -178,6 +183,67 @@ export function createWaterFx(scene: THREE.Scene): WaterFx {
     }
   };
 
+  const bowSpray = (x: number, y: number, z: number, heading: number, halfBeam: number, halfLength: number, speed: number, steer: number, accel: number) => {
+    const sp = Math.abs(speed);
+    if (sp < 4.5 || sprayScale <= 0.05) return;
+    const fx = -Math.sin(heading);
+    const fz = -Math.cos(heading);
+    const rx = Math.cos(heading);
+    const rz = -Math.sin(heading);
+    const bx = x + fx * (halfLength * 0.72);
+    const bz = z + fz * (halfLength * 0.72);
+    const baseCount = Math.max(1, Math.round((1 + (sp / 14) + Math.max(0, accel) * 0.35) * sprayScale));
+    const spraySpeed = Math.min(6.5, 1.4 + sp * 0.16);
+    for (let side = -1; side <= 1; side += 2) {
+      // Boost spray on outside of turn
+      const turnBoost = 1 + Math.max(0, -side * steer) * 1.15;
+      const cnt = Math.min(8, Math.round(baseCount * turnBoost));
+      for (let k = 0; k < cnt; k++) {
+        const i = sHead;
+        sHead = (sHead + 1) % SN;
+        const spread = halfBeam * 0.45;
+        sPos[i * 3] = bx + rx * side * halfBeam * 0.65 + (Math.random() - 0.5) * spread;
+        sPos[i * 3 + 1] = y + 0.12 + Math.random() * 0.25;
+        sPos[i * 3 + 2] = bz + rz * side * halfBeam * 0.65 + (Math.random() - 0.5) * spread;
+        const out = (0.65 + Math.random() * 0.75) * spraySpeed * turnBoost;
+        sVel[i * 3] = rx * side * out + fx * sp * 0.18 + (Math.random() - 0.5) * 0.9;
+        sVel[i * 3 + 1] = (1.6 + Math.random() * 2.2) * (0.6 + sp * 0.03) * turnBoost;
+        sVel[i * 3 + 2] = rz * side * out + fz * sp * 0.18 + (Math.random() - 0.5) * 0.9;
+        sLife[i] = 0.38 + Math.random() * 0.36;
+      }
+    }
+  };
+
+  const carveSplash = (x: number, y: number, z: number, heading: number, halfBeam: number, speed: number, steer: number) => {
+    if (sprayScale <= 0.05) return;
+    const sp = Math.abs(speed);
+    const rx = Math.cos(heading);
+    const rz = -Math.sin(heading);
+    const outSide = steer >= 0 ? -1 : 1;
+    const cnt = Math.min(18, Math.max(4, Math.round((6 + sp * 0.25) * sprayScale)));
+    const sx = x + rx * outSide * halfBeam * 0.85;
+    const sz = z + rz * outSide * halfBeam * 0.85;
+    for (let k = 0; k < cnt; k++) {
+      const i = sHead;
+      sHead = (sHead + 1) % SN;
+      const vOut = (2.8 + Math.random() * 3.8) * Math.min(1.6, 0.7 + sp * 0.04);
+      sPos[i * 3] = sx + (Math.random() - 0.5) * 0.9;
+      sPos[i * 3 + 1] = y + 0.1;
+      sPos[i * 3 + 2] = sz + (Math.random() - 0.5) * 0.9;
+      sVel[i * 3] = rx * outSide * vOut + (Math.random() - 0.5) * 1.4;
+      sVel[i * 3 + 1] = 2.6 + Math.random() * 3.2;
+      sVel[i * 3 + 2] = rz * outSide * vOut + (Math.random() - 0.5) * 1.4;
+      sLife[i] = 0.45 + Math.random() * 0.42;
+    }
+    ripple(sx, y, sz, halfBeam * 1.1, Math.min(9.5, halfBeam * 3.8 + sp * 0.14), 1.5);
+  };
+
+  const setQuality = (tier: ResolvedGfxTier) => {
+    sprayScale = tier === 'low' ? 0.0 : tier === 'medium' ? 0.55 : tier === 'high' ? 1.0 : 1.55;
+    sPts.visible = tier !== 'low';
+    sMat.size = tier === 'ultra' ? 0.44 : 0.36;
+  };
+
   const bubble = (x: number, y: number, z: number, count = 2) => {
     for (let k = 0; k < count; k++) {
       const i = bHead;
@@ -260,7 +326,7 @@ export function createWaterFx(scene: THREE.Scene): WaterFx {
     dot.dispose(); rTex.dispose();
   };
 
-  return { splash, ripple, wake, bubble, tick, dispose };
+  return { splash, ripple, wake, bowSpray, carveSplash, setQuality, bubble, tick, dispose };
 }
 
 // ---------------------------------------------------------------- Walkable Marina Piers & Docks
