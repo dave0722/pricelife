@@ -131,17 +131,32 @@ Current frame-time governor maintains target FPS by pushing/popping discrete qua
 
 ---
 
-## 9. Baseline Performance & Memory (Measured via Playwright)
+## 9. Baseline Performance & Memory (Measured via Playwright Mobile 390×844, DPR 2x)
 
-*Populated during Phase 1 validation on 390×844 mobile viewport across profiles and districts (see Phase 1 benchmark section below once Playwright run completes).*
+Measured at the same Downtown City (6th Avenue) vantage point (`x=0, z=-260, h=0.35`, 14:00 clear) on Chromium mobile (`390×844`, `deviceScaleFactor: 2`, SwiftShader WebGL):
 
-| Profile | DPR Cap | Shadow Map / Dist | AO | Bloom | AA | Draw Calls | Triangles | Geometries / Textures |
-|---|---:|---|---|---|---|---:|---:|---|
-| **Low** | 1.0 | Off (0) | Off | Off | Off | *TBD* | *TBD* | *TBD* |
-| **Medium** | 1.35 | 1024 / 52 m | Off | Subtle | FXAA | *TBD* | *TBD* | *TBD* |
-| **High** | 1.75 | 2048 / 76 m (2-cascade) | Half-res | On | MSAA 2x / FXAA | *TBD* | *TBD* | *TBD* |
-| **Ultra** | 2.25 | 4096 / 110 m (2-cascade) | Full-qual | Half-res | MSAA 4x / SMAA | *TBD* | *TBD* | *TBD* |
-| **Auto** | Probe | Probe-selected + governor | Probe | Probe | Probe | *TBD* | *TBD* | *TBD* |
+### Per-Profile Telemetry (Same Spot)
+
+| Profile | Effective DPR (Canvas) | Shadow Map / Dist | AO | Bloom | AA | Reflections | Foliage | Draw Calls | Triangles | Geos / Tex |
+|---|---:|---|---|---|---|---|---:|---:|---:|---|
+| **Auto** (→ Low on SW) | 1.0 (390×844) | Off | Off | Off | Off | Off | 45% | 1,469 | 2,271,426 | 3,321 / 271 |
+| **Low** | 1.0 (390×844) | Off | Off | Off | Off | Off | 45% | 1,515 | 2,304,031 | 3,311 / 271 |
+| **Medium** | 1.35 (526×1139) | 1024 / 52 m | Off | Off | FXAA | Env IBL | 72% | 1,688 | 2,767,708 | 3,337 / 277 |
+| **High** | 1.5* (585×1266) | 2048 / 76 m | Half-res | 1/4-res | MSAA 2x + FXAA | Planar half | 100% | 3,638 | 5,262,104 | 3,409 / 298 |
+| **Ultra** | 2.0 (780×1688) | 4096 / 110 m | High (0.75x) | 1/2-res | MSAA 4x + SMAA | Planar full | 100% | 3,937 | 5,550,108 | 3,452 / 308 |
+
+**High DPR cap is `1.85` on desktop and capped at `MOBILE_DPR_CAP = 1.5` on mobile GPUs; Ultra explicitly lifts the mobile DPR cap up to `2.5` (clamped to device `2.0`). High/Ultra draw calls and triangles include the shadow map pass, half-res/0.75x depth SSAO pass, and planar water reflection pass. Full 2-cascade CSM is deferred to Phase 3 so it can be integrated safely alongside `procSurface.ts` / `antiTile` `onBeforeCompile` shader hooks.*
+
+### Per-District Telemetry (High vs Mobile Medium Baseline)
+
+| District | Medium Calls | Medium Tris | Medium Geos / Tex | Medium Heap | High Calls | High Tris | High Geos / Tex | High Heap |
+|---|---:|---:|---|---:|---:|---:|---|---:|
+| **Starter** | 2,756 | 2,007,178 | 4,396 / 285 | 441 MB | 5,809 | 5,121,642 | 4,886 / 353 | 459 MB |
+| **Downtown** | 1,414 | 2,314,068 | 4,769 / 307 | 439 MB | 3,127 | 4,795,714 | 4,929 / 356 | 441 MB |
+| **Luxury Hills** | 496 | 1,365,306 | 4,771 / 308 | 459 MB | 829 | 2,521,873 | 1,715 / 249 | 407 MB |
+| **Coast / Marina** | 862 | 2,207,661 | 4,821 / 326 | 435 MB | 1,443 | 3,293,197 | 2,963 / 309 | 461 MB |
+
+*Bottleneck callout:* Starter + High reaches 5,809 draw calls (5.12M tris) because the SSAO depth pass and planar water mirror pass re-render all visible unmerged/instanced cells in the dense central zone. Phase 8 (and Phase 3/5) should tighten shadow/mirror/SSAO culling layers so small street props skip depth-AO and planar-mirror passes.
 
 ---
 
